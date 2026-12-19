@@ -1,0 +1,173 @@
+import { strict as assert } from "node:assert";
+import { mkdirSync, mkdtempSync, openSync, closeSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { allowedTools, permissions, readModel, skillPaths } from "../extensions/config.ts";
+import { openDb } from "../extensions/db.ts";
+import { markWord, notes, remember, reviews, schedule } from "../extensions/memory.ts";
+import { buildPrompt, render } from "../extensions/prompts.ts";
+import { addWord, deleteWord, parseWords, readWords } from "../extensions/words.ts";
+
+function workspace(t: TestContext) {
+  const previous = process.cwd();
+  const dir = mkdtempSync(join(tmpdir(), "aoa-data-"));
+  process.chdir(dir);
+  t.after(() => {
+    process.chdir(previous);
+    rmSync(dir, { recursive: true });
+  });
+  for (const folder of ["models", "tools", "context", "prompts"]) mkdirSync(folder);
+}
+
+test("词表认两种冒号、三种逗号，按首次写法合并词组和释义", () => {
+  assert.deepEqual(
+    parseWords(`
+    # 词表
+    Look after ：照看, 照料， 照看、照顾、  # 学过
+    look AFTER: 关照,照顾
+    ice cream: 冰淇淋: 甜品
+  `),
+    [
+      { word: "Look after", meanings: ["照看", "照料", "照顾", "关照"] },
+      { word: "ice cream", meanings: ["冰淇淋: 甜品"] },
+    ],
+  );
+});
+
+test("空单词、空释义和缺冒号都指出原来的行号", () => {
+  for (const bad of [" :苹果", "apple： , ，、", "apple: # 苹果", "apple"]) {
+    assert.throws(() => parseWords(`# 示例\n\n${bad}`, "test.txt"), /test.txt 第 3 行/);
+  }
+});
+
+test("增删原子替换文件，保留无关行、注释和换行", (t) => {
+  workspace(t);
+  const path = "context/words.txt";
+  const original = "# 水果\r\nApple：苹果  # 红色\r\napple: 水果\npear: 梨";
+  writeFileSync(path, original);
+  const fd = openSync(path, "r");
+  t.after(() => closeSync(fd));
+  addWord({ word: "APPLE", meanings: ["水果", "红苹果", "红苹果"] });
+  assert.equal(readFileSync(fd, "utf8"), original);
+  assert.equal(readFileSync(path, "utf8"), original.replace("苹果", "苹果, 红苹果"));
+  addWord({ word: "ice cream", meanings: ["冰淇淋"] });
+  addWord({ word: "pear", meanings: ["雪梨"] });
+  assert.equal(deleteWord("aPple"), true);
+  assert.equal(deleteWord("apple"), false);
+  assert.deepEqual(readWords(), [
+    { word: "pear", meanings: ["梨", "雪梨"] },
+    { word: "ice cream", meanings: ["冰淇淋"] },
+  ]);
+  assert.throws(() => addWord({ word: "berry", meanings: ["莓\ncat: 猫"] }));
+});
+
+const builtin =
+  "read: deny\nbash: deny\npowershell: deny\nedit: deny\nwrite: deny\ngrep: deny\nfind: ask\nls: allow";
+test("模型读取首条有效行，权限只开放 allow 和 ask，漏写的自定义工具禁用", (t) => {
+  workspace(t);
+  writeFileSync("models/main-agent.md", "  # 课堂\n\n openai-codex/gpt-6.3-astra:medium # 主\n后面的忽略");
+  assert.equal(readModel("main-agent"), "openai-codex/gpt-6.3-astra:medium");
+  writeFileSync("models/main-agent.md", "\nfoo/bar:tiny");
+  assert.throws(() => readModel("main-agent"), /main-agent.md 第 2 行/);
+  assert.throws(() => readModel("worker-subagent"), /worker-subagent.md 第 1 行/);
+  writeFileSync("tools/builtin.md", "# 内置工具\n\n" + builtin + " # 演示");
+  writeFileSync("tools/custom.md", "delete_word: ask\nmark_word: allow");
+  assert.equal(permissions().add_word, "deny");
+  assert.deepEqual(allowedTools(), ["find", "ls", "delete_word", "mark_word"]);
+});
+
+test("内置权限不能漏写、重复、拼错或多写，拒绝陌生自定义工具", (t) => {
+  workspace(t);
+  writeFileSync("tools/custom.md", "missing: allow");
+  for (const text of [
+    "",
+    builtin + "\nextra: deny",
+    builtin + "\nread: deny",
+    builtin.replace("ask", "maybe"),
+  ]) {
+    writeFileSync("tools/builtin.md", text);
+    assert.throws(permissions, /builtin.md 第 \d+ 行/);
+  }
+  writeFileSync("tools/builtin.md", builtin);
+  assert.throws(permissions, /custom.md 第 1 行/);
+});
+
+test("逐轮算分钟和天，第五次答对毕业，答错一律回到第零轮", () => {
+  for (const unit of ["minute", "day"] as const) {
+    const ms = unit === "minute" ? 60_000 : 86_400_000;
+    for (const [stage, wait] of [2, 4, 7, 15].entries()) {
+      assert.deepEqual(schedule(stage, true, 100, unit), {
+        stage: stage + 1,
+        due: 100 + wait * ms,
+        mastered: false,
+      });
+    }
+    assert.equal(schedule(4, true, 100, unit).mastered, true);
+    assert.equal(schedule(4, true, 100, unit).stage, 5);
+    for (let stage = 0; stage <= 4; stage++) {
+      assert.deepEqual(schedule(stage, false, 100, unit), { stage: 0, due: 100 + ms, mastered: false });
+    }
+  }
+});
+
+test("重新打开数据库保留名字和最近错误，删词后暂不出题，加回时保留进度", (t) => {
+  workspace(t);
+  writeFileSync("context/words.txt", "Apple: 苹果");
+  const db = openDb();
+  remember(db, "name", "小明");
+  assert.equal(reviews(db, 50)[0].due, 50);
+  markWord(db, "APPLE", false, "漏了 p", 50, "minute");
+  markWord(db, "apple", true, undefined, 100, "minute");
+  db.close();
+  const reopened = openDb();
+  t.after(() => reopened.close());
+  assert.equal(notes(reopened).name, "小明");
+  deleteWord("Apple");
+  assert.deepEqual(reviews(reopened), []);
+  addWord({ word: "apple", meanings: ["苹果"] });
+  assert.deepEqual(reviews(reopened), [
+    {
+      word: "apple",
+      meanings: ["苹果"],
+      stage: 1,
+      due: 120100,
+      mastered: false,
+      last_mistake: "漏了 p",
+    },
+  ]);
+});
+
+test("模板替换只做一遍，未知变量、空值和缺值都报错", () => {
+  assert.equal(render("{{name}} {{ answer }}", { name: "小明", answer: "{{quiz}}" }), "小明 {{quiz}}");
+  for (const value of ["{{unknown}}", "{{constructor}}", "{{name}}"]) {
+    assert.throws(() => render("\n" + value, { name: "" }), /第 2 行/);
+  }
+});
+
+test("提示词按快照批改，保存最近一份，聊天查实时词表", (t) => {
+  workspace(t);
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  writeFileSync("context/words.txt", "apple: 苹果, 水果");
+  writeFileSync("prompts/worker-subagent.quiz.user.md", "{{name}} {{notes}} {{due_words}}");
+  writeFileSync("prompts/worker-subagent.grade.user.md", "{{quiz}} {{answer}} {{words}}");
+  mkdirSync("skills/fun", { recursive: true });
+  writeFileSync("skills/fun/SKILL.md", "编谜语");
+  assert.deepEqual(skillPaths(), ["skills/fun"]);
+  remember(db, "name", "小明");
+  remember(db, "likes", "恐龙");
+  markWord(db, "apple", false, "少了 p", 0, "minute");
+  const words = reviews(db);
+  const quiz = buildPrompt(db, 1, { kind: "quiz", words });
+  assert.match(quiz, /小明.*恐龙.*apple.*少了 p.*编谜语/s);
+  deleteWord("apple");
+  const grade = buildPrompt(db, 2, { kind: "grade", words, quiz: "水果？", answer: "aple" });
+  assert.equal(grade, "水果？ aple apple: 苹果, 水果");
+  assert.match(
+    readFileSync("context/last-prompt.md", "utf8"),
+    /^# 任务编号 2 .*grade.*生成时间.*水果？ aple apple: 苹果, 水果/s,
+  );
+  const chat = buildPrompt(db, 3, { kind: "chat_task", request: "有什么词？" });
+  assert.match(chat, /词表为空.*有什么词？/s);
+});

@@ -1,0 +1,21 @@
+# 初一 · 校园和日常生活
+apple: 苹果
+library: 图书馆
+walk: 走, 步行, 散步
+classmate: 同班同学
+dictionary: 词典, 字典
+exercise: 锻炼, 练习
+favorite: 最喜欢的, 最喜爱的人或物
+breakfast: 早餐, 早饭
+vegetable: 蔬菜
+healthy: 健康的
+usually: 通常, 经常
+arrive: 到达
+look after: 照顾, 照看
+borrow: 借入, 借用
+return: 返回, 归还
+practice: 练习, 实践
+interesting: 有趣的, 有意思的
+remember: 记住, 想起
+weekend: 周末
+take a walk: 散步

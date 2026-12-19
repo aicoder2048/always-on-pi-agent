@@ -1,5 +1,5 @@
 {
-  "name": "always-on-kit",
+  "name": "always-on-agent",
   "private": true,
   "type": "module",
   "engines": { "node": ">=24.14" },
