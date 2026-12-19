@@ -1,0 +1,41 @@
+import { DatabaseSync } from "node:sqlite";
+import { existsSync } from "node:fs";
+import { readModel, permissions, readText } from "../extensions/config.ts";
+import { readWords } from "../extensions/words.ts";
+import { render } from "../extensions/prompts.ts";
+
+try {
+  if (existsSync("context/memory.db")) {
+    const db = new DatabaseSync("context/memory.db", { readOnly: true });
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE name='heartbeat'").get()) {
+      const current = db.prepare("SELECT pid FROM heartbeat WHERE name='main'").get();
+      if (current?.pid) {
+        let running = true;
+        try {
+          process.kill(Number(current.pid), 0);
+        } catch {
+          running = false;
+        }
+        if (running) throw new Error(`教练已经启动（PID ${current.pid}）。请先用 /quit 退出。`);
+      }
+    }
+    db.close();
+  }
+  readWords();
+  permissions();
+  readModel("worker-subagent");
+  for (const role of ["main-agent", "worker-subagent"]) readText(`prompts/${role}.system.md`);
+  const common = { now: "时间", name: "同学", notes: "学习特点" };
+  for (const kind of ["quiz", "grade"]) {
+    const path = `prompts/worker-subagent.${kind}.user.md`;
+    const fields =
+      kind === "quiz"
+        ? { ...common, due_words: "到期词" }
+        : { ...common, quiz: "原题", answer: "答案", words: "本轮词" };
+    render(readText(path), fields, path);
+  }
+  console.log(readModel("main-agent"));
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+}
