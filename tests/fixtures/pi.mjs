@@ -1,0 +1,49 @@
+import worker from "../../extensions/worker.ts";
+
+const mode = process.env.STUB_PI;
+const hooks = {};
+const tools = {};
+worker({
+  on(name, handler) {
+    hooks[name] = handler;
+  },
+  registerTool(tool) {
+    tools[tool.name] = tool;
+  },
+});
+
+function send(event) {
+  console.log(JSON.stringify(event));
+}
+
+function answer(text) {
+  send({ type: "message_end", message: { role: "assistant", content: [{ type: "text", text }] } });
+}
+
+async function call(toolName, input) {
+  send({ type: "tool_execution_start", toolName });
+  const result = hooks.tool_call({ toolName, input }, { abort() {} });
+  if (result?.block) process.exit(0);
+  return tools[toolName].execute("call", input);
+}
+
+if (mode === "hang") {
+  setTimeout(() => process.exit(1), 60_000);
+} else if (mode === "delete" || mode === "different") {
+  const word = mode === "delete" ? "apple" : "walk";
+  await call("delete_word", { word });
+  answer("已删除 " + word);
+} else if (mode === "miss" || mode === "grade") {
+  await call("mark_word", { word: "apple", correct: true });
+  if (mode === "grade") {
+    await call("mark_word", { word: "walk", correct: false, mistake: "漏写了 k" });
+  }
+  answer("批改好了");
+} else if (mode === "broken") {
+  console.error("prefix" + "x".repeat(2048) + "末尾");
+  process.exitCode = 1;
+} else {
+  answer("先想想");
+  answer("题目\u2028来了\u2029！");
+}
+hooks.session_shutdown();
