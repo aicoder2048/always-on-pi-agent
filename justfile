@@ -1,38 +1,45 @@
 set positional-arguments
 alias aoa := always-on-agent
 
-# 正式模式，每晚 19 点检查
+# 启动教练。just aoa 按分钟，just aoa day 按天
 always-on-agent *args:
-    @AOA_UNIT=day just _run "$@"
-
-# 演示模式，每分钟检查
-demo *args:
-    @AOA_UNIT=minute just _run "$@"
-
-_run *args:
-    @umask 077 && model="$(node just/preflight.ts)" && exec caffeinate -i pi \
+    #!/bin/sh
+    set -eu
+    umask 077
+    case "${1:-}" in
+        minute|day) export AOA_UNIT="$1"; shift ;;
+        *) export AOA_UNIT="${AOA_UNIT:-minute}" ;;
+    esac
+    model="$(node just/preflight.ts)"
+    exec caffeinate -i pi \
         --no-session --no-extensions --no-skills --no-context-files \
         --no-prompt-templates --no-mcp --offline --no-approve \
         --model "$model" --system-prompt prompts/main-agent.system.md \
         --tools enqueue_task -e extensions/main.ts "$@"
 
-words grade:
-    @umask 077 && node just/words.ts "$1"
+# 列出常用命令
+list:
+    @just --unsorted --list-heading '' --list-prefix '  just ' --list
 
-json-demo:
-    @umask 077 && node just/json-demo.ts
+# 选择词表。运行 just words 查看年级
+mod words 'just/words.just'
 
+# 查看最近一次交给教练的提示词
 prompt:
     @cat context/last-prompt.md
 
-test:
-    @node --test
-
-check:
-    @node_modules/.bin/tsc --noEmit
-
+# 查看心跳和当前状态
 status:
     @node just/status.ts
 
+# 显示暂停和恢复心跳的演示步骤
 freeze:
     @node just/status.ts --freeze
+
+# 运行离线测试
+test:
+    @node --test
+
+# 检查 TypeScript 类型
+check:
+    @node_modules/.bin/tsc --noEmit

@@ -5,6 +5,9 @@ import { readWords } from "../extensions/words.ts";
 import { render } from "../extensions/prompts.ts";
 
 try {
+  if (process.env.AOA_UNIT && !["minute", "day"].includes(process.env.AOA_UNIT)) {
+    throw new Error("AOA_UNIT 只能设置为 minute（分钟）或 day（天）。");
+  }
   if (existsSync("context/memory.db")) {
     const db = new DatabaseSync("context/memory.db", { readOnly: true });
     if (db.prepare("SELECT 1 FROM sqlite_master WHERE name='heartbeat'").get()) {

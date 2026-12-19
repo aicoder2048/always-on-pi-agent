@@ -4,14 +4,14 @@ import { heartbeat, state } from "../extensions/dashboard.ts";
 
 const path = "context/memory.db";
 if (!existsSync(path)) {
-  console.log("还没有心跳记录，请先运行 just demo。");
+  console.log("还没有心跳记录，请先运行 just aoa。");
   process.exit(0);
 }
 const db = new DatabaseSync(path, { readOnly: true });
 const h = heartbeat(db);
 db.close();
 if (!h) {
-  console.log("没有常驻智能体，请先运行 just demo。");
+  console.log("没有常驻智能体，请先运行 just aoa。");
 } else {
   const now = Date.now();
   console.log(

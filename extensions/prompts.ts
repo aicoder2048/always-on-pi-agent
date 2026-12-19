@@ -3,8 +3,10 @@ import type { DatabaseSync } from "node:sqlite";
 import { readText, skillPaths } from "./config.ts";
 import { notes, reviews, type Review } from "./memory.ts";
 
+export type QuizSource = "timer" | "command" | "chat";
+
 export type Task =
-  | { kind: "quiz"; words: Review[] }
+  | { kind: "quiz"; words: Review[]; source?: QuizSource }
   | { kind: "grade"; words: Review[]; quiz: string; answer: string }
   | { kind: "chat_task"; request: string };
 
@@ -57,7 +59,6 @@ ${task.request}`;
         : { ...common, quiz: task.quiz, answer: task.answer, words: task.words.map(definition).join("\n") };
     prompt = render(readText(path), values, path);
     if (task.kind === "quiz") {
-      if (id === 0) prompt += "\n这是工具演示。出题前必须先调用一次 demo_hint，使用它给的场景。\n";
       for (const dir of skillPaths()) {
         prompt += `\n\n出题技能\n${readText(`${dir}/SKILL.md`)}`;
       }

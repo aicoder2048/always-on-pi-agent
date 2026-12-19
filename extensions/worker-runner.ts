@@ -12,16 +12,15 @@ type WorkerOptions = {
   unit: Unit;
   signal: AbortSignal;
   onTool?: (name: string) => void;
-  onLine?: (raw: string) => void;
   dbPath?: string;
   timeoutMs?: number;
 };
 
 export async function runWorker(prompt: string, options: WorkerOptions): Promise<Result> {
-  const { id, grants, unit, signal, onTool, onLine } = options;
+  const { id, grants, unit, signal, onTool } = options;
   const { dbPath = resolve("context/memory.db"), timeoutMs = 180_000 } = options;
   signal.throwIfAborted();
-  const tools = id === 0 ? ["demo_hint"] : allowedTools();
+  const tools = allowedTools();
   const args = [
     "--mode",
     "json",
@@ -39,7 +38,7 @@ export async function runWorker(prompt: string, options: WorkerOptions): Promise
     "prompts/worker-subagent.system.md",
     ...(tools.length ? ["--tools", tools.join(",")] : ["--no-tools"]),
     "-e",
-    id === 0 ? "just/demo-hint.ts" : "extensions/worker.ts",
+    "extensions/worker.ts",
     ...skillPaths().flatMap((path) => ["--skill", path]),
     "--",
     prompt,
@@ -65,7 +64,6 @@ export async function runWorker(prompt: string, options: WorkerOptions): Promise
   });
   function consume(line: string) {
     try {
-      onLine?.(line);
       if (!line.trim()) return;
       const event = JSON.parse(line);
       if (event.type === "tool_execution_start") onTool?.(event.toolName);
