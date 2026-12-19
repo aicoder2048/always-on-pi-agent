@@ -1,0 +1,5 @@
+node_modules/
+context/memory.db*
+context/last-prompt.md
+context/*.tmp
+.DS_Store

@@ -1,0 +1,12 @@
+{
+  "name": "always-on-kit",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.14" },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@types/node": "24.19.2",
+    "typebox": "1.3.27",
+    "typescript": "5.9.3"
+  }
+}
