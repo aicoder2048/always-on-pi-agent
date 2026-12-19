@@ -9,7 +9,7 @@ export type Review = Word & {
   last_mistake: string | null;
 };
 
-const intervals = [1, 2, 4, 7, 15];
+export const intervals = [1, 2, 4, 7, 15] as const;
 
 export function schedule(stage: number, correct: boolean, now: number, unit: Unit) {
   const next = correct ? Math.min(stage + 1, intervals.length) : 0;

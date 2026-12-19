@@ -1,7 +1,7 @@
 import type { DatabaseSync as DB } from "node:sqlite";
 import { claim, enqueue, mail, transaction, type Job } from "./db.ts";
 import { dueWords, type Review, type Unit } from "./memory.ts";
-import { buildPrompt, type Task } from "./prompts.ts";
+import { buildPrompt, type Task, type QuizSource } from "./prompts.ts";
 import { runWorker } from "./worker-runner.ts";
 
 function nextCheck(unit: Unit, now: number, previous = now) {
@@ -23,14 +23,18 @@ export function initialize(db: DB, unit: Unit) {
   ).run(nextCheck(unit, Date.now()), unit === "minute" ? 60_000 : 86_400_000);
 }
 
-export function queueQuiz(db: DB) {
-  const existing = db.prepare(`
+export function queueQuiz(db: DB, source: QuizSource = "command") {
+  const existing = db
+    .prepare(
+      `
     SELECT 1 FROM inbox WHERE kind='quiz' AND status IN ('pending','running','waiting')
     UNION ALL SELECT 1 FROM outbox WHERE kind='quiz' AND status='unread'
-  `).get();
+  `,
+    )
+    .get();
   if (existing) return;
   const words = dueWords(db);
-  if (words.length) return enqueue(db, { kind: "quiz", words });
+  if (words.length) return enqueue(db, { kind: "quiz", words, source });
 }
 
 function checkTimer(db: DB, unit: Unit, answering: boolean) {
@@ -38,7 +42,7 @@ function checkTimer(db: DB, unit: Unit, answering: boolean) {
   const timer = db.prepare("SELECT due FROM timers WHERE id='review' AND paused=0 AND due<=?").get(now);
   if (!timer) return;
   transaction(db, () => {
-    if (!answering) queueQuiz(db);
+    if (!answering) queueQuiz(db, "timer");
     db.prepare("UPDATE timers SET due=? WHERE id='review'").run(nextCheck(unit, now, Number(timer.due)));
   });
 }
@@ -47,14 +51,14 @@ function finishGrade(db: DB, job: Job, words: Review[], text: string, unit: Unit
   const marks = db
     .prepare(
       `
-    SELECT word, correct, mastered, due, updated FROM marks JOIN progress USING(word) WHERE job_id=?
+    SELECT word, correct, stage, mastered, due, updated FROM marks JOIN progress USING(word) WHERE job_id=?
   `,
     )
     .all(job.id);
   const marked = new Map(marks.map((row) => [row.word, row]));
   const missing: string[] = [];
   const next: string[] = [];
-  for (const { word } of words) {
+  for (const { word, stage } of words) {
     const row = marked.get(word.toLowerCase());
     if (!row) {
       missing.push(word);
@@ -62,7 +66,7 @@ function finishGrade(db: DB, job: Job, words: Review[], text: string, unit: Unit
     }
     const ms = Number(row.due) - Number(row.updated);
     const when = unit === "minute" ? `${ms / 60_000} 分钟后` : `${ms / 86_400_000} 天后`;
-    next.push(`${word} ${row.mastered ? "🎓 已掌握" : when}`);
+    next.push(`${word} ${row.mastered ? "已掌握" : when} · ${stage} → ${row.stage} 轮`);
   }
   if (missing.length && !job.missed) {
     db.prepare("UPDATE inbox SET missed=1, status='pending', updated=? WHERE id=?").run(Date.now(), job.id);
@@ -73,8 +77,10 @@ function finishGrade(db: DB, job: Job, words: Review[], text: string, unit: Unit
     text =
       marks.map((row) => `${row.correct ? "✅" : "❌"} ${row.word}`).join("\n") || "本轮没有记录到判题结果。";
   }
-  const detail = next.length ? `\n\n下一轮：${next.join("，")}。` : "";
-  mail(db, job.id, "feedback", text + detail);
+  const correct = marks.filter((row) => row.correct).length;
+  const score = `答对 ${correct} / ${words.length}` + (missing.length ? ` · 漏判 ${missing.length}` : "");
+  const detail = next.length ? `\n\n下一轮：\n${next.join("\n")}` : "";
+  mail(db, job.id, "feedback", score + "\n" + text + detail);
   return true;
 }
 

@@ -1,54 +1,30 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { Text, visibleWidth } from "@earendil-works/pi-tui";
+import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
-import { allowedTools, permissions, readModel, readText, skillPaths } from "./config.ts";
-import { dashboard, timerText } from "./dashboard.ts";
+import { readModel } from "./config.ts";
+import { agentCard, completeAgent, inspectCommand } from "./agent.ts";
+import { clean, renderCard, type Card } from "./cards.ts";
+import { notebook, quizCard, feedbackCard, pageSize } from "./learning.ts";
+import { dashboard, origin, renderDashboard, timerText } from "./dashboard.ts";
 import { decide, enqueue, openDb, takeMail } from "./db.ts";
 import { initialize, queueQuiz, tick } from "./loop.ts";
 import { notes, remember, reviews, type Review } from "./memory.ts";
 import type { Task } from "./prompts.ts";
-import { addWord, parseWords, readWords } from "./words.ts";
+import { addWord, parseWords } from "./words.ts";
 
-type Round = { quiz: string; words: Review[]; gradeId?: number };
+type Round = { quizId: number; quiz: string; words: Review[]; gradeId?: number };
 
-function progressTable(words: Review[]) {
-  const rows = [
-    ["单词", "轮次", "下次复习", "已掌握", "上次错误"],
-    ...words.map((w) => [
-      w.word,
-      `${w.stage}/5`,
-      w.mastered ? "—" : new Date(w.due).toLocaleString("zh-CN"),
-      w.mastered ? "🎓" : "否",
-      w.last_mistake ?? "—",
-    ]),
-  ];
-  const widths = rows[0].map((_, i) => Math.max(...rows.map((row) => visibleWidth(row[i]))));
-  return rows
-    .map((row) => row.map((s, i) => s + " ".repeat(widths[i] - visibleWidth(s))).join("  "))
-    .join("\n");
-}
+type Display = Card | string;
 
-function pillars(db: DatabaseSync, model: string) {
-  const now = Date.now();
-  const words = reviews(db, now);
-  const memo = notes(db);
-  const preview = (role: string) => readText(`prompts/${role}.system.md`).split("\n").slice(0, 3).join("\n");
-  return [
-    `模型  主 ${model} · 子 ${readModel("worker-subagent")}`,
-    "主提示词",
-    preview("main-agent").replaceAll("{学生名字}", () => memo.name ?? "我"),
-    "子提示词",
-    preview("worker-subagent"),
-    `上下文  ${words.length} 词 · 到期 ${words.filter((w) => !w.mastered && w.due <= now).length} · 笔记 ${Object.keys(memo).length} 条`,
-    `工具  主 enqueue_task · 子 ${allowedTools().join(", ") || "无"}`,
-    ...Object.entries(permissions()).map(([name, rule]) => `  ${name}: ${rule}`),
-    `技能  ${skillPaths().join(", ") || "无"}`,
-  ].join("\n");
+function complete(options: string[], prefix: string) {
+  if (options.includes(prefix.trim())) return null;
+  const matches = options.filter((value) => value.startsWith(prefix.trimStart()));
+  return matches.length ? matches.map((value) => ({ value, label: value })) : null;
 }
 
 export default function main(pi: ExtensionAPI) {
-  const unit = process.env.AOA_UNIT === "minute" ? "minute" : "day";
+  const unit = process.env.AOA_UNIT === "day" ? "day" : "minute";
   let db: DatabaseSync;
   let ctx: ExtensionContext;
   let round: Round | undefined;
@@ -60,9 +36,13 @@ export default function main(pi: ExtensionAPI) {
   let lastApproval = 0;
   let lastError = "";
 
-  pi.registerEntryRenderer<string>("coach", (entry) => new Text(entry.data ?? "", 1, 0));
-  function show(text: string) {
-    pi.appendEntry("coach", text);
+  pi.registerEntryRenderer<Display>("coach", (entry, { expanded }, theme) => {
+    const content = entry.data;
+    if (!content || typeof content === "string") return new Text(clean(content ?? ""), 1, 0);
+    return { render: (width) => renderCard(content, theme, width, expanded), invalidate() {} };
+  });
+  function show(content: Display) {
+    pi.appendEntry("coach", content);
   }
   function mainModel() {
     return ctx.model
@@ -70,10 +50,12 @@ export default function main(pi: ExtensionAPI) {
       : readModel("main-agent");
   }
   function paint() {
-    const lines = dashboard(db, !!round, tool, mainModel());
-    lines[0] = ctx.ui.theme.fg("accent", lines[0]);
-    if (round) lines.push(round.gradeId ? "✏️ 批改中（输入 /done 退出）" : "✏️ 答题中（输入 /done 退出）");
-    ctx.ui.setWidget("coach", lines);
+    const phase = round?.gradeId ? "grading" : round ? "answering" : "idle";
+    const data = dashboard(db, phase, tool, unit);
+    ctx.ui.setWidget("coach", (_tui, theme) => ({
+      render: (width) => renderDashboard(data, theme, width),
+      invalidate() {},
+    }));
   }
   function deliver() {
     const request = db
@@ -88,14 +70,14 @@ export default function main(pi: ExtensionAPI) {
       .prepare("SELECT id, body FROM outbox WHERE job_id=? AND kind='feedback' AND status='unread'")
       .get(round.gradeId);
     if (feedback) {
-      show(String(feedback.body));
+      show(feedbackCard(round.gradeId, String(feedback.body)));
       db.prepare("UPDATE outbox SET status='read' WHERE id=?").run(feedback.id);
       round = undefined;
     } else {
       const job = db.prepare("SELECT status FROM inbox WHERE id=?").get(round.gradeId);
       if (job?.status === "failed" || job?.status === "denied") {
         round = undefined;
-        ctx.ui.notify("批改未完成，请用 /mail 查看原因。", "warning");
+        ctx.ui.notify("批改未完成，请用 /outbox 查看原因。", "warning");
       }
     }
   }
@@ -168,12 +150,12 @@ export default function main(pi: ExtensionAPI) {
     systemPrompt: event.systemPrompt.replaceAll("{学生名字}", () => notes(db).name ?? "我"),
   }));
 
-  function quiz() {
+  function quiz(source: "command" | "chat") {
     if (round) return "请先完成本轮，或用 /done 退出。";
-    const id = queueQuiz(db);
+    const id = queueQuiz(db, source);
     return id
-      ? `已经交给单词教练了，任务 #${id}。等 📮 亮起后输入 /mail。`
-      : "没有到期词，或已有题目在排队或等你收信。";
+      ? `出题任务 #${id} 已进入 Inbox。子 Agent 出题后，用 /outbox 查看。`
+      : "没有到期词，或上一组题还在处理中。用 /progress 查看进度，有输出时用 /outbox 查看。";
   }
   pi.registerTool({
     name: "enqueue_task",
@@ -182,8 +164,8 @@ export default function main(pi: ExtensionAPI) {
     parameters: Type.Object({ request: Type.String({ minLength: 1 }), quiz: Type.Optional(Type.Boolean()) }),
     async execute(_, { request, quiz: isQuiz }) {
       const text = isQuiz
-        ? quiz()
-        : `已经交给单词教练了，任务 #${enqueue(db, { kind: "chat_task", request })}。`;
+        ? quiz("chat")
+        : `请求 #${enqueue(db, { kind: "chat_task", request })} 已进入 Inbox。`;
       return { content: [{ type: "text", text }], details: {} };
     },
   });
@@ -192,7 +174,16 @@ export default function main(pi: ExtensionAPI) {
     if (!round) return;
     if (round.gradeId) return ctx.ui.notify("已交卷，等教练批改完再回答。");
     round.gradeId = enqueue(db, { kind: "grade", quiz: round.quiz, words: round.words, answer: text });
-    show(`已交卷  ${text}`);
+    show({
+      title: "已交卷",
+      badge: `Inbox  #${round.gradeId} · grade`,
+      rows: [
+        { label: "你的答案", text },
+        { label: "判题", text: "学生交卷 → Inbox → 子 Agent 判题 → Outbox", tone: "muted" },
+      ],
+      hint: "结果会自动显示，无需再次提交。",
+    });
+    paint();
   }
   pi.on("input", (event) => {
     if (!round || event.text.trimStart().startsWith("/")) return { action: "continue" };
@@ -205,9 +196,17 @@ export default function main(pi: ExtensionAPI) {
     return { result: { output: "已作为答案处理", exitCode: 0, cancelled: false, truncated: false } };
   });
 
-  function command(name: string, description: string, run: (args: string) => string) {
+  function command(
+    name: string,
+    description: string,
+    run: (args: string) => Display,
+    getArgumentCompletions?: (
+      prefix: string,
+    ) => { value: string; label: string; description?: string }[] | null,
+  ) {
     pi.registerCommand(name, {
       description,
+      getArgumentCompletions,
       async handler(args) {
         try {
           show(run(args.trim()));
@@ -224,69 +223,135 @@ export default function main(pi: ExtensionAPI) {
     addWord(entries[0]);
     return `已保存 ${entries[0].word}，输入 /words 查看。`;
   });
-  command(
-    "words",
-    "查看单词库",
-    () =>
-      readWords()
-        .map((w) => `${w.word}: ${w.meanings.join("、")}`)
-        .join("\n") || "词表为空，用 /add 加词。",
-  );
-  command("progress", "查看每个词的复习进度", () => progressTable(reviews(db)));
+  for (const view of ["words", "progress"] as const) {
+    command(
+      view,
+      view === "words" ? "单词本 · 可接页码" : "复习进度与记忆法 · 可接页码",
+      (args) => notebook(reviews(db), unit, view, args),
+      (prefix) =>
+        complete(
+          Array.from({ length: Math.ceil(reviews(db).length / pageSize) }, (_, i) => String(i + 1)),
+          prefix,
+        ),
+    );
+  }
   command("remember", "记下学习特点，例如 /remember likes 恐龙", (args) => {
     const match = args.match(/^(\S+)\s+(.+)$/);
     if (!match) return "用法 /remember likes 恐龙";
     remember(db, match[1], match[2]);
     return `记住了，${match[1]} = ${match[2]}`;
   });
-  command("quiz", "现在出题", quiz);
-  command("mail", "读最早的未读信件", () => {
-    if (round) return "请先完成本轮，或用 /done 退出。";
-    const mail = takeMail(db);
-    if (!mail) return "暂无未读信件。";
-    if (mail.kind === "quiz") {
-      const job = db.prepare("SELECT payload FROM inbox WHERE id=?").get(mail.job_id)!;
+  command("quiz", "用到期词出题 · 答题时重看题目", () => {
+    if (round && !round.gradeId) return quizCard(round.quizId, round.quiz, round.words.length);
+    return quiz("command");
+  });
+  command("outbox", "查看智能体给你的下一项输出", () => {
+    if (round?.gradeId) return "子 Agent 正在批改，结果会自动显示。";
+    if (round) return "正在答题。输入 /quiz 重看本组题目，或 /done 退出。";
+    const output = takeMail(db);
+    if (!output) return "Outbox 暂无新输出。用 /status 查看任务，或 /quiz 请求出题。";
+    const { job_id: id, body, kind } = output;
+    if (kind === "quiz") {
+      const job = db.prepare("SELECT payload FROM inbox WHERE id=?").get(id)!;
       const task: Task = JSON.parse(String(job.payload));
-      if (task.kind === "quiz") round = { quiz: mail.body, words: task.words };
+      if (task.kind === "quiz") {
+        round = { quizId: id, quiz: body, words: task.words };
+        return quizCard(id, body, task.words.length);
+      }
     }
-    return mail.body;
+    if (kind === "feedback") return feedbackCard(id, body);
+    if (kind === "approval") return approvals();
+    return { title: "教练回复", badge: `Outbox  #${id}`, rows: [{ text: body }] };
   });
   command("done", "退出答题模式", () => {
+    const grading = round?.gradeId;
     round = undefined;
-    return "已退出答题模式。";
+    return grading ? "已退出。批改完成后，用 /outbox 查看结果。" : "已退出答题模式。";
   });
-  command(
-    "approvals",
-    "查看等待批准的动作",
-    () =>
-      db
-        .prepare("SELECT id, pending_action FROM inbox WHERE status='waiting' ORDER BY id")
-        .all()
-        .map((row) => `#${row.id}  ${row.pending_action}  /approve ${row.id} 或 /deny ${row.id}`)
-        .join("\n") || "没有待批准的任务。",
-  );
-  for (const name of ["approve", "deny"]) {
-    command(name, name === "approve" ? "批准这个动作" : "拒绝这个动作", (args) => {
-      if (!/^\d+$/.test(args)) return `用法 /${name} 任务号，请先用 /approvals 查编号。`;
-      decide(db, Number(args), name === "approve");
-      return name === "approve" ? `已批准，任务 #${args} 重新排队。` : `已拒绝任务 #${args}。`;
-    });
+  function waiting() {
+    return db.prepare("SELECT id, pending_action FROM inbox WHERE status='waiting' ORDER BY id").all();
   }
-  command("timer", "查看、暂停或恢复检查", (args) => {
-    if (args === "pause" || args === "resume") {
-      db.prepare("UPDATE timers SET paused=? WHERE id='review'").run(Number(args === "pause"));
-    } else if (args) return "用法 /timer、/timer pause 或 /timer resume";
-    return "下次检查  " + timerText(db);
-  });
-  for (const name of ["pillars", "基石"]) command(name, "查看五大基石", () => pillars(db, mainModel()));
+  function approvals(): Display {
+    const jobs = waiting();
+    if (!jobs.length) return "没有待批准的任务。";
+    return {
+      title: "权限 · 等你批准",
+      badge: `${jobs.length} 项`,
+      rows: jobs.map((job) => {
+        const action = JSON.parse(String(job.pending_action));
+        return {
+          label: `#${job.id}`,
+          text: `${action.tool}  ${JSON.stringify(action.input)}`,
+          tone: "warning",
+          detail: `/approve ${job.id} 批准  /deny ${job.id} 拒绝`,
+        };
+      }),
+      hint: "只批准本次任务中参数完全相同的动作。",
+    };
+  }
+  command("approvals", "核对待批准的工具和参数", approvals);
+  for (const name of ["approve", "deny"]) {
+    command(
+      name,
+      name === "approve" ? "批准这个动作" : "拒绝这个动作",
+      (args) => {
+        if (!/^\d+$/.test(args)) return `用法 /${name} 任务号，请先用 /approvals 查编号。`;
+        decide(db, Number(args), name === "approve");
+        return name === "approve" ? `已批准，任务 #${args} 重新排队。` : `已拒绝任务 #${args}。`;
+      },
+      (prefix) =>
+        complete(
+          waiting().map((job) => String(job.id)),
+          prefix,
+        ),
+    );
+  }
   command(
-    "status",
-    "最近 8 个任务",
-    () =>
-      db
-        .prepare("SELECT id, kind, status, attempts, error FROM inbox ORDER BY id DESC LIMIT 8")
-        .all()
-        .map((row) => `#${row.id} ${row.kind} · ${row.status} · 执行 ${row.attempts} 次  ${row.error ?? ""}`)
-        .join("\n") || "还没有任务。",
+    "timer",
+    "查看、暂停或恢复定时检查",
+    (args) => {
+      if (args === "pause" || args === "resume") {
+        db.prepare("UPDATE timers SET paused=? WHERE id='review'").run(Number(args === "pause"));
+      } else if (args) return "用法 /timer、/timer pause 或 /timer resume";
+      return {
+        title: "Timer · 定时检查",
+        badge: unit === "day" ? "每天 19:00" : "每分钟",
+        rows: [
+          { label: "检查", text: timerText(db) },
+          { label: "到期", text: "上次判题时间 + 当前轮次的复习间隔" },
+          { label: "出题", text: "每次检查最多取 5 个到期词，交给 Inbox 排队。" },
+        ],
+        hint: "/timer pause 暂停    /timer resume 恢复    /progress 查看每个词的到期时间",
+      };
+    },
+    (prefix) => complete(["pause", "resume"], prefix),
   );
+  command(
+    inspectCommand,
+    "四大基石 · 选择 main 或 worker",
+    (args) => agentCard(db, mainModel(), args),
+    completeAgent,
+  );
+  command("status", "查看 Inbox 最近 8 个任务的来源与状态", () => {
+    const jobs = db
+      .prepare(
+        `
+      SELECT id, kind, json_extract(payload, '$.source') AS source, status, attempts, error
+      FROM inbox ORDER BY id DESC LIMIT 8
+    `,
+      )
+      .all();
+    if (!jobs.length) return "Inbox 暂无记录。用 /quiz 开始第一组练习。";
+    return {
+      title: "Inbox · 任务记录",
+      badge: "最新在前",
+      rows: jobs.map((job) => ({
+        label: `#${job.id}`,
+        text: `${origin(String(job.kind), String(job.source))} · ${job.kind} · ${job.status} · ${job.attempts} 次`,
+        tone: job.status === "failed" ? "error" : job.status === "waiting" ? "warning" : undefined,
+        detail: job.error ? String(job.error) : undefined,
+      })),
+      hint: "判题由子 Agent 执行，结果经 Outbox 自动显示。",
+    };
+  });
 }

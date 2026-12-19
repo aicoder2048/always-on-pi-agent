@@ -1,0 +1,79 @@
+import type { Theme } from "@earendil-works/pi-coding-agent";
+import {
+  stripTerminalSequences,
+  truncateToWidth,
+  visibleWidth,
+  wrapTextWithAnsi,
+} from "@earendil-works/pi-tui";
+
+type Tone = "accent" | "success" | "warning" | "error" | "muted";
+export type Row = { label?: string; text: string; tone?: Tone; detail?: string };
+export type Card = { title: string; badge?: string; rows: Row[]; hint?: string; collapsible?: boolean };
+export type Palette = Pick<Theme, "fg" | "bold">;
+
+export function clean(text: string) {
+  return stripTerminalSequences(text).replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, " ");
+}
+
+export function fit(text: string, width: number) {
+  return truncateToWidth(text, Math.max(0, width), "…", true);
+}
+
+export function renderCard(card: Card, theme: Palette, width: number, expanded = false) {
+  const fg = theme.fg.bind(theme);
+  const border = (s: string) => fg("borderMuted", s);
+  const inner = Math.max(1, Math.min(width, 108) - 6);
+  const lines: string[] = [];
+  function line(body: string) {
+    lines.push(" " + border("│") + " " + fit(body, inner) + " " + border("│"));
+  }
+  const title = fg("accent", theme.bold(clean(card.title)));
+  const badge = theme.bold(clean(card.badge ?? ""));
+  const gap = inner - visibleWidth(title) - visibleWidth(badge);
+  lines.push(" " + border("╭" + "─".repeat(inner + 2) + "╮"));
+  if (gap >= 2) line(title + " ".repeat(gap) + badge);
+  else for (const s of wrapTextWithAnsi([title, badge].filter(Boolean).join(" · "), inner)) line(s);
+  lines.push(" " + border("├" + "─".repeat(inner + 2) + "┤"));
+
+  const labelWidth = Math.min(
+    Math.floor(inner / 3),
+    Math.max(0, ...card.rows.map((row) => visibleWidth(row.label ?? ""))),
+  );
+  let hasMore = false;
+  for (const row of card.rows) {
+    const label = clean(row.label ?? "");
+    const tone = row.tone ?? "accent";
+    const longLabel = visibleWidth(label) > labelWidth;
+    if (longLabel) {
+      for (const s of wrapTextWithAnsi(label, inner)) line(fg(tone, theme.bold(s)));
+    }
+    const indent = label && !longLabel ? labelWidth + 2 : 0;
+    const available = Math.max(1, inner - indent);
+    const value = clean(row.text);
+    const content = row.tone ? fg(row.tone, value) : value;
+    const detail = row.detail && fg("muted", clean(row.detail));
+    const body = detail
+      ? content + (visibleWidth(content + detail) + 3 <= available ? "   " : "\n") + detail
+      : content;
+    const wrapped = wrapTextWithAnsi(body, available);
+    if (card.collapsible && wrapped.length > 1) {
+      hasMore = true;
+      if (!expanded) {
+        const preview = value.split(/(?<=[。！？])|\n/)[0];
+        wrapped.splice(0, wrapped.length, truncateToWidth(preview, available, "…"));
+      }
+    }
+    for (const [i, s] of wrapped.entries()) {
+      const prefix =
+        i === 0 && indent ? fg(tone, theme.bold(fit(label, labelWidth))) + "  " : " ".repeat(indent);
+      line(prefix + s);
+    }
+  }
+  if (card.hint) {
+    const toggle = hasMore ? (expanded ? "Ctrl+O 收起    " : "Ctrl+O 展开全文    ") : "";
+    for (const s of wrapTextWithAnsi(toggle + clean(card.hint), Math.max(1, inner - 2)))
+      line(fg("accent", "› " + s));
+  }
+  lines.push(" " + border("╰" + "─".repeat(inner + 2) + "╯"));
+  return lines.map((s) => truncateToWidth(s, width, ""));
+}

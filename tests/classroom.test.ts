@@ -31,20 +31,23 @@ test("四套课堂词表都需要确认才替换已有词表", (t) => {
   assert.notEqual(choose("../context/words", "y\n").status, 0);
 });
 
-test("心跳超时优先于审批、工具、答题和未读信", (t) => {
+test("心跳超时优先于审批、工具、答题和新输出", (t) => {
   const db = openDb(":memory:");
   t.after(() => db.close());
   initialize(db, "minute");
   db.prepare("INSERT INTO heartbeat VALUES ('main', 42, '', '', ?, 0, ?)").run(Date.now(), Date.now());
   remember(db, "name", "小明");
-  const title = (answering = false) => dashboard(db, answering, "mark_word", "主模型")[0];
-  assert.match(title(), /小明的常驻智能体.*睡觉中/);
+  const title = (answering = false) => {
+    const view = dashboard(db, answering ? "answering" : "idle", "mark_word", "minute");
+    return view.title + " " + view.status;
+  };
+  assert.match(title(), /小明的常驻智能体.*待命/);
   const id = enqueue(db, { kind: "chat_task", request: "查进度" });
   mail(db, id, "info", "进度");
-  assert.match(title(), /有信/);
+  assert.match(title(), /有新输出/);
   assert.match(title(true), /答题中/);
   db.exec("UPDATE inbox SET status='running'");
-  assert.match(title(true), /干活中.*mark_word/);
+  assert.match(title(true), /执行中.*mark_word/);
   enqueue(db, { kind: "chat_task", request: "删词" });
   db.exec("UPDATE inbox SET status='waiting' WHERE status='pending'");
   assert.match(title(true), /等你批准/);

@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { visibleWidth } from "@earendil-works/pi-tui";
+import { renderCard, type Palette } from "../extensions/cards.ts";
+import { dashboard, renderDashboard } from "../extensions/dashboard.ts";
+import { enqueue, mail, openDb } from "../extensions/db.ts";
+import { feedbackCard, notebook, quizCard, summary } from "../extensions/learning.ts";
+import { initialize } from "../extensions/loop.ts";
+import type { Review } from "../extensions/memory.ts";
+import { agentCard, completeAgent } from "../extensions/agent.ts";
+
+const theme: Palette = { fg: (_, text) => text, bold: (text) => text };
+const word: Review = {
+  word: "apple",
+  meanings: ["苹果"],
+  stage: 0,
+  due: 0,
+  mastered: false,
+  last_mistake: null,
+};
+
+test("单词本按五轮计进度，首轮答对就前进，答错保留错误，翻页不改变总进度", () => {
+  const words = [
+    { ...word, last_mistake: "少写一个 p" },
+    { ...word, stage: 1, due: 99999 },
+    { ...word, stage: 5, mastered: true },
+  ];
+  assert.deepEqual(summary(words, 100), {
+    total: 3,
+    learned: 1,
+    fresh: 0,
+    active: 2,
+    due: 1,
+    steps: 6,
+    goal: 15,
+    percent: 40,
+  });
+  assert.equal(summary([], 100).percent, 0);
+  const book = [...words, word, word, word, { ...word, word: "look after" }];
+  const first = notebook(book, "minute", "progress", "", 100);
+  assert.match(first.hint!, /progress 2/);
+  assert.match(first.rows[1].text, /1 \/ 2 \/ 4 \/ 7 \/ 15 分钟/);
+  assert.match(first.rows[2].detail!, /少写一个 p/);
+  const last = notebook(book, "day", "progress", "2", 100);
+  assert.equal(first.rows[0].text, last.rows[0].text);
+  assert.match(last.rows[1].text, /15 天/);
+  assert.equal(last.rows[2].label, "look after");
+  assert.throws(() => notebook(book, "minute", "words", "3"), /页码/);
+});
+
+test("练习卡兼容旧题，长提示可折叠，任意宽度不越界", (t) => {
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  const prompt = agentCard(db, "test", "worker prompt");
+  const quiz = quizCard(7, "1 | 中译英 | 🦕 恐龙吃的红色水果怎么拼？ | 双写字母\n2. 旧题照常显示", 2);
+  const feedback = feedbackCard(
+    8,
+    "答对 1 / 2\n❌ aple → apple\n✅ 词组\n\n下一轮：\napple 1 分钟后 · 1 → 0 轮",
+  );
+  assert.equal(quiz.rows[0].detail, "提示 · 双写字母");
+  assert.equal(quiz.rows[1].text, "2. 旧题照常显示");
+  assert.equal(feedback.rows[0].tone, "error");
+  assert.equal(feedback.rows[1].tone, "success");
+  assert.match(feedback.rows[2].text, /1 → 0/);
+  assert.match(renderCard(prompt, theme, 80).join("\n"), /Ctrl\+O 展开全文/);
+  assert.match(renderCard(prompt, theme, 80, true).join("\n"), /mark_word/);
+  for (const width of [36, 56, 80, 118]) {
+    for (const card of [prompt, quiz, feedback]) {
+      const lines = renderCard(card, theme, width);
+      assert.ok(lines.every((line) => visibleWidth(line) <= width));
+    }
+  }
+  assert.equal(completeAgent("main"), null);
+  assert.equal(completeAgent("worker tools"), null);
+});
+
+test("面板显示五项机制，提示随交卷、审批和输出而变", (t) => {
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  initialize(db, "minute");
+  const now = Date.now();
+  db.prepare("INSERT INTO heartbeat VALUES ('main', 42, '', '', ?, 0, ?)").run(now, now);
+  const view = () => dashboard(db, "idle", "", "minute", now);
+  const text = renderDashboard(view(), theme, 100).join("\n");
+  for (const label of ["Inbox", "Timer", "Memory", "权限", "Outbox → 你"]) assert.ok(text.includes(label));
+  const id = enqueue(db, { kind: "quiz", source: "timer", words: [word] });
+  assert.match(view().flow, /定时器.*出题/);
+  db.exec("UPDATE inbox SET status='done'");
+  mail(db, id, "quiz", "苹果");
+  assert.match(view().hint, /outbox.*练习题/);
+  assert.match(dashboard(db, "answering", "", "minute").hint, /done/);
+  enqueue(db, { kind: "grade", quiz: "苹果", answer: "apple", words: [word] });
+  assert.match(view().flow, /交卷.*子 Agent 判题/);
+  db.exec("UPDATE inbox SET status='waiting' WHERE kind='grade'");
+  assert.match(view().hint, /approve 2.*deny 2/);
+  for (const width of [36, 56, 80, 120]) {
+    assert.ok(renderDashboard(view(), theme, width).every((line) => visibleWidth(line) <= width));
+  }
+});
