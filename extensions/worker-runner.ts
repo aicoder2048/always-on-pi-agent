@@ -39,7 +39,7 @@ export async function runWorker(prompt: string, options: WorkerOptions): Promise
     "prompts/worker-subagent.system.md",
     ...(tools.length ? ["--tools", tools.join(",")] : ["--no-tools"]),
     "-e",
-    id === 0 ? "scripts/demo-hint.ts" : "extensions/worker.ts",
+    id === 0 ? "just/demo-hint.ts" : "extensions/worker.ts",
     ...skillPaths().flatMap((path) => ["--skill", path]),
     "--",
     prompt,

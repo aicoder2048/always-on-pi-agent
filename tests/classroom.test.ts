@@ -18,7 +18,7 @@ test("四套课堂词表都需要确认才替换已有词表", (t) => {
   const path = join(cwd, "context/words.txt");
   writeFileSync(path, "hello: 你好");
   function choose(grade: string, input: string) {
-    return spawnSync(process.execPath, [resolve("scripts/words.ts"), grade], { cwd, input });
+    return spawnSync(process.execPath, [resolve("just/words.ts"), grade], { cwd, input });
   }
   for (const grade of ["grade3", "grade7", "cet4", "cet6"]) {
     const old = readFileSync(path, "utf8");

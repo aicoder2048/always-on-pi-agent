@@ -71,7 +71,7 @@ my-agent/
 | 配置 | `models/`、`prompts/`、`context/`、`tools/` | 学生自己改，不用写代码 |
 | 能力 | `skills/`（写给模型看的说明书）、`extensions/`（代码） | `skills/` 学生能写；`extensions/` 交给 Coding Agent |
 
-树里的 `my-agent/` 指本仓库 `always-on-agent/`。另有 `data/wordlists/` 放词表模板，`scripts/` 放命令行脚本，`tests/` 放离线测试。
+树里的 `my-agent/` 指本仓库 `always-on-agent/`。另有 `data/wordlists/` 放词表模板，`just/` 放命令行脚本，`tests/` 放离线测试。
 
 ## Pi 命令
 
@@ -100,7 +100,9 @@ my-agent/
 
 **记忆**。单词和释义保存在 `context/words.txt`，按第一个中英文冒号拆开。释义能用逗号、中文逗号或顿号分开，空行和以 `#` 开头的行会跳过。文件里查不到的名字、学习特点和进度放进 SQLite。答错回第 0 轮，等 1 个单位。连续答对前 4 次分别等 2、4、7、15 个单位。第 5 次答对就毕业 🎓。删词会保留进度，加回时可以继续。
 
-## scripts 里的辅助脚本
+## `just/` 里的辅助脚本
+
+老师和学生运行 `just` 命令，`justfile` 按需调用这些脚本。Coding Agent 负责维护 `justfile` 和 `just/` 目录。
 
 | 文件 | 用途 |
 | --- | --- |
