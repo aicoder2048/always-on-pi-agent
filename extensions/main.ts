@@ -24,7 +24,7 @@ function complete(options: string[], prefix: string) {
 }
 
 export default function main(pi: ExtensionAPI) {
-  const unit = process.env.AOA_UNIT === "day" ? "day" : "minute";
+  const unit = process.env.AOA_UNIT === "minute" ? "minute" : "day";
   let db: DatabaseSync;
   let ctx: ExtensionContext;
   let round: Round | undefined;

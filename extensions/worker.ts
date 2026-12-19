@@ -14,7 +14,7 @@ function reply(text: string) {
 export default function worker(pi: ExtensionAPI) {
   const id = Number(process.env.AOA_JOB_ID);
   const grants: Action[] = JSON.parse(process.env.AOA_GRANTS ?? "[]");
-  const unit = process.env.AOA_UNIT === "day" ? "day" : "minute";
+  const unit = process.env.AOA_UNIT === "minute" ? "minute" : "day";
   const db = openDb(process.env.AOA_DB);
   pi.on("session_shutdown", () => db.close());
   const job = db.prepare("SELECT payload FROM inbox WHERE id=? AND status='running'").get(id);

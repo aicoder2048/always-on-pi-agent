@@ -33,7 +33,8 @@ test("just list 和 just words 列出可执行命令，选词表仍需确认", (
   const list = just(["list"]);
   assert.match(list, /always-on-agent/);
   assert.match(list, /aoa/);
-  assert.doesNotMatch(list, /demo/);
+  assert.match(list, /just aoa demo/);
+  assert.doesNotMatch(list, /^\s*just (?:demo|json-demo)\b/m);
   const choices = just(["words"]);
   for (const level of ["grade3", "grade7", "cet4", "cet6"]) {
     assert.ok(choices.includes("just words " + level));
@@ -44,14 +45,19 @@ test("just list 和 just words 列出可执行命令，选词表仍需确认", (
   assert.equal(readFileSync(words, "utf8"), readFileSync("data/wordlists/cet6.txt", "utf8"));
 });
 
-test("启动默认按分钟，可切换按天，Pi 参数按原样传递", (t) => {
+test("默认按天，demo 按分钟，只有后续参数传给 Pi", (t) => {
   const { just } = classroom(t);
   for (const command of ["always-on-agent", "aoa"]) {
-    assert.ok(just([command]).startsWith("minute\n-i\npi\n"));
-    const day = just([command, "day", "--model", "有 空格"]);
-    assert.ok(day.startsWith("day\n-i\npi\n"));
-    assert.ok(day.endsWith("extensions/main.ts\n--model\n有 空格\n"));
+    assert.ok(just([command]).startsWith("day\n-i\npi\n"));
+    const demo = just([command, "demo"], "", "day");
+    assert.ok(demo.startsWith("minute\n-i\npi\n"));
+    assert.ok(demo.endsWith("extensions/main.ts\n"));
+    for (const args of [[], ["demo"]]) {
+      const output = just([command, ...args, "--model", "有 空格"]);
+      assert.ok(output.endsWith("extensions/main.ts\n--model\n有 空格\n"));
+    }
   }
-  assert.ok(just(["aoa"], "", "day").startsWith("day\n"));
+  assert.ok(just(["aoa"], "", "minute").startsWith("minute\n"));
+  assert.ok(just(["aoa", "day"], "", "minute").startsWith("day\n"));
   assert.ok(just(["aoa", "minute"], "", "day").startsWith("minute\n"));
 });

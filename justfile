@@ -1,14 +1,15 @@
 set positional-arguments
 alias aoa := always-on-agent
 
-# 启动教练。just aoa 按分钟，just aoa day 按天
+# 启动教练。just aoa 默认按天，just aoa demo 按分钟
 always-on-agent *args:
     #!/bin/sh
     set -eu
     umask 077
     case "${1:-}" in
-        minute|day) export AOA_UNIT="$1"; shift ;;
-        *) export AOA_UNIT="${AOA_UNIT:-minute}" ;;
+        demo|minute) export AOA_UNIT=minute; shift ;;
+        day) export AOA_UNIT=day; shift ;;
+        *) export AOA_UNIT="${AOA_UNIT:-day}" ;;
     esac
     model="$(node just/preflight.ts)"
     exec caffeinate -i pi \

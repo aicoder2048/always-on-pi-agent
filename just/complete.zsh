@@ -24,8 +24,8 @@ _aoa_just() {
     done
     _describe '选择词表' choices
   elif (( CURRENT == 3 )) && [[ $words[2] == aoa || $words[2] == always-on-agent ]]; then
-    choices=('minute:按分钟复习（默认）' 'day:按天复习，每晚 19 点检查')
-    _describe '复习单位' choices
+    choices=('demo:按分钟演示（默认按天复习）')
+    _describe '启动模式' choices
   else
     _clap_dynamic_completer_just "$@"
   fi

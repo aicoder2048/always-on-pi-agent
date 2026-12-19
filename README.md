@@ -18,13 +18,14 @@ just aoa
 
 | 终端命令 | 何时检查到期词 | 复习间隔 |
 | --- | --- | --- |
-| `just aoa` 或 `just always-on-agent` | 每分钟 | 分钟 |
-| `just aoa day` | 每天当地时间 19:00 | 天 |
-| `just list` | 列出可用命令 | |
+| `just aoa` 或 `just always-on-agent` | 每天当地时间 19:00 | 天 |
+| `just aoa demo` 或 `just always-on-agent demo` | 每分钟 | 分钟 |
+
+运行 `just list` 查看所有命令。课堂演示用 `just aoa demo`，答错的词 1 分钟后到期，首次答对的词 2 分钟后到期。
 
 切换时先在 Pi 输入 `/quit`，再从终端启动。两种模式共用词表和学习记录，切换只改变检查时间和之后判题的间隔。已经排好的单词到期时间保持不变。若之前暂停过，请用 `/timer resume` 恢复。
 
-要在当前 shell 默认按天运行，执行 `export AOA_UNIT=day`。显式指定的参数优先，比如 `just aoa minute` 仍按分钟运行。
+如果以前设置过 `AOA_UNIT=minute`，运行 `unset AOA_UNIT` 恢复按天的默认值。`demo` 优先于环境变量。
 
 ## 先试三道题
 
@@ -39,7 +40,7 @@ just aoa
 
 **在 Pi 输入框**，斜杠命令自带补全。输入 `/agent `，在空格后用 Tab 选择 `main` 或 `worker`，再选 `model`、`prompt`、`context` 或 `tools`。也可以输入 `/agent wo` 按 Tab，再输入 `to` 按 Tab，回车查看子 Agent 的工具。输入 `/approve ` 或 `/deny ` 后只提示等待审批的任务号。
 
-**在 zsh 终端**，进入仓库根目录，运行 `source just/complete.zsh`。这只影响当前 shell。输入 `just words ` 后按 Tab 选择词表，输入 `just aoa ` 后按 Tab 选择 `minute` 或 `day`。无需补全时，直接运行 `just words` 也能查看所有选择。
+**在 zsh 终端**，进入仓库根目录，运行 `source just/complete.zsh`。这只影响当前 shell。输入 `just words ` 后按 Tab 选择词表，输入 `just aoa ` 后按 Tab 补全 `demo`。无需补全时，直接运行 `just words` 也能查看所有选择。
 
 ## 换一套词表
 
@@ -147,7 +148,7 @@ always-on-agent/
 | `words.ts` | 读取 `data/wordlists/` 的模板，确认后原子替换当前词表 |
 | `status.ts` | 只读查看心跳，输出冻结与恢复命令 |
 | `words.just` | 定义 `just words` 的二级命令和选项说明 |
-| `complete.zsh` | 在当前 zsh 会话补全命令、时间单位和词表 |
+| `complete.zsh` | 在当前 zsh 会话补全命令、演示模式和词表 |
 
 ## 开发检查
 
