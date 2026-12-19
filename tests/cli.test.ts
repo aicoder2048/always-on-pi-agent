@@ -48,13 +48,13 @@ test("just list 和 just words 列出可执行命令，选词表仍需确认", (
 test("默认按天，demo 按分钟，只有后续参数传给 Pi", (t) => {
   const { just } = classroom(t);
   for (const command of ["always-on-agent", "aoa"]) {
-    assert.ok(just([command]).startsWith("day\n-i\npi\n"));
+    assert.ok(just([command]).startsWith("day\n-i\nnode\njust/pi.ts\n"));
     const demo = just([command, "demo"], "", "day");
-    assert.ok(demo.startsWith("minute\n-i\npi\n"));
-    assert.ok(demo.endsWith("extensions/main.ts\n"));
+    assert.ok(demo.startsWith("minute\n-i\nnode\njust/pi.ts\n"));
+    assert.ok(demo.endsWith("--tools\nenqueue_task\n"));
     for (const args of [[], ["demo"]]) {
       const output = just([command, ...args, "--model", "有 空格"]);
-      assert.ok(output.endsWith("extensions/main.ts\n--model\n有 空格\n"));
+      assert.ok(output.endsWith("enqueue_task\n--model\n有 空格\n"));
     }
   }
   assert.ok(just(["aoa"], "", "minute").startsWith("minute\n"));

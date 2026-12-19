@@ -6,7 +6,7 @@ import { readModel } from "./config.ts";
 import { agentCard, completeAgent, inspectCommand } from "./agent.ts";
 import { clean, renderCard, type Card } from "./cards.ts";
 import { notebook, quizCard, feedbackCard, pageSize } from "./learning.ts";
-import { dashboard, origin, renderDashboard, timerText } from "./dashboard.ts";
+import { dashboard, origin, renderDashboard, renderFooter, renderHeader, timerText } from "./dashboard.ts";
 import { decide, enqueue, openDb, takeMail } from "./db.ts";
 import { initialize, queueQuiz, tick } from "./loop.ts";
 import { notes, remember, reviews, type Review } from "./memory.ts";
@@ -35,6 +35,8 @@ export default function main(pi: ExtensionAPI) {
   let running: Promise<void> | undefined;
   let lastApproval = 0;
   let lastError = "";
+  let view: ReturnType<typeof dashboard>;
+  let redraw: (() => void) | undefined;
 
   pi.registerEntryRenderer<Display>("coach", (entry, { expanded }, theme) => {
     const content = entry.data;
@@ -51,9 +53,23 @@ export default function main(pi: ExtensionAPI) {
   }
   function paint() {
     const phase = round?.gradeId ? "grading" : round ? "answering" : "idle";
-    const data = dashboard(db, phase, tool, unit);
-    ctx.ui.setWidget("coach", (_tui, theme) => ({
-      render: (width) => renderDashboard(data, theme, width),
+    view = dashboard(db, phase, tool, unit);
+    redraw?.();
+  }
+  function mountDashboard() {
+    ctx.ui.setHeader((tui, theme) => ({
+      render: (width) => renderHeader(view, theme, width, tui.terminal.rows),
+      invalidate() {},
+    }));
+    ctx.ui.setWidget("coach", (tui, theme) => {
+      redraw = () => tui.requestRender();
+      return {
+        render: (width) => renderDashboard(view, theme, width, tui.terminal.rows),
+        invalidate() {},
+      };
+    });
+    ctx.ui.setFooter((_tui, theme) => ({
+      render: (width) => renderFooter(view, theme, width, mainModel()),
       invalidate() {},
     }));
   }
@@ -133,10 +149,12 @@ export default function main(pi: ExtensionAPI) {
     }, 3000);
     refresh = setInterval(poll, 1000);
     poll();
+    if (ctx.mode === "tui") mountDashboard();
   });
   pi.on("session_shutdown", async () => {
     clearInterval(refresh);
     clearInterval(pulse);
+    redraw = undefined;
     stop.abort();
     await running;
     db.prepare("UPDATE heartbeat SET pid=NULL, state='已退出' WHERE name='main'").run();

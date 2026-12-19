@@ -1,4 +1,4 @@
-import type { Theme } from "@earendil-works/pi-coding-agent";
+import { brush, type Palette } from "./theme.ts";
 import {
   stripTerminalSequences,
   truncateToWidth,
@@ -9,7 +9,7 @@ import {
 type Tone = "accent" | "success" | "warning" | "error" | "muted";
 export type Row = { label?: string; text: string; tone?: Tone; detail?: string };
 export type Card = { title: string; badge?: string; rows: Row[]; hint?: string; collapsible?: boolean };
-export type Palette = Pick<Theme, "fg" | "bold">;
+export type { Palette } from "./theme.ts";
 
 export function clean(text: string) {
   return stripTerminalSequences(text).replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, " ");
@@ -20,20 +20,22 @@ export function fit(text: string, width: number) {
 }
 
 export function renderCard(card: Card, theme: Palette, width: number, expanded = false) {
-  const fg = theme.fg.bind(theme);
-  const border = (s: string) => fg("borderMuted", s);
-  const inner = Math.max(1, Math.min(width, 108) - 6);
+  const paint = brush(theme);
+  const tones = { accent: "mint", success: "mint", error: "red", warning: "amber", muted: "muted" } as const;
+  const fg = (tone: Tone, text: string) => paint(text, tones[tone]);
+  const border = (s: string) => paint(s, "track");
+  const inner = Math.max(1, width - 8);
   const lines: string[] = [];
   function line(body: string) {
-    lines.push(" " + border("│") + " " + fit(body, inner) + " " + border("│"));
+    lines.push("  " + border("│") + " " + fit(body, inner) + " " + border("│"));
   }
   const title = fg("accent", theme.bold(clean(card.title)));
   const badge = theme.bold(clean(card.badge ?? ""));
   const gap = inner - visibleWidth(title) - visibleWidth(badge);
-  lines.push(" " + border("╭" + "─".repeat(inner + 2) + "╮"));
+  lines.push("  " + border("╭" + "─".repeat(inner + 2) + "╮"));
   if (gap >= 2) line(title + " ".repeat(gap) + badge);
   else for (const s of wrapTextWithAnsi([title, badge].filter(Boolean).join(" · "), inner)) line(s);
-  lines.push(" " + border("├" + "─".repeat(inner + 2) + "┤"));
+  lines.push("  " + border("├" + "─".repeat(inner + 2) + "┤"));
 
   const labelWidth = Math.min(
     Math.floor(inner / 3),
@@ -74,6 +76,6 @@ export function renderCard(card: Card, theme: Palette, width: number, expanded =
     for (const s of wrapTextWithAnsi(toggle + clean(card.hint), Math.max(1, inner - 2)))
       line(fg("accent", "› " + s));
   }
-  lines.push(" " + border("╰" + "─".repeat(inner + 2) + "╯"));
+  lines.push("  " + border("╰" + "─".repeat(inner + 2) + "╯"));
   return lines.map((s) => truncateToWidth(s, width, ""));
 }

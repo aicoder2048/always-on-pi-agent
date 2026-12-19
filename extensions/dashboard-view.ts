@@ -1,0 +1,223 @@
+import { brush, type Palette } from "./theme.ts";
+import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { clean, fit } from "./cards.ts";
+import type { dashboard } from "./dashboard.ts";
+import { intervals } from "./memory.ts";
+
+type Snapshot = ReturnType<typeof dashboard>;
+
+function split(left: string, right: string, width: number) {
+  const room = width - visibleWidth(right);
+  return room > visibleWidth(left) ? fit(left, room) + right : truncateToWidth(left, width, "…");
+}
+
+function columns(cells: string[], width: number) {
+  return cells
+    .map((cell, i) => {
+      const size = Math.floor((width * (i + 1)) / cells.length) - Math.floor((width * i) / cells.length);
+      return fit(" ".repeat(Math.max(0, Math.floor((size - visibleWidth(cell)) / 2))) + cell, size);
+    })
+    .join("");
+}
+
+function mode(d: Snapshot) {
+  return d.unit === "day" ? "日常 · 按天" : "演示 · 按分钟";
+}
+
+export function renderHeader(d: Snapshot, theme: Palette, width: number, rows: number) {
+  const paint = brush(theme);
+  const b = d.book;
+  const w = Math.max(width - 4, 1);
+  const title = paint("▂▅█", "mint") + paint("  " + clean(d.title).replaceAll("\n", " "), "text", true);
+  const badge = paint(" " + mode(d) + " ", "mint", true, "live");
+  const heading = split(title, badge, w);
+  const percent = paint(b.percent + "%", "mint", true);
+  const progress = (size: number, value = b.steps, total = b.goal) => {
+    const filled = total && value ? Math.min(size, Math.max(1, Math.round((size * value) / total))) : 0;
+    return paint("━".repeat(filled), "mint") + paint("━".repeat(size - filled), "track");
+  };
+  const unit = d.unit === "day" ? "天" : "分钟";
+  if (width < 94 || rows < 31) {
+    const counts = "到期 " + b.due + "   掌握 " + b.learned + "/" + b.total;
+    const book = "单词本  " + percent + (width >= 55 ? "  " + progress(Math.min(30, w - 38)) : "");
+    const lines = [heading, split(book, paint(counts, "text"), w)];
+    if (rows >= 22)
+      lines.push(
+        paint(`间隔    ${intervals.join(" → ")} ${unit}` + (width >= 52 ? "   第 5 轮掌握" : ""), "muted"),
+      );
+    if (rows >= 24 && width >= 55) {
+      lines.push(
+        "",
+        paint("  " + fit(d.headline, w - 2), "mint", true, "panel"),
+        paint("  " + fit(d.detail, w - 2), "text", false, "panel"),
+      );
+    }
+    return lines.map((line) => truncateToWidth("  " + line, width, "…"));
+  }
+
+  const left = Math.floor(w * 0.4) - 6;
+  const right = w - left - 14;
+  const rounds = paint(`${b.steps} / ${b.goal} 轮`, "muted");
+  const length = Math.max(1, left - visibleWidth(percent + rounds) - 4);
+  const stats = [
+    split(paint("单词本", "text", true), paint(`共 ${b.total} 词`, "muted"), left),
+    "",
+    percent + "  " + progress(length) + "  " + rounds,
+    "",
+    paint(columns(["到期", "新词", "学习中", "已掌握"], left), "muted"),
+    columns(
+      [b.due, b.fresh, b.active, b.learned].map((n, i) => paint(String(n), !i && n ? "amber" : "text", true)),
+      left,
+    ),
+  ];
+  const counts = [b.fresh, ...d.rounds, b.learned];
+  const grid = (label: string, cells: string[]) => paint(label + "  ", "muted") + columns(cells, right - 6);
+  const spacing = [
+    split(paint("间隔复习", "text", true), paint("答对进一轮，答错回到第 0 轮", "muted"), right),
+    "",
+    grid("轮次", ["新词", "0 轮", ...intervals.slice(1).map((_, i) => i + 1 + " 轮"), "掌握"]),
+    grid(
+      "    ",
+      counts.map((n) => progress(width < 108 ? 3 : 5, n, b.total)),
+    ),
+    grid(
+      "词数",
+      counts.map((n) => paint(String(n), n ? "text" : "muted", !!n)),
+    ),
+    grid(
+      "间隔",
+      ["立即", ...intervals.map((n) => n + (width < 108 ? unit[0] : unit)), "结束"].map((s) =>
+        paint(s, "muted"),
+      ),
+    ),
+  ];
+  const panel = (line: string, size: number) =>
+    paint("   " + fit(line, size) + "   ", "text", false, "panel");
+  const pair = (l: string, r: string) => "  " + panel(l, left) + "  " + panel(r, right);
+  const lines = ["  " + heading, "", pair("", ""), ...stats.map((s, i) => pair(s, spacing[i])), pair("", "")];
+  if (rows >= 37 && width >= 108) {
+    const activity = d.recent.length
+      ? d.recent.map((task) =>
+          split(
+            paint(task.time + "   ", "muted") + paint(`#${task.id}  ${task.source}`, "text"),
+            paint(task.state, task.state === "已完成" ? "mint" : "amber"),
+            right,
+          ),
+        )
+      : [
+          "用户请求   →   前台接收，交给子 Agent 执行",
+          "定时检查   →   有到期词时自动出题",
+          "学生交卷   →   子 Agent 判题并更新进度",
+        ].map((s) => paint(s, "muted"));
+    lines.push(
+      "",
+      pair("", ""),
+      pair(
+        paint("下一步", "muted"),
+        split(
+          paint(d.recent.length ? "最近任务" : "任务来源", "text", true),
+          paint(d.recent.length ? "/status" : "Inbox", "muted"),
+          right,
+        ),
+      ),
+      pair("", ""),
+      pair(paint(d.headline, d.waiting ? "amber" : "mint", true), activity[0]),
+      pair("", activity[1] ?? ""),
+      pair(paint(d.detail, "text"), activity[2] ?? ""),
+      pair("", ""),
+    );
+  }
+  return lines;
+}
+
+export function renderDashboard(d: Snapshot, theme: Palette, width: number, rows = 40) {
+  const paint = brush(theme);
+  const w = Math.max(width - 4, 1);
+  const short = width < 108;
+  const paused = d.timer.startsWith("已暂停");
+  const status = paint("● " + d.status, d.waiting || d.status.includes("晕倒") ? "amber" : "mint", true);
+  const timing = d.nextDue ? "最早到期 " + d.nextDue : d.unit === "day" ? "每天 19 点检查" : "每分钟检查";
+  const flow =
+    short && !d.running && !d.pending && !d.waiting
+      ? width < 45
+        ? "请求 · 定时 · 交卷"
+        : "请求 · 定时 · 交卷 → 子 Agent"
+      : d.flow;
+  const summary = split(
+    status + "    " + paint(flow, "muted"),
+    paint(paused ? "/timer resume 恢复" : timing, "muted"),
+    w,
+  );
+  const [first, ...others] = d.hint.split(/ {2,}/);
+  const action = first.replace(/^\/[a-z]+/, (cmd) => paint(" " + cmd + " ", "ink", true, "mint"));
+  let hint = action;
+  for (const part of others) {
+    if (visibleWidth(hint + part) + 4 <= w)
+      hint += "    " + part.replace(/\/[a-z]+(?: \d+)?/, (cmd) => paint(cmd, "mint", true));
+  }
+  const timer = paused ? "已暂停" : d.timer.replace("下次检查 ", "");
+  const out = d.unread ? `${d.unread} 项 ${d.next}` : "暂无新输出";
+  const access = d.waiting ? `${d.waiting} 项待审批` : "无待审批";
+  const lines = [summary];
+  const cells = [
+    {
+      label: "Inbox",
+      value: short
+        ? `排队${d.pending}  执行${Number(d.running)}`
+        : `排队 ${d.pending} · 执行 ${Number(d.running)}`,
+      live: d.running || d.pending,
+    },
+    { label: "Timer", value: width < 118 ? timer.split(" · ")[0] : timer, warn: paused },
+    { label: "Memory", value: d.noteCount + " 条笔记" },
+    { label: "权限", value: access, warn: d.waiting },
+    { label: "Outbox → 你", value: out, live: d.unread },
+  ];
+  if (width < 78) {
+    const pairs = cells.map(
+      ({ label, value, warn }) => paint(fit(label, 13), warn ? "amber" : "mint") + value,
+    );
+    if (width < 55) lines.push(...pairs);
+    else lines.push(fit(pairs[0], 26) + pairs[1], fit(pairs[2], 26) + pairs[3], pairs[4]);
+  } else {
+    const pad = rows >= 31 ? ["", "label", "value", ""] : ["label", "value"];
+    for (const line of pad) {
+      lines.push(
+        cells
+          .map((cell, i) => {
+            const size = Math.floor(((w + 1) * (i + 1)) / 5) - Math.floor(((w + 1) * i) / 5) - 1;
+            const text = line === "label" ? cell.label : line === "value" ? cell.value : "";
+            const tone = cell.warn ? "amber" : cell.live ? "mint" : line === "label" ? "text" : "muted";
+            return paint(
+              fit((short ? " " : "  ") + text, size),
+              tone,
+              line === "label",
+              cell.live ? "live" : "panel",
+            );
+          })
+          .join(" "),
+      );
+    }
+  }
+  if (rows >= 31) lines.push("");
+  lines.push(split(hint, paint("Tab 补全    /quit 退出", "muted"), w));
+  return lines.map((line) => truncateToWidth("  " + line, width, "…"));
+}
+
+export function renderFooter(d: Snapshot, theme: Palette, width: number, model: string) {
+  const paint = brush(theme);
+  const name = truncateToWidth(
+    clean(d.title).replaceAll("\n", " "),
+    Math.min(28, Math.floor(width / 3)),
+    "…",
+  );
+  const pulse = paint((width >= 62 ? "  心跳 " : "  ") + d.pulse, "mint");
+  const identity =
+    paint(
+      `${name}  ${width < 50 ? (d.unit === "day" ? "按天" : "按分钟") : mode(d)}  ${d.book.percent}%`,
+      "muted",
+    ) + pulse;
+  const uptime = width >= 62 ? paint("  运行 " + d.uptime, "muted") : "";
+  const modelLabel = width >= 100 ? model : (model.split("/").pop() ?? model);
+  const line = split(identity + uptime, paint(clean(modelLabel), "muted"), width - 4);
+  return [truncateToWidth("  " + line, width, "…")];
+}

@@ -1,8 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
-import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-import { clean, fit, type Palette } from "./cards.ts";
-import { ladder, summary } from "./learning.ts";
-import { notes, reviews, type Unit } from "./memory.ts";
+import { summary } from "./learning.ts";
+import { intervals, notes, reviews, type Unit } from "./memory.ts";
+export { renderDashboard, renderFooter, renderHeader } from "./dashboard-view.ts";
 
 export type Heartbeat = {
   pid: number | null;
@@ -44,6 +43,33 @@ export function origin(kind: string, source: string) {
 
 type Phase = "idle" | "answering" | "grading";
 
+const taskStates = new Map([
+  ["pending", "排队中"],
+  ["running", "执行中"],
+  ["waiting", "待批准"],
+  ["done", "已完成"],
+  ["denied", "已拒绝"],
+  ["failed", "失败"],
+]);
+
+function recentTasks(db: DatabaseSync) {
+  return db
+    .prepare(
+      `
+    SELECT id, kind, json_extract(payload, '$.source') AS source, status,
+      strftime('%m-%d %H:%M', created / 1000, 'unixepoch', 'localtime') AS time
+    FROM inbox ORDER BY id DESC LIMIT 3
+  `,
+    )
+    .all()
+    .map((row) => ({
+      id: Number(row.id),
+      time: String(row.time),
+      source: origin(String(row.kind), String(row.source)),
+      state: taskStates.get(String(row.status)) ?? String(row.status),
+    }));
+}
+
 export function dashboard(db: DatabaseSync, phase: Phase, tool: string, unit: Unit, now = Date.now()) {
   const h = heartbeat(db)!;
   const words = reviews(db, now);
@@ -63,7 +89,7 @@ export function dashboard(db: DatabaseSync, phase: Phase, tool: string, unit: Un
   const current = queue.find((job) => job.status === "running");
   const pending = queue.filter((job) => job.status === "pending");
   const waiting = queue.filter((job) => job.status === "waiting").length;
-  const output = db.prepare("SELECT kind FROM outbox WHERE status='unread' ORDER BY id").all();
+  const output = db.prepare("SELECT kind, job_id FROM outbox WHERE status='unread' ORDER BY id").all();
   const first = output[0]?.kind;
   const next =
     first === "quiz"
@@ -93,17 +119,61 @@ export function dashboard(db: DatabaseSync, phase: Phase, tool: string, unit: Un
     (dueAt.toDateString() === new Date(now).toDateString()
       ? dueAt.toTimeString().slice(0, 8)
       : `${dueAt.getMonth() + 1} 月 ${dueAt.getDate()} 日`);
-  let hint: string;
-  if (approval)
-    hint = `/approvals 核对任务 #${approval.id}    /approve ${approval.id} 批准    /deny ${approval.id} 拒绝`;
-  else if (phase === "answering") hint = "回车交卷    /quiz 重看题目    /done 退出";
-  else if (phase === "grading") hint = "交卷已进入 Inbox，子 Agent 批改后自动展示    /status 查看";
-  else if (first) hint = `/outbox 查看${next}    /status 查看任务来源`;
-  else if (job) hint = "任务处理中    /status 查看进度";
-  else if (!book.total) hint = "/add apple: 苹果    或在终端运行 just words 选择词表";
-  else if (book.due) hint = "/quiz 现在出题    /progress 看进度    /agent 四大基石";
-  else if (book.learned === book.total) hint = "本册全部掌握！   /add 加词    /progress 看进度";
-  else hint = "/progress 下次复习    /timer 定时检查    /agent 四大基石";
+  function guidance() {
+    if (approval)
+      return {
+        headline: "有操作需要你批准",
+        detail: "先用 /approvals 核对工具和参数。",
+        hint: `/approvals 核对任务 #${approval.id}    /approve ${approval.id} 批准    /deny ${approval.id} 拒绝`,
+      };
+    if (phase === "answering")
+      return {
+        headline: "正在答题",
+        detail: "用 | 分隔答案，按回车一起提交。",
+        hint: "回车交卷    /quiz 重看题目    /done 退出",
+      };
+    if (phase === "grading")
+      return {
+        headline: "已交卷",
+        detail: "批改完成后，订正卡会自动出现。",
+        hint: "交卷已进入 Inbox，子 Agent 批改后自动展示    /status 查看",
+      };
+    if (first)
+      return {
+        headline: `${next}已就绪`,
+        detail: `输入 /outbox 查看任务 #${output[0].job_id} 的输出。`,
+        hint: `/outbox 查看${next}    /status 查看任务来源`,
+      };
+    if (job)
+      return {
+        headline: "教练正在处理任务",
+        detail: "输入 /status 查看处理进度。",
+        hint: "任务处理中    /status 查看进度",
+      };
+    if (!book.total)
+      return {
+        headline: "先添加一个单词",
+        detail: "试试 /add apple: 苹果",
+        hint: "/add apple: 苹果    或在终端运行 just words 选择词表",
+      };
+    if (book.due)
+      return {
+        headline: `可以开始练习了 · ${book.due} 词到期`,
+        detail: "输入 /quiz 开始，每组最多 5 题。",
+        hint: "/quiz 现在出题    /progress 看进度    /agent 四大基石",
+      };
+    if (book.learned === book.total)
+      return {
+        headline: "整本词都掌握了",
+        detail: "输入 /add 添加新词。",
+        hint: "本册全部掌握！   /add 加词    /progress 看进度",
+      };
+    return {
+      headline: `下次复习 · ${nextDue}`,
+      detail: "输入 /progress 查看每个词的计划。",
+      hint: "/progress 下次复习    /timer 定时检查    /agent 四大基石",
+    };
+  }
   const seconds = Math.floor((now - h.started) / 1000);
   return {
     title: `${memo.name ?? "我"}的常驻智能体`,
@@ -113,77 +183,16 @@ export function dashboard(db: DatabaseSync, phase: Phase, tool: string, unit: Un
     uptime: seconds < 60 ? `${seconds}秒` : `${Math.floor(seconds / 60)}分`,
     pulse: `${h.beats % 2 ? "♥" : "♡"} ${h.beats}`,
     unit,
+    recent: recentTasks(db),
     book,
+    rounds: intervals.map((_, i) => words.filter((word) => word.stage === i).length - (i ? 0 : book.fresh)),
     flow,
     timer,
     waiting,
     pending: pending.length,
     running: !!current,
-    hint,
+    ...guidance(),
     unread: output.length,
     next,
   };
-}
-
-export function renderDashboard(d: ReturnType<typeof dashboard>, theme: Palette, width: number) {
-  const fg = theme.fg.bind(theme);
-  const bold = (s: string) => theme.bold(fg("accent", s));
-  const dim = (s: string) => fg("muted", s);
-  const compact = width < 76;
-  const w = Math.max(1, Math.min(108, width) - 2);
-  const row = (s: string) => truncateToWidth(" " + s, Math.min(108, width), "…");
-  function split(left: string, right: string) {
-    const room = w - visibleWidth(right);
-    return row(room < 12 ? left : fit(left, room - 1) + " " + right);
-  }
-  const b = d.book;
-  const length = compact ? 7 : 14;
-  const filled = b.goal ? Math.round((length * b.steps) / b.goal) : 0;
-  const bar = fg("success", "█".repeat(filled)) + fg("borderMuted", "░".repeat(length - filled));
-  const mode = d.unit === "day" ? "按天" : "按分钟";
-  const status = fg(d.waiting || d.status.includes("晕倒") ? "warning" : "success", "● " + d.status);
-  const left = (label: string) => bold(fit(label, 9));
-  const permission = d.waiting ? fg("warning", `${d.waiting} 项等你批准`) : dim("无待审批");
-  const out = d.unread ? fg("success", `${d.unread} 项待查看 · ${d.next}`) : dim("暂无新输出");
-  const timing = d.nextDue
-    ? "最早到期 " + d.nextDue
-    : d.unit === "day"
-      ? "每天 19 点检查"
-      : "每分钟检查到期词";
-  const clock = d.timer.includes("已暂停") ? d.timer : d.timer + (compact ? "" : dim("    " + timing));
-  const memory = compact
-    ? `${d.noteCount} 条笔记 · ${b.active} 词学习中`
-    : `${d.noteCount} 条笔记   ${ladder(d.unit)}`;
-  const flow = compact && !d.running && !d.pending && !d.waiting ? "请求 · 定时 · 交卷 → 子 Agent" : d.flow;
-  const counts = compact ? `排队 ${d.pending}` : `排队 ${d.pending} · 执行 ${Number(d.running)}`;
-  const hint = d.hint
-    .split(/ {2,}/)
-    .reduce(
-      (text, part) =>
-        text && visibleWidth(text + part) + 4 > w - 2 ? text : [text, part].filter(Boolean).join("    "),
-      "",
-    );
-  const countsWord = width >= 86 ? dim(`新词 ${b.fresh}  学习中 ${b.active}   `) : "";
-  const lines = [
-    split(
-      bold("◆ " + clean(d.title)) + "   " + status,
-      dim(`${mode}  ${compact ? "" : "运行 " + d.uptime + "   "}`) +
-        fg("success", (compact ? "" : "心跳 ") + d.pulse),
-    ),
-    split(
-      left("单词本") +
-        bar +
-        theme.bold(` ${b.percent}%`) +
-        (compact ? "" : `  轮次 ${b.steps}/${b.goal}`) +
-        `  掌握 ${b.learned}/${b.total}`,
-      countsWord + fg("warning", `到期 ${b.due}`),
-    ),
-    split(left("Inbox") + flow, dim(counts)),
-    row(left("Timer") + clock),
-    row(left("Memory") + memory),
-    row(left("权限") + permission + (compact ? "   " : "        ") + bold("Outbox → 你") + "  " + out),
-    row(fg("borderMuted", "─".repeat(w))),
-    row(bold("› ") + hint.replace(/\/[a-z]+(?: \d+)?/g, (cmd) => bold(cmd))),
-  ];
-  return lines;
 }

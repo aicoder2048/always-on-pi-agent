@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { renderCard, type Palette } from "../extensions/cards.ts";
-import { dashboard, renderDashboard } from "../extensions/dashboard.ts";
+import { dashboard, renderDashboard, renderFooter, renderHeader } from "../extensions/dashboard.ts";
 import { enqueue, mail, openDb } from "../extensions/db.ts";
 import { feedbackCard, notebook, quizCard, summary } from "../extensions/learning.ts";
 import { initialize } from "../extensions/loop.ts";
 import type { Review } from "../extensions/memory.ts";
 import { agentCard, completeAgent } from "../extensions/agent.ts";
 
-const theme: Palette = { fg: (_, text) => text, bold: (text) => text };
+const theme: Palette = { appearance: "dark", style: (text) => text, bold: (text) => text };
 const word: Review = {
   word: "apple",
   meanings: ["苹果"],
@@ -88,12 +88,29 @@ test("面板显示五项机制，提示随交卷、审批和输出而变", (t) =
   db.exec("UPDATE inbox SET status='done'");
   mail(db, id, "quiz", "苹果");
   assert.match(view().hint, /outbox.*练习题/);
+  const home = renderHeader(view(), theme, 146, 47).join("\n");
+  assert.match(home, /演示 · 按分钟/);
+  assert.match(home, /间隔复习/);
+  assert.match(home, /立即.*1分钟.*2分钟.*4分钟.*7分钟.*15分钟.*结束/);
+  assert.match(home, /练习题已就绪/);
+  assert.match(home, /#1.*定时器 → 子 Agent 出题.*已完成/);
+  const answering = renderHeader(dashboard(db, "answering", "", "minute"), theme, 80, 24);
+  assert.match(answering.join("\n"), /正在答题.*\n.*分隔答案/);
   assert.match(dashboard(db, "answering", "", "minute").hint, /done/);
   enqueue(db, { kind: "grade", quiz: "苹果", answer: "apple", words: [word] });
   assert.match(view().flow, /交卷.*子 Agent 判题/);
   db.exec("UPDATE inbox SET status='waiting' WHERE kind='grade'");
   assert.match(view().hint, /approve 2.*deny 2/);
-  for (const width of [36, 56, 80, 120]) {
-    assert.ok(renderDashboard(view(), theme, width).every((line) => visibleWidth(line) <= width));
+  const approval = { ...view(), title: "悦悦\n的常驻智能体".repeat(10) };
+  for (const width of [36, 55, 77, 78, 80, 94, 108, 120, 146]) {
+    const height = width < 94 ? 24 : 47;
+    const header = renderHeader(approval, theme, width, height);
+    const widget = renderDashboard(approval, theme, width, height);
+    const footer = renderFooter(approval, theme, width, "openai-codex/gpt-6.3-astra:medium");
+    assert.match(widget.join("\n"), /\/approvals/);
+    assert.ok(
+      [...header, ...widget, ...footer].every((line) => !line.includes("\n") && visibleWidth(line) <= width),
+    );
+    assert.ok(header.length + widget.length + footer.length + 3 < height);
   }
 });
