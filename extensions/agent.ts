@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Card } from "./cards.ts";
-import { agentName, allowedTools, mainPrompt, permissions, readModel, readText } from "./config.ts";
+import { agentName, allowedTools, mainPrompt, readModel, readText } from "./config.ts";
+import { toolRules } from "./inspection.ts";
 import { notes, studyPlan } from "./memory.ts";
 
 export const inspectCommand = "agent";
@@ -148,20 +149,10 @@ export function agentCard(db: DatabaseSync, mainModel: string, args: string): Ca
       hint: "justfile · --tools enqueue_task",
     };
   }
-  const rules = Object.entries(permissions());
-  const group = (rule: string) =>
-    rules
-      .filter(([, value]) => value === rule)
-      .map(([key]) => key)
-      .join(" · ") || "无";
   return {
     title: corners.tools,
     badge,
-    rows: [
-      { label: "放行 allow", text: group("allow"), tone: "success" },
-      { label: "审批 ask", text: group("ask"), tone: "warning" },
-      { label: "禁用 deny", text: group("deny"), tone: "muted" },
-    ],
+    rows: toolRules(),
     hint: "tools/builtin.md · tools/custom.md    /approvals 查看待批动作",
   };
 }

@@ -63,9 +63,8 @@ test("练习卡兼容旧题，长提示可折叠，任意宽度不越界", (t) =
   const db = openDb(":memory:");
   t.after(() => db.close());
   const prompt = agentCard(db, "test", "worker prompt");
-  const quiz = quizCard(7, "1 | 中译英 | 🦕 恐龙吃的红色水果怎么拼？ | 双写字母\n2. 旧题照常显示", 2);
+  const quiz = quizCard("1 | 中译英 | 🦕 恐龙吃的红色水果怎么拼？ | 双写字母\n2. 旧题照常显示", 2);
   const feedback = feedbackCard(
-    8,
     "答对 1 / 2\n❌ aple → apple\n✅ 词组\n\n下一轮：\napple 1 分钟后 · 1 → 0 轮",
   );
   assert.equal(quiz.rows[0].detail, "提示 · 双写字母");
@@ -103,10 +102,14 @@ test("面板显示五项机制，提示随交卷、审批和输出而变", (t) =
   assert.match(view().hint, /outbox.*练习题/);
   for (const width of [36, 80, 146]) {
     const output = renderDashboard(view(), theme, width).join("\n");
-    assert.match(output, /1 *项.*#18.*题/);
+    assert.match(output, /1 题待答|1 道旧题/);
+    assert.doesNotMatch(output, /#18/);
+    for (const cmd of ["/memory", "/permissions", "/timer", "/outbox list", "/status"])
+      assert.ok(output.includes(cmd), cmd);
   }
   const home = renderHeader(view(), theme, 146, 47).join("\n");
   assert.match(home, /演示 · 按分钟/);
+  assert.match(home, /今日新词.*全部词库.*0\/\d+/);
   assert.match(home, /间隔复习/);
   assert.match(home, /按计划.*1分钟.*2分钟.*4分钟.*7分钟.*15分钟.*结束/);
   assert.match(home, /练习题已就绪/);

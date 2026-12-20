@@ -146,7 +146,7 @@ test("面板、进度卡与出题共享额度，未学词不计入到期数", (t
   assert.doesNotMatch(home().hint, /quiz/);
   const later = dashboard(db, "idle", "", "minute", now + 60_000);
   assert.equal(later.book.due, 1);
-  assert.equal(later.daily.available, 0);
+  assert.equal(later.plan.available, 0);
   assert.match(later.hint, /quiz/);
 });
 

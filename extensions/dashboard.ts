@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Word } from "./words.ts";
-import type { Task } from "./prompts.ts";
+import { describeOutput, outsideBook } from "./inspection.ts";
 import { agentName } from "./config.ts";
 import { summary } from "./learning.ts";
 import { intervals, notes, studyPlan, type Unit } from "./memory.ts";
@@ -73,14 +73,6 @@ function recentTasks(db: DatabaseSync) {
     }));
 }
 
-function outsideBook(quiz: Word[], book: Word[]) {
-  return quiz.some(({ word, meanings }) => {
-    const key = word.toLowerCase();
-    const entry = book.find((item) => item.word.toLowerCase() === key);
-    return !entry || !entry.meanings.some((meaning) => meanings.includes(meaning));
-  });
-}
-
 export function dashboard(
   db: DatabaseSync,
   phase: Phase,
@@ -90,7 +82,8 @@ export function dashboard(
   answering?: Word[],
 ) {
   const h = heartbeat(db)!;
-  const { bookTitle, words, used, limit, available } = studyPlan(db, now);
+  const plan = studyPlan(db, now);
+  const { words, limit, available } = plan;
   const book = summary(words, now);
   const memo = notes(db);
   const earliest = words.reduce(
@@ -111,16 +104,10 @@ export function dashboard(
   const pending = queue.filter((job) => job.status === "pending");
   const waiting = queue.filter((job) => job.status === "waiting").length;
   const output = db.prepare("SELECT kind, job_id FROM outbox WHERE status='unread' ORDER BY id").all();
-  const first = output[0]?.kind;
-  const nextJob = output[0]?.job_id;
-  let next = first === "approval" ? "审批请求" : first === "feedback" ? "批改结果" : "回复";
-  let oldQuiz = false;
-  if (first === "quiz") {
-    const job = db.prepare("SELECT payload FROM inbox WHERE id=?").get(nextJob)!;
-    const quiz: Task = JSON.parse(String(job.payload));
-    oldQuiz = quiz.kind === "quiz" && outsideBook(quiz.words, words);
-    next = oldQuiz ? "旧词表练习题" : "练习题";
-  }
+  const first = output[0];
+  const preview = first ? describeOutput(db, String(first.kind), Number(first.job_id), words) : undefined;
+  const next = preview?.name;
+  const oldQuiz = preview?.oldQuiz;
   let status = "待命";
   if (waiting) status = "等你批准";
   else if (current) status = "执行中" + (tool ? ` · ${tool}` : "");
@@ -170,12 +157,12 @@ export function dashboard(
       return {
         headline: "旧词表练习题已就绪",
         detail: "可以做完旧题，也可以跳过。",
-        hint: `/outbox 打开旧练习题 #${nextJob}    /done 跳过    /quiz 练新词表`,
+        hint: "/outbox 打开旧练习题    /done 跳过    /quiz 练新词表",
       };
     if (first)
       return {
         headline: `${next}已就绪`,
-        detail: `输入 /outbox 查看任务 #${nextJob} 的输出。`,
+        detail: `输入 /outbox 查看${next}。`,
         hint: `/outbox 查看${next}    /status 查看任务来源`,
       };
     if (job)
@@ -224,9 +211,8 @@ export function dashboard(
     pulse: `${h.beats % 2 ? "♥" : "♡"} ${h.beats}`,
     unit,
     recent: recentTasks(db),
-    bookTitle,
+    plan,
     book,
-    daily: { used, limit, available },
     rounds: intervals.map((_, i) => words.filter((word) => !word.fresh && word.stage === i).length),
     flow,
     timer,
@@ -235,7 +221,7 @@ export function dashboard(
     running: !!current,
     ...guidance(),
     unread: output.length,
-    nextJob,
+    preview: preview?.text,
     next,
     oldQuiz,
   };

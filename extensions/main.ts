@@ -3,9 +3,13 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { mainPrompt, readModel } from "./config.ts";
+import { bookBrowser } from "./book-browser.ts";
+import { bookLayout } from "./book-grid.ts";
+import { memoryCard } from "./memory-card.ts";
+import { outboxCard, permissionCard } from "./inspection.ts";
 import { agentCard, completeAgent, inspectCommand } from "./agent.ts";
 import { clean, renderCard, type Card } from "./cards.ts";
-import { notebook, quizCard, feedbackCard, pageSize } from "./learning.ts";
+import { ladder, notebook, quizCard, feedbackCard, pageSize } from "./learning.ts";
 import { dashboard, origin, renderDashboard, renderFooter, renderHeader, timerText } from "./dashboard.ts";
 import { decide, enqueue, openDb, takeMail } from "./db.ts";
 import { initialize, queueQuiz, tick } from "./loop.ts";
@@ -13,7 +17,7 @@ import { notes, remember, reviews, studyPlan, type Review } from "./memory.ts";
 import type { Task } from "./prompts.ts";
 import { addWord, parseWords } from "./words.ts";
 
-type Round = { quizId: number; quiz: string; words: Review[]; gradeId?: number };
+type Round = { quiz: string; words: Review[]; gradeId?: number };
 
 type Display = Card | string;
 
@@ -53,13 +57,13 @@ export default function main(pi: ExtensionAPI) {
   }
   function paint() {
     const phase = round?.gradeId ? "grading" : round ? "answering" : "idle";
-    const previous = view?.bookTitle;
+    const previous = view?.plan.bookTitle;
     view = dashboard(db, phase, tool, unit, Date.now(), round?.words);
-    if (ctx.mode === "tui" && previous && previous !== view.bookTitle) {
+    if (ctx.mode === "tui" && previous && previous !== view.plan.bookTitle) {
       show({
         title: "已切换词库",
         badge: `共 ${view.book.total} 词`,
-        rows: [{ text: `${previous} → ${view.bookTitle}`, tone: "success" }],
+        rows: [{ text: `${previous} → ${view.plan.bookTitle}`, tone: "success" }],
         hint: "/words 查看词表    /progress 查看复习计划",
       });
     }
@@ -95,7 +99,7 @@ export default function main(pi: ExtensionAPI) {
       .prepare("SELECT id, body FROM outbox WHERE job_id=? AND kind='feedback' AND status='unread'")
       .get(round.gradeId);
     if (feedback) {
-      show(feedbackCard(round.gradeId, String(feedback.body)));
+      show(feedbackCard(String(feedback.body)));
       db.prepare("UPDATE outbox SET status='read' WHERE id=?").run(feedback.id);
       round = undefined;
     } else {
@@ -185,7 +189,7 @@ export default function main(pi: ExtensionAPI) {
       return "还有旧词表的题。先用 /outbox 打开，答完或用 /done 跳过，再用 /quiz 练当前词表。";
     const { due, available, used, limit } = studyPlan(db);
     if (due || available) return "上一组还在处理中或等你查看。用 /status 看进度，/outbox 看输出。";
-    return `暂无到期词。今日已学新词 ${used}/${limit}，本册今天没有可加的新词。用 /progress 查看计划。`;
+    return `暂无到期词。今日全库已学新词 ${used}/${limit}，本册今天没有可加的新词。用 /memory 查看今日记录。`;
   }
   pi.registerTool({
     name: "enqueue_task",
@@ -253,18 +257,36 @@ export default function main(pi: ExtensionAPI) {
     addWord(entries[0]);
     return `已保存 ${entries[0].word}，输入 /words 查看。`;
   });
-  for (const view of ["words", "progress"] as const) {
-    command(
-      view,
-      view === "words" ? "单词本 · 可接页码" : "复习进度与记忆法 · 可接页码",
-      (args) => notebook(studyPlan(db), unit, view, args),
-      (prefix) =>
-        complete(
-          Array.from({ length: Math.ceil(reviews(db).length / pageSize) }, (_, i) => String(i + 1)),
+  for (const tab of ["words", "progress"] as const) {
+    pi.registerCommand(tab, {
+      description: (tab === "words" ? "单词本" : "复习进度与记忆法") + " · ← → 翻页，Tab 切换",
+      getArgumentCompletions(prefix) {
+        const size =
+          ctx.mode === "tui"
+            ? bookLayout(process.stdout.columns, process.stdout.rows, tab).pageSize
+            : pageSize;
+        const count = Math.max(1, Math.ceil(view.book.total / size));
+        return complete(
+          Array.from({ length: count }, (_, i) => String(i + 1)),
           prefix,
-        ),
-    );
+        );
+      },
+      async handler(args, context) {
+        try {
+          if (context.mode !== "tui") return show(notebook(studyPlan(db), unit, tab, args.trim()));
+          paint();
+          await context.ui.custom<void>(
+            (tui, theme, _, done) => bookBrowser(tui, theme, done, () => view.plan, unit, tab, args.trim()),
+            { overlay: true, overlayOptions: { width: "100%", maxHeight: "100%" } },
+          );
+        } catch (error) {
+          context.ui.notify(String(error), "error");
+        }
+      },
+    });
   }
+  command("memory", "查看记忆、今日新词和本册错词", () => memoryCard(db));
+  command("permissions", "查看主 Agent 和子 Agent 的工具权限", () => permissionCard(db));
   command("remember", "记下学习特点，例如 /remember likes 恐龙", (args) => {
     const match = args.match(/^(\S+)\s+(.+)$/);
     if (!match) return "用法 /remember likes 恐龙";
@@ -272,27 +294,34 @@ export default function main(pi: ExtensionAPI) {
     return `记住了，${match[1]} = ${match[2]}`;
   });
   command("quiz", "先复习到期词，再学新词 · 答题时重看题目", () => {
-    if (round && !round.gradeId) return quizCard(round.quizId, round.quiz, round.words.length);
+    if (round && !round.gradeId) return quizCard(round.quiz, round.words.length);
     return quiz("command");
   });
-  command("outbox", "查看智能体给你的下一项输出", () => {
-    if (round?.gradeId) return "子 Agent 正在批改，结果会自动显示。";
-    if (round) return "正在答题。输入 /quiz 重看本组题目，或 /done 退出。";
-    const output = takeMail(db);
-    if (!output) return "Outbox 暂无新输出。用 /status 查看任务，或 /quiz 请求出题。";
-    const { job_id: id, body, kind } = output;
-    if (kind === "quiz") {
-      const job = db.prepare("SELECT payload FROM inbox WHERE id=?").get(id)!;
-      const task: Task = JSON.parse(String(job.payload));
-      if (task.kind === "quiz") {
-        round = { quizId: id, quiz: body, words: task.words };
-        return quizCard(id, body, task.words.length);
+  command(
+    "outbox",
+    "打开下一项输出 · list 只看未读清单",
+    (args) => {
+      if (args === "list") return outboxCard(db, reviews(db));
+      if (args) return "用 /outbox list 预览未读清单，用 /outbox 打开下一项。";
+      if (round?.gradeId) return "子 Agent 正在批改，结果会自动显示。";
+      if (round) return "正在答题。输入 /quiz 重看本组题目，或 /done 退出。";
+      const output = takeMail(db);
+      if (!output) return "Outbox 暂无新输出。用 /status 查看任务，或 /quiz 请求出题。";
+      const { job_id: id, body, kind } = output;
+      if (kind === "quiz") {
+        const job = db.prepare("SELECT payload FROM inbox WHERE id=?").get(id)!;
+        const task: Task = JSON.parse(String(job.payload));
+        if (task.kind === "quiz") {
+          round = { quiz: body, words: task.words };
+          return quizCard(body, task.words.length);
+        }
       }
-    }
-    if (kind === "feedback") return feedbackCard(id, body);
-    if (kind === "approval") return approvals();
-    return { title: "教练回复", badge: `Outbox  #${id}`, rows: [{ text: body }] };
-  });
+      if (kind === "feedback") return feedbackCard(body);
+      if (kind === "approval") return approvals();
+      return { title: "教练回复", badge: "Outbox", rows: [{ text: body }] };
+    },
+    (prefix) => complete(["list"], prefix),
+  );
   command("done", "退出答题模式", () => {
     const grading = round?.gradeId;
     round = undefined;
@@ -345,12 +374,15 @@ export default function main(pi: ExtensionAPI) {
       if (args === "pause" || args === "resume") {
         db.prepare("UPDATE timers SET paused=? WHERE id='review'").run(Number(args === "pause"));
       } else if (args) return "用法 /timer、/timer pause 或 /timer resume";
+      const { due, available } = studyPlan(db);
       return {
         title: "Timer · 定时检查",
         badge: unit === "day" ? "每天 19:00" : "每分钟",
         rows: [
           { label: "检查", text: timerText(db) },
+          { label: "间隔", text: ladder(unit) },
           { label: "到期", text: "上次判题时间 + 当前轮次的复习间隔" },
+          { label: "本册", text: `已到期 ${due} 词，今天还可学 ${available} 个新词` },
           { label: "出题", text: "先取到期旧词，再按今日剩余额度补新词。每组最多 5 题。" },
         ],
         hint: "/timer pause 暂停    /timer resume 恢复    /progress 查看每个词的到期时间",

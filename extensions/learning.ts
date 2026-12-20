@@ -49,7 +49,7 @@ export function notebook(
     },
     {
       label: "今日计划",
-      text: `到期复习 ${due}   新词已学 ${used}/${limit}   本册还可学 ${available} 个新词`,
+      text: `到期复习 ${due}   全库新词已学 ${used}/${limit}   本册还可学 ${available} 个新词`,
     },
   ];
   if (progress) rows.push({ label: "间隔", text: ladder(unit), tone: "muted" });
@@ -83,7 +83,7 @@ export function notebook(
   };
 }
 
-export function quizCard(id: number, quiz: string, count: number): Card {
+export function quizCard(quiz: string, count: number): Card {
   const rows = quiz
     .trim()
     .split(/\r?\n/)
@@ -102,13 +102,13 @@ export function quizCard(id: number, quiz: string, count: number): Card {
     });
   return {
     title: `本轮练习 · ${count} 题`,
-    badge: `Outbox  #${id}`,
+    badge: "豆芽出题",
     rows,
     hint: count === 1 ? "输入答案，按回车提交" : "按顺序一次提交，用 | 分隔答案，词组内保留空格。",
   };
 }
 
-export function feedbackCard(id: number, body: string): Card {
+export function feedbackCard(body: string): Card {
   const divider = "\n\n下一轮：";
   const at = body.lastIndexOf(divider);
   const review = at < 0 ? body : body.slice(0, at);
@@ -128,7 +128,7 @@ export function feedbackCard(id: number, body: string): Card {
       .forEach((text, i) => rows.push({ label: i ? " " : "下一轮", text, tone: "muted" }));
   }
   return {
-    title: `批改结果 · 子 Agent #${id}`,
+    title: "豆芽 · 批改结果",
     badge: score,
     rows,
     hint: "进度已更新    /progress 看复习计划    /status 看判题任务",
