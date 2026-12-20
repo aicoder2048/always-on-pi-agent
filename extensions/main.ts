@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
-import { readModel } from "./config.ts";
+import { mainPrompt, readModel } from "./config.ts";
 import { agentCard, completeAgent, inspectCommand } from "./agent.ts";
 import { clean, renderCard, type Card } from "./cards.ts";
 import { notebook, quizCard, feedbackCard, pageSize } from "./learning.ts";
@@ -53,7 +53,16 @@ export default function main(pi: ExtensionAPI) {
   }
   function paint() {
     const phase = round?.gradeId ? "grading" : round ? "answering" : "idle";
+    const previous = view?.bookTitle;
     view = dashboard(db, phase, tool, unit, Date.now(), round?.words);
+    if (ctx.mode === "tui" && previous && previous !== view.bookTitle) {
+      show({
+        title: "已切换词库",
+        badge: `共 ${view.book.total} 词`,
+        rows: [{ text: `${previous} → ${view.bookTitle}`, tone: "success" }],
+        hint: "/words 查看词表    /progress 查看复习计划",
+      });
+    }
     redraw?.();
   }
   function mountDashboard() {
@@ -165,7 +174,7 @@ export default function main(pi: ExtensionAPI) {
     if (event.name && notes(db).name !== event.name) remember(db, "name", event.name);
   });
   pi.on("before_agent_start", (event) => ({
-    systemPrompt: event.systemPrompt.replaceAll("{学生名字}", () => notes(db).name ?? "我"),
+    systemPrompt: mainPrompt(event.systemPrompt, notes(db).name),
   }));
 
   function quiz(source: "command" | "chat") {

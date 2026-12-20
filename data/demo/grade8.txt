@@ -1,4 +1,4 @@
-# 初二 · 演示选词（20 词）
+# 初二 · 课堂演示
 ancient: 古代的
 landscape: 风景, 地貌
 fantastic: 极好的, 奇妙的

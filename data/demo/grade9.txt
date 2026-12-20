@@ -1,4 +1,4 @@
-# 初三 · 演示选词（20 词）
+# 初三 · 课堂演示
 conversation: 交谈, 对话
 pronunciation: 发音, 读音
 discover: 发现

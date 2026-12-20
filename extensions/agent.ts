@@ -1,11 +1,11 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Card } from "./cards.ts";
-import { allowedTools, permissions, readModel, readText } from "./config.ts";
+import { agentName, allowedTools, mainPrompt, permissions, readModel, readText } from "./config.ts";
 import { notes, studyPlan } from "./memory.ts";
 
 export const inspectCommand = "agent";
 const command = "/" + inspectCommand;
-const agents = { main: "主 Agent · 前台", worker: "子 Agent · 单词教练" };
+const agents = { main: "主 Agent · " + agentName, worker: "子 Agent · 单词教练" };
 const corners = { model: "模型", prompt: "提示词", context: "上下文", tools: "工具" };
 
 export function completeAgent(prefix: string) {
@@ -56,7 +56,7 @@ export function agentCard(db: DatabaseSync, mainModel: string, args: string): Ca
   const promptPath = `prompts/${role}.system.md`;
   function prompt() {
     const text = readText(promptPath).trim();
-    return main ? text.replaceAll("{学生名字}", () => notes(db).name ?? "我") : text;
+    return main ? mainPrompt(text, notes(db).name) : text;
   }
 
   if (!corner) {
@@ -111,11 +111,11 @@ export function agentCard(db: DatabaseSync, mainModel: string, args: string): Ca
         title: corners.context,
         badge,
         rows: [
-          { label: "名字", text: name ?? "我", tone: "accent" },
+          { label: "学生", text: name ?? "这位同学", tone: "accent" },
           { label: "对话", text: "本次会话中的聊天和工具结果" },
           { label: "交卷", text: "答案直接进入 Inbox，交给子 Agent 判题。" },
         ],
-        hint: "用 /name 设置名字，前台会把名字填入系统提示词。",
+        hint: "用 /name 设置学生昵称，前台会把昵称填入系统提示词。",
       };
     }
     const { words, due, available } = studyPlan(db);

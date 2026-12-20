@@ -86,7 +86,7 @@ test("心跳超时优先于审批、工具、答题和新输出", (t) => {
     const view = dashboard(db, answering ? "answering" : "idle", "mark_word", "minute");
     return view.title + " " + view.status;
   };
-  assert.match(title(), /小明的常驻智能体.*待命/);
+  assert.match(title(), /青鸟 · 小明的常驻智能体.*待命/);
   const id = enqueue(db, { kind: "chat_task", request: "查进度" });
   mail(db, id, "info", "进度");
   assert.match(title(), /有新输出/);

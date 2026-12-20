@@ -1,4 +1,4 @@
-# 高三 · 七册总复习 · 体验版
+# 高三 · 课堂演示 · 七册总复习
 confidence: 信心
 behaviour: 行为
 arrangement: 安排, 排列

@@ -27,6 +27,7 @@ function mode(d: Snapshot) {
 export function renderHeader(d: Snapshot, theme: Palette, width: number, rows: number) {
   const paint = brush(theme);
   const b = d.book;
+  const bookTitle = truncateToWidth(clean(d.bookTitle), 20, "…");
   const w = Math.max(width - 4, 1);
   const title = paint("▂▅█", "mint") + paint("  " + clean(d.title).replaceAll("\n", " "), "text", true);
   const badge = paint(" " + mode(d) + " ", "mint", true, "live");
@@ -39,7 +40,9 @@ export function renderHeader(d: Snapshot, theme: Palette, width: number, rows: n
   const unit = d.unit === "day" ? "天" : "分钟";
   if (width < 94 || rows < 31) {
     const counts = "到期 " + b.due + "   掌握 " + b.learned + "/" + b.total;
-    const book = "单词本  " + percent + (width >= 55 ? "  " + progress(Math.min(30, w - 45)) : "");
+    const label = bookTitle + "  " + percent;
+    const room = w - visibleWidth(label + counts) - 5;
+    const book = label + (room >= 4 ? "  " + progress(Math.min(30, room)) : "");
     const lines = [heading, split(book, paint(counts, "text"), w)];
     if (rows >= 22)
       lines.push(
@@ -60,7 +63,7 @@ export function renderHeader(d: Snapshot, theme: Palette, width: number, rows: n
   const rounds = paint(`${b.steps} / ${b.goal} 轮`, "muted");
   const length = Math.max(1, left - visibleWidth(percent + rounds) - 4);
   const stats = [
-    split(paint("单词本", "text", true), paint(`共 ${b.total} 词`, "muted"), left),
+    split(paint(bookTitle, "text", true), paint(`共 ${b.total} 词`, "muted"), left),
     "",
     percent + "  " + progress(length) + "  " + rounds,
     "",
@@ -218,13 +221,13 @@ export function renderFooter(d: Snapshot, theme: Palette, width: number, model: 
     "…",
   );
   const pulse = paint((width >= 62 ? "  心跳 " : "  ") + d.pulse, "mint");
-  const identity =
-    paint(
-      `${name}  ${width < 50 ? (d.unit === "day" ? "按天" : "按分钟") : mode(d)}  ${d.book.percent}%`,
-      "muted",
-    ) + pulse;
+  const book = paint(truncateToWidth(clean(d.bookTitle), 20, "…"), "text", true);
+  const unit = width < 62 ? (d.unit === "day" ? "按天" : "按分钟") : mode(d);
   const uptime = width >= 62 ? paint("  运行 " + d.uptime, "muted") : "";
+  const details = book + paint(`  ${unit}  ${d.book.percent}%`, "muted") + pulse + uptime;
+  const identity =
+    visibleWidth(name + details) + 6 <= width ? paint(name + "  ", "muted") + details : details;
   const modelLabel = width >= 100 ? model : (model.split("/").pop() ?? model);
-  const line = split(identity + uptime, paint(clean(modelLabel), "muted"), width - 4);
+  const line = split(identity, paint(clean(modelLabel), "muted"), width - 4);
   return [truncateToWidth("  " + line, width, "…")];
 }

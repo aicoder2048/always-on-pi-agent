@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Word } from "./words.ts";
 import type { Task } from "./prompts.ts";
+import { agentName } from "./config.ts";
 import { summary } from "./learning.ts";
 import { intervals, notes, studyPlan, type Unit } from "./memory.ts";
 export { renderDashboard, renderFooter, renderHeader } from "./dashboard-view.ts";
@@ -89,7 +90,7 @@ export function dashboard(
   answering?: Word[],
 ) {
   const h = heartbeat(db)!;
-  const { words, used, limit, available } = studyPlan(db, now);
+  const { bookTitle, words, used, limit, available } = studyPlan(db, now);
   const book = summary(words, now);
   const memo = notes(db);
   const earliest = words.reduce(
@@ -214,7 +215,7 @@ export function dashboard(
   }
   const seconds = Math.floor((now - h.started) / 1000);
   return {
-    title: `${memo.name ?? "我"}的常驻智能体`,
+    title: `${agentName} · ${memo.name ?? "我"}的常驻智能体`,
     noteCount: Object.keys(memo).length,
     nextDue,
     status: state({ ...h, state: status }, now),
@@ -222,6 +223,7 @@ export function dashboard(
     pulse: `${h.beats % 2 ? "♥" : "♡"} ${h.beats}`,
     unit,
     recent: recentTasks(db),
+    bookTitle,
     book,
     daily: { used, limit, available },
     rounds: intervals.map((_, i) => words.filter((word) => !word.fresh && word.stage === i).length),

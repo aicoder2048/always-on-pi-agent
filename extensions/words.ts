@@ -34,8 +34,16 @@ export function parseWords(text: string, path = wordFile): Word[] {
   return [...words.values()];
 }
 
+export function readWordBook(path = wordFile) {
+  const text = readText(path);
+  const heading = /^# (.+?) · (.*)/.exec(text);
+  const title = heading?.[1].trim() || "单词本";
+  const bookTitle = heading?.[2].startsWith("课堂演示") ? title + "（演示）" : title;
+  return { bookTitle, words: parseWords(text, path) };
+}
+
 export function readWords(path = wordFile): Word[] {
-  return parseWords(readText(path), path);
+  return readWordBook(path).words;
 }
 
 function replaceFile(path: string, text: string) {

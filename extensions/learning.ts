@@ -76,7 +76,7 @@ export function notebook(
   if (page < pages) nav.push(`下一页 /${view} ${page + 1}`);
   nav.push(progress ? "答对升一轮，答错回第 0 轮" : "/add 加词  /progress 看轮次");
   return {
-    title: progress ? "复习进度 · 艾宾浩斯简化版" : "我的单词本",
+    title: progress ? `${plan.bookTitle} · 复习进度 · 艾宾浩斯简化版` : plan.bookTitle,
     badge: `第 ${page} / ${pages} 页`,
     rows,
     hint: total ? nav.join("    ") : "单词本是空的。试试 /add apple: 苹果",

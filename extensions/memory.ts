@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { readWords, type Word } from "./words.ts";
+import { readWordBook, type Word } from "./words.ts";
 
 export type Unit = "day" | "minute";
 export type Review = Word & {
@@ -30,8 +30,9 @@ function progressByWord(db: DatabaseSync) {
   return new Map(rows.map((row) => [String(row.word), row]));
 }
 
-function readBook(progress: ReturnType<typeof progressByWord>, now: number): Review[] {
-  return readWords().map((entry) => {
+function readBook(progress: ReturnType<typeof progressByWord>, now: number) {
+  const { bookTitle, words } = readWordBook();
+  const entries = words.map((entry): Review => {
     const row = progress.get(entry.word.toLowerCase());
     if (!row) return { ...entry, fresh: true, stage: 0, due: now, mastered: false, last_mistake: null };
     return {
@@ -42,10 +43,11 @@ function readBook(progress: ReturnType<typeof progressByWord>, now: number): Rev
       last_mistake: row.last_mistake == null ? null : String(row.last_mistake),
     };
   });
+  return { bookTitle, words: entries };
 }
 
 export function reviews(db: DatabaseSync, now = Date.now()) {
-  return readBook(progressByWord(db), now);
+  return readBook(progressByWord(db), now).words;
 }
 
 export function dueReview(word: Review, now: number) {
@@ -55,7 +57,7 @@ export function dueReview(word: Review, now: number) {
 export function studyPlan(db: DatabaseSync, now = Date.now()) {
   const limit = dailyLimit();
   const progress = progressByWord(db);
-  const words = readBook(progress, now);
+  const { bookTitle, words } = readBook(progress, now);
   const start = new Date(now).setHours(0, 0, 0, 0);
   const end = new Date(now).setHours(24, 0, 0, 0);
   let used = 0;
@@ -66,7 +68,7 @@ export function studyPlan(db: DatabaseSync, now = Date.now()) {
   const due = words.filter((word) => dueReview(word, now)).length;
   const fresh = words.filter((word) => word.fresh).length;
   const available = Math.min(fresh, Math.max(0, limit - used));
-  return { words, due, used, limit, available };
+  return { bookTitle, words, due, used, limit, available };
 }
 
 export type StudyPlan = ReturnType<typeof studyPlan>;

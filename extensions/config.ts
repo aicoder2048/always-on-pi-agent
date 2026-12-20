@@ -1,5 +1,11 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 
+export const agentName = "青鸟";
+
+export function mainPrompt(text: string, student?: string) {
+  return text.replaceAll("{智能体名字}", agentName).replaceAll("{学生名字}", () => student ?? "这位同学");
+}
+
 export function readText(path: string): string {
   try {
     return readFileSync(path, "utf8");
