@@ -158,6 +158,7 @@ test("换书后标明未打开的旧题，保留原题并提示跳过方法", (t
   const now = Date.now();
   db.prepare("INSERT INTO heartbeat VALUES ('main', 42, '', '', ?, 0, ?)").run(now, now);
   const home = () => dashboard(db, "idle", "", "day", now);
+  const previous = dueWords(db);
   const id = queueQuiz(db)!;
   db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(id);
   mail(db, id, "quiz", "本轮练习");
@@ -167,7 +168,12 @@ test("换书后标明未打开的旧题，保留原题并提示跳过方法", (t
   assert.match(home().hint, /outbox.*done/);
   assert.equal(home().unread, 1);
   assert.equal(takeMail(db)?.job_id, id);
+  const answering = dashboard(db, "answering", "", "day", now, previous);
+  assert.match(answering.hint, /done.*quiz/);
   const next = queueQuiz(db)!;
   const payload = db.prepare("SELECT payload FROM inbox WHERE id=?").get(next)!.payload;
-  assert.deepEqual(JSON.parse(String(payload)).words.map((w: Review) => w.word), ["cell", "tissue"]);
+  assert.deepEqual(
+    JSON.parse(String(payload)).words.map((w: Review) => w.word),
+    ["cell", "tissue"],
+  );
 });

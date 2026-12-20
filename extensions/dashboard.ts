@@ -1,4 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
+import type { Word } from "./words.ts";
+import type { Task } from "./prompts.ts";
 import { summary } from "./learning.ts";
 import { intervals, notes, studyPlan, type Unit } from "./memory.ts";
 export { renderDashboard, renderFooter, renderHeader } from "./dashboard-view.ts";
@@ -70,7 +72,22 @@ function recentTasks(db: DatabaseSync) {
     }));
 }
 
-export function dashboard(db: DatabaseSync, phase: Phase, tool: string, unit: Unit, now = Date.now()) {
+function outsideBook(quiz: Word[], book: Word[]) {
+  return quiz.some(({ word, meanings }) => {
+    const key = word.toLowerCase();
+    const entry = book.find((item) => item.word.toLowerCase() === key);
+    return !entry || !entry.meanings.some((meaning) => meanings.includes(meaning));
+  });
+}
+
+export function dashboard(
+  db: DatabaseSync,
+  phase: Phase,
+  tool: string,
+  unit: Unit,
+  now = Date.now(),
+  answering?: Word[],
+) {
   const h = heartbeat(db)!;
   const { words, used, limit, available } = studyPlan(db, now);
   const book = summary(words, now);
@@ -94,14 +111,14 @@ export function dashboard(db: DatabaseSync, phase: Phase, tool: string, unit: Un
   const waiting = queue.filter((job) => job.status === "waiting").length;
   const output = db.prepare("SELECT kind, job_id FROM outbox WHERE status='unread' ORDER BY id").all();
   const first = output[0]?.kind;
-  const next =
-    first === "quiz"
-      ? "练习题"
-      : first === "approval"
-        ? "审批请求"
-        : first === "feedback"
-          ? "批改结果"
-          : "回复";
+  let next = first === "approval" ? "审批请求" : first === "feedback" ? "批改结果" : "回复";
+  let oldQuiz = false;
+  if (first === "quiz") {
+    const job = db.prepare("SELECT payload FROM inbox WHERE id=?").get(output[0].job_id)!;
+    const quiz: Task = JSON.parse(String(job.payload));
+    oldQuiz = quiz.kind === "quiz" && outsideBook(quiz.words, words);
+    next = oldQuiz ? "旧词表练习题" : "练习题";
+  }
   let status = "待命";
   if (waiting) status = "等你批准";
   else if (current) status = "执行中" + (tool ? ` · ${tool}` : "");
@@ -129,6 +146,12 @@ export function dashboard(db: DatabaseSync, phase: Phase, tool: string, unit: Un
         detail: "先用 /approvals 核对工具和参数。",
         hint: `/approvals 核对任务 #${approval.id}    /approve ${approval.id} 批准    /deny ${approval.id} 拒绝`,
       };
+    if (phase === "answering" && answering && outsideBook(answering, words))
+      return {
+        headline: "正在答旧词表的题",
+        detail: "可以继续作答，也可以跳过这组题。",
+        hint: "/done 跳过旧题，再用 /quiz 练新词表    回车提交旧题",
+      };
     if (phase === "answering")
       return {
         headline: "正在答题",
@@ -140,6 +163,12 @@ export function dashboard(db: DatabaseSync, phase: Phase, tool: string, unit: Un
         headline: "已交卷",
         detail: "批改完成后，订正卡会自动出现。",
         hint: "交卷已进入 Inbox，子 Agent 批改后自动展示    /status 查看",
+      };
+    if (oldQuiz)
+      return {
+        headline: "旧词表练习题已就绪",
+        detail: "可以做完旧题，也可以跳过。",
+        hint: "/outbox 打开旧练习题    /done 跳过    /quiz 练新词表",
       };
     if (first)
       return {
@@ -204,5 +233,6 @@ export function dashboard(db: DatabaseSync, phase: Phase, tool: string, unit: Un
     ...guidance(),
     unread: output.length,
     next,
+    oldQuiz,
   };
 }

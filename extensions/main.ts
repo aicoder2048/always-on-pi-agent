@@ -53,7 +53,7 @@ export default function main(pi: ExtensionAPI) {
   }
   function paint() {
     const phase = round?.gradeId ? "grading" : round ? "answering" : "idle";
-    view = dashboard(db, phase, tool, unit);
+    view = dashboard(db, phase, tool, unit, Date.now(), round?.words);
     redraw?.();
   }
   function mountDashboard() {
@@ -172,6 +172,8 @@ export default function main(pi: ExtensionAPI) {
     if (round) return "请先完成本轮，或用 /done 退出。";
     const id = queueQuiz(db, source);
     if (id) return `出题任务 #${id} 已进入 Inbox。子 Agent 出题后，用 /outbox 查看。`;
+    if (view.oldQuiz)
+      return "还有旧词表的题。先用 /outbox 打开，答完或用 /done 跳过，再用 /quiz 练当前词表。";
     const { due, available, used, limit } = studyPlan(db);
     if (due || available) return "上一组还在处理中或等你查看。用 /status 看进度，/outbox 看输出。";
     return `暂无到期词。今日已学新词 ${used}/${limit}，本册今天没有可加的新词。用 /progress 查看计划。`;
@@ -285,7 +287,9 @@ export default function main(pi: ExtensionAPI) {
   command("done", "退出答题模式", () => {
     const grading = round?.gradeId;
     round = undefined;
-    return grading ? "已退出。批改完成后，用 /outbox 查看结果。" : "已退出答题模式。";
+    return grading
+      ? "已退出。批改完成后，用 /outbox 查看结果。"
+      : "已退出答题模式。输入 /quiz 练习当前词表。";
   });
   function waiting() {
     return db.prepare("SELECT id, pending_action FROM inbox WHERE status='waiting' ORDER BY id").all();
