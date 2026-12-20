@@ -8,24 +8,30 @@ import { test, type TestContext } from "node:test";
 function classroom(t: TestContext) {
   const cwd = mkdtempSync(join(tmpdir(), "aoa-just-"));
   t.after(() => rmSync(cwd, { recursive: true }));
-  for (const path of ["justfile", "just", "data", "models", "prompts", "tools", "extensions"]) {
+  for (const path of ["justfile", "just", "data", "models", "prompts", "tools", "extensions", "package.json"]) {
     cpSync(path, join(cwd, path), { recursive: true });
   }
   mkdirSync(join(cwd, "context"));
   const words = join(cwd, "context/words.txt");
   writeFileSync(words, "hello: 你好");
   writeFileSync(join(cwd, "caffeinate"), '#!/bin/sh\nprintf "%s\\n" "$AOA_UNIT" "$@"\n', { mode: 0o700 });
-  function just(args: string[], input = "", unit = "") {
-    const result = spawnSync("just", args, {
+  const piVersion = (version: string) =>
+    writeFileSync(join(cwd, "pi"), `#!/bin/sh\necho ${version}\n`, { mode: 0o700 });
+  piVersion("1.10.0");
+  function run(args: string[], input = "", unit = "") {
+    return spawnSync("just", args, {
       cwd,
       input,
       encoding: "utf8",
       env: { ...process.env, PATH: cwd + ":" + process.env.PATH, AOA_UNIT: unit },
     });
+  }
+  function just(args: string[], input = "", unit = "") {
+    const result = run(args, input, unit);
     assert.equal(result.status, 0, result.stderr);
     return result.stdout;
   }
-  return { just, words };
+  return { just, run, words, piVersion };
 }
 
 test("just list 和 just words 列出可执行命令，选词表仍需确认", (t) => {
@@ -51,9 +57,10 @@ test("just list 和 just words 列出可执行命令，选词表仍需确认", (
 test("默认按天，demo 按分钟，只有后续参数传给 Pi", (t) => {
   const { just } = classroom(t);
   for (const command of ["always-on-agent", "aoa"]) {
-    assert.ok(just([command]).startsWith("day\n-i\nnode\njust/pi.ts\n"));
+    const start = "-i\npi\n-e\nextensions/main.ts\n--models\n\n--system-prompt\nprompts/main-agent.system.md\n";
+    assert.ok(just([command]).startsWith("day\n" + start));
     const demo = just([command, "demo"], "", "day");
-    assert.ok(demo.startsWith("minute\n-i\nnode\njust/pi.ts\n"));
+    assert.ok(demo.startsWith("minute\n" + start));
     assert.ok(demo.endsWith("--tools\nenqueue_task\n"));
     for (const args of [[], ["demo"]]) {
       const output = just([command, ...args, "--model", "有 空格"]);
@@ -63,4 +70,13 @@ test("默认按天，demo 按分钟，只有后续参数传给 Pi", (t) => {
   assert.ok(just(["aoa"], "", "minute").startsWith("minute\n"));
   assert.ok(just(["aoa", "day"], "", "minute").startsWith("day\n"));
   assert.ok(just(["aoa", "minute"], "", "day").startsWith("minute\n"));
+});
+
+test("全局 pi 版本和 package.json 不一致时拒绝启动", (t) => {
+  const { run, piVersion } = classroom(t);
+  piVersion("1.9.0");
+  const result = run(["aoa"]);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /全局 pi 是 1\.9\.0，本课需要 1\.10\.0/);
+  assert.equal(result.stdout, "");
 });

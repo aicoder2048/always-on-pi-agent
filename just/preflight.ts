@@ -1,11 +1,26 @@
 import { DatabaseSync } from "node:sqlite";
-import { existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { readModel, permissions, readText } from "../extensions/config.ts";
 import { readWords } from "../extensions/words.ts";
 import { render } from "../extensions/prompts.ts";
 import { dailyLimit } from "../extensions/memory.ts";
 
+function checkPiVersion() {
+  const pkg = "@earendil-works/pi-coding-agent";
+  const want = JSON.parse(readFileSync("package.json", "utf8")).devDependencies[pkg];
+  const install = `请运行 npm install -g ${pkg}@${want}`;
+  let have: string;
+  try {
+    have = execFileSync("pi", ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    throw new Error(`找不到 pi 命令。${install}`);
+  }
+  if (have !== want) throw new Error(`全局 pi 是 ${have}，本课需要 ${want}。${install}`);
+}
+
 try {
+  checkPiVersion();
   dailyLimit();
   if (process.env.AOA_UNIT && !["minute", "day"].includes(process.env.AOA_UNIT)) {
     throw new Error("AOA_UNIT 只能设置为 minute（分钟）或 day（天）。");

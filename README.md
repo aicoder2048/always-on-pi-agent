@@ -227,15 +227,14 @@ always-on-agent/
 
 | 文件 | 用途 |
 | --- | --- |
-| `preflight.ts` | 启动前检查配置和已有进程，读出主模型 |
-| `pi.ts` | 调用本项目安装的 Pi 主入口，内联加载教练和提示词，收起启动清单，保留运行警告 |
+| `preflight.ts` | 启动前检查全局 pi 版本、配置和已有进程，读出主模型 |
 | `words.ts` | 读取 `data/wordlists/` 或 `data/demo/` 的模板，确认后原子替换当前词表 |
 | `build-cet.py` | 维护者从指定的大纲和字典重建四六级词表，日常使用无需安装 Python |
 | `status.ts` | 只读查看心跳，输出冻结与恢复命令 |
 | `words.just` | 定义 `just words` 的二级命令和选项说明 |
 | `complete.zsh` | 在当前 zsh 会话补全命令、演示模式和词表 |
 
-前台由 `caffeinate -i node just/pi.ts` 启动，使用 `npm ci` 安装的 Pi。教练会话默认不载入全局的 Ctrl+P 模型轮换列表，主模型仍从 `models/main-agent.md` 读取。子 Agent 继续调用命令行的 `pi --mode json`。
+前台由 `caffeinate -i pi -e extensions/main.ts` 启动，和子 Agent 一样使用全局安装的 Pi。Pi 用 `-e` 加载扩展时，会把扩展里对 Pi 包的 import 指向正在运行的这份 Pi，所以运行时只有一份 Pi。`npm ci` 安装的 Pi 只供测试和类型检查使用。preflight 会检查全局 `pi --version` 与 `package.json` 一致。`--models ""` 让教练会话不载入全局的 Ctrl+P 模型轮换列表，主模型仍从 `models/main-agent.md` 读取。子 Agent 调用命令行的 `pi --mode json`。
 
 ## 开发检查
 

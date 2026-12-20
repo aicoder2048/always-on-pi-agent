@@ -12,7 +12,8 @@ always-on-agent *args:
         *) export AOA_UNIT="${AOA_UNIT:-day}" ;;
     esac
     model="$(node just/preflight.ts)"
-    exec caffeinate -i node just/pi.ts \
+    exec caffeinate -i pi -e extensions/main.ts \
+        --models "" --system-prompt prompts/main-agent.system.md \
         --no-session --no-extensions --no-skills --no-context-files \
         --no-prompt-templates --no-mcp --offline --no-approve \
         --model "$model" --tools enqueue_task "$@"
