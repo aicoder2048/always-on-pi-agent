@@ -1,10 +1,14 @@
 import type { DatabaseSync } from "node:sqlite";
+import type { Card } from "./cards.ts";
 import type { Word } from "./words.ts";
 import { describeOutput, outsideBook } from "./inspection.ts";
 import { agentName } from "./config.ts";
 import { summary } from "./learning.ts";
 import { intervals, notes, studyPlan, type Unit } from "./memory.ts";
 export { renderDashboard, renderFooter, renderHeader } from "./dashboard-view.ts";
+
+export const heartbeatMs = 3_000;
+export const heartbeatTimeoutMs = 12_000;
 
 export type Heartbeat = {
   pid: number | null;
@@ -21,8 +25,47 @@ export function heartbeat(db: DatabaseSync) {
 
 export function state(h: Heartbeat, now: number) {
   if (!h.pid) return "已退出";
-  if (now - h.beat > 12_000) return "😵 晕倒了";
+  if (now - h.beat > heartbeatTimeoutMs) return "😵 晕倒了";
   return h.state;
+}
+
+export function heartbeatCard(db: DatabaseSync, now = Date.now()): Card {
+  const h = heartbeat(db);
+  const clock = (time: number) => new Date(time).toTimeString().slice(0, 8);
+  const title = `${agentName} · 心跳`;
+  const badge = `快照 ${clock(now)}`;
+  if (!h?.pid) {
+    return { title, badge, table: true, rows: [{ label: "状态", text: h ? state(h, now) : "暂无记录" }] };
+  }
+  const age = Math.max(0, now - h.beat);
+  const overdue = age > heartbeatTimeoutMs;
+  const health = overdue ? "心跳超时 · " : h.beats ? "心跳正常 · " : "";
+  const seconds = Math.max(0, Math.floor((now - h.started) / 1000));
+  const elapsed = seconds < 60 ? `${seconds} 秒` : `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒`;
+  return {
+    title,
+    badge,
+    table: true,
+    rows: [
+      {
+        label: "当前状态",
+        text: `${health}${state(h, now)} · PID ${h.pid}`,
+        tone: overdue ? "warning" : "success",
+      },
+      {
+        label: "上次心跳",
+        text: h.beats ? `${clock(h.beat)} · ${Math.floor(age / 1000)} 秒前` : "等待首次心跳",
+      },
+      { label: "本次运行", text: `累计 ${h.beats} 次 · 已运行 ${elapsed}` },
+      {
+        label: "活性检测",
+        text: `主事件循环每 ${heartbeatMs / 1000} 秒写入 SQLite，超过 ${heartbeatTimeoutMs / 1000} 秒未更新即超时。`,
+      },
+      { label: "面板指示", text: "♥ 和 ♡ 随心跳交替，心跳不调用模型。" },
+      { label: "主动闲聊", text: "未启用。定时复习由 /timer 单独安排。" },
+    ],
+    hint: "界面卡住时，在另一终端运行 just status 查看心跳。",
+  };
 }
 
 export function timerText(db: DatabaseSync, now = Date.now()) {

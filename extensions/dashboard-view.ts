@@ -238,6 +238,9 @@ export function renderFooter(d: Snapshot, theme: Palette, width: number, model: 
   const identity =
     visibleWidth(name + details) + 6 <= width ? paint(name + "  ", "muted") + details : details;
   const modelLabel = width >= 100 ? model : (model.split("/").pop() ?? model);
-  const line = split(identity, paint(clean(modelLabel), "muted"), width - 4);
+  const modelText = paint(clean(modelLabel), "muted");
+  const hint = paint("  /heartbeat", "mint");
+  const room = visibleWidth(identity + hint + modelText) + 6 <= width;
+  const line = split(room ? identity + hint : identity, modelText, width - 4);
   return [truncateToWidth("  " + line, width, "…")];
 }

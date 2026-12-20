@@ -8,7 +8,14 @@ import {
 
 type Tone = "accent" | "success" | "warning" | "error" | "muted";
 export type Row = { label?: string; text: string; tone?: Tone; detail?: string };
-export type Card = { title: string; badge?: string; rows: Row[]; hint?: string; collapsible?: boolean };
+export type Card = {
+  title: string;
+  badge?: string;
+  rows: Row[];
+  hint?: string;
+  collapsible?: boolean;
+  table?: boolean;
+};
 export type { Palette } from "./theme.ts";
 
 export function clean(text: string) {
@@ -24,7 +31,7 @@ export function renderCard(card: Card, theme: Palette, width: number, expanded =
   const tones = { accent: "mint", success: "mint", error: "red", warning: "amber", muted: "muted" } as const;
   const fg = (tone: Tone, text: string) => paint(text, tones[tone]);
   const border = (s: string) => paint(s, "track");
-  const inner = Math.max(1, width - 8);
+  const inner = Math.max(1, (card.table ? Math.min(width, 80) : width) - 8);
   const lines: string[] = [];
   function line(body: string) {
     lines.push("  " + border("│") + " " + fit(body, inner) + " " + border("│"));
@@ -35,12 +42,16 @@ export function renderCard(card: Card, theme: Palette, width: number, expanded =
   lines.push("  " + border("╭" + "─".repeat(inner + 2) + "╮"));
   if (gap >= 2) line(title + " ".repeat(gap) + badge);
   else for (const s of wrapTextWithAnsi([title, badge].filter(Boolean).join(" · "), inner)) line(s);
-  lines.push("  " + border("├" + "─".repeat(inner + 2) + "┤"));
 
   const labelWidth = Math.min(
     Math.floor(inner / 3),
     Math.max(0, ...card.rows.map((row) => visibleWidth(row.label ?? ""))),
   );
+  const table =
+    card.table && inner >= 12 && card.rows.every((row) => row.label && visibleWidth(row.label) <= labelWidth);
+  const rule = (joint: string) =>
+    table ? "─".repeat(labelWidth + 2) + joint + "─".repeat(inner - labelWidth - 1) : "─".repeat(inner + 2);
+  lines.push("  " + border("├" + rule("┬") + "┤"));
   let hasMore = false;
   for (const row of card.rows) {
     const label = clean(row.label ?? "");
@@ -49,7 +60,7 @@ export function renderCard(card: Card, theme: Palette, width: number, expanded =
     if (longLabel) {
       for (const s of wrapTextWithAnsi(label, inner)) line(fg(tone, theme.bold(s)));
     }
-    const indent = label && !longLabel ? labelWidth + 2 : 0;
+    const indent = label && !longLabel ? labelWidth + (table ? 3 : 2) : 0;
     const available = Math.max(1, inner - indent);
     const value = clean(row.text);
     const content = row.tone ? fg(row.tone, value) : value;
@@ -66,16 +77,17 @@ export function renderCard(card: Card, theme: Palette, width: number, expanded =
       }
     }
     for (const [i, s] of wrapped.entries()) {
-      const prefix =
-        i === 0 && indent ? fg(tone, theme.bold(fit(label, labelWidth))) + "  " : " ".repeat(indent);
-      line(prefix + s);
+      const key = i === 0 ? fg(tone, theme.bold(fit(label, labelWidth))) : " ".repeat(labelWidth);
+      const separator = table ? border(" │ ") : "  ";
+      line(indent ? key + separator + s : s);
     }
   }
   if (card.hint) {
+    if (table) lines.push("  " + border("├" + rule("┴") + "┤"));
     const toggle = hasMore ? (expanded ? "Ctrl+O 收起    " : "Ctrl+O 展开全文    ") : "";
     for (const s of wrapTextWithAnsi(toggle + clean(card.hint), Math.max(1, inner - 2)))
       line(fg("accent", "› " + s));
   }
-  lines.push("  " + border("╰" + "─".repeat(inner + 2) + "╯"));
+  lines.push("  " + border("╰" + rule(card.hint ? "─" : "┴") + "╯"));
   return lines.map((s) => truncateToWidth(s, width, ""));
 }

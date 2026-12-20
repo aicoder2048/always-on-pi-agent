@@ -10,7 +10,16 @@ import { outboxCard, permissionCard } from "./inspection.ts";
 import { agentCard, completeAgent, inspectCommand } from "./agent.ts";
 import { clean, renderCard, type Card } from "./cards.ts";
 import { ladder, notebook, quizCard, feedbackCard, pageSize } from "./learning.ts";
-import { dashboard, origin, renderDashboard, renderFooter, renderHeader, timerText } from "./dashboard.ts";
+import {
+  dashboard,
+  heartbeatCard,
+  heartbeatMs,
+  origin,
+  renderDashboard,
+  renderFooter,
+  renderHeader,
+  timerText,
+} from "./dashboard.ts";
 import { decide, enqueue, openDb, takeMail } from "./db.ts";
 import { initialize, queueQuiz, tick } from "./loop.ts";
 import { notes, remember, reviews, studyPlan, type Review } from "./memory.ts";
@@ -159,7 +168,7 @@ export default function main(pi: ExtensionAPI) {
       } catch (error) {
         report(error);
       }
-    }, 3000);
+    }, heartbeatMs);
     refresh = setInterval(poll, 1000);
     poll();
     if (ctx.mode === "tui") mountDashboard();
@@ -285,6 +294,8 @@ export default function main(pi: ExtensionAPI) {
       },
     });
   }
+  command("heartbeat", "心跳概览 · 活性、频率与超时规则", () => heartbeatCard(db));
+  command("hearbeat", "心跳概览 · /heartbeat 的别名", () => heartbeatCard(db));
   command("memory", "查看记忆、今日新词和本册错词", () => memoryCard(db));
   command("permissions", "查看主 Agent 和子 Agent 的工具权限", () => permissionCard(db));
   command("remember", "记下学习特点，例如 /remember likes 恐龙", (args) => {

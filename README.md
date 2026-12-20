@@ -147,6 +147,7 @@ always-on-agent/
 | `/approvals`、`/approve 5`、`/deny 5` | 查看动作、批准或拒绝编号为 5 的任务 |
 | `/agent`、`/agent main`、`/agent worker tools` | 四大基石的导航、单个 Agent 概览和单项详情。长提示词用 Ctrl+O 展开或收起 |
 | `/status` | 查看最近 8 个任务的来源、执行状态和错误 |
+| `/heartbeat` 或 `/hearbeat` | 查看主进程的心跳快照、运行状态、更新频率和超时规则 |
 | `/quit` 或连按两次 Ctrl+C | 退出 Pi，停止防休眠和后台循环 |
 
 ## 怎样看懂面板
@@ -182,7 +183,9 @@ always-on-agent/
 
 ## 老师演示
 
-**常驻与心跳**。打开第二个终端，进入同一目录。运行 `pmset -g assertions | grep -i caffeinate`，核对 Pi 的 PID。运行 `just freeze`，按输出的 PID 暂停这个 Pi。它自己的画面也会停止刷新。等 13 秒，运行 `just status` 看 😵，再按提示恢复。心跳每 3 秒写一次数据库，不调用模型。退出 Pi 后重复检查，确认该 PID 对应的防休眠记录已消失。重新运行 `just aoa` 查看名字和进度。
+**常驻与心跳**。在 Pi 内输入 `/heartbeat` 可以看到查询时的心跳表。底栏的 ♥ 和 ♡ 随心跳交替，查看心跳不调用模型。主进程每 3 秒写一次时间戳，超过 12 秒没有更新时会判为超时。心跳正常表示主事件循环还在运行，任务进度用 `/status` 查看，复习计划用 `/timer` 查看。
+
+**演示心跳超时**。打开第二个终端，进入同一目录。运行 `pmset -g assertions | grep -i caffeinate`，核对 Pi 的 PID。运行 `just freeze`，按输出的 PID 暂停这个 Pi。它自己的画面也会停止刷新。等 13 秒，运行 `just status` 看 😵，再按提示恢复。退出 Pi 后重复检查，确认该 PID 对应的防休眠记录已消失。重新运行 `just aoa` 查看名字和进度。
 
 **四大基石**。输入 `/agent main prompt` 看前台如何使用名字。用 `/agent worker context` 看教练得到哪些学习材料，再用 `/agent worker tools` 对照权限。后台仍通过 `pi --mode json` 逐行接收子 Agent 的事件，界面只展示整理后的任务和结果。
 

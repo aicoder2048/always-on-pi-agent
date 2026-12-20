@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { heartbeat, state } from "../extensions/dashboard.ts";
+import { heartbeat, heartbeatTimeoutMs, state } from "../extensions/dashboard.ts";
 
 const path = "context/memory.db";
 if (!existsSync(path)) {
@@ -19,7 +19,7 @@ if (!h) {
   );
   if (process.argv.includes("--freeze") && h.pid) {
     console.log(`在另一个终端运行 kill -STOP ${h.pid} 暂停 Pi。它自己的面板也会停住。
-等 13 秒后运行 just status，观察 😵。
+等 ${Math.floor(heartbeatTimeoutMs / 1000) + 1} 秒后运行 just status，观察 😵。
 运行 kill -CONT ${h.pid} 恢复，再运行 just status。`);
   }
 }
