@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
-import { enqueue, openDb } from "../extensions/db.ts";
+import { enqueue, mail, openDb, takeMail } from "../extensions/db.ts";
 import { dashboard } from "../extensions/dashboard.ts";
 import { notebook } from "../extensions/learning.ts";
 import { initialize, queueQuiz } from "../extensions/loop.ts";
-import { dailyLimit, dueWords, markWord, reviews, studyPlan } from "../extensions/memory.ts";
+import { dailyLimit, dueWords, markWord, reviews, studyPlan, type Review } from "../extensions/memory.ts";
 
 function book(t: TestContext) {
   const cwd = process.cwd();
@@ -148,4 +148,26 @@ test("面板、进度卡与出题共享额度，未学词不计入到期数", (t
   assert.equal(later.book.due, 1);
   assert.equal(later.daily.available, 0);
   assert.match(later.hint, /quiz/);
+});
+
+test("换书后标明未打开的旧题，保留原题并提示跳过方法", (t) => {
+  book(t);
+  const db = openDb();
+  t.after(() => db.close());
+  initialize(db, "day");
+  const now = Date.now();
+  db.prepare("INSERT INTO heartbeat VALUES ('main', 42, '', '', ?, 0, ?)").run(now, now);
+  const home = () => dashboard(db, "idle", "", "day", now);
+  const id = queueQuiz(db)!;
+  db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(id);
+  mail(db, id, "quiz", "本轮练习");
+  assert.equal(home().next, "练习题");
+  writeFileSync("context/words.txt", "# 生物医药 · 专题精选\ncell: 细胞\ntissue: 组织");
+  assert.equal(home().next, "旧词表练习题");
+  assert.match(home().hint, /outbox.*done/);
+  assert.equal(home().unread, 1);
+  assert.equal(takeMail(db)?.job_id, id);
+  const next = queueQuiz(db)!;
+  const payload = db.prepare("SELECT payload FROM inbox WHERE id=?").get(next)!.payload;
+  assert.deepEqual(JSON.parse(String(payload)).words.map((w: Review) => w.word), ["cell", "tissue"]);
 });
