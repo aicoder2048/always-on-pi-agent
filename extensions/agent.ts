@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Card } from "./cards.ts";
 import { allowedTools, permissions, readModel, readText } from "./config.ts";
-import { notes, reviews } from "./memory.ts";
+import { notes, studyPlan } from "./memory.ts";
 
 export const inspectCommand = "agent";
 const command = "/" + inspectCommand;
@@ -118,18 +118,20 @@ export function agentCard(db: DatabaseSync, mainModel: string, args: string): Ca
         hint: "用 /name 设置名字，前台会把名字填入系统提示词。",
       };
     }
-    const now = Date.now();
-    const words = reviews(db, now);
-    const due = words.filter((word) => !word.mastered && word.due <= now).length;
+    const { words, due, available } = studyPlan(db);
     return {
       title: corners.context,
       badge,
       rows: [
         { label: "学生", text: `${name ?? "同学"} · ${Object.keys(traits).length} 条学习特点` },
-        { label: "词表", text: `${words.length} 个词 · ${due} 个到期`, tone: "accent" },
-        { label: "出题", text: "本轮到期词、释义、轮次和上次错误" },
+        {
+          label: "词表",
+          text: `${words.length} 个词 · ${due} 个到期 · 今日可学新词 ${available}`,
+          tone: "accent",
+        },
+        { label: "出题", text: "先复习到期词，再补新词。只传本组的词、释义、轮次和上次错误。" },
         { label: "判题", text: "原题、学生答案和本轮词义" },
-        { label: "其他请求", text: "学生原话、当前词表和复习进度" },
+        { label: "其他请求", text: "学生原话、全册进度和相关词条（最多 40 条）" },
       ],
       hint: "每个任务开一个新会话，只装入这次需要的内容。",
     };

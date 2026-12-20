@@ -1,16 +1,17 @@
 import type { Card, Row } from "./cards.ts";
-import { intervals, type Review, type Unit } from "./memory.ts";
+import { dueReview, intervals, type Review, type StudyPlan, type Unit } from "./memory.ts";
 
 export const pageSize = 6;
 
 export function summary(words: Review[], now: number) {
   const total = words.length;
   const learned = words.filter((w) => w.mastered).length;
-  const fresh = words.filter((w) => !w.mastered && w.stage === 0 && w.last_mistake == null).length;
-  const due = words.filter((w) => !w.mastered && w.due <= now).length;
+  const fresh = words.filter((w) => w.fresh).length;
+  const due = words.filter((w) => dueReview(w, now)).length;
   const steps = words.reduce((sum, word) => sum + word.stage, 0);
   const goal = total * intervals.length;
-  const percent = goal ? Math.floor((100 * steps) / goal) : 0;
+  const ratio = goal ? (100 * steps) / goal : 0;
+  const percent = ratio < 1 ? Number(ratio.toFixed(2)) : Math.floor(ratio);
   return { total, learned, fresh, active: total - fresh - learned, due, percent, steps, goal };
 }
 
@@ -27,12 +28,13 @@ function dueLabel(due: number, now: number) {
 }
 
 export function notebook(
-  words: Review[],
+  plan: StudyPlan,
   unit: Unit,
   view: "words" | "progress",
   args: string,
   now = Date.now(),
 ): Card {
+  const { words, used, limit, available } = plan;
   const page = Number(args || 1);
   const pages = Math.max(1, Math.ceil(words.length / pageSize));
   if (!Number.isInteger(page) || page < 1 || page > pages) {
@@ -43,17 +45,24 @@ export function notebook(
   const rows: Row[] = [
     {
       label: "轮次进度",
-      text: `${steps}/${goal} · ${percent}%   掌握 ${learned}/${total}   学习中 ${active}   新词 ${fresh}   到期 ${due}`,
+      text: `${steps}/${goal} · ${percent}%   掌握 ${learned}/${total}   学习中 ${active}   未学 ${fresh}`,
+    },
+    {
+      label: "今日计划",
+      text: `到期复习 ${due}   新词已学 ${used}/${limit}   本册还可学 ${available} 个新词`,
     },
   ];
   if (progress) rows.push({ label: "间隔", text: ladder(unit), tone: "muted" });
+  const today = new Set(words.filter((word) => word.fresh).slice(0, available));
   for (const item of words.slice((page - 1) * pageSize, page * pageSize)) {
     const { word, stage, mastered, last_mistake } = item;
     const track = "●".repeat(stage) + "○".repeat(5 - stage);
     const next = mastered
       ? "已掌握"
-      : stage === 0 && !last_mistake
-        ? "新词 · 现在复习"
+      : item.fresh
+        ? today.has(item)
+          ? "新词 · 今天可学"
+          : "新词 · 待安排"
         : "复习 " + dueLabel(item.due, now);
     rows.push({
       label: word,

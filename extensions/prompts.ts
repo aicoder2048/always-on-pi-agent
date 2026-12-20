@@ -1,7 +1,8 @@
 import { writeFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { readText, skillPaths } from "./config.ts";
-import { notes, reviews, type Review } from "./memory.ts";
+import { notes, studyPlan, type Review } from "./memory.ts";
+import { summary } from "./learning.ts";
 
 export type QuizSource = "timer" | "command" | "chat";
 
@@ -26,7 +27,20 @@ function definition(item: Review) {
 }
 
 function progress(item: Review) {
-  return `${definition(item)} | 第 ${item.stage} 轮 | ${item.last_mistake ?? "暂无错误"}`;
+  return `${definition(item)} | ${item.fresh ? "新词" : `第 ${item.stage} 轮`} | ${item.last_mistake ?? "暂无错误"}`;
+}
+
+function relevantWords(words: Review[], request: string) {
+  if (words.length <= 40) return words;
+  const text = request.toLowerCase();
+  const terms = new Set(text.match(/[\p{Script=Latin}\d]+(?:['.-][\p{Script=Latin}\d]+)*\.?/gu));
+  const matches = words.filter(({ word }) => {
+    const key = word.toLowerCase();
+    return terms.has(key) || terms.has(key + ".") || (key.includes(" ") && text.includes(key));
+  });
+  const meanings = words.filter(({ meanings }) => meanings.some((s) => text.includes(s)));
+  const active = words.filter((w) => !w.fresh && !w.mastered).sort((a, b) => a.due - b.due);
+  return Array.from(new Set([...matches, ...meanings, ...active, ...words.slice(0, 40)])).slice(0, 40);
 }
 
 export function buildPrompt(db: DatabaseSync, id: number, task: Task): string {
@@ -39,14 +53,23 @@ export function buildPrompt(db: DatabaseSync, id: number, task: Task): string {
   const common = { now, name, notes: details };
   let prompt: string;
   if (task.kind === "chat_task") {
-    const words = reviews(db).map((item) => {
-      const next = item.mastered ? "已掌握" : new Date(item.due).toLocaleString("zh-CN");
+    const plan = studyPlan(db);
+    const book = summary(plan.words, Date.now());
+    const words = relevantWords(plan.words, task.request).map((item) => {
+      const next = item.fresh
+        ? "尚未学习"
+        : item.mastered
+          ? "已掌握"
+          : new Date(item.due).toLocaleString("zh-CN");
       return `${progress(item)} | ${next}`;
     });
     prompt = `任务类型 chat_task
 当前时间 ${now}，学生 ${name}
 学习特点和兴趣
 ${details}
+全册 ${book.total} 词，掌握 ${book.learned}，学习中 ${book.active}，未学 ${book.fresh}，轮次进度 ${book.percent}%。
+到期复习 ${plan.due}，今日新词已学 ${plan.used}/${plan.limit}，本册还能学 ${plan.available} 个新词。
+${book.total > words.length ? "下方仅为相关词条，不能据此断定其他词不存在。完整词表用 /words 查看。" : "以下是完整词表。"}
 单词和释义 | 轮次 | 最近错误 | 下次复习
 ${words.join("\n") || "词表为空"}
 学生的请求

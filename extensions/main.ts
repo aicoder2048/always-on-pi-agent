@@ -9,7 +9,7 @@ import { notebook, quizCard, feedbackCard, pageSize } from "./learning.ts";
 import { dashboard, origin, renderDashboard, renderFooter, renderHeader, timerText } from "./dashboard.ts";
 import { decide, enqueue, openDb, takeMail } from "./db.ts";
 import { initialize, queueQuiz, tick } from "./loop.ts";
-import { notes, remember, reviews, type Review } from "./memory.ts";
+import { notes, remember, reviews, studyPlan, type Review } from "./memory.ts";
 import type { Task } from "./prompts.ts";
 import { addWord, parseWords } from "./words.ts";
 
@@ -171,9 +171,10 @@ export default function main(pi: ExtensionAPI) {
   function quiz(source: "command" | "chat") {
     if (round) return "请先完成本轮，或用 /done 退出。";
     const id = queueQuiz(db, source);
-    return id
-      ? `出题任务 #${id} 已进入 Inbox。子 Agent 出题后，用 /outbox 查看。`
-      : "没有到期词，或上一组题还在处理中。用 /progress 查看进度，有输出时用 /outbox 查看。";
+    if (id) return `出题任务 #${id} 已进入 Inbox。子 Agent 出题后，用 /outbox 查看。`;
+    const { due, available, used, limit } = studyPlan(db);
+    if (due || available) return "上一组还在处理中或等你查看。用 /status 看进度，/outbox 看输出。";
+    return `暂无到期词。今日已学新词 ${used}/${limit}，本册今天没有可加的新词。用 /progress 查看计划。`;
   }
   pi.registerTool({
     name: "enqueue_task",
@@ -245,7 +246,7 @@ export default function main(pi: ExtensionAPI) {
     command(
       view,
       view === "words" ? "单词本 · 可接页码" : "复习进度与记忆法 · 可接页码",
-      (args) => notebook(reviews(db), unit, view, args),
+      (args) => notebook(studyPlan(db), unit, view, args),
       (prefix) =>
         complete(
           Array.from({ length: Math.ceil(reviews(db).length / pageSize) }, (_, i) => String(i + 1)),
@@ -259,7 +260,7 @@ export default function main(pi: ExtensionAPI) {
     remember(db, match[1], match[2]);
     return `记住了，${match[1]} = ${match[2]}`;
   });
-  command("quiz", "用到期词出题 · 答题时重看题目", () => {
+  command("quiz", "先复习到期词，再学新词 · 答题时重看题目", () => {
     if (round && !round.gradeId) return quizCard(round.quizId, round.quiz, round.words.length);
     return quiz("command");
   });
@@ -337,7 +338,7 @@ export default function main(pi: ExtensionAPI) {
         rows: [
           { label: "检查", text: timerText(db) },
           { label: "到期", text: "上次判题时间 + 当前轮次的复习间隔" },
-          { label: "出题", text: "每次检查最多取 5 个到期词，交给 Inbox 排队。" },
+          { label: "出题", text: "先取到期旧词，再按今日剩余额度补新词。每组最多 5 题。" },
         ],
         hint: "/timer pause 暂停    /timer resume 恢复    /progress 查看每个词的到期时间",
       };

@@ -27,7 +27,7 @@ export function queueQuiz(db: DB, source: QuizSource = "command") {
   const existing = db
     .prepare(
       `
-    SELECT 1 FROM inbox WHERE kind='quiz' AND status IN ('pending','running','waiting')
+    SELECT 1 FROM inbox WHERE kind IN ('quiz','grade') AND status IN ('pending','running','waiting')
     UNION ALL SELECT 1 FROM outbox WHERE kind='quiz' AND status='unread'
   `,
     )

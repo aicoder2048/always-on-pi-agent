@@ -39,7 +39,7 @@ export function renderHeader(d: Snapshot, theme: Palette, width: number, rows: n
   const unit = d.unit === "day" ? "天" : "分钟";
   if (width < 94 || rows < 31) {
     const counts = "到期 " + b.due + "   掌握 " + b.learned + "/" + b.total;
-    const book = "单词本  " + percent + (width >= 55 ? "  " + progress(Math.min(30, w - 38)) : "");
+    const book = "单词本  " + percent + (width >= 55 ? "  " + progress(Math.min(30, w - 45)) : "");
     const lines = [heading, split(book, paint(counts, "text"), w)];
     if (rows >= 22)
       lines.push(
@@ -64,7 +64,7 @@ export function renderHeader(d: Snapshot, theme: Palette, width: number, rows: n
     "",
     percent + "  " + progress(length) + "  " + rounds,
     "",
-    paint(columns(["到期", "新词", "学习中", "已掌握"], left), "muted"),
+    paint(columns(["到期", "未学", "学习中", "已掌握"], left), "muted"),
     columns(
       [b.due, b.fresh, b.active, b.learned].map((n, i) => paint(String(n), !i && n ? "amber" : "text", true)),
       left,
@@ -86,9 +86,11 @@ export function renderHeader(d: Snapshot, theme: Palette, width: number, rows: n
     ),
     grid(
       "间隔",
-      ["立即", ...intervals.map((n) => n + (width < 108 ? unit[0] : unit)), "结束"].map((s) =>
-        paint(s, "muted"),
-      ),
+      [
+        width < 108 ? "计划" : "按计划",
+        ...intervals.map((n) => n + (width < 108 ? unit[0] : unit)),
+        "结束",
+      ].map((s) => paint(s, "muted")),
     ),
   ];
   const panel = (line: string, size: number) =>
@@ -168,7 +170,12 @@ export function renderDashboard(d: Snapshot, theme: Palette, width: number, rows
       live: d.running || d.pending,
     },
     { label: "Timer", value: width < 118 ? timer.split(" · ")[0] : timer, warn: paused },
-    { label: "Memory", value: d.noteCount + " 条笔记" },
+    {
+      label: "Memory",
+      value:
+        `${width >= 98 ? "今日" : ""}新词 ${d.daily.used}/${d.daily.limit}` +
+        (width >= 145 ? ` · 笔记 ${d.noteCount}` : ""),
+    },
     { label: "权限", value: access, warn: d.waiting },
     { label: "Outbox → 你", value: out, live: d.unread },
   ];

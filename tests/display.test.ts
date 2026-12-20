@@ -36,15 +36,16 @@ test("单词本按五轮计进度，首轮答对就前进，答错保留错误�
     percent: 40,
   });
   assert.equal(summary([], 100).percent, 0);
-  const book = [...words, word, word, word, { ...word, word: "look after" }];
+  const book = { words: [...words, word, word, word, { ...word, word: "look after" }], used: 10, limit: 20, available: 0, due: 5 };
   const first = notebook(book, "minute", "progress", "", 100);
   assert.match(first.hint!, /progress 2/);
-  assert.match(first.rows[1].text, /1 \/ 2 \/ 4 \/ 7 \/ 15 分钟/);
-  assert.match(first.rows[2].detail!, /少写一个 p/);
+  assert.match(first.rows[1].text, /新词已学 10\/20/);
+  assert.match(first.rows[2].text, /1 \/ 2 \/ 4 \/ 7 \/ 15 分钟/);
+  assert.match(first.rows[3].detail!, /少写一个 p/);
   const last = notebook(book, "day", "progress", "2", 100);
   assert.equal(first.rows[0].text, last.rows[0].text);
-  assert.match(last.rows[1].text, /15 天/);
-  assert.equal(last.rows[2].label, "look after");
+  assert.match(last.rows[2].text, /15 天/);
+  assert.equal(last.rows[3].label, "look after");
   assert.throws(() => notebook(book, "minute", "words", "3"), /页码/);
 });
 
@@ -91,7 +92,7 @@ test("面板显示五项机制，提示随交卷、审批和输出而变", (t) =
   const home = renderHeader(view(), theme, 146, 47).join("\n");
   assert.match(home, /演示 · 按分钟/);
   assert.match(home, /间隔复习/);
-  assert.match(home, /立即.*1分钟.*2分钟.*4分钟.*7分钟.*15分钟.*结束/);
+  assert.match(home, /按计划.*1分钟.*2分钟.*4分钟.*7分钟.*15分钟.*结束/);
   assert.match(home, /练习题已就绪/);
   assert.match(home, /#1.*定时器 → 子 Agent 出题.*已完成/);
   const answering = renderHeader(dashboard(db, "answering", "", "minute"), theme, 80, 24);

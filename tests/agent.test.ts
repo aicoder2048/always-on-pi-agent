@@ -73,7 +73,7 @@ test("四大基石分角色展示模型、实际提示词、上下文和工具�
   assert.match(text("main prompt"), /你好，小明/);
   assert.equal(text("worker prompt"), "教练。\n帮学生批改。");
   assert.match(text("main context"), /本次会话/);
-  assert.match(text("worker context"), /1 条学习特点.*2 个词.*1 个到期/s);
+  assert.match(text("worker context"), /1 条学习特点.*2 个词.*0 个到期.*今日可学新词 1/s);
   assert.doesNotMatch(text("worker context"), /elephant|大象|volcano|火山/);
   assert.match(text("main tools"), /enqueue_task/);
   assert.doesNotMatch(text("main tools"), /mark_word/);

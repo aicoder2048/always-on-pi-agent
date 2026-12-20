@@ -3,8 +3,10 @@ import { existsSync } from "node:fs";
 import { readModel, permissions, readText } from "../extensions/config.ts";
 import { readWords } from "../extensions/words.ts";
 import { render } from "../extensions/prompts.ts";
+import { dailyLimit } from "../extensions/memory.ts";
 
 try {
+  dailyLimit();
   if (process.env.AOA_UNIT && !["minute", "day"].includes(process.env.AOA_UNIT)) {
     throw new Error("AOA_UNIT 只能设置为 minute（分钟）或 day（天）。");
   }

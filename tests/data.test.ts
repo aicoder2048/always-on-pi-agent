@@ -171,3 +171,18 @@ test("提示词按快照批改，保存最近一份，聊天查实时词表", (t
   const chat = buildPrompt(db, 3, { kind: "chat_task", request: "有什么词？" });
   assert.match(chat, /词表为空.*有什么词？/s);
 });
+
+test("大词库聊天保留全册统计和点名的词，单次最多提供 40 词", (t) => {
+  workspace(t);
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  const entries = Array.from({ length: 5400 }, (_, i) => `w${i}: 示例`);
+  entries.push("zinc: 锌", "ice cream: 冰激凌", "kiwi: 猕猴桃");
+  writeFileSync("context/words.txt", entries.join("\n"));
+  const chat = buildPrompt(db, 1, { kind: "chat_task", request: "帮我查 Zinc、ice cream 和猕猴桃" });
+  assert.match(chat, /全册 5403 词.*未学 5403/);
+  assert.match(chat, /到期复习 0/);
+  for (const word of ["zinc: 锌", "ice cream: 冰激凌", "kiwi: 猕猴桃"]) assert.ok(chat.includes(word));
+  assert.equal(chat.split("\n").filter((line) => line.includes(" | 新词 | ")).length, 40);
+  assert.ok(Buffer.byteLength(chat) < 8000);
+});

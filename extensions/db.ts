@@ -18,7 +18,7 @@ export function openDb(path = "context/memory.db") {
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS progress(
       word TEXT PRIMARY KEY, stage INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL,
-      mastered INTEGER NOT NULL DEFAULT 0, last_mistake TEXT, updated INTEGER NOT NULL
+      mastered INTEGER NOT NULL DEFAULT 0, last_mistake TEXT, updated INTEGER NOT NULL, first_marked INTEGER
     );
     CREATE TABLE IF NOT EXISTS notes(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS inbox(
@@ -42,6 +42,9 @@ export function openDb(path = "context/memory.db") {
       job_id INTEGER, word TEXT, correct INTEGER NOT NULL, PRIMARY KEY(job_id, word)
     );
   `);
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('progress') WHERE name='first_marked'").get()) {
+    db.exec("ALTER TABLE progress ADD COLUMN first_marked INTEGER");
+  }
   return db;
 }
 

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { summary } from "./learning.ts";
-import { intervals, notes, reviews, type Unit } from "./memory.ts";
+import { intervals, notes, studyPlan, type Unit } from "./memory.ts";
 export { renderDashboard, renderFooter, renderHeader } from "./dashboard-view.ts";
 
 export type Heartbeat = {
@@ -72,10 +72,13 @@ function recentTasks(db: DatabaseSync) {
 
 export function dashboard(db: DatabaseSync, phase: Phase, tool: string, unit: Unit, now = Date.now()) {
   const h = heartbeat(db)!;
-  const words = reviews(db, now);
+  const { words, used, limit, available } = studyPlan(db, now);
   const book = summary(words, now);
   const memo = notes(db);
-  const earliest = Math.min(...words.filter((w) => !w.mastered).map((w) => w.due));
+  const earliest = words.reduce(
+    (time, w) => (w.fresh || w.mastered ? time : Math.min(time, w.due)),
+    Infinity,
+  );
   const queue = db
     .prepare(
       `
@@ -156,10 +159,10 @@ export function dashboard(db: DatabaseSync, phase: Phase, tool: string, unit: Un
         detail: "试试 /add apple: 苹果",
         hint: "/add apple: 苹果    或在终端运行 just words 选择词表",
       };
-    if (book.due)
+    if (book.due || available)
       return {
-        headline: `可以开始练习了 · ${book.due} 词到期`,
-        detail: "输入 /quiz 开始，每组最多 5 题。",
+        headline: `到期复习 ${book.due} 词 · 可学新词 ${available} 个`,
+        detail: "/quiz 先复习再学新词，每组最多 5 题。",
         hint: "/quiz 现在出题    /progress 看进度    /agent 四大基石",
       };
     if (book.learned === book.total)
@@ -167,6 +170,12 @@ export function dashboard(db: DatabaseSync, phase: Phase, tool: string, unit: Un
         headline: "整本词都掌握了",
         detail: "输入 /add 添加新词。",
         hint: "本册全部掌握！   /add 加词    /progress 看进度",
+      };
+    if (book.fresh)
+      return {
+        headline: limit ? "今天的新词计划已完成" : "当前只复习旧词",
+        detail: nextDue ? `下次复习 · ${nextDue}` : limit ? "明天再来学新词。" : "暂无到期词。",
+        hint: "/progress 看学习计划    /timer 定时检查    /agent 四大基石",
       };
     return {
       headline: `下次复习 · ${nextDue}`,
@@ -185,7 +194,8 @@ export function dashboard(db: DatabaseSync, phase: Phase, tool: string, unit: Un
     unit,
     recent: recentTasks(db),
     book,
-    rounds: intervals.map((_, i) => words.filter((word) => word.stage === i).length - (i ? 0 : book.fresh)),
+    daily: { used, limit, available },
+    rounds: intervals.map((_, i) => words.filter((word) => !word.fresh && word.stage === i).length),
     flow,
     timer,
     waiting,

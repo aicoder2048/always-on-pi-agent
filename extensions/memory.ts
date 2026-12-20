@@ -3,6 +3,7 @@ import { readWords, type Word } from "./words.ts";
 
 export type Unit = "day" | "minute";
 export type Review = Word & {
+  fresh?: true;
   stage: number;
   due: number;
   mastered: boolean;
@@ -18,25 +19,67 @@ export function schedule(stage: number, correct: boolean, now: number, unit: Uni
   return { stage: next, due: mastered ? now : now + intervals[next] * ms, mastered };
 }
 
-export function reviews(db: DatabaseSync, now = Date.now()): Review[] {
-  const progress = db.prepare("SELECT * FROM progress WHERE word = ?");
+export function dailyLimit() {
+  const value = process.env.AOA_DAILY_NEW ?? "20";
+  if (!/^\d{1,3}$/.test(value)) throw new Error("AOA_DAILY_NEW 必须是 0 到 999 的整数。");
+  return Number(value);
+}
+
+function progressByWord(db: DatabaseSync) {
+  const rows = db.prepare("SELECT * FROM progress").all();
+  return new Map(rows.map((row) => [String(row.word), row]));
+}
+
+function readBook(progress: ReturnType<typeof progressByWord>, now: number): Review[] {
   return readWords().map((entry) => {
     const row = progress.get(entry.word.toLowerCase());
+    if (!row) return { ...entry, fresh: true, stage: 0, due: now, mastered: false, last_mistake: null };
     return {
       ...entry,
-      stage: Number(row?.stage ?? 0),
-      due: Number(row?.due ?? now),
-      mastered: Boolean(row?.mastered),
-      last_mistake: row?.last_mistake == null ? null : String(row.last_mistake),
+      stage: Number(row.stage),
+      due: Number(row.due),
+      mastered: Boolean(row.mastered),
+      last_mistake: row.last_mistake == null ? null : String(row.last_mistake),
     };
   });
 }
 
+export function reviews(db: DatabaseSync, now = Date.now()) {
+  return readBook(progressByWord(db), now);
+}
+
+export function dueReview(word: Review, now: number) {
+  return !word.fresh && !word.mastered && word.due <= now;
+}
+
+export function studyPlan(db: DatabaseSync, now = Date.now()) {
+  const limit = dailyLimit();
+  const progress = progressByWord(db);
+  const words = readBook(progress, now);
+  const start = new Date(now).setHours(0, 0, 0, 0);
+  const end = new Date(now).setHours(24, 0, 0, 0);
+  let used = 0;
+  for (const row of progress.values()) {
+    const first = row.first_marked;
+    if (typeof first === "number" && first >= start && first < end) used++;
+  }
+  const due = words.filter((word) => dueReview(word, now)).length;
+  const fresh = words.filter((word) => word.fresh).length;
+  const available = Math.min(fresh, Math.max(0, limit - used));
+  return { words, due, used, limit, available };
+}
+
+export type StudyPlan = ReturnType<typeof studyPlan>;
+
 export function dueWords(db: DatabaseSync, now = Date.now()) {
-  return reviews(db, now)
-    .filter((word) => !word.mastered && word.due <= now)
+  const { words, available } = studyPlan(db, now);
+  const batch = words
+    .filter((word) => dueReview(word, now))
     .sort((a, b) => a.due - b.due)
     .slice(0, 5);
+  const count = Math.min(5 - batch.length, available);
+  if (!count) return batch;
+  return batch.concat(words.filter((word) => word.fresh).slice(0, count));
 }
 
 export function markWord(
@@ -52,14 +95,14 @@ export function markWord(
   const next = schedule(Number(row?.stage ?? 0), correct, now, unit);
   db.prepare(
     `
-    INSERT INTO progress (word, stage, due, mastered, last_mistake, updated)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO progress (word, stage, due, mastered, last_mistake, updated, first_marked)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(word) DO UPDATE SET
       stage = excluded.stage, due = excluded.due, mastered = excluded.mastered,
       last_mistake = coalesce(excluded.last_mistake, progress.last_mistake),
       updated = excluded.updated
   `,
-  ).run(key, next.stage, next.due, Number(next.mastered), correct ? null : (mistake ?? null), now);
+  ).run(key, next.stage, next.due, Number(next.mastered), correct ? null : (mistake ?? null), now, now);
 }
 
 export function notes(db: DatabaseSync): Record<string, string> {
