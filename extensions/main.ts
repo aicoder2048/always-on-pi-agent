@@ -5,6 +5,7 @@ import { Type } from "typebox";
 import { agentName, mainPrompt, readModel } from "./config.ts";
 import { bookBrowser } from "./book-browser.ts";
 import { bookLayout } from "./book-grid.ts";
+import { CommandEditor } from "./command-editor.ts";
 import { memoryCard } from "./memory-card.ts";
 import { outboxCard, permissionCard } from "./inspection.ts";
 import { agentCard, completeAgent, inspectCommand } from "./agent.ts";
@@ -104,6 +105,9 @@ export default function main(pi: ExtensionAPI) {
     redraw?.();
   }
   function mountDashboard() {
+    ctx.ui.setEditorComponent(
+      (tui, theme, keybindings) => new CommandEditor(tui, theme, keybindings, { embedWorkingStatus: true }),
+    );
     ctx.ui.setHeader((tui, theme) => ({
       render: (width) => renderHeader(view, theme, width, tui.terminal.rows),
       invalidate() {},

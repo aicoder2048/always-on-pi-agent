@@ -4,7 +4,7 @@ import { setImmediate } from "node:timers/promises";
 import type { KeybindingsManager } from "@earendil-works/pi-coding-agent";
 import { CombinedAutocompleteProvider, getKeybindings, type TUI } from "@earendil-works/pi-tui";
 import { completeAgent, inspectCommand } from "../extensions/agent.ts";
-import { CustomEditor as CommandEditor } from "@earendil-works/pi-coding-agent";
+import { CommandEditor } from "../extensions/command-editor.ts";
 import { completeTimer } from "../extensions/timers.ts";
 
 function setup() {
