@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { renderCard, type Palette } from "../extensions/cards.ts";
@@ -6,7 +9,7 @@ import { dashboard, renderDashboard, renderFooter, renderHeader } from "../exten
 import { enqueue, mail, openDb } from "../extensions/db.ts";
 import { feedbackCard, notebook, quizCard, summary } from "../extensions/learning.ts";
 import { initialize } from "../extensions/loop.ts";
-import type { Review } from "../extensions/memory.ts";
+import { studyPlan, type Review } from "../extensions/memory.ts";
 import { agentCard, completeAgent } from "../extensions/agent.ts";
 
 const theme: Palette = { appearance: "dark", style: (text) => text, bold: (text) => text };
@@ -36,7 +39,14 @@ test("单词本按五轮计进度，首轮答对就前进，答错保留错误�
     percent: 40,
   });
   assert.equal(summary([], 100).percent, 0);
-  const book = { words: [...words, word, word, word, { ...word, word: "look after" }], used: 10, limit: 20, available: 0, due: 5 };
+  const book = {
+    bookTitle: "单词本",
+    words: [...words, word, word, word, { ...word, word: "look after" }],
+    used: 10,
+    limit: 20,
+    available: 0,
+    due: 5,
+  };
   const first = notebook(book, "minute", "progress", "", 100);
   assert.match(first.hint!, /progress 2/);
   assert.match(first.rows[1].text, /新词已学 10\/20/);
@@ -114,4 +124,42 @@ test("面板显示五项机制，提示随交卷、审批和输出而变", (t) =
     );
     assert.ok(header.length + widget.length + footer.length + 3 < height);
   }
+});
+
+test("同样是 100 词，从科技切至生物医药时首屏、常驻栏和单词本卡片都切换书名", (t) => {
+  const root = process.cwd();
+  const dir = mkdtempSync(join(tmpdir(), "aoa-books-"));
+  const db = openDb(":memory:");
+  t.after(() => {
+    process.chdir(root);
+    db.close();
+    rmSync(dir, { recursive: true });
+  });
+  process.chdir(dir);
+  mkdirSync("context");
+  const now = Date.now();
+  db.prepare("INSERT INTO heartbeat VALUES ('main', 42, '', '', ?, 0, ?)").run(now, now);
+  const view = () => dashboard(db, "idle", "", "day", now);
+  for (const [book, title] of [
+    ["tech", "科技"],
+    ["biomed", "生物医药"],
+  ]) {
+    copyFileSync(join(root, "data", "wordlists", book + ".txt"), "context/words.txt");
+    const current = view();
+    assert.equal(current.book.total, 100);
+    for (const width of [36, 80, 146]) {
+      const header = renderHeader(current, theme, width, 40);
+      const footer = renderFooter(current, theme, width, "model");
+      assert.ok(header.join("\n").includes(title), header.join("\n"));
+      assert.ok(footer.join("\n").includes(title), footer.join("\n"));
+    }
+    for (const page of ["words", "progress"] as const) {
+      const card = notebook(studyPlan(db, now), "day", page, "", now);
+      assert.ok(card.title.includes(title), card.title);
+    }
+  }
+  copyFileSync(join(root, "data/demo/biomed.txt"), "context/words.txt");
+  assert.match(renderFooter(view(), theme, 100, "model").join(""), /生物医药.*演示/);
+  writeFileSync("context/words.txt", "# 每行写一个单词\napple: 苹果\n");
+  assert.match(renderFooter(view(), theme, 100, "model").join(""), /单词本/);
 });
