@@ -6,11 +6,28 @@ import { brush, type Palette } from "./theme.ts";
 
 export type BookView = "words" | "progress";
 
+export type Playback = "idle" | "loading" | "playing" | { error: string };
+const icons = { idle: "▶", loading: "…", playing: "■" };
+const actions = { idle: "播放", loading: "取消", playing: "停止" };
+
+export function playerLabel(playback: Playback) {
+  const state = typeof playback === "string" ? playback : "idle";
+  return ` ${icons[state]} ${actions[state]}  Space `;
+}
+
 export function bookLayout(width: number, height: number, view: BookView) {
   const columns = Math.min(3, Math.max(1, Math.floor(width / (view === "words" ? 48 : 56))));
   const detail = width < 60 ? 5 : width < 116 ? 3 : 2;
   const rows = Math.max(1, height - 7 - detail);
   return { columns, rows, pageSize: columns * rows };
+}
+
+export function wordGrid(width: number, height: number, view: BookView, total: number) {
+  const layout = bookLayout(width, height, view);
+  const cellWidth = Math.floor((Math.max(1, width - 4) + 3) / layout.columns) - 3;
+  const digits = String(total).length;
+  const wordWidth = Math.max(1, Math.floor((cellWidth - digits - 5) * 0.49));
+  return { ...layout, cellWidth, digits, wordWidth, playAt: digits + 1 };
 }
 
 function plain(text: string) {
@@ -26,10 +43,16 @@ export function renderBook(
   width: number,
   height: number,
   now = Date.now(),
+  playback: Playback = "idle",
 ): string[] {
   if (height < 1 || width < 1) return [];
   const paint = brush(theme);
-  const { columns, rows, pageSize } = bookLayout(width, height, view);
+  const { columns, rows, pageSize, cellWidth, digits, wordWidth } = wordGrid(
+    width,
+    height,
+    view,
+    plan.words.length,
+  );
   const { words, bookTitle, used, limit, available } = plan;
   const { learned, total, percent, active, due, fresh } = summary(words, now);
   const progress = view === "progress";
@@ -63,9 +86,7 @@ export function renderBook(
     return `${date.getMonth() + 1}/${date.getDate()} ${date.toTimeString().slice(0, 5)}`;
   }
 
-  const cellWidth = Math.floor((size + 3) / columns) - 3;
-  const digits = String(total).length;
-  const wordWidth = Math.max(1, Math.floor((cellWidth - digits - 5) * 0.49));
+  const state = typeof playback === "string" ? playback : "idle";
   const meaning = (entry: Review) => plain(entry.meanings.join("、"));
   function cell(i: number) {
     const entry = words[i];
@@ -73,10 +94,12 @@ export function renderBook(
     const number = String(i + 1).padStart(digits);
     const word = fit(plain(entry.word), wordWidth);
     const value = progress ? `${entry.stage}/5  ${when(entry)}` : meaning(entry);
-    if (i === selected) return paint(fit(`›${number}  ${word}  ${value}`, cellWidth), "mint", true, "live");
+    const icon = progress ? "  " : ` ${icons[i === selected ? state : "idle"]} `;
+    if (i === selected)
+      return paint(fit(`›${number}${icon}${word}  ${value}`, cellWidth), "mint", true, "live");
     const tone = progress && dueReview(entry, now) ? "amber" : "text";
     return fit(
-      paint(" " + number + "  ", "muted") + paint(word + "  ", "mint") + paint(value, tone),
+      paint(" " + number + icon, "muted") + paint(word + "  ", "mint") + paint(value, tone),
       cellWidth,
     );
   }
@@ -104,7 +127,17 @@ export function renderBook(
     ? "←→ 翻页  ↑↓ 选词  Tab 切换  Esc"
     : `←→ 翻页   ↑↓ 选词   Tab ${progress ? "词义" : "进度"}   Esc 退出   Home/End 首尾` +
       (width < 80 ? "" : "   数字+Enter 跳页");
-  const end = [paint(ladder, "muted"), paint(keys, "mint", true)];
+  let controls = paint(keys, "mint", true);
+  if (!progress && current) {
+    const button = paint(playerLabel(playback), "ink", true, state === "idle" ? "mint" : "amber");
+    const help = ["   " + keys, "  ←→ 翻页  ↑↓ 选词  Tab 进度  Esc 退出", "  ↑↓ 选词  Esc", "  Esc"];
+    const hint = help.find((text) => visibleWidth(button + text) <= size) ?? "";
+    controls = button + paint(hint, "mint", true);
+  }
+  const end = [
+    typeof playback === "object" ? paint(plain(playback.error), "amber") : paint(ladder, "muted"),
+    controls,
+  ];
   while (lines.length < height - end.length) lines.push("");
   return [...lines.slice(0, Math.max(0, height - end.length)), ...end.slice(-height)].map((line) =>
     fit("  " + fit(line, size), width),

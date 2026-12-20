@@ -40,19 +40,20 @@ test("首次心跳前不把启动时间当成心跳，宽窄屏表格都对齐",
   db.exec("INSERT INTO heartbeat VALUES ('main', 42, '启动中', '', 1000, 0, 1000)");
   const card = heartbeatCard(db, 1500);
   const theme: Palette = { appearance: "dark", style: (text) => text, bold: (text) => text };
-  for (const width of [36, 80, 138]) {
+  for (const width of [36, 80, 113, 114, 138, 180]) {
     const lines = renderCard(card, theme, width);
-    assert.ok(lines.every((line) => visibleWidth(line) === Math.min(width, 80) - 2));
+    assert.ok(lines.every((line) => visibleWidth(line) === width - 2));
     const divider = lines.find((line) => line.includes("┬"))!;
-    const column = visibleWidth(divider.split("┬")[0]);
+    const columns = (text: string, joint: string) => text.split(joint).map(visibleWidth);
+    const widths = columns(divider.slice(3, -1), "┬");
     const rows = lines.slice(
       lines.indexOf(divider) + 1,
       lines.findIndex((line) => line.includes("┴")),
     );
-    assert.ok(rows.length >= card.rows.length);
-    assert.ok(
-      rows.every((line) => line.split("│").length === 4 && visibleWidth(line.split("│")[1]) + 3 === column),
-    );
+    assert.equal(widths.length, width >= 114 ? 4 : 2);
+    assert.ok(rows.length >= (width >= 114 ? 3 : 6));
+    for (const line of rows) assert.deepEqual(columns(line.slice(3, -1), "│"), widths);
+    if (width >= 114) assert.match(rows[0], /当前状态.*活性检测/);
     assert.match(lines.join(""), /等待首次心跳/);
   }
 });

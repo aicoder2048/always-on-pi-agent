@@ -107,6 +107,9 @@ test("面板显示五项机制，提示随交卷、审批和输出而变", (t) =
     for (const cmd of ["/memory", "/permissions", "/timer", "/outbox list", "/status"])
       assert.ok(output.includes(cmd), cmd);
   }
+  const actions = renderDashboard(view(), theme, 146).at(-1)!;
+  assert.match(actions, /outbox.*练习题.*progress.*words.*agent <main \| worker>.*Tab.*quit/);
+  assert.doesNotMatch(actions, /status/);
   const home = renderHeader(view(), theme, 146, 47).join("\n");
   assert.match(home, /演示 · 按分钟/);
   assert.match(home, /今日新词.*全部词库.*0\/\d+/);

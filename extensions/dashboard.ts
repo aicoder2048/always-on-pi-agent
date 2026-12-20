@@ -47,7 +47,7 @@ export function heartbeatCard(db: DatabaseSync, now = Date.now()): Card {
   return {
     title,
     badge,
-    table: true,
+    table: "paired",
     rows: [
       {
         label: "当前状态",
@@ -61,7 +61,7 @@ export function heartbeatCard(db: DatabaseSync, now = Date.now()): Card {
       { label: "本次运行", text: `累计 ${h.beats} 次 · 已运行 ${elapsed}` },
       {
         label: "活性检测",
-        text: `主事件循环每 ${heartbeatMs / 1000} 秒写入 SQLite，超过 ${heartbeatTimeoutMs / 1000} 秒未更新即超时。`,
+        text: `主循环每 ${heartbeatMs / 1000} 秒写入 SQLite，超过 ${heartbeatTimeoutMs / 1000} 秒未更新即超时`,
       },
       { label: "面板指示", text: "♥ 和 ♡ 随心跳交替，心跳不调用模型。" },
       { label: "主动闲聊", text: chat.text + " · /timer chat" },
@@ -200,7 +200,7 @@ export function dashboard(
       return {
         headline: `${next}已就绪`,
         detail: `输入 /outbox 查看${next}。`,
-        hint: `/outbox 查看${next}    /status 查看任务来源`,
+        hint: `/outbox 查看${next}`,
       };
     if (job)
       return {
@@ -218,24 +218,24 @@ export function dashboard(
       return {
         headline: `到期复习 ${book.due} 词 · 可学新词 ${available} 个`,
         detail: "/quiz 先复习再学新词，每组最多 5 题。",
-        hint: "/quiz 现在出题    /progress 看进度    /agent 四大基石",
+        hint: "/quiz 现在出题",
       };
     if (book.learned === book.total)
       return {
         headline: "整本词都掌握了",
         detail: "输入 /add 添加新词。",
-        hint: "本册全部掌握！   /add 加词    /progress 看进度",
+        hint: "本册全部掌握！   /add 加词",
       };
     if (book.fresh)
       return {
         headline: limit ? "今天的新词计划已完成" : "当前只复习旧词",
         detail: nextDue ? `下次复习 · ${nextDue}` : limit ? "明天再来学新词。" : "暂无到期词。",
-        hint: "/progress 看学习计划    /timer 定时检查    /agent 四大基石",
+        hint: "/progress 看学习计划",
       };
     return {
       headline: `下次复习 · ${nextDue}`,
       detail: "输入 /progress 查看每个词的计划。",
-      hint: "/progress 下次复习    /timer 定时检查    /agent 四大基石",
+      hint: "/progress 下次复习",
     };
   }
   const seconds = Math.floor((now - h.started) / 1000);

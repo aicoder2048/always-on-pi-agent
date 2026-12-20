@@ -161,6 +161,24 @@ export function renderDashboard(d: Snapshot, theme: Palette, width: number, rows
     if (visibleWidth(hint + part) + 4 <= w)
       hint += "    " + part.replace(/\/[a-z]+(?: \d+)?/, (cmd) => paint(cmd, "mint", true));
   }
+  const navigation = [
+    ["/progress", "复习进度"],
+    ["/words", "单词本"],
+    ["/agent", "<main | worker> 四大基石"],
+  ].filter(([command]) => !d.hint.includes(command));
+  const help = paint("Tab 补全    /quit 退出", "muted");
+  for (const level of [2, 1, 0]) {
+    const shortcuts = navigation.map(([command, label]) => {
+      const detail = level === 2 ? label : level === 1 && command === "/agent" ? "<main | worker>" : "";
+      return paint(command, "mint", true) + (detail ? " " + detail : "");
+    });
+    const gap = level === 2 ? "    " : "  ";
+    const combined = [hint, ...shortcuts].join(gap);
+    if (visibleWidth(combined) + (level === 2 ? visibleWidth(help) + 2 : 0) <= w) {
+      hint = combined;
+      break;
+    }
+  }
   const timer =
     width >= 130 || width < 78
       ? `复习 ${d.timer.clock.slice(0, 5)}  闲聊 ${d.chat.clock.slice(0, 5)}`
@@ -222,7 +240,7 @@ export function renderDashboard(d: Snapshot, theme: Palette, width: number, rows
     }
   }
   if (rows >= 31) lines.push("");
-  lines.push(split(hint, paint("Tab 补全    /quit 退出", "muted"), w));
+  lines.push(split(hint, help, w));
   return lines.map((line) => truncateToWidth("  " + line, width, "…"));
 }
 
