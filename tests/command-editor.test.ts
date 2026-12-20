@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
+import type { KeybindingsManager } from "@earendil-works/pi-coding-agent";
+import { CombinedAutocompleteProvider, getKeybindings, type TUI } from "@earendil-works/pi-tui";
+import { completeAgent, inspectCommand } from "../extensions/agent.ts";
+import { CustomEditor as CommandEditor } from "@earendil-works/pi-coding-agent";
+import { completeTimer } from "../extensions/timers.ts";
+
+function setup() {
+  const plain = (text: string) => text;
+  const editor = new CommandEditor(
+    { requestRender() {}, terminal: { rows: 32 } } as TUI,
+    {
+      borderColor: plain,
+      selectList: {
+        selectedPrefix: plain,
+        selectedText: plain,
+        description: plain,
+        noMatch: plain,
+        scrollInfo: plain,
+      },
+    },
+    getKeybindings() as KeybindingsManager,
+  );
+  editor.setAutocompleteProvider(
+    new CombinedAutocompleteProvider(
+      [
+        { name: inspectCommand, getArgumentCompletions: completeAgent },
+        { name: "timer", getArgumentCompletions: completeTimer },
+      ],
+      process.cwd(),
+    ),
+  );
+  async function type(keys: string) {
+    for (const key of keys) editor.handleInput(key);
+    await setImmediate();
+    return editor
+      .render(100)
+      .slice(3)
+      .map((line) => line.trim().replace(/^→ /, "").split(/\s+/)[0]);
+  }
+  return { editor, type };
+}
+
+test("Tab 补齐 /agent 后立即列出角色，选中角色后立即列出四项", async () => {
+  const { editor, type } = setup();
+  await type("/age");
+  assert.deepEqual(await type("\t"), ["main", "worker"]);
+  assert.equal(editor.getText(), "/agent ");
+  await type("wo");
+  assert.deepEqual(await type("\t"), ["model", "prompt", "context", "tools"]);
+  await type("to");
+  assert.deepEqual(await type("\t"), []);
+  assert.equal(editor.getText(), "/agent worker tools");
+  let submitted = "";
+  editor.onSubmit = (text) => (submitted = text);
+  await type("\r");
+  assert.equal(submitted, "/agent worker tools");
+});
+
+test("手打空格也会打开下一层，Esc 可以关闭", async () => {
+  const { type } = setup();
+  assert.deepEqual(await type("/agent "), ["main", "worker"]);
+  assert.deepEqual(await type("\x1b"), []);
+  assert.deepEqual(await type("main"), []);
+  assert.deepEqual(await type(" "), ["model", "prompt", "context", "tools"]);
+});
+
+test("/timer chat 补齐后只提示闲聊的两个操作", async () => {
+  const { type } = setup();
+  await type("/tim");
+  assert.deepEqual(await type("\t"), ["pause", "resume", "chat"]);
+  await type("c");
+  assert.deepEqual(await type("\t"), ["pause", "resume"]);
+});
