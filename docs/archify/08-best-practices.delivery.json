@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "7a65d0e1-2682-4aee-b8c1-d070aebfd015",
+  "status": "current",
+  "command": "deliver",
+  "type": "tree",
+  "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/best-practices.tree.json",
+  "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/08-best-practices.html",
+  "specification": {
+    "sha256": "c73920eb7b715f615b82c9ca387cfcb386b9ec70ca2c0529691dc226cddd419d",
+    "bytes": 6034
+  },
+  "artifact": {
+    "sha256": "2257f01788115101a660797d2733af213f68e44ef11215ea67c25da806b9b4d3",
+    "bytes": 1250701
+  }
+}

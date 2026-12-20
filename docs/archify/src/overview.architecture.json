@@ -1,0 +1,275 @@
+{
+ "schema_version": 1,
+ "diagram_type": "architecture",
+ "meta": {
+  "title": "always-on-agent 整体技术架构 · 青鸟（主 Agent）+ 豆芽（子 Agent）",
+  "locale": "zh-CN",
+  "output": "docs/archify/01-overview.html",
+  "quality_profile": "showcase"
+ },
+ "layout": {
+  "mode": "auto"
+ },
+ "components": [
+  {
+   "id": "student",
+   "type": "external",
+   "label": "学生 / 老师",
+   "sublabel": "终端 + Pi 输入框",
+   "icon": "person"
+  },
+  {
+   "id": "justfile",
+   "type": "frontend",
+   "label": "justfile 启动层",
+   "sublabel": "just aoa [demo] · preflight",
+   "icon": "terminal",
+   "detail": "justfile 的 always-on-agent（别名 aoa）选择 day/minute，运行 just/preflight.ts 校验配置并读出主模型，再 exec caffeinate -i node just/pi.ts，带 --no-session --no-extensions --no-skills --no-context-files --no-prompt-templates --no-mcp --offline --no-approve --tools enqueue_task。",
+   "href": "05-launch.html"
+  },
+  {
+   "id": "tui",
+   "type": "frontend",
+   "label": "Pi TUI + main.ts",
+   "sublabel": "命令、输入钩子、面板、心跳",
+   "icon": "frontend",
+   "detail": "extensions/main.ts：session_start 打开 DB、初始化 Timer、每 3 秒写心跳、每 1 秒 poll；注册 /quiz /outbox /timer /agent 等斜杠命令；input 钩子在答题模式把学生原话直接写成 grade 任务。",
+   "href": "07-feature-map.html"
+  },
+  {
+   "id": "main",
+   "type": "backend",
+   "label": "青鸟 · 主 Agent",
+   "sublabel": "聊天，只有 enqueue_task",
+   "icon": "bot",
+   "emphasis": true,
+   "detail": "主模型来自 models/main-agent.md；系统提示词 prompts/main-agent.system.md 在 before_agent_start 时替换 {智能体名字}/{学生名字}。唯一工具 enqueue_task 把学生原话写进 Inbox（chat_task 或 quiz）。不读写文件、不判题。",
+   "href": "02-multi-agent.html"
+  },
+  {
+   "id": "loop",
+   "type": "backend",
+   "label": "常驻循环 loop.ts",
+   "sublabel": "每秒：检查 Timer → 领取一项任务",
+   "icon": "sync",
+   "detail": "tick()：checkTimers → claim（UPDATE … RETURNING 领取最小 pending）→ buildPrompt → runWorker → finish / retry。同一时间最多一个子 Agent；失败 1s、2s 退避，第 3 次 failed。",
+   "href": "04-five-primitives.html"
+  },
+  {
+   "id": "assembler",
+   "type": "backend",
+   "label": "四大基石装配",
+   "sublabel": "config.ts + prompts.ts",
+   "icon": "tool",
+   "detail": "config.ts 读模型/工具权限/技能目录；prompts.ts 按任务类型用 {{变量}} 模板装配用户消息，缺值即报错，并覆盖写 context/last-prompt.md。",
+   "href": "03-four-pillars.html"
+  },
+  {
+   "id": "runner",
+   "type": "security",
+   "label": "worker-runner.ts",
+   "sublabel": "spawn pi --mode json · 180s 超时",
+   "icon": "lock",
+   "detail": "每个任务启动一个新的 pi 子进程（参数数组，无 shell），通过 AOA_JOB_ID / AOA_UNIT / AOA_DB / AOA_GRANTS 传上下文；逐行解析 JSONL：tool_execution_start、aoa_blocked、assistant message_end。",
+   "href": "08-best-practices.html"
+  },
+  {
+   "id": "worker",
+   "type": "backend",
+   "label": "豆芽 · 子 Agent",
+   "sublabel": "quiz / grade / chat_task / smalltalk",
+   "icon": "ai",
+   "emphasis": true,
+   "detail": "独立 pi 进程，模型 models/worker-subagent.md，系统提示词 prompts/worker-subagent.system.md，-e extensions/worker.ts 注册 add_word / mark_word / delete_word，--skill skills/fun-examples。smalltalk 任务 --no-tools 且不加载扩展和技能。",
+   "href": "06-practice-flow.html"
+  },
+  {
+   "id": "llm",
+   "type": "cloud",
+   "label": "模型服务",
+   "sublabel": "openai-codex 订阅 · gpt-6.3-astra",
+   "icon": "cloud"
+  },
+  {
+   "id": "db",
+   "type": "database",
+   "label": "context/memory.db",
+   "sublabel": "SQLite WAL：inbox outbox progress notes timers marks heartbeat",
+   "icon": "database",
+   "detail": "extensions/db.ts 建表。主进程与有工具的子进程共用；inbox 记任务、outbox 记输出、progress/marks 记学习、notes 记昵称兴趣、timers/chat_settings 记调度、heartbeat 记心跳。"
+  },
+  {
+   "id": "files",
+   "type": "database",
+   "label": "配置与材料文件",
+   "sublabel": "models/ prompts/ tools/ skills/ context/words.txt",
+   "icon": "doc",
+   "href": "03-four-pillars.html"
+  },
+  {
+   "id": "status",
+   "type": "frontend",
+   "label": "just status / freeze",
+   "sublabel": "外部只读看心跳",
+   "icon": "eye"
+  }
+ ],
+ "boundaries": [
+  {
+   "kind": "region",
+   "label": "主进程（caffeinate 防休眠）",
+   "wraps": [
+    "tui",
+    "main",
+    "loop",
+    "assembler",
+    "runner"
+   ]
+  },
+  {
+   "kind": "security-group",
+   "label": "每任务一个子进程（隔离）",
+   "wraps": [
+    "worker"
+   ]
+  }
+ ],
+ "connections": [
+  {
+   "id": "c-launch",
+   "from": "student",
+   "to": "justfile",
+   "label": "just aoa demo"
+  },
+  {
+   "id": "c-boot",
+   "from": "justfile",
+   "to": "tui",
+   "label": "preflight 通过后 exec"
+  },
+  {
+   "id": "c-type",
+   "from": "student",
+   "to": "tui",
+   "label": "斜杠命令 / 聊天 / 交卷",
+   "variant": "emphasis"
+  },
+  {
+   "id": "c-chat",
+   "from": "tui",
+   "to": "main",
+   "label": "普通聊天"
+  },
+  {
+   "id": "c-enqueue",
+   "from": "main",
+   "to": "db",
+   "label": "enqueue_task → Inbox",
+   "variant": "emphasis"
+  },
+  {
+   "id": "c-grade",
+   "from": "tui",
+   "to": "db",
+   "label": "交卷直接入队 grade",
+   "detail": "答题模式下 input 钩子拦截非命令文字，enqueue grade，主模型不参与判题。"
+  },
+  {
+   "id": "c-claim",
+   "from": "loop",
+   "to": "db",
+   "label": "Timer 检查 + 领取任务",
+   "variant": "emphasis"
+  },
+  {
+   "id": "c-build",
+   "from": "loop",
+   "to": "assembler",
+   "label": "按任务装配提示词"
+  },
+  {
+   "id": "c-read",
+   "from": "assembler",
+   "to": "files",
+   "label": "读配置与模板"
+  },
+  {
+   "id": "c-spawn",
+   "from": "loop",
+   "to": "runner",
+   "label": "runWorker",
+   "variant": "emphasis"
+  },
+  {
+   "id": "c-proc",
+   "from": "runner",
+   "to": "worker",
+   "label": "新进程 + 环境变量",
+   "variant": "security"
+  },
+  {
+   "id": "c-llm",
+   "from": "worker",
+   "to": "llm",
+   "label": "推理"
+  },
+  {
+   "id": "c-main-llm",
+   "from": "main",
+   "to": "llm",
+   "label": "推理"
+  },
+  {
+   "id": "c-tools",
+   "from": "worker",
+   "to": "db",
+   "label": "mark_word 写 progress/marks",
+   "detail": "worker.ts 的 tool_call 钩子先核对任务类型与 allow/ask/deny 规则；ask 无授权时输出 aoa_blocked 并中止。"
+  },
+  {
+   "id": "c-words",
+   "from": "worker",
+   "to": "files",
+   "label": "add/delete_word 改 words.txt"
+  },
+  {
+   "id": "c-jsonl",
+   "from": "worker",
+   "to": "runner",
+   "label": "JSONL 事件流",
+   "variant": "dashed"
+  },
+  {
+   "id": "c-outbox",
+   "from": "db",
+   "to": "tui",
+   "label": "poll 取 Outbox → 题卡/订正卡",
+   "variant": "emphasis",
+   "detail": "main.ts 每秒 poll()：tick() 之后 deliver() 用 takeMail 从 outbox 表取最早一条未读，渲染成题卡、订正卡或闲聊卡。"
+  },
+  {
+   "id": "c-status",
+   "from": "status",
+   "to": "db",
+   "label": "读 heartbeat"
+  }
+ ],
+ "cards": [
+  {
+   "dot": "cyan",
+   "title": "两个 Agent，分工明确",
+   "items": [
+    "青鸟只聊天并调用 enqueue_task；豆芽在独立子进程里出题、判题、加删词、闲聊。",
+    "跨任务的记忆不在会话里（--no-session），每次由主进程从文件和 SQLite 重新装配。"
+   ]
+  },
+  {
+   "dot": "emerald",
+   "title": "常驻但不空耗模型",
+   "items": [
+    "心跳 3 秒、轮询 1 秒都不调用模型；只有领取到任务时才 spawn 子 Agent。",
+    "点击带角标的节点可钻取到子图。"
+   ]
+  }
+ ]
+}

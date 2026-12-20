@@ -1,0 +1,29 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {"title": "Inbox 任务的生命周期", "locale": "zh-CN", "output": "docs/archify/04b-inbox-lifecycle.html", "quality_profile": "showcase", "parentHref": "04-five-primitives.html"},
+  "mainPath": ["pending", "running", "done"],
+  "states": [
+    {"id": "pending", "type": "start", "label": "pending", "sublabel": "排队，retry_at 到了才领", "step": "01"},
+    {"id": "running", "type": "active", "label": "running", "sublabel": "子 Agent 执行中", "step": "02", "detail": "claim 时 attempts+1；执行上限 180 秒。"},
+    {"id": "done", "type": "success", "label": "done", "sublabel": "结果写入 Outbox", "step": "03"},
+    {"id": "waiting", "type": "waiting", "label": "waiting", "sublabel": "等学生审批"},
+    {"id": "denied", "type": "failure", "label": "denied", "sublabel": "拒绝，写 info"},
+    {"id": "failed", "type": "failure", "label": "failed", "sublabel": "第 3 次失败，写 info"},
+    {"id": "cancelled", "type": "neutral", "label": "cancelled", "sublabel": "闲聊被暂停或过期"}
+  ],
+  "transitions": [
+    {"id": "t1", "from": "pending", "to": "running", "label": "claim（UPDATE…RETURNING）", "variant": "emphasis"},
+    {"id": "t2", "from": "running", "to": "done", "label": "有效回复", "variant": "emphasis"},
+    {"id": "t3", "from": "running", "to": "pending", "label": "失败<3 次：退避 1s/2s", "note": "同一任务号重试；grade 漏判也回到 pending 补跑一次；重启时遗留 running 也回到 pending。"},
+    {"id": "t4", "from": "running", "to": "failed", "label": "第 3 次失败 / 闲聊失败", "variant": "security", "note": "smalltalk 失败不重试、不发 Outbox。"},
+    {"id": "t5", "from": "running", "to": "waiting", "label": "aoa_blocked", "variant": "security"},
+    {"id": "t6", "from": "waiting", "to": "pending", "label": "/approve：grants 追加"},
+    {"id": "t7", "from": "waiting", "to": "denied", "label": "/deny", "variant": "security"},
+    {"id": "t8", "from": "pending", "to": "cancelled", "label": "暂停闲聊 / 启动清理", "variant": "dashed"},
+    {"id": "t9", "from": "running", "to": "cancelled", "label": "/timer chat pause", "variant": "dashed"}
+  ],
+  "cards": [
+    {"dot": "amber", "title": "去重与幂等", "items": ["已有出题/判题任务或未读练习时不再建新题。", "marks 以 (job_id, word) 为键，重跑不会重复记分。"]}
+  ]
+}

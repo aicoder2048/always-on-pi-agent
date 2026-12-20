@@ -1,0 +1,243 @@
+{
+ "schema_version": 1,
+ "diagram_type": "tree",
+ "meta": {
+  "title": "功能地图：青鸟单词教练能做什么",
+  "locale": "zh-CN",
+  "output": "docs/archify/07-feature-map.html",
+  "quality_profile": "showcase",
+  "return": {
+   "href": "01-overview.html",
+   "label": "返回总览"
+  }
+ },
+ "layout": {
+  "direction": "down"
+ },
+ "nodes": [
+  {
+   "id": "root",
+   "label": "always-on-agent",
+   "sublabel": "常驻单词教练 · Pi TUI"
+  },
+  {
+   "id": "launch",
+   "label": "启动与终端",
+   "sublabel": "just 命令",
+   "parent": "root"
+  },
+  {
+   "id": "launch_0",
+   "label": "just aoa [demo|day]",
+   "parent": "launch",
+   "sublabel": "启动；分钟/天两种速度"
+  },
+  {
+   "id": "launch_1",
+   "label": "just words <词库> [demo]",
+   "parent": "launch",
+   "sublabel": "15 套词库 + 20 词演示版"
+  },
+  {
+   "id": "launch_2",
+   "label": "just prompt",
+   "parent": "launch",
+   "sublabel": "看最近装配的提示词"
+  },
+  {
+   "id": "launch_3",
+   "label": "just status / freeze",
+   "parent": "launch",
+   "sublabel": "外部看心跳、冻结演示"
+  },
+  {
+   "id": "launch_4",
+   "label": "just test / check",
+   "parent": "launch",
+   "sublabel": "离线测试、类型检查"
+  },
+  {
+   "id": "launch_5",
+   "label": "source just/complete.zsh",
+   "parent": "launch",
+   "sublabel": "zsh Tab 补全"
+  },
+  {
+   "id": "learn",
+   "label": "学习",
+   "sublabel": "练习与单词本",
+   "parent": "root"
+  },
+  {
+   "id": "learn_0",
+   "label": "/quiz · /done",
+   "parent": "learn",
+   "sublabel": "出题、重看、退出答题"
+  },
+  {
+   "id": "learn_1",
+   "label": "/outbox · /outbox list",
+   "parent": "learn",
+   "sublabel": "打开或预览未读输出"
+  },
+  {
+   "id": "learn_2",
+   "label": "/add word: 释义",
+   "parent": "learn",
+   "sublabel": "直接加词，不调模型"
+  },
+  {
+   "id": "learn_3",
+   "label": "/words · /progress [页]",
+   "parent": "learn",
+   "sublabel": "单词本与逐词进度浏览器"
+  },
+  {
+   "id": "learn_4",
+   "label": "空格 / ▶ 点读",
+   "parent": "learn",
+   "sublabel": "edge-tts 合成 + 本地缓存"
+  },
+  {
+   "id": "learn_5",
+   "label": "/stats",
+   "parent": "learn",
+   "sublabel": "学习概览快照"
+  },
+  {
+   "id": "prim",
+   "label": "5 原语观察",
+   "sublabel": "都不调用模型",
+   "parent": "root"
+  },
+  {
+   "id": "prim_0",
+   "label": "/status",
+   "parent": "prim",
+   "sublabel": "Inbox 最近 8 个任务"
+  },
+  {
+   "id": "prim_1",
+   "label": "/timer · pause · resume",
+   "parent": "prim",
+   "sublabel": "复习定时器"
+  },
+  {
+   "id": "prim_2",
+   "label": "/memory",
+   "parent": "prim",
+   "sublabel": "笔记、今日新词、错词"
+  },
+  {
+   "id": "prim_3",
+   "label": "/permissions · /approvals",
+   "parent": "prim",
+   "sublabel": "工具规则与待批动作"
+  },
+  {
+   "id": "prim_4",
+   "label": "/approve · /deny <号>",
+   "parent": "prim",
+   "sublabel": "批准或拒绝一个动作"
+  },
+  {
+   "id": "chat",
+   "label": "主动闲聊",
+   "sublabel": "Timer 驱动",
+   "parent": "root"
+  },
+  {
+   "id": "chat_0",
+   "label": "/timer chat",
+   "parent": "chat",
+   "sublabel": "规则、下次时间、受阻原因"
+  },
+  {
+   "id": "chat_1",
+   "label": "/timer chat now",
+   "parent": "chat",
+   "sublabel": "立即试聊"
+  },
+  {
+   "id": "chat_2",
+   "label": "/timer chat relaxed|strict",
+   "parent": "chat",
+   "sublabel": "未读练习是否挡闲聊"
+  },
+  {
+   "id": "chat_3",
+   "label": "/timer chat every 5m|default",
+   "parent": "chat",
+   "sublabel": "调整频率 1 分钟–24 小时"
+  },
+  {
+   "id": "chat_4",
+   "label": "/timer chat pause|resume",
+   "parent": "chat",
+   "sublabel": "暂停或恢复闲聊"
+  },
+  {
+   "id": "agent",
+   "label": "四大基石观察",
+   "sublabel": "/agent",
+   "parent": "root"
+  },
+  {
+   "id": "agent_0",
+   "label": "/agent",
+   "parent": "agent",
+   "sublabel": "导航"
+  },
+  {
+   "id": "agent_1",
+   "label": "/agent main|worker",
+   "parent": "agent",
+   "sublabel": "单个 Agent 概览"
+  },
+  {
+   "id": "agent_2",
+   "label": "/agent worker model|prompt|context|tools",
+   "parent": "agent",
+   "sublabel": "单项详情，Ctrl+O 展开"
+  },
+  {
+   "id": "me",
+   "label": "个人与运行",
+   "sublabel": "Memory 与心跳",
+   "parent": "root"
+  },
+  {
+   "id": "me_0",
+   "label": "/name 小明",
+   "parent": "me",
+   "sublabel": "昵称写入 notes 并更新标题"
+  },
+  {
+   "id": "me_1",
+   "label": "/remember likes 恐龙",
+   "parent": "me",
+   "sublabel": "记录学习特点"
+  },
+  {
+   "id": "me_2",
+   "label": "/heartbeat",
+   "parent": "me",
+   "sublabel": "心跳快照：3 秒一跳，12 秒超时"
+  },
+  {
+   "id": "me_3",
+   "label": "/quit",
+   "parent": "me",
+   "sublabel": "退出并停止防休眠"
+  }
+ ],
+ "cards": [
+  {
+   "dot": "cyan",
+   "title": "读图方式",
+   "items": [
+    "每个分支对应一类用户可见功能；叶子是实际命令。"
+   ]
+  }
+ ]
+}

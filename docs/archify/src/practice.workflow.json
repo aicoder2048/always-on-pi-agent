@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {"title": "使用流程：一次完整练习（出题 → 交卷 → 判题 → 复习）", "locale": "zh-CN", "output": "docs/archify/06-practice-flow.html", "quality_profile": "showcase", "parentHref": "01-overview.html"},
+  "layout": {"mode": "auto"},
+  "lanes": [
+    {"id": "you", "label": "学生 · Pi TUI"},
+    {"id": "host", "label": "主进程 · Inbox/Outbox"},
+    {"id": "coach", "label": "豆芽 子 Agent"},
+    {"id": "mem", "label": "Memory · SQLite"},
+    {"id": "ex", "label": "跳过 / 失败", "variant": "exception"}
+  ],
+  "mainPath": ["trigger", "select", "qjob", "gen", "card", "answer", "gjob", "grade", "mark", "feedback"],
+  "nodes": [
+    {"id": "trigger", "lane": "you", "type": "external", "label": "/quiz · 聊天 · Timer 到点", "sublabel": "三种来源同一选题逻辑", "icon": "start"},
+    {"id": "select", "lane": "host", "type": "backend", "label": "dueWords 选词", "sublabel": "到期旧词优先，补新词，≤5 个", "detail": "到期 = 学习中、未掌握、due<=now，按 due 升序；不足时按词表顺序补新词，受每日新词额度（默认 20）限制。"},
+    {"id": "qjob", "lane": "host", "type": "messagebus", "label": "Inbox: quiz", "sublabel": "词条 + 进度快照"},
+    {"id": "gen", "lane": "coach", "type": "backend", "label": "出题", "sublabel": "题号 | 题型 | 题干 | 短提示", "detail": "轮换中译英、英译中、填空；提示结合兴趣和上次错误，不泄露答案；附 fun-examples 技能。"},
+    {"id": "card", "lane": "you", "type": "frontend", "label": "/outbox 打开题卡", "sublabel": "进入答题模式"},
+    {"id": "answer", "lane": "you", "type": "frontend", "label": "一次交整组答案", "sublabel": "aple | 图书馆 | walks"},
+    {"id": "gjob", "lane": "host", "type": "messagebus", "label": "Inbox: grade", "sublabel": "input 钩子直接入队，主模型不参与"},
+    {"id": "grade", "lane": "coach", "type": "backend", "label": "判题", "sublabel": "每个词调用一次 mark_word"},
+    {"id": "mark", "lane": "mem", "type": "database", "label": "marks + progress", "sublabel": "答错→第 0 轮；对→间隔 2/4/7/15", "detail": "memory.ts schedule：答错 1 单位；连续对 1–4 次等 2、4、7、15 单位；5 次掌握。单位 day=1 天，minute=1 分钟。"},
+    {"id": "feedback", "lane": "you", "type": "frontend", "label": "订正卡自动显示", "sublabel": "答对 x/5 + 下一轮时间", "icon": "success"},
+    {"id": "skip", "lane": "ex", "type": "backend", "icon": "neutral", "label": "不建新题", "sublabel": "已有任务 / 未读练习 / 无可选词"},
+    {"id": "missed", "lane": "ex", "type": "messagebus", "label": "漏判补跑一次", "sublabel": "再漏判写 info，进度不变"},
+    {"id": "failed", "lane": "ex", "type": "security", "label": "失败 3 次", "sublabel": "Outbox 留 info，/status 看原因"}
+  ],
+  "edges": [
+    {"id": "w1", "from": "trigger", "to": "select", "label": "queueQuiz", "variant": "emphasis"},
+    {"id": "w2", "from": "select", "to": "qjob", "label": "enqueue", "variant": "emphasis"},
+    {"id": "w3", "from": "qjob", "to": "gen", "label": "claim + spawn", "variant": "emphasis"},
+    {"id": "w4", "from": "gen", "to": "card", "label": "Outbox quiz", "variant": "emphasis"},
+    {"id": "w5", "from": "card", "to": "answer", "label": "作答", "variant": "emphasis"},
+    {"id": "w6", "from": "answer", "to": "gjob", "label": "原题+原话+词快照", "variant": "emphasis"},
+    {"id": "w7", "from": "gjob", "to": "grade", "label": "claim + spawn", "variant": "emphasis"},
+    {"id": "w8", "from": "grade", "to": "mark", "label": "mark_word", "variant": "emphasis"},
+    {"id": "w9", "from": "mark", "to": "feedback", "label": "Outbox feedback", "variant": "emphasis"},
+    {"id": "x1", "from": "select", "to": "skip", "label": "去重守卫", "role": "error", "variant": "security"},
+    {"id": "x2", "from": "mark", "to": "missed", "label": "有词没判到", "role": "error", "variant": "security"},
+    {"id": "x3", "from": "missed", "to": "grade", "label": "同任务重跑", "role": "return", "variant": "dashed"},
+    {"id": "x4", "from": "gen", "to": "failed", "label": "超时/异常 ×3", "role": "error", "variant": "security"}
+  ],
+  "cards": [
+    {"dot": "emerald", "title": "到期 ≠ 出题", "items": ["演示模式 10:00:20 答错 → 10:01:20 到期 → 下一次 Timer 检查才出题；到期后也可直接 /quiz。"]},
+    {"dot": "cyan", "title": "模型判断，代码记账", "items": ["豆芽负责判对错和解释；总分、轮次和下次复习时间由代码按 marks 记录计算。"]}
+  ]
+}

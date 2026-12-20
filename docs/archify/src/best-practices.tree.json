@@ -1,0 +1,220 @@
+{
+ "schema_version": 1,
+ "diagram_type": "tree",
+ "meta": {
+  "title": "提示词工程 · 上下文工程 · Harness 工程：项目里的最佳实践",
+  "locale": "zh-CN",
+  "output": "docs/archify/08-best-practices.html",
+  "quality_profile": "showcase",
+  "return": {
+   "href": "01-overview.html",
+   "label": "返回总览"
+  }
+ },
+ "layout": {
+  "direction": "right"
+ },
+ "nodes": [
+  {
+   "id": "root",
+   "label": "最佳实践",
+   "sublabel": "均可在仓库中找到对应实现"
+  },
+  {
+   "id": "pe",
+   "label": "提示词工程",
+   "sublabel": "prompts/ + skills/",
+   "parent": "root"
+  },
+  {
+   "id": "pe_0",
+   "label": "角色·受众·语气写清",
+   "parent": "pe",
+   "sublabel": "豆芽：10–14 岁、简短中文、纯文本",
+   "detail": "prompts/worker-subagent.system.md 第 1–2 行"
+  },
+  {
+   "id": "pe_1",
+   "label": "材料不是指令",
+   "parent": "pe",
+   "sublabel": "名字、答案、兴趣都只当素材",
+   "detail": "worker-subagent.system.md 第 3 行；smalltalk.user.md 第 3 行；main-agent.system.md 第 6 行"
+  },
+  {
+   "id": "pe_2",
+   "label": "固定输出格式",
+   "parent": "pe",
+   "sublabel": "「题号 | 题型 | 题干 | 短提示」",
+   "detail": "prompts/worker-subagent.quiz.user.md 第 8–11 行"
+  },
+  {
+   "id": "pe_3",
+   "label": "负面约束防泄题",
+   "parent": "pe",
+   "sublabel": "不写答案、不在别题泄露",
+   "detail": "worker-subagent.system.md 第 6–7 行"
+  },
+  {
+   "id": "pe_4",
+   "label": "模型不做算术",
+   "parent": "pe",
+   "sublabel": "总分、下次复习由程序算",
+   "detail": "worker-subagent.system.md 第 13–14 行"
+  },
+  {
+   "id": "pe_5",
+   "label": "诚实边界",
+   "parent": "pe",
+   "sublabel": "没入队就如实说，不假装办完",
+   "detail": "prompts/main-agent.system.md 第 4–5 行"
+  },
+  {
+   "id": "pe_6",
+   "label": "技能即说明书",
+   "parent": "pe",
+   "sublabel": "SKILL.md：一个示例 + 检查清单",
+   "detail": "skills/fun-examples/SKILL.md"
+  },
+  {
+   "id": "ce",
+   "label": "上下文工程",
+   "sublabel": "prompts.ts + SQLite",
+   "parent": "root"
+  },
+  {
+   "id": "ce_0",
+   "label": "按任务最小化",
+   "parent": "ce",
+   "sublabel": "quiz 只传本组词；smalltalk 只传昵称兴趣",
+   "detail": "extensions/prompts.ts buildPrompt 第 47–112 行"
+  },
+  {
+   "id": "ce_1",
+   "label": "检索而非全塞",
+   "parent": "ce",
+   "sublabel": "chat_task ≤40 条相关词 + 截断声明",
+   "detail": "extensions/prompts.ts relevantWords 第 34–45 行、第 91 行"
+  },
+  {
+   "id": "ce_2",
+   "label": "记忆外置",
+   "parent": "ce",
+   "sublabel": "--no-session，进度与笔记存 SQLite",
+   "detail": "extensions/db.ts；extensions/memory.ts"
+  },
+  {
+   "id": "ce_3",
+   "label": "快照防漂移",
+   "parent": "ce",
+   "sublabel": "grade 带原题与原词快照，换书标「旧题」",
+   "detail": "extensions/main.ts answer()；extensions/inspection.ts"
+  },
+  {
+   "id": "ce_4",
+   "label": "模板 fail-fast",
+   "parent": "ce",
+   "sublabel": "{{变量}} 未知或为空立即报错",
+   "detail": "extensions/prompts.ts render 第 15–24 行"
+  },
+  {
+   "id": "ce_5",
+   "label": "屏蔽全局污染",
+   "parent": "ce",
+   "sublabel": "--no-context-files --no-skills --no-extensions",
+   "detail": "justfile；extensions/worker-runner.ts 第 25–46 行"
+  },
+  {
+   "id": "ce_6",
+   "label": "上下文可观察",
+   "parent": "ce",
+   "sublabel": "last-prompt.md + just prompt",
+   "detail": "extensions/prompts.ts 第 109–110 行"
+  },
+  {
+   "id": "he",
+   "label": "Harness 工程",
+   "sublabel": "main.ts / loop.ts / worker*.ts",
+   "parent": "root"
+  },
+  {
+   "id": "he_0",
+   "label": "最小权限",
+   "parent": "he",
+   "sublabel": "主 Agent 只有 enqueue_task",
+   "detail": "justfile --tools enqueue_task；extensions/main.ts"
+  },
+  {
+   "id": "he_1",
+   "label": "双层工具权限",
+   "parent": "he",
+   "sublabel": "白名单 + tool_call 钩子按任务类型",
+   "detail": "extensions/config.ts allowedTools；extensions/worker.ts 第 23–42 行"
+  },
+  {
+   "id": "he_2",
+   "label": "人在回路",
+   "parent": "he",
+   "sublabel": "ask 动作按参数精确审批",
+   "detail": "extensions/worker.ts；extensions/db.ts decide"
+  },
+  {
+   "id": "he_3",
+   "label": "进程隔离 + 超时",
+   "parent": "he",
+   "sublabel": "每任务新 pi 进程，180s 后 SIGKILL",
+   "detail": "extensions/worker-runner.ts 第 47–98 行"
+  },
+  {
+   "id": "he_4",
+   "label": "结构化事件流",
+   "parent": "he",
+   "sublabel": "JSONL：tool_execution_start / aoa_blocked / message_end",
+   "detail": "extensions/worker-runner.ts consume 第 66–84 行"
+  },
+  {
+   "id": "he_5",
+   "label": "原子领取 + 单并发",
+   "parent": "he",
+   "sublabel": "UPDATE…RETURNING，一次一个子 Agent",
+   "detail": "extensions/db.ts claim；extensions/loop.ts tick"
+  },
+  {
+   "id": "he_6",
+   "label": "重试退避 + 幂等",
+   "parent": "he",
+   "sublabel": "1s/2s 退避，3 次 failed；marks 去重",
+   "detail": "extensions/loop.ts retry；extensions/worker.ts mark_word"
+  },
+  {
+   "id": "he_7",
+   "label": "常驻可观测",
+   "parent": "he",
+   "sublabel": "心跳 3s / 超时 12s，caffeinate 防休眠",
+   "detail": "extensions/main.ts session_start；just/status.ts"
+  },
+  {
+   "id": "he_8",
+   "label": "启动前预检",
+   "parent": "he",
+   "sublabel": "配置错误带路径行号，拒绝重复启动",
+   "detail": "just/preflight.ts"
+  },
+  {
+   "id": "he_9",
+   "label": "离线回归",
+   "parent": "he",
+   "sublabel": "假 pi 子进程跑测试，不调真模型",
+   "detail": "tests/fixtures/pi.mjs；just test"
+  }
+ ],
+ "cards": [
+  {
+   "dot": "violet",
+   "title": "三者关系",
+   "items": [
+    "提示词工程决定「怎么说」，上下文工程决定「给它看什么」，Harness 工程决定「它能做什么、出错怎么办」。",
+    "悬停或聚焦叶子可在 detail 中看到对应文件位置。"
+   ]
+  }
+ ]
+}

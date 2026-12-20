@@ -1,0 +1,199 @@
+{
+ "schema_version": 2,
+ "diagram_type": "workflow",
+ "meta": {
+  "title": "justfile 启动系统：just aoa [demo]",
+  "locale": "zh-CN",
+  "output": "docs/archify/05-launch.html",
+  "quality_profile": "showcase",
+  "parentHref": "01-overview.html"
+ },
+ "layout": {
+  "mode": "auto"
+ },
+ "lanes": [
+  {
+   "id": "term",
+   "label": "终端 · justfile"
+  },
+  {
+   "id": "pre",
+   "label": "预检 just/preflight.ts"
+  },
+  {
+   "id": "proc",
+   "label": "主进程 · Pi"
+  },
+  {
+   "id": "ex",
+   "label": "拒绝启动",
+   "variant": "exception"
+  }
+ ],
+ "mainPath": [
+  "cmd",
+  "checkpid",
+  "checkcfg",
+  "exec",
+  "pits",
+  "session",
+  "ready"
+ ],
+ "nodes": [
+  {
+   "id": "cmd",
+   "lane": "term",
+   "type": "external",
+   "label": "just aoa [demo]",
+   "sublabel": "选 AOA_UNIT · umask 077",
+   "icon": "terminal",
+   "detail": "首参数 demo|minute → minute；day → day；否则取环境变量 AOA_UNIT，未设为 day。"
+  },
+  {
+   "id": "checkpid",
+   "lane": "pre",
+   "type": "security",
+   "label": "已有主进程？",
+   "sublabel": "heartbeat PID + kill -0"
+  },
+  {
+   "id": "checkcfg",
+   "lane": "pre",
+   "type": "security",
+   "label": "校验全部配置",
+   "sublabel": "变量·词表·工具·模型·模板",
+   "detail": "AOA_DAILY_NEW 0–999、AOA_UNIT；readWords()、permissions()、readModel(worker)、两个系统提示词、三个用户模板用示例值试渲染；最后输出 models/main-agent.md 的主模型。"
+  },
+  {
+   "id": "exec",
+   "lane": "term",
+   "type": "backend",
+   "label": "caffeinate + pi.ts",
+   "sublabel": "防休眠 · 隔离参数",
+   "detail": "--no-session --no-extensions --no-skills --no-context-files --no-prompt-templates --no-mcp --offline --no-approve --model $model --tools enqueue_task \"$@\""
+  },
+  {
+   "id": "pits",
+   "lane": "proc",
+   "type": "backend",
+   "label": "Pi main()",
+   "sublabel": "主提示词 + coach 扩展"
+  },
+  {
+   "id": "session",
+   "lane": "proc",
+   "type": "backend",
+   "label": "session_start",
+   "sublabel": "DB · Timer · 心跳 · 轮询"
+  },
+  {
+   "id": "ready",
+   "lane": "proc",
+   "type": "frontend",
+   "label": "青鸟就绪",
+   "sublabel": "页头 · 面板 · 页脚"
+  },
+  {
+   "id": "dup",
+   "lane": "ex",
+   "type": "security",
+   "label": "拒绝重复启动",
+   "sublabel": "请先 /quit"
+  },
+  {
+   "id": "bad",
+   "lane": "ex",
+   "type": "security",
+   "label": "配置错误",
+   "sublabel": "报错带路径行号"
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "from": "cmd",
+   "to": "checkpid",
+   "label": "node preflight.ts",
+   "variant": "emphasis"
+  },
+  {
+   "id": "e2",
+   "from": "checkpid",
+   "to": "checkcfg",
+   "label": "无存活进程",
+   "variant": "emphasis"
+  },
+  {
+   "id": "e3",
+   "from": "checkcfg",
+   "to": "exec",
+   "label": "输出主模型",
+   "variant": "emphasis"
+  },
+  {
+   "id": "e4",
+   "from": "exec",
+   "to": "pits",
+   "label": "exec",
+   "variant": "emphasis"
+  },
+  {
+   "id": "e5",
+   "from": "pits",
+   "to": "session",
+   "label": "加载扩展",
+   "variant": "emphasis"
+  },
+  {
+   "id": "e6",
+   "from": "session",
+   "to": "ready",
+   "label": "挂载 TUI",
+   "variant": "emphasis"
+  },
+  {
+   "id": "x1",
+   "from": "checkpid",
+   "to": "dup",
+   "label": "PID 存活",
+   "role": "error",
+   "variant": "security"
+  },
+  {
+   "id": "x2",
+   "from": "checkcfg",
+   "to": "bad",
+   "label": "解析失败",
+   "role": "error",
+   "variant": "security"
+  }
+ ],
+ "cards": [
+  {
+   "dot": "emerald",
+   "title": "启动命令核心",
+   "items": [
+    "exec caffeinate -i node just/pi.ts --no-session --no-extensions --no-skills --no-context-files --no-prompt-templates --no-mcp --offline --no-approve --model \"$model\" --tools enqueue_task"
+   ]
+  },
+  {
+   "dot": "cyan",
+   "title": "其他 just 命令",
+   "items": [
+    "just list：列出命令",
+    "just words <词库> [demo]：words.ts 确认 y 后原子替换 context/words.txt",
+    "just prompt：查看最近装配的提示词",
+    "just status / freeze：外部只读看心跳、打印冻结演示步骤",
+    "just test / check：离线测试与 tsc 类型检查"
+   ]
+  },
+  {
+   "dot": "violet",
+   "title": "配置文件（无独立 config 文件）",
+   "items": [
+    "models/*.md 模型 · prompts/*.md 提示词 · tools/*.md 权限 · skills/*/SKILL.md 技能 · context/words.txt 词表",
+    "环境变量：AOA_UNIT、AOA_DAILY_NEW；package.json 固定 Pi 1.10.0"
+   ]
+  }
+ ]
+}

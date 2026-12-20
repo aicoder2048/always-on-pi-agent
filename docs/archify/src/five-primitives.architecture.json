@@ -1,0 +1,207 @@
+{
+ "schema_version": 1,
+ "diagram_type": "architecture",
+ "meta": {
+  "title": "Always-on Agent 的 5 个原语：Inbox · Timer · Memory · 权限 · Outbox",
+  "locale": "zh-CN",
+  "output": "docs/archify/04-five-primitives.html",
+  "quality_profile": "showcase",
+  "parentHref": "01-overview.html"
+ },
+ "layout": {
+  "mode": "auto"
+ },
+ "components": [
+  {
+   "id": "student",
+   "type": "external",
+   "label": "学生",
+   "sublabel": "聊天 / 命令 / 交卷",
+   "icon": "person"
+  },
+  {
+   "id": "main",
+   "type": "backend",
+   "label": "青鸟 主 Agent",
+   "sublabel": "enqueue_task",
+   "icon": "bot"
+  },
+  {
+   "id": "timer",
+   "type": "backend",
+   "label": "② Timer",
+   "sublabel": "review 19:00/每分钟 · smalltalk 2h/2min",
+   "icon": "clock",
+   "emphasis": true,
+   "detail": "timers 表两行：review（day 每天 19:00，minute 每分钟）和 smalltalk（默认 2 小时；演示首次 30 秒后、之后每 2 分钟）。错过多次只补一次。闲聊受 chatBlocker 条件约束。查看：/timer、/timer chat。"
+  },
+  {
+   "id": "inbox",
+   "type": "messagebus",
+   "label": "① Inbox",
+   "sublabel": "quiz / grade / chat_task / smalltalk",
+   "icon": "queue",
+   "emphasis": true,
+   "detail": "inbox 表：任务快照、attempts、failures、retry_at、grants、pending_action。状态 pending/running/waiting/done/failed/denied/cancelled。查看：/status。",
+   "href": "04b-inbox-lifecycle.html"
+  },
+  {
+   "id": "loop",
+   "type": "backend",
+   "label": "调度循环 tick()",
+   "sublabel": "每秒 · 一次一个子 Agent",
+   "icon": "sync"
+  },
+  {
+   "id": "worker",
+   "type": "backend",
+   "label": "豆芽 子 Agent",
+   "sublabel": "pi --mode json",
+   "icon": "ai"
+  },
+  {
+   "id": "perm",
+   "type": "security",
+   "label": "④ 权限",
+   "sublabel": "启动白名单 + tool_call 钩子 + grants",
+   "icon": "lock",
+   "emphasis": true,
+   "detail": "第一层：deny 工具不进 --tools 名单。第二层：worker.ts tool_call 核对任务类型（mark_word 仅 grade；add/delete_word 仅 chat_task）与 allow/ask；ask 需 grants 精确匹配。查看：/permissions、/approvals。"
+  },
+  {
+   "id": "memory",
+   "type": "database",
+   "label": "③ Memory",
+   "sublabel": "progress · marks · notes",
+   "icon": "brain",
+   "emphasis": true,
+   "detail": "progress 按小写拼写跨词库共享轮次、到期、最近错误；marks 以 (job_id, word) 去重；notes 存昵称与兴趣。间隔 1/2/4/7/15 单位，5 轮掌握。查看：/memory、/progress。"
+  },
+  {
+   "id": "outbox",
+   "type": "messagebus",
+   "label": "⑤ Outbox",
+   "sublabel": "quiz / feedback / info / approval / smalltalk",
+   "icon": "mail",
+   "emphasis": true,
+   "detail": "outbox 表 unread/read/dismissed。feedback 在等待批改时自动展示；smalltalk 满足条件自动展示，triggerTurn=false 不再调用模型。查看：/outbox list、/outbox。"
+  },
+  {
+   "id": "tui",
+   "type": "frontend",
+   "label": "Pi TUI 面板",
+   "sublabel": "题卡 · 订正卡 · 五项状态栏",
+   "icon": "frontend"
+  }
+ ],
+ "connections": [
+  {
+   "id": "p1",
+   "from": "student",
+   "to": "main",
+   "label": "聊天请求"
+  },
+  {
+   "id": "p2",
+   "from": "main",
+   "to": "inbox",
+   "label": "chat_task / quiz",
+   "variant": "emphasis"
+  },
+  {
+   "id": "p3",
+   "from": "tui",
+   "to": "inbox",
+   "label": "/quiz · 交卷 grade · /approve"
+  },
+  {
+   "id": "p4",
+   "from": "timer",
+   "to": "inbox",
+   "label": "到点 quiz / smalltalk",
+   "variant": "emphasis"
+  },
+  {
+   "id": "p5",
+   "from": "loop",
+   "to": "timer",
+   "label": "每秒检查到期"
+  },
+  {
+   "id": "p6",
+   "from": "loop",
+   "to": "inbox",
+   "label": "领取最小 pending",
+   "variant": "emphasis"
+  },
+  {
+   "id": "p7",
+   "from": "memory",
+   "to": "loop",
+   "label": "装配上下文"
+  },
+  {
+   "id": "p8",
+   "from": "loop",
+   "to": "worker",
+   "label": "spawn",
+   "variant": "emphasis"
+  },
+  {
+   "id": "p9",
+   "from": "worker",
+   "to": "perm",
+   "label": "每次 tool_call",
+   "variant": "security"
+  },
+  {
+   "id": "p10",
+   "from": "perm",
+   "to": "memory",
+   "label": "放行 mark_word 写进度"
+  },
+  {
+   "id": "p11",
+   "from": "perm",
+   "to": "inbox",
+   "label": "ask 未授权 → waiting",
+   "variant": "security"
+  },
+  {
+   "id": "p12",
+   "from": "loop",
+   "to": "outbox",
+   "label": "结果 / 失败 / 审批通知",
+   "variant": "emphasis"
+  },
+  {
+   "id": "p13",
+   "from": "outbox",
+   "to": "tui",
+   "label": "/outbox 或自动展示",
+   "variant": "emphasis"
+  },
+  {
+   "id": "p14",
+   "from": "tui",
+   "to": "student",
+   "label": "看结果、作答"
+  }
+ ],
+ "cards": [
+  {
+   "dot": "cyan",
+   "title": "站在常驻智能体视角",
+   "items": [
+    "Inbox 接任务，Outbox 向你交付；查看五项都不调用模型、不消费未读。"
+   ]
+  },
+  {
+   "dot": "emerald",
+   "title": "复习优先于闲聊",
+   "items": [
+    "同一轮先处理 review；有任务排队、答题中、待审批或未读输出时跳过闲聊，错过不补发。"
+   ]
+  }
+ ]
+}

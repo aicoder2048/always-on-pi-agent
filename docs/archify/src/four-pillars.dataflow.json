@@ -1,0 +1,255 @@
+{
+ "schema_version": 1,
+ "diagram_type": "dataflow",
+ "meta": {
+  "title": "Agent 四大基石：配置 → 解析 → 动态装配 → 运行",
+  "locale": "zh-CN",
+  "output": "docs/archify/03-four-pillars.html",
+  "quality_profile": "showcase",
+  "parentHref": "01-overview.html"
+ },
+ "stages": [
+  {
+   "label": "配置文件（学生可改）"
+  },
+  {
+   "label": "解析与校验"
+  },
+  {
+   "label": "按任务动态装配"
+  },
+  {
+   "label": "运行中的 Agent"
+  }
+ ],
+ "nodes": [
+  {
+   "id": "models",
+   "type": "database",
+   "label": "LLM · models/",
+   "sublabel": "provider/model:思考级别",
+   "stage": 0,
+   "tag": "模型",
+   "detail": "models/main-agent.md 与 models/worker-subagent.md 各取第一条有效行，默认 openai-codex/gpt-6.3-astra:medium。"
+  },
+  {
+   "id": "prompts",
+   "type": "database",
+   "label": "系统提示词 ×2",
+   "sublabel": "main-agent / worker-subagent",
+   "stage": 0,
+   "tag": "Prompts",
+   "detail": "main-agent.system.md 以正文传给主 Pi；worker-subagent.system.md 以路径传给子进程 --system-prompt。"
+  },
+  {
+   "id": "wprompts",
+   "type": "database",
+   "label": "用户模板 ×3",
+   "sublabel": "quiz / grade / smalltalk .user.md",
+   "stage": 0,
+   "tag": "Prompts",
+   "detail": "由 buildPrompt 用 {{变量}} 渲染；chat_task 没有模板，由代码拼装。"
+  },
+  {
+   "id": "tools",
+   "type": "database",
+   "label": "Tools/Skills",
+   "sublabel": "tools/*.md · skills/*/SKILL.md",
+   "stage": 0,
+   "tag": "工具与技能",
+   "detail": "tools/builtin.md 8 个内置工具默认全 deny；tools/custom.md：add_word、mark_word allow，delete_word ask。skills/ 下每个含 SKILL.md 的目录都是一个技能。"
+  },
+  {
+   "id": "context",
+   "type": "database",
+   "label": "Context · context/",
+   "sublabel": "words.txt + memory.db",
+   "stage": 0,
+   "tag": "上下文"
+  },
+  {
+   "id": "config",
+   "type": "backend",
+   "label": "config.ts",
+   "sublabel": "readModel / permissions / skillPaths",
+   "stage": 1,
+   "detail": "格式错误抛中文错误并带路径与行号；未列出的自定义工具按 deny。preflight 启动前全部跑一遍。"
+  },
+  {
+   "id": "memory",
+   "type": "backend",
+   "label": "memory.ts",
+   "sublabel": "notes / studyPlan / dueWords",
+   "stage": 1
+  },
+  {
+   "id": "mainasm",
+   "type": "backend",
+   "label": "主 Agent 装配",
+   "sublabel": "pi.ts + before_agent_start",
+   "stage": 2,
+   "detail": "just/pi.ts 传 --system-prompt 正文；每轮 before_agent_start 把 {智能体名字}{学生名字} 替换为青鸟与昵称。--tools enqueue_task 固定。 昵称来自 notes 表（/name）。"
+  },
+  {
+   "id": "args",
+   "type": "backend",
+   "label": "worker-runner 参数",
+   "sublabel": "--model --tools --skill -e worker.ts",
+   "stage": 2,
+   "detail": "普通任务：工具名单 = 非 deny 工具，空则 --no-tools；每个技能目录一个 --skill。smalltalk：--no-tools，不加载扩展与技能。"
+  },
+  {
+   "id": "build",
+   "type": "backend",
+   "label": "prompts.ts buildPrompt",
+   "sublabel": "{{变量}} 模板，缺值即报错",
+   "stage": 2,
+   "detail": "quiz/grade/smalltalk 用模板，chat_task 由代码拼装；quiz 末尾追加技能正文；每次覆盖 context/last-prompt.md。"
+  },
+  {
+   "id": "main",
+   "type": "frontend",
+   "label": "青鸟 主 Agent",
+   "sublabel": "系统提示词 + enqueue_task",
+   "stage": 3
+  },
+  {
+   "id": "worker",
+   "type": "frontend",
+   "label": "豆芽 子 Agent",
+   "sublabel": "每任务新进程",
+   "stage": 3
+  },
+  {
+   "id": "last",
+   "type": "database",
+   "label": "last-prompt.md",
+   "sublabel": "just prompt 查看",
+   "stage": 3
+  }
+ ],
+ "flows": [
+  {
+   "id": "f1",
+   "from": "models",
+   "to": "config",
+   "label": "模型标识",
+   "variant": "emphasis"
+  },
+  {
+   "id": "f2",
+   "from": "tools",
+   "to": "config",
+   "label": "权限 + 技能目录",
+   "variant": "security"
+  },
+  {
+   "id": "f4",
+   "from": "context",
+   "to": "memory",
+   "label": "笔记·进度·词条",
+   "variant": "emphasis"
+  },
+  {
+   "id": "f5",
+   "from": "prompts",
+   "to": "mainasm",
+   "label": "主系统提示词"
+  },
+  {
+   "id": "f6",
+   "from": "wprompts",
+   "to": "build",
+   "label": "用户消息模板",
+   "variant": "emphasis"
+  },
+  {
+   "id": "f7",
+   "from": "models",
+   "to": "mainasm",
+   "label": "主模型（preflight）",
+   "detail": "just/preflight.ts 调 config.ts readModel(main-agent) 输出主模型，justfile 以 --model 传给 Pi。"
+  },
+  {
+   "id": "f8",
+   "from": "config",
+   "to": "args",
+   "label": "模型+工具+技能",
+   "variant": "emphasis"
+  },
+  {
+   "id": "f9",
+   "from": "memory",
+   "to": "build",
+   "label": "按任务选材料",
+   "variant": "emphasis"
+  },
+  {
+   "id": "f11",
+   "from": "mainasm",
+   "to": "main",
+   "label": "提示词+工具"
+  },
+  {
+   "id": "f12",
+   "from": "build",
+   "to": "worker",
+   "label": "用户提示词",
+   "variant": "emphasis"
+  },
+  {
+   "id": "f13",
+   "from": "args",
+   "to": "worker",
+   "label": "CLI 参数+环境变量",
+   "variant": "emphasis"
+  },
+  {
+   "id": "f14",
+   "from": "build",
+   "to": "last",
+   "label": "覆盖写入",
+   "variant": "dashed"
+  },
+  {
+   "id": "f15",
+   "from": "prompts",
+   "to": "args",
+   "label": "子系统提示词路径"
+  },
+  {
+   "id": "f16",
+   "from": "tools",
+   "to": "build",
+   "label": "SKILL.md 正文"
+  }
+ ],
+ "cards": [
+  {
+   "dot": "cyan",
+   "title": "每类任务拿到的上下文不同",
+   "items": [
+    "quiz：本组 ≤5 词（释义/轮次/上次错误）+ 笔记 + 技能正文",
+    "grade：原题 + 学生原话 + 本轮词快照",
+    "chat_task：全册统计 + ≤40 条相关词 + 原话",
+    "smalltalk：时间、昵称、兴趣、最近 3 条闲聊（各截 160 字）"
+   ]
+  },
+  {
+   "dot": "violet",
+   "title": "两套占位符",
+   "items": [
+    "主系统提示词用 {智能体名字}{学生名字}，每轮替换。",
+    "子 Agent 用户模板用 {{变量}}，未知或空值直接报错（fail-fast）。"
+   ]
+  },
+  {
+   "dot": "amber",
+   "title": "何时读取配置",
+   "items": [
+    "主模型与主系统提示词在启动时固定，改了要重启 Pi。",
+    "子 Agent 的模型、系统提示词路径、工具名单和技能目录在每次 spawn 时重新读取，下一个任务就生效。"
+   ]
+  }
+ ]
+}

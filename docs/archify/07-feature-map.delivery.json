@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "7e771892-b020-4edb-b642-b597d21eba7b",
+  "status": "current",
+  "command": "deliver",
+  "type": "tree",
+  "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/feature-map.tree.json",
+  "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/07-feature-map.html",
+  "specification": {
+    "sha256": "0c9aea8a82c4cf01d4d4bc0435d8a08f717c392088f0c8180ea8b056b2334c03",
+    "bytes": 4978
+  },
+  "artifact": {
+    "sha256": "2a6fa5f65baacf30b855bc3577e9c9824fb06b0e5ac25f54f30029323dfcd804",
+    "bytes": 1256391
+  }
+}

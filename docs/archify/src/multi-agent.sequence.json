@@ -1,0 +1,246 @@
+{
+ "schema_version": 1,
+ "diagram_type": "sequence",
+ "meta": {
+  "title": "多 Agent 协作：青鸟派活 → 豆芽执行 → 审批 → 交付",
+  "locale": "zh-CN",
+  "output": "docs/archify/02-multi-agent.html",
+  "quality_profile": "showcase",
+  "parentHref": "01-overview.html"
+ },
+ "participants": [
+  {
+   "id": "student",
+   "type": "external",
+   "label": "学生",
+   "sublabel": "Pi 输入框"
+  },
+  {
+   "id": "main",
+   "type": "backend",
+   "label": "青鸟 主 Agent",
+   "sublabel": "只有 enqueue_task",
+   "detail": "prompts/main-agent.system.md：要出题、加删词、看进度时调用一次 enqueue_task；不能自己读写文件或记忆。"
+  },
+  {
+   "id": "tui",
+   "type": "frontend",
+   "label": "main.ts 扩展",
+   "sublabel": "命令 / 卡片 / 审批"
+  },
+  {
+   "id": "db",
+   "type": "database",
+   "label": "SQLite",
+   "sublabel": "inbox / outbox 表"
+  },
+  {
+   "id": "loop",
+   "type": "backend",
+   "label": "loop + runner",
+   "sublabel": "spawn + 读 JSONL"
+  },
+  {
+   "id": "worker",
+   "type": "backend",
+   "label": "豆芽 子 Agent",
+   "sublabel": "pi --mode json"
+  },
+  {
+   "id": "words",
+   "type": "database",
+   "label": "words.txt",
+   "sublabel": "当前单词本"
+  }
+ ],
+ "segments": [
+  {
+   "from": 165,
+   "to": 290,
+   "label": "① 前台派活（主 Agent）"
+  },
+  {
+   "from": 300,
+   "to": 450,
+   "label": "② 子 Agent 执行，被权限拦下"
+  },
+  {
+   "from": 460,
+   "to": 690,
+   "label": "③ 人工批准后重跑并交付"
+  }
+ ],
+ "messages": [
+  {
+   "id": "m1",
+   "from": "student",
+   "to": "main",
+   "y": 180,
+   "label": "「把 apple 删掉」",
+   "variant": "default"
+  },
+  {
+   "id": "m2",
+   "from": "main",
+   "to": "db",
+   "y": 210,
+   "label": "enqueue_task → chat_task",
+   "variant": "emphasis",
+   "detail": "main.ts registerTool enqueue_task：quiz=true 走统一选题，否则 enqueue chat_task{request: 学生原话}。"
+  },
+  {
+   "id": "m3",
+   "from": "db",
+   "to": "main",
+   "y": 240,
+   "label": "请求 #12 已进入 Inbox",
+   "variant": "return"
+  },
+  {
+   "id": "m4",
+   "from": "main",
+   "to": "student",
+   "y": 270,
+   "label": "已交给单词教练",
+   "variant": "return"
+  },
+  {
+   "id": "m5",
+   "from": "loop",
+   "to": "db",
+   "y": 315,
+   "label": "claim：pending → running",
+   "variant": "emphasis",
+   "detail": "db.ts claim：UPDATE inbox SET status='running', attempts=attempts+1 … RETURNING；主进程同一时间只跑一个子 Agent。"
+  },
+  {
+   "id": "m6",
+   "from": "loop",
+   "to": "worker",
+   "y": 345,
+   "label": "spawn + 装配好的用户提示词",
+   "variant": "emphasis",
+   "note": "全册统计 + ≤40 条相关词"
+  },
+  {
+   "id": "m7",
+   "from": "worker",
+   "to": "loop",
+   "y": 400,
+   "label": "aoa_blocked {delete_word, apple}",
+   "variant": "security",
+   "detail": "worker.ts tool_call 钩子：delete_word 规则为 ask，当前任务 grants 中没有完全相同的 {tool,input}，写出 aoa_blocked 并 ctx.abort()。"
+  },
+  {
+   "id": "m8",
+   "from": "loop",
+   "to": "db",
+   "y": 430,
+   "label": "waiting + Outbox approval",
+   "variant": "default"
+  },
+  {
+   "id": "m9",
+   "from": "tui",
+   "to": "student",
+   "y": 475,
+   "label": "✋ 等你批准（/approvals）",
+   "variant": "return"
+  },
+  {
+   "id": "m10",
+   "from": "student",
+   "to": "tui",
+   "y": 505,
+   "label": "/approve 12",
+   "variant": "security"
+  },
+  {
+   "id": "m11",
+   "from": "tui",
+   "to": "db",
+   "y": 535,
+   "label": "grants += 动作，回到 pending",
+   "variant": "default",
+   "detail": "db.ts decide：approve → status pending 且 grants 追加 pending_action；deny → denied 并写 info。"
+  },
+  {
+   "id": "m12",
+   "from": "loop",
+   "to": "worker",
+   "y": 565,
+   "label": "重跑，AOA_GRANTS 带授权",
+   "variant": "emphasis"
+  },
+  {
+   "id": "m13",
+   "from": "worker",
+   "to": "words",
+   "y": 595,
+   "label": "delete_word（参数一致才放行）",
+   "variant": "default"
+  },
+  {
+   "id": "m14",
+   "from": "worker",
+   "to": "loop",
+   "y": 625,
+   "label": "message_end 回复文字",
+   "variant": "return"
+  },
+  {
+   "id": "m15",
+   "from": "loop",
+   "to": "db",
+   "y": 650,
+   "label": "Outbox info，任务 done",
+   "variant": "default"
+  },
+  {
+   "id": "m16",
+   "from": "tui",
+   "to": "student",
+   "y": 678,
+   "label": "/outbox 查看结果",
+   "variant": "return"
+  }
+ ],
+ "activations": [
+  {
+   "participant": "worker",
+   "from": 345,
+   "to": 400,
+   "type": "backend"
+  },
+  {
+   "participant": "worker",
+   "from": 565,
+   "to": 625,
+   "type": "backend"
+  }
+ ],
+ "cards": [
+  {
+   "dot": "cyan",
+   "title": "主 / 子 Agent 分工",
+   "items": [
+    "青鸟（主）：前台对话，唯一工具 enqueue_task，不判题、不改文件。",
+    "豆芽（子）：每个任务一个全新 pi 进程，出题 quiz、判题 grade、加删词 chat_task、闲聊 smalltalk。"
+   ]
+  },
+  {
+   "dot": "amber",
+   "title": "交卷不经过主 Agent",
+   "items": [
+    "答题模式下 input 钩子直接把答案写成 grade 任务，主模型看不到也不判分。"
+   ]
+  },
+  {
+   "dot": "rose",
+   "title": "审批只对一模一样的动作有效",
+   "items": [
+    "授权按 {tool,input} 的 JSON 精确匹配；参数一变就要重新审批。"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "4f0ad0c5-e490-4f22-9b57-997f0b68d16e",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/overview.architecture.json",
+  "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/01-overview.html",
+  "specification": {
+    "sha256": "5d1ddc99b50c2fa4081efa05eb456d692baf3f057a67902c6bcde555e7add01b",
+    "bytes": 7842
+  },
+  "artifact": {
+    "sha256": "a5682106318d5dccfe6e3773e297200465dd8b80d429628a34bec3f993edd4fc",
+    "bytes": 1247856
+  }
+}
