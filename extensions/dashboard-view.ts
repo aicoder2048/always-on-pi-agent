@@ -161,7 +161,9 @@ export function renderDashboard(d: Snapshot, theme: Palette, width: number, rows
       hint += "    " + part.replace(/\/[a-z]+(?: \d+)?/, (cmd) => paint(cmd, "mint", true));
   }
   const timer = paused ? "已暂停" : d.timer.replace("下次检查 ", "");
-  const out = d.unread ? `${d.unread} 项 ${d.next}` : "暂无新输出";
+  const compact = width >= 78 && width < 108;
+  const kind = d.oldQuiz ? "旧题" : compact && d.next === "练习题" ? "题目" : d.next;
+  const out = d.unread ? `${d.unread}${compact ? "项 " : " 项 · "}#${d.nextJob} ${kind}` : "暂无新输出";
   const access = d.waiting ? `${d.waiting} 项待审批` : "无待审批";
   const lines = [summary];
   const cells = [

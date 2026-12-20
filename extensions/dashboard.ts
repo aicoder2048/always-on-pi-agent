@@ -112,10 +112,11 @@ export function dashboard(
   const waiting = queue.filter((job) => job.status === "waiting").length;
   const output = db.prepare("SELECT kind, job_id FROM outbox WHERE status='unread' ORDER BY id").all();
   const first = output[0]?.kind;
+  const nextJob = output[0]?.job_id;
   let next = first === "approval" ? "审批请求" : first === "feedback" ? "批改结果" : "回复";
   let oldQuiz = false;
   if (first === "quiz") {
-    const job = db.prepare("SELECT payload FROM inbox WHERE id=?").get(output[0].job_id)!;
+    const job = db.prepare("SELECT payload FROM inbox WHERE id=?").get(nextJob)!;
     const quiz: Task = JSON.parse(String(job.payload));
     oldQuiz = quiz.kind === "quiz" && outsideBook(quiz.words, words);
     next = oldQuiz ? "旧词表练习题" : "练习题";
@@ -169,12 +170,12 @@ export function dashboard(
       return {
         headline: "旧词表练习题已就绪",
         detail: "可以做完旧题，也可以跳过。",
-        hint: "/outbox 打开旧练习题    /done 跳过    /quiz 练新词表",
+        hint: `/outbox 打开旧练习题 #${nextJob}    /done 跳过    /quiz 练新词表`,
       };
     if (first)
       return {
         headline: `${next}已就绪`,
-        detail: `输入 /outbox 查看任务 #${output[0].job_id} 的输出。`,
+        detail: `输入 /outbox 查看任务 #${nextJob} 的输出。`,
         hint: `/outbox 查看${next}    /status 查看任务来源`,
       };
     if (job)
@@ -234,6 +235,7 @@ export function dashboard(
     running: !!current,
     ...guidance(),
     unread: output.length,
+    nextJob,
     next,
     oldQuiz,
   };
