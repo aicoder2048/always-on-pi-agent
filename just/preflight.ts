@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { agentName, readModel, permissions, readText } from "../extensions/config.ts";
+import { agentName, mainPrompt, readModel, permissions, readText, workerPrompt } from "../extensions/config.ts";
 import { readWords } from "../extensions/words.ts";
 import { render } from "../extensions/prompts.ts";
 import { dailyLimit } from "../extensions/memory.ts";
@@ -44,16 +44,24 @@ try {
   readWords();
   permissions();
   readModel("worker-subagent");
-  for (const role of ["main-agent", "worker-subagent"]) readText(`prompts/${role}.system.md`);
+  mainPrompt(readText("prompts/main-agent.system.md"), "同学");
+  workerPrompt(readText("prompts/worker-subagent.system.md"));
   const common = { now: "时间", name: "同学", notes: "学习特点" };
-  for (const kind of ["quiz", "grade", "smalltalk"]) {
+  const stats = ["total", "learned", "active", "fresh", "percent", "due", "used", "limit", "available"];
+  const samples: Record<string, Record<string, string>> = {
+    quiz: { ...common, due_words: "到期词" },
+    grade: { ...common, quiz: "原题", answer: "答案", words: "本轮词" },
+    smalltalk: { now: common.now, name: common.name, agent: agentName, likes: "兴趣", recent: "最近闲聊" },
+    chat_task: {
+      ...common,
+      ...Object.fromEntries(stats.map((key) => [key, "0"])),
+      scope: "词表范围",
+      words: "相关词条",
+      request: "学生的请求",
+    },
+  };
+  for (const [kind, fields] of Object.entries(samples)) {
     const path = `prompts/worker-subagent.${kind}.user.md`;
-    const fields: Record<string, string> =
-      kind === "smalltalk"
-        ? { now: common.now, name: common.name, agent: agentName, likes: "兴趣", recent: "最近闲聊" }
-        : kind === "quiz"
-          ? { ...common, due_words: "到期词" }
-          : { ...common, quiz: "原题", answer: "答案", words: "本轮词" };
     render(readText(path), fields, path);
   }
   console.log(readModel("main-agent"));

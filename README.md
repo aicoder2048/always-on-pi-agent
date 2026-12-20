@@ -131,7 +131,8 @@ always-on-agent/
 │   ├── worker-subagent.system.md            # 子 Agent 的身份：单词教练，判题规则
 │   ├── worker-subagent.quiz.user.md         # 出题任务的用户提示词模板（动态装配）
 │   ├── worker-subagent.smalltalk.user.md    # 主动闲聊模板
-│   └── worker-subagent.grade.user.md        # 判题任务的用户提示词模板（动态装配）
+│   ├── worker-subagent.grade.user.md        # 判题任务的用户提示词模板（动态装配）
+│   └── worker-subagent.chat_task.user.md    # 学生请求（查进度、加词、删词）的用户提示词模板
 ├── context/
 │   ├── words.txt                            # 单词库：能查到的东西
 │   ├── memory.db                            # 记忆：查不到的东西（复习进度、学习特点）

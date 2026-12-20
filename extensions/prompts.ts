@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
-import { agentName, readText, skillPaths } from "./config.ts";
+import { agentName, fillTemplate, readText, skillPaths } from "./config.ts";
 import { notes, studyPlan, type Review } from "./memory.ts";
 import { summary } from "./learning.ts";
 
@@ -13,14 +13,7 @@ export type Task =
   | { kind: "chat_task"; request: string };
 
 export function render(template: string, values: Record<string, string>, path = "提示词"): string {
-  return template.replace(/{{([^{}]*)}}/g, (_, key: string, offset: number) => {
-    const name = key.trim();
-    if (!Object.hasOwn(values, name) || !values[name]?.trim()) {
-      const line = template.slice(0, offset).split("\n").length;
-      throw new Error(`${path} 第 ${line} 行：变量「${name}」没有值，请检查拼写和内容。`);
-    }
-    return values[name];
-  });
+  return fillTemplate(template, /{{([^{}]*)}}/g, values, path);
 }
 
 function definition(item: Review) {
@@ -72,6 +65,7 @@ export function buildPrompt(db: DatabaseSync, id: number, task: Task): string {
       path,
     );
   } else if (task.kind === "chat_task") {
+    const path = "prompts/worker-subagent.chat_task.user.md";
     const plan = studyPlan(db);
     const book = summary(plan.words, Date.now());
     const words = relevantWords(plan.words, task.request).map((item) => {
@@ -82,17 +76,31 @@ export function buildPrompt(db: DatabaseSync, id: number, task: Task): string {
           : new Date(item.due).toLocaleString("zh-CN");
       return `${progress(item)} | ${next}`;
     });
-    prompt = `任务类型 chat_task
-当前时间 ${now}，学生 ${name}
-学习特点和兴趣
-${details}
-全册 ${book.total} 词，掌握 ${book.learned}，学习中 ${book.active}，未学 ${book.fresh}，轮次进度 ${book.percent}%。
-到期复习 ${plan.due}，今日新词已学 ${plan.used}/${plan.limit}，本册还能学 ${plan.available} 个新词。
-${book.total > words.length ? "下方仅为相关词条，不能据此断定其他词不存在。完整词表用 /words 查看。" : "以下是完整词表。"}
-单词和释义 | 轮次 | 最近错误 | 下次复习
-${words.join("\n") || "词表为空"}
-学生的请求
-${task.request}`;
+    const numbers = {
+      total: book.total,
+      learned: book.learned,
+      active: book.active,
+      fresh: book.fresh,
+      percent: book.percent,
+      due: plan.due,
+      used: plan.used,
+      limit: plan.limit,
+      available: plan.available,
+    };
+    prompt = render(
+      readText(path),
+      {
+        ...common,
+        ...Object.fromEntries(Object.entries(numbers).map(([key, value]) => [key, String(value)])),
+        scope:
+          book.total > words.length
+            ? "下方仅为相关词条，不能据此断定其他词不存在。完整词表用 /words 查看。"
+            : "以下是完整词表。",
+        words: words.join("\n") || "词表为空",
+        request: task.request,
+      },
+      path,
+    );
   } else {
     const path = `prompts/worker-subagent.${task.kind}.user.md`;
     const values =

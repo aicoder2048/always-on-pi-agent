@@ -3,16 +3,37 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 export const agentName = "青鸟";
 export const workerName = "豆芽";
 
-function fillNames(text: string) {
-  return text.replaceAll("{智能体名字}", agentName).replaceAll("{教练名字}", workerName);
+/**
+ * 按 pattern 找占位符，只扫描一遍。变量不存在或为空时报错，指出文件和行号。
+ * 系统提示词用 {汉字}，用户模板用 {{名字}}，两边共用这一个实现。
+ */
+export function fillTemplate(
+  template: string,
+  pattern: RegExp,
+  values: Record<string, string>,
+  path: string,
+): string {
+  return template.replace(pattern, (_, key: string, offset: number) => {
+    const name = key.trim();
+    if (!Object.hasOwn(values, name) || !values[name]?.trim()) {
+      const line = template.slice(0, offset).split("\n").length;
+      throw new Error(`${path} 第 ${line} 行：变量「${name}」没有值，请检查拼写和内容。`);
+    }
+    return values[name];
+  });
 }
 
+// 系统提示词的占位符：花括号里全是汉字，如 {教练名字}。JSON、{name}、{{now}} 都不受影响。
+const systemPlaceholder = /\{(\p{Script=Han}+)\}/gu;
+const names = { 智能体名字: agentName, 教练名字: workerName };
+
 export function mainPrompt(text: string, student?: string) {
-  return fillNames(text).replaceAll("{学生名字}", () => student ?? "这位同学");
+  const values = { ...names, 学生名字: student ?? "这位同学" };
+  return fillTemplate(text, systemPlaceholder, values, "prompts/main-agent.system.md");
 }
 
 export function workerPrompt(text: string) {
-  return fillNames(text);
+  return fillTemplate(text, systemPlaceholder, names, "prompts/worker-subagent.system.md");
 }
 
 export function readText(path: string): string {

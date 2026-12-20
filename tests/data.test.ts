@@ -1,5 +1,15 @@
 import { strict as assert } from "node:assert";
-import { mkdirSync, mkdtempSync, openSync, closeSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -17,6 +27,9 @@ import { mail, openDb } from "../extensions/db.ts";
 import { markWord, notes, remember, reviews, schedule } from "../extensions/memory.ts";
 import { buildPrompt, render } from "../extensions/prompts.ts";
 import { addWord, deleteWord, parseWords, readWords } from "../extensions/words.ts";
+
+const root = process.cwd();
+const chatTemplate = "prompts/worker-subagent.chat_task.user.md";
 
 function workspace(t: TestContext) {
   const previous = process.cwd();
@@ -177,6 +190,7 @@ test("提示词按快照批改，保存最近一份，聊天查实时词表", (t
     readFileSync("context/last-prompt.md", "utf8"),
     /^# 任务编号 2 .*grade.*生成时间.*水果？ aple apple: 苹果, 水果/s,
   );
+  copyFileSync(join(root, chatTemplate), chatTemplate);
   const chat = buildPrompt(db, 3, { kind: "chat_task", request: "有什么词？" });
   assert.match(chat, /词表为空.*有什么词？/s);
 });
@@ -188,6 +202,7 @@ test("大词库聊天保留全册统计和点名的词，单次最多提供 40 �
   const entries = Array.from({ length: 5400 }, (_, i) => `w${i}: 示例`);
   entries.push("zinc: 锌", "ice cream: 冰激凌", "kiwi: 猕猴桃");
   writeFileSync("context/words.txt", entries.join("\n"));
+  copyFileSync(join(root, chatTemplate), chatTemplate);
   const chat = buildPrompt(db, 1, { kind: "chat_task", request: "帮我查 Zinc、ice cream 和猕猴桃" });
   assert.match(chat, /全册 5403 词.*未学 5403/);
   assert.match(chat, /到期复习 0/);
@@ -230,4 +245,30 @@ test("两位智能体的名字只在 config.ts 定义，提示词和界面代码
   assert.match(main, new RegExp(`搭档是单词教练${workerName}`));
   assert.match(worker, new RegExp(`你是单词教练${workerName}`));
   for (const text of [main, worker]) assert.doesNotMatch(text, /\{(智能体|教练|学生)名字\}/);
+});
+
+test("chat_task 也从模板文件渲染，改措辞不用改代码", (t) => {
+  workspace(t);
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  writeFileSync("context/words.txt", "apple: 苹果\nwalk: 走");
+  const task = { kind: "chat_task", request: "我学了多少？" } as const;
+  assert.throws(() => buildPrompt(db, 1, task), /worker-subagent\.chat_task\.user\.md.*打不开文件/);
+  writeFileSync(chatTemplate, "共{{total}}词，未学{{fresh}}，到期{{due}}\n{{scope}}\n{{words}}\n问：{{request}}");
+  const prompt = buildPrompt(db, 2, task);
+  assert.match(prompt, /^共2词，未学2，到期0\n以下是完整词表。\napple: 苹果 \| 新词 .*\n问：我学了多少？$/s);
+  writeFileSync(chatTemplate, "\n{{请求}}");
+  assert.throws(() => buildPrompt(db, 3, task), /chat_task\.user\.md 第 2 行：变量「请求」没有值/);
+});
+
+test("系统提示词的占位符和用户模板一样严格：拼错就报错，只替换一遍", () => {
+  assert.throws(
+    () => mainPrompt("你好{学生名字}\n我是{智能体名称}", "小夏"),
+    /main-agent\.system\.md 第 2 行：变量「智能体名称」没有值/,
+  );
+  assert.throws(() => workerPrompt("\n\n{学生名字}"), /worker-subagent\.system\.md 第 3 行：变量「学生名字」没有值/);
+  assert.equal(mainPrompt("{学生名字}", "{教练名字}"), "{教练名字}");
+  assert.equal(mainPrompt("{学生名字}"), "这位同学");
+  const plain = 'JSON 示例 {"a": 1}，变量 {name} 和 {{now}} 都不算占位符';
+  assert.equal(workerPrompt(plain), plain);
 });
