@@ -94,24 +94,30 @@ test("面板显示五项机制，提示随交卷、审批和输出而变", (t) =
   const view = () => dashboard(db, "idle", "", "minute", now);
   const text = renderDashboard(view(), theme, 100).join("\n");
   for (const label of ["Inbox", "Timer", "Memory", "权限", "Outbox → 你"]) assert.ok(text.includes(label));
+  for (let i = 0; i < 17; i++) enqueue(db, { kind: "chat_task", request: "练习前的任务" });
+  db.exec("UPDATE inbox SET status='done'");
   const id = enqueue(db, { kind: "quiz", source: "timer", words: [word] });
   assert.match(view().flow, /定时器.*出题/);
   db.exec("UPDATE inbox SET status='done'");
   mail(db, id, "quiz", "苹果");
   assert.match(view().hint, /outbox.*练习题/);
+  for (const width of [36, 80, 146]) {
+    const output = renderDashboard(view(), theme, width).join("\n");
+    assert.match(output, /1 *项.*#18.*题/);
+  }
   const home = renderHeader(view(), theme, 146, 47).join("\n");
   assert.match(home, /演示 · 按分钟/);
   assert.match(home, /间隔复习/);
   assert.match(home, /按计划.*1分钟.*2分钟.*4分钟.*7分钟.*15分钟.*结束/);
   assert.match(home, /练习题已就绪/);
-  assert.match(home, /#1.*定时器 → 子 Agent 出题.*已完成/);
+  assert.match(home, /#18.*定时器 → 子 Agent 出题.*已完成/);
   const answering = renderHeader(dashboard(db, "answering", "", "minute"), theme, 80, 24);
   assert.match(answering.join("\n"), /正在答题.*\n.*分隔答案/);
   assert.match(dashboard(db, "answering", "", "minute").hint, /done/);
   enqueue(db, { kind: "grade", quiz: "苹果", answer: "apple", words: [word] });
   assert.match(view().flow, /交卷.*子 Agent 判题/);
   db.exec("UPDATE inbox SET status='waiting' WHERE kind='grade'");
-  assert.match(view().hint, /approve 2.*deny 2/);
+  assert.match(view().hint, /approve 19.*deny 19/);
   const approval = { ...view(), title: "悦悦\n的常驻智能体".repeat(10) };
   for (const width of [36, 55, 77, 78, 80, 94, 108, 120, 146]) {
     const height = width < 94 ? 24 : 47;
