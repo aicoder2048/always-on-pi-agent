@@ -54,21 +54,26 @@ export function dueReview(word: Review, now: number) {
   return !word.fresh && !word.mastered && word.due <= now;
 }
 
-export function studyPlan(db: DatabaseSync, now = Date.now()) {
+export function studySnapshot(db: DatabaseSync, now: number) {
   const limit = dailyLimit();
   const progress = progressByWord(db);
   const { bookTitle, words } = readBook(progress, now);
   const start = new Date(now).setHours(0, 0, 0, 0);
   const end = new Date(now).setHours(24, 0, 0, 0);
-  let used = 0;
-  for (const row of progress.values()) {
+  const today: string[] = [];
+  for (const [word, row] of progress) {
     const first = row.first_marked;
-    if (typeof first === "number" && first >= start && first < end) used++;
+    if (typeof first === "number" && first >= start && first < end) today.push(word);
   }
   const due = words.filter((word) => dueReview(word, now)).length;
   const fresh = words.filter((word) => word.fresh).length;
+  const used = today.length;
   const available = Math.min(fresh, Math.max(0, limit - used));
-  return { bookTitle, words, due, used, limit, available };
+  return { plan: { bookTitle, words, due, used, limit, available }, today };
+}
+
+export function studyPlan(db: DatabaseSync, now = Date.now()) {
+  return studySnapshot(db, now).plan;
 }
 
 export type StudyPlan = ReturnType<typeof studyPlan>;
