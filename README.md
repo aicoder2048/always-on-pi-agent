@@ -16,16 +16,24 @@ just aoa
 
 两个模型默认都用 `openai-codex/gpt-6.3-astra:medium`。如果列表里没有这个模型，先改 `models/` 里的两个文件。Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需联网并使用订阅额度。名字、学习特点、相关词汇和答案会发给所选模型，课堂上用昵称和虚构例子。
 
-| 终端命令 | 何时检查到期词 | 复习间隔 |
-| --- | --- | --- |
-| `just aoa` 或 `just always-on-agent` | 每天当地时间 19:00 | 天 |
-| `just aoa demo` 或 `just always-on-agent demo` | 每分钟 | 分钟 |
+| 终端命令 | 何时检查到期词 | 复习间隔 | 主动闲聊 |
+| --- | --- | --- | --- |
+| `just aoa` 或 `just always-on-agent` | 每天当地时间 19:00 | 天 | 每 2 小时 |
+| `just aoa demo` 或 `just always-on-agent demo` | 每分钟 | 分钟 | 首次 30 秒后，之后每 2 分钟 |
 
 运行 `just list` 查看所有命令。课堂演示用 `just aoa demo`，答错的词 1 分钟后到期，首次答对的词 2 分钟后到期。
 
-切换时先在 Pi 输入 `/quit`，再从终端启动。两种模式共用词表和学习记录，切换只改变检查时间和之后判题的间隔。已经排好的单词到期时间保持不变。若之前暂停过，请用 `/timer resume` 恢复。
+切换时先在 Pi 输入 `/quit`，再从终端启动。两种模式共用词表和学习记录，切换时会调整定时复习、主动闲聊和之后判题的间隔。已经排好的单词到期时间保持不变。两个定时器分别保留暂停状态。
 
 如果以前设置过 `AOA_UNIT=minute`，运行 `unset AOA_UNIT` 恢复按天的默认值。`demo` 优先于环境变量。
+
+## 试试青鸟主动闲聊
+
+启动 `just aoa demo` 后先留空输入框。首次进入演示模式约 30 秒后，Timer 向 Inbox 提交一条 `smalltalk` 任务。子 Agent 生成一句话，经 Outbox 自动显示在对话里。直接打字就能接着聊。用 `/status` 查看任务记录，`/timer` 查看下次时间。重启会保留尚未到期的安排，错过的闲聊不补发。
+
+闲聊默认开启，每次生成会使用模型额度。只给子 Agent 当前时间、昵称、`/remember likes` 保存的兴趣和最近三条闲聊，禁用所有工具。前台显示卡片时不会再次调用模型。输入、答题、审批、任务排队或有未读输出时跳过本次闲聊，复习出题优先。生成失败只在 `/status` 记录原因。
+
+`/timer chat pause` 单独暂停闲聊，取消尚未展示的闲聊，`/timer chat resume` 恢复并从头计一个完整间隔。输入 `/timer c` 按 Tab，再按 Tab 选操作。`/timer pause` 和 `/timer resume` 只控制复习。
 
 ## 先试三道题
 
@@ -112,6 +120,7 @@ always-on-agent/
 │   ├── main-agent.system.md                 # 主 Agent 的身份（TUI 里陪你聊天的那个）
 │   ├── worker-subagent.system.md            # 子 Agent 的身份：单词教练，判题规则
 │   ├── worker-subagent.quiz.user.md         # 出题任务的用户提示词模板（动态装配）
+│   ├── worker-subagent.smalltalk.user.md    # 主动闲聊模板
 │   └── worker-subagent.grade.user.md        # 判题任务的用户提示词模板（动态装配）
 ├── context/
 │   ├── words.txt                            # 单词库：能查到的东西
@@ -142,7 +151,8 @@ always-on-agent/
 | `/words`、`/progress` | 看词表或每个词的轮次、到期时间和上次错误。可接页码，例如 `/progress 2` |
 | `/outbox list` | 只看未读输出的类型和时间，保留未读状态 |
 | `/quiz`、`/outbox`、`/done` | 请求一组题或重看题卡、查看最早一项新输出、退出答题 |
-| `/timer`、`/timer pause`、`/timer resume` | 查看下次检查、暂停、恢复 |
+| `/timer`、`/timer pause`、`/timer resume` | 查看两项定时安排、暂停或恢复复习 |
+| `/timer chat pause`、`/timer chat resume` | 暂停或恢复主动闲聊 |
 | `/permissions` | 查看主 Agent 的工具和子 Agent 的放行、待批准、禁用规则 |
 | `/approvals`、`/approve 5`、`/deny 5` | 查看动作、批准或拒绝编号为 5 的任务 |
 | `/agent`、`/agent main`、`/agent worker tools` | 四大基石的导航、单个 Agent 概览和单项详情。长提示词用 Ctrl+O 展开或收起 |
@@ -163,7 +173,7 @@ always-on-agent/
 | 机制 | 查看命令 | 可以看到什么 |
 | --- | --- | --- |
 | Inbox | `/status` | 最近 8 个任务的编号、来源、状态、尝试次数和错误 |
-| Timer | `/timer` | 下次检查、间隔规则、本册到期数和可学新词数 |
+| Timer | `/timer` | 复习与闲聊的时间、间隔规则、本册到期数和可学新词数 |
 | Memory | `/memory` | 个人笔记、跨词库的今日学习记录、本册进度和错词摘要 |
 | 权限 | `/permissions` | 工具规则和待审批数量。用 `/approvals` 核对具体参数 |
 | Outbox → 你 | `/outbox list` | 等待查看的练习、回复、批改和审批通知，按生成时间从早到晚排列。用 `/outbox` 打开下一项 |
@@ -191,7 +201,7 @@ always-on-agent/
 
 **工具权限**。说“看看我电脑里有什么文件”，用 `/outbox` 查看答复。主模型只能调用 `enqueue_task`。子模型默认拿不到内置文件工具。权限写在 `tools/`，`deny` 从启动名单移除，`allow` 直接放行，`ask` 只放行本任务批准过的同一工具和参数。改完配置后重启，以便主模型和两个系统提示词都采用新的配置。Pi 自带的终端命令仍由操作者控制，课堂工具权限只约束模型。
 
-**任务恢复**。每次任务都启动新的 Pi 子进程，超时上限 3 分钟。失败后分别等 1 秒和 2 秒重试，第三次失败在 Outbox 留下提示。重启会恢复正在执行的任务。判题漏词时补判一次，同一任务不会重复记分。仍有漏判会单独说明。
+**任务恢复**。每次任务都启动新的 Pi 子进程，超时上限 3 分钟。除主动闲聊外，失败后分别等 1 秒和 2 秒重试，第三次失败在 Outbox 留下提示。重启会恢复中断的学习任务，过期闲聊不重跑。判题漏词时补判一次，同一任务不会重复记分。仍有漏判会单独说明。
 
 **词表和记忆**。自编词表可以用首行 `# 我的词库 · 说明` 设置书名。每行按第一个中英文冒号拆开。释义可以用逗号、中文逗号或顿号分开。跳过空行和以 `#` 开头的行。单词和释义来自 `context/words.txt`，进度和学习特点存在 SQLite。删词保留进度，加回时可以继续。
 

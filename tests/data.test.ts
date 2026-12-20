@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { allowedTools, permissions, readModel, skillPaths } from "../extensions/config.ts";
-import { openDb } from "../extensions/db.ts";
+import { mail, openDb } from "../extensions/db.ts";
 import { markWord, notes, remember, reviews, schedule } from "../extensions/memory.ts";
 import { buildPrompt, render } from "../extensions/prompts.ts";
 import { addWord, deleteWord, parseWords, readWords } from "../extensions/words.ts";
@@ -185,4 +185,19 @@ test("大词库聊天保留全册统计和点名的词，单次最多提供 40 �
   for (const word of ["zinc: 锌", "ice cream: 冰激凌", "kiwi: 猕猴桃"]) assert.ok(chat.includes(word));
   assert.equal(chat.split("\n").filter((line) => line.includes(" | 新词 | ")).length, 40);
   assert.ok(Buffer.byteLength(chat) < 8000);
+});
+
+test("主动闲聊只传昵称、兴趣和最近三次闲聊，不混入其他笔记或答案", (t) => {
+  workspace(t);
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  remember(db, "name", "小夏");
+  remember(db, "likes", "恐龙");
+  remember(db, "private", "无关笔记");
+  writeFileSync("prompts/worker-subagent.smalltalk.user.md", "{{agent}} {{name}} {{likes}} {{recent}}");
+  for (const body of ["最早", "甲", "乙", "丙"]) mail(db, 1, "smalltalk", body);
+  db.exec("UPDATE outbox SET status='read'");
+  mail(db, 2, "feedback", "批改内容");
+  const prompt = buildPrompt(db, 3, { kind: "smalltalk", source: "timer" });
+  assert.equal(prompt, "青鸟 小夏 恐龙 丙\n乙\n甲");
 });

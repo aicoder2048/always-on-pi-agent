@@ -6,6 +6,7 @@ import { test, type TestContext } from "node:test";
 import { claim, decide, enqueue, openDb, takeMail } from "../extensions/db.ts";
 import { initialize, queueQuiz, tick } from "../extensions/loop.ts";
 import { reviews } from "../extensions/memory.ts";
+import { timerCard } from "../extensions/timers.ts";
 import { readWords } from "../extensions/words.ts";
 
 function setup(t: TestContext) {
@@ -142,14 +143,14 @@ for (const mode of ["grade", "miss"]) {
 test("定时器只补一次，跳过暂停、未完成任务和未读题目", async (t) => {
   const { db, run } = setup(t);
   const due = Date.now() - 610_000;
-  db.prepare("UPDATE timers SET paused=1, due=?").run(due);
+  db.prepare("UPDATE timers SET paused=1, due=? WHERE id='review'").run(due);
   await run();
   assert.equal(takeMail(db), undefined);
-  db.exec("UPDATE timers SET paused=0");
+  db.exec("UPDATE timers SET paused=0 WHERE id='review'");
   await run();
-  const timer = db.prepare("SELECT due FROM timers").get()!;
+  const timer = db.prepare("SELECT due FROM timers WHERE id='review'").get()!;
   assert.equal(timer.due, due + 660_000);
-  db.prepare("UPDATE timers SET due=?").run(due);
+  db.prepare("UPDATE timers SET due=? WHERE id='review'").run(due);
   await run();
   assert.equal(takeMail(db)?.kind, "quiz");
   assert.equal(takeMail(db), undefined);
@@ -180,7 +181,7 @@ test("重启恢复 running，正式模式改在本地 19 点检查", (t) => {
   assert.equal(status(id).status, "running");
   initialize(db, "day");
   assert.equal(status(id).status, "pending");
-  const next = new Date(Number(db.prepare("SELECT due FROM timers").get()?.due));
+  const next = new Date(Number(db.prepare("SELECT due FROM timers WHERE id='review'").get()?.due));
   assert.equal(next.getHours(), 19);
   assert.equal(next.getMinutes(), 0);
   assert.ok(next.getTime() > Date.now());
@@ -191,9 +192,110 @@ test("答题跨过检查时间，照常推进定时器，避免重复考这组�
   queueQuiz(db);
   await run();
   assert.equal(takeMail(db)?.kind, "quiz");
-  db.exec("UPDATE timers SET due=0");
+  db.exec("UPDATE timers SET due=0 WHERE id='review'");
   await tick(db, "minute", t.signal, () => {}, { answering: true });
   assert.equal(takeMail(db), undefined);
   assert.equal(db.prepare("SELECT count(*) AS n FROM inbox").get()?.n, 1);
-  assert.ok(Number(db.prepare("SELECT due FROM timers").get()?.due) > Date.now());
+  assert.ok(Number(db.prepare("SELECT due FROM timers WHERE id='review'").get()?.due) > Date.now());
+});
+
+test("主动闲聊到点只发一条，未读时跳过，不追补", async (t) => {
+  const { db, run, status } = setup(t);
+  const due = db.prepare("UPDATE timers SET due=0 WHERE id='smalltalk'");
+  due.run();
+  await run("smalltalk");
+  const job = status(1);
+  assert.equal(job.status, "done");
+  assert.deepEqual(JSON.parse(String(job.payload)), { kind: "smalltalk", source: "timer" });
+  due.run();
+  await run();
+  const item = takeMail(db)!;
+  assert.equal(item.kind, "smalltalk");
+  assert.equal(item.job_id, job.id);
+  assert.match(item.body, /双关笑话/);
+  await run();
+  assert.equal(takeMail(db), undefined);
+  assert.equal(status(2), undefined);
+});
+
+test("答题、前台忙、待审批或复习出题时跳过闲聊，仍推进下次时间", async (t) => {
+  const { db, run, status } = setup(t);
+  const due = db.prepare("UPDATE timers SET due=0 WHERE id='smalltalk'");
+  const timer = db.prepare("SELECT due FROM timers WHERE id='smalltalk'");
+  for (const options of [{ busy: true }, { answering: true }]) {
+    due.run();
+    await tick(db, "minute", t.signal, () => {}, options);
+    assert.ok(Number(timer.get()?.due) > Date.now());
+    assert.equal(status(1), undefined);
+  }
+  const id = queueQuiz(db)!;
+  db.prepare("UPDATE inbox SET status='waiting' WHERE id=?").run(id);
+  due.run();
+  await run();
+  assert.ok(Number(timer.get()?.due) > Date.now());
+  assert.equal(status(2), undefined);
+  db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(id);
+  db.exec("UPDATE timers SET due=0");
+  await run();
+  assert.equal(takeMail(db)?.kind, "quiz");
+  assert.ok(Number(timer.get()?.due) > Date.now());
+  assert.equal(status(3), undefined);
+});
+
+test("重启保留闲聊进度和暂停状态，切模式改频率，过期闲聊不补发", async (t) => {
+  const start = Date.now();
+  const { db, run, status } = setup(t);
+  const timer = db.prepare("SELECT * FROM timers WHERE id='smalltalk'");
+  assert.equal(timer.get()?.every_ms, 120_000);
+  const first = Number(timer.get()?.due);
+  assert.ok(first >= start + 30_000 && first <= Date.now() + 30_000);
+  const future = Date.now() + 10_000;
+  db.prepare("UPDATE timers SET paused=1, due=? WHERE id='smalltalk'").run(future);
+  initialize(db, "minute");
+  assert.equal(timer.get()?.due, future);
+  initialize(db, "day");
+  assert.equal(timer.get()?.every_ms, 7_200_000);
+  assert.ok(Number(timer.get()?.due) > future);
+  assert.equal(timer.get()?.paused, 1);
+  initialize(db, "minute");
+  db.exec("UPDATE timers SET due=0 WHERE id='smalltalk'");
+  await run();
+  assert.equal(status(1), undefined);
+  db.exec("UPDATE timers SET paused=0 WHERE id='smalltalk'");
+  const id = enqueue(db, { kind: "smalltalk", source: "timer" });
+  initialize(db, "minute");
+  assert.ok(Number(timer.get()?.due) > Date.now());
+  await run();
+  assert.equal(status(id).status, "cancelled");
+  assert.equal(takeMail(db), undefined);
+});
+
+test("闲聊失败只在 Inbox 记录原因，不重试也不打扰学生", async (t) => {
+  const { db, run, status } = setup(t);
+  db.exec("UPDATE timers SET due=0 WHERE id='smalltalk'");
+  await run("broken");
+  assert.equal(status(1).status, "failed");
+  assert.match(String(status(1).error), /末尾/);
+  assert.equal(status(1).attempts, 1);
+  assert.equal(takeMail(db), undefined);
+});
+
+test("生成中暂停闲聊再恢复，不投递旧结果，未展示闲聊也不挡住练习题", async (t) => {
+  const { db, run, status } = setup(t);
+  db.exec("UPDATE timers SET due=0 WHERE id='smalltalk'");
+  const generating = run("smalltalk");
+  assert.equal(status(1).status, "running");
+  timerCard(db, "minute", "chat pause");
+  timerCard(db, "minute", "chat resume");
+  await generating;
+  assert.equal(status(1).status, "cancelled");
+  assert.equal(takeMail(db), undefined);
+  db.exec("UPDATE timers SET due=0 WHERE id='smalltalk'");
+  await run("smalltalk");
+  assert.equal(status(2).status, "done");
+  queueQuiz(db);
+  await run();
+  timerCard(db, "minute", "chat pause");
+  assert.equal(takeMail(db)?.kind, "quiz");
+  assert.equal(takeMail(db), undefined);
 });

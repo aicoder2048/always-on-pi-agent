@@ -31,12 +31,14 @@ try {
   readModel("worker-subagent");
   for (const role of ["main-agent", "worker-subagent"]) readText(`prompts/${role}.system.md`);
   const common = { now: "时间", name: "同学", notes: "学习特点" };
-  for (const kind of ["quiz", "grade"]) {
+  for (const kind of ["quiz", "grade", "smalltalk"]) {
     const path = `prompts/worker-subagent.${kind}.user.md`;
-    const fields =
-      kind === "quiz"
-        ? { ...common, due_words: "到期词" }
-        : { ...common, quiz: "原题", answer: "答案", words: "本轮词" };
+    const fields: Record<string, string> =
+      kind === "smalltalk"
+        ? { now: common.now, name: common.name, agent: "青鸟", likes: "兴趣", recent: "最近闲聊" }
+        : kind === "quiz"
+          ? { ...common, due_words: "到期词" }
+          : { ...common, quiz: "原题", answer: "答案", words: "本轮词" };
     render(readText(path), fields, path);
   }
   console.log(readModel("main-agent"));

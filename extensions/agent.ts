@@ -132,6 +132,7 @@ export function agentCard(db: DatabaseSync, mainModel: string, args: string): Ca
         },
         { label: "出题", text: "先复习到期词，再补新词。只传本组的词、释义、轮次和上次错误。" },
         { label: "判题", text: "原题、学生答案和本轮词义" },
+        { label: "主动闲聊", text: "当前时间、昵称、兴趣和最近三条闲聊。不开放工具。" },
         { label: "其他请求", text: "学生原话、全册进度和相关词条（最多 40 条）" },
       ],
       hint: "每个任务开一个新会话，只装入这次需要的内容。",

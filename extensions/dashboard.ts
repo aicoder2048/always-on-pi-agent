@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { timerState } from "./timers.ts";
 import type { Card } from "./cards.ts";
 import type { Word } from "./words.ts";
 import { describeOutput, outsideBook } from "./inspection.ts";
@@ -39,6 +40,7 @@ export function heartbeatCard(db: DatabaseSync, now = Date.now()): Card {
   }
   const age = Math.max(0, now - h.beat);
   const overdue = age > heartbeatTimeoutMs;
+  const chat = timerState(db, "smalltalk", now);
   const health = overdue ? "心跳超时 · " : h.beats ? "心跳正常 · " : "";
   const seconds = Math.max(0, Math.floor((now - h.started) / 1000));
   const elapsed = seconds < 60 ? `${seconds} 秒` : `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒`;
@@ -62,23 +64,14 @@ export function heartbeatCard(db: DatabaseSync, now = Date.now()): Card {
         text: `主事件循环每 ${heartbeatMs / 1000} 秒写入 SQLite，超过 ${heartbeatTimeoutMs / 1000} 秒未更新即超时。`,
       },
       { label: "面板指示", text: "♥ 和 ♡ 随心跳交替，心跳不调用模型。" },
-      { label: "主动闲聊", text: "未启用。定时复习由 /timer 单独安排。" },
+      { label: "主动闲聊", text: chat.text + " · /timer chat" },
     ],
     hint: "界面卡住时，在另一终端运行 just status 查看心跳。",
   };
 }
 
-export function timerText(db: DatabaseSync, now = Date.now()) {
-  const timer = db.prepare("SELECT due, paused FROM timers WHERE id='review'").get();
-  if (!timer || timer.paused) return "已暂停 · /timer resume 恢复";
-  const due = Number(timer.due);
-  const time = new Date(due).toTimeString().slice(0, 8);
-  const seconds = Math.ceil((due - now) / 1000);
-  const left = seconds > 60 ? `${Math.ceil(seconds / 60)} 分后` : `${seconds} 秒后`;
-  return `下次检查 ${time} · ${seconds > 0 ? left : "现在"}`;
-}
-
 export function origin(kind: string, source: string) {
+  if (kind === "smalltalk") return "定时器 → 子 Agent 主动闲聊";
   if (kind === "grade") return "学生交卷 → 子 Agent 判题";
   if (kind === "chat_task") return "用户请求 → 子 Agent 执行";
   if (source === "timer") return "定时器 → 子 Agent 出题";
@@ -96,6 +89,7 @@ const taskStates = new Map([
   ["done", "已完成"],
   ["denied", "已拒绝"],
   ["failed", "失败"],
+  ["cancelled", "已取消"],
 ]);
 
 function recentTasks(db: DatabaseSync) {
@@ -163,8 +157,8 @@ export function dashboard(
   const job = current ?? pending[0] ?? approval;
   const flow = job
     ? `#${job.id}  ${origin(String(job.kind), String(job.source))}`
-    : "用户请求 · 定时出题 · 交卷判题 → 子 Agent";
-  const timer = timerText(db, now);
+    : "用户请求 · 定时出题与闲聊 · 交卷判题 → 子 Agent";
+  const timer = timerState(db, "review", now);
   const dueAt = Number.isFinite(earliest) && earliest > now ? new Date(earliest) : undefined;
   const nextDue =
     dueAt &&
@@ -259,6 +253,7 @@ export function dashboard(
     rounds: intervals.map((_, i) => words.filter((word) => !word.fresh && word.stage === i).length),
     flow,
     timer,
+    chat: timerState(db, "smalltalk", now),
     waiting,
     pending: pending.length,
     running: !!current,

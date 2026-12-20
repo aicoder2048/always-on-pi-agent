@@ -26,6 +26,7 @@ export function permissionCard(db: DatabaseSync): Card {
     rows: [
       { label: "主 Agent", text: "enqueue_task · 接收请求，提交到 Inbox" },
       { label: "子 Agent", text: "下次执行任务时按以下规则使用工具" },
+      { label: "主动闲聊", text: "只生成文字，不开放任何工具。" },
       ...toolRules(),
     ],
     hint: "/approvals 核对待审批动作    每次批准只对同一任务的同一组参数有效",
@@ -53,6 +54,7 @@ export function describeOutput(db: DatabaseSync, kind: string, jobId: number, bo
       };
     }
   }
+  if (kind === "smalltalk") return { name: "主动闲聊", text: "主动闲聊", oldQuiz: false };
   const name = kind === "approval" ? "审批请求" : kind === "feedback" ? "批改结果" : "教练回复";
   return { name, text: name, oldQuiz: false };
 }

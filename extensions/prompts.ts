@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
-import { readText, skillPaths } from "./config.ts";
+import { agentName, readText, skillPaths } from "./config.ts";
 import { notes, studyPlan, type Review } from "./memory.ts";
 import { summary } from "./learning.ts";
 
@@ -9,6 +9,7 @@ export type QuizSource = "timer" | "command" | "chat";
 export type Task =
   | { kind: "quiz"; words: Review[]; source?: QuizSource }
   | { kind: "grade"; words: Review[]; quiz: string; answer: string }
+  | { kind: "smalltalk"; source: "timer" }
   | { kind: "chat_task"; request: string };
 
 export function render(template: string, values: Record<string, string>, path = "提示词"): string {
@@ -52,7 +53,25 @@ export function buildPrompt(db: DatabaseSync, id: number, task: Task): string {
       .join("\n") || "暂无记录";
   const common = { now, name, notes: details };
   let prompt: string;
-  if (task.kind === "chat_task") {
+  if (task.kind === "smalltalk") {
+    const path = "prompts/worker-subagent.smalltalk.user.md";
+    const recent = db
+      .prepare("SELECT body FROM outbox WHERE kind='smalltalk' AND status='read' ORDER BY id DESC LIMIT 3")
+      .all()
+      .map((row) => String(row.body).slice(0, 160))
+      .join("\n");
+    prompt = render(
+      readText(path),
+      {
+        agent: agentName,
+        now,
+        name,
+        likes: traits.likes || "未填写",
+        recent: recent || "暂无",
+      },
+      path,
+    );
+  } else if (task.kind === "chat_task") {
     const plan = studyPlan(db);
     const book = summary(plan.words, Date.now());
     const words = relevantWords(plan.words, task.request).map((item) => {

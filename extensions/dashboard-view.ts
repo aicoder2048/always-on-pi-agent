@@ -112,7 +112,7 @@ export function renderHeader(d: Snapshot, theme: Palette, width: number, rows: n
         )
       : [
           "用户请求   →   前台接收，交给子 Agent 执行",
-          "定时检查   →   先复习到期词，再补新词",
+          "定时检查   →   优先复习，空闲时主动闲聊",
           "学生交卷   →   子 Agent 判题并更新进度",
         ].map((s) => paint(s, "muted"));
     lines.push(
@@ -140,7 +140,7 @@ export function renderDashboard(d: Snapshot, theme: Palette, width: number, rows
   const paint = brush(theme);
   const w = Math.max(width - 4, 1);
   const short = width < 108;
-  const paused = d.timer.startsWith("已暂停");
+  const paused = d.timer.paused;
   const status = paint("● " + d.status, d.waiting || d.status.includes("晕倒") ? "amber" : "mint", true);
   const timing = d.nextDue ? "最早到期 " + d.nextDue : d.unit === "day" ? "每天 19 点检查" : "每分钟检查";
   const flow =
@@ -151,7 +151,7 @@ export function renderDashboard(d: Snapshot, theme: Palette, width: number, rows
       : d.flow;
   const summary = split(
     status + "    " + paint(flow, "muted"),
-    paint(paused ? "/timer resume 恢复" : timing, "muted"),
+    paint(paused ? "/timer resume 恢复复习" : timing, "muted"),
     w,
   );
   const [first, ...others] = d.hint.split(/ {2,}/);
@@ -161,7 +161,10 @@ export function renderDashboard(d: Snapshot, theme: Palette, width: number, rows
     if (visibleWidth(hint + part) + 4 <= w)
       hint += "    " + part.replace(/\/[a-z]+(?: \d+)?/, (cmd) => paint(cmd, "mint", true));
   }
-  const timer = paused ? "已暂停" : d.timer.replace("下次检查 ", "");
+  const timer =
+    width >= 130 || width < 78
+      ? `复习 ${d.timer.clock.slice(0, 5)}  闲聊 ${d.chat.clock.slice(0, 5)}`
+      : `复习 ${d.timer.clock.slice(0, 5)}`;
   const out = d.unread > 1 ? `${d.unread} 项 · ${d.preview}` : (d.preview ?? "暂无新输出");
   const access = d.waiting ? `${d.waiting} 项待审批` : "无待审批";
   const lines = [summary];
@@ -174,7 +177,7 @@ export function renderDashboard(d: Snapshot, theme: Palette, width: number, rows
         : `排队 ${d.pending} · 执行 ${Number(d.running)}`,
       live: d.running || d.pending,
     },
-    { label: "Timer", command: "/timer", value: width < 118 ? timer.split(" · ")[0] : timer, warn: paused },
+    { label: "Timer", command: "/timer", value: timer, warn: paused },
     {
       label: "Memory",
       command: "/memory",

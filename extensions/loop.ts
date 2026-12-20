@@ -1,5 +1,5 @@
 import type { DatabaseSync as DB } from "node:sqlite";
-import { claim, enqueue, mail, transaction, type Job } from "./db.ts";
+import { claim, enqueue, expireSmalltalk, mail, transaction, type Job } from "./db.ts";
 import { dueWords, type Review, type Unit } from "./memory.ts";
 import { buildPrompt, type Task, type QuizSource } from "./prompts.ts";
 import { runWorker } from "./worker-runner.ts";
@@ -13,14 +13,25 @@ function nextCheck(unit: Unit, now: number, previous = now) {
 }
 
 export function initialize(db: DB, unit: Unit) {
-  db.prepare("UPDATE inbox SET status='pending', updated=? WHERE status='running'").run(Date.now());
+  const now = Date.now();
+  const interval = unit === "minute" ? 120_000 : 7_200_000;
+  expireSmalltalk(db);
+  db.prepare("UPDATE inbox SET status='pending', updated=? WHERE status='running'").run(now);
   db.prepare(
     `
-    INSERT INTO timers(id, kind, due, every_ms) VALUES ('review', 'quiz', ?, ?)
+    INSERT INTO timers(id, kind, due, every_ms) VALUES
+      ('review', 'quiz', ?, ?),
+      ('smalltalk', 'smalltalk', ?, ?)
     ON CONFLICT(id) DO UPDATE SET due=excluded.due, every_ms=excluded.every_ms
-    WHERE timers.every_ms != excluded.every_ms
+    WHERE timers.every_ms != excluded.every_ms OR (timers.id='smalltalk' AND timers.due<=?)
   `,
-  ).run(nextCheck(unit, Date.now()), unit === "minute" ? 60_000 : 86_400_000);
+  ).run(
+    nextCheck(unit, now),
+    unit === "minute" ? 60_000 : 86_400_000,
+    now + (unit === "minute" ? 30_000 : interval),
+    interval,
+    now,
+  );
 }
 
 export function queueQuiz(db: DB, source: QuizSource = "command") {
@@ -37,13 +48,30 @@ export function queueQuiz(db: DB, source: QuizSource = "command") {
   if (words.length) return enqueue(db, { kind: "quiz", words, source });
 }
 
-function checkTimer(db: DB, unit: Unit, answering: boolean) {
+type TickOptions = { answering?: boolean; busy?: boolean; chatSignal?: AbortSignal; timeoutMs?: number };
+
+function checkTimers(db: DB, unit: Unit, { answering, busy }: TickOptions) {
   const now = Date.now();
-  const timer = db.prepare("SELECT due FROM timers WHERE id='review' AND paused=0 AND due<=?").get(now);
-  if (!timer) return;
+  const timers = db.prepare("SELECT id, due FROM timers WHERE paused=0 AND due<=?").all(now);
+  if (!timers.length) return;
   transaction(db, () => {
-    if (!answering) queueQuiz(db, "timer");
-    db.prepare("UPDATE timers SET due=? WHERE id='review'").run(nextCheck(unit, now, Number(timer.due)));
+    const review = timers.find((timer) => timer.id === "review");
+    if (review) {
+      if (!answering) queueQuiz(db, "timer");
+      db.prepare("UPDATE timers SET due=? WHERE id='review'").run(nextCheck(unit, now, Number(review.due)));
+    }
+    if (!timers.some((timer) => timer.id === "smalltalk")) return;
+    db.prepare("UPDATE timers SET due=?+every_ms WHERE id='smalltalk'").run(now);
+    if (answering || busy) return;
+    const occupied = db
+      .prepare(
+        `
+      SELECT 1 FROM inbox WHERE status IN ('pending','running','waiting')
+      UNION ALL SELECT 1 FROM outbox WHERE status='unread'
+    `,
+      )
+      .get();
+    if (!occupied) enqueue(db, { kind: "smalltalk", source: "timer" });
   });
 }
 
@@ -85,6 +113,11 @@ function finishGrade(db: DB, job: Job, words: Review[], text: string, unit: Unit
 }
 
 function finish(db: DB, job: Job, task: Task, result: Awaited<ReturnType<typeof runWorker>>, unit: Unit) {
+  if (
+    task.kind === "smalltalk" &&
+    !db.prepare("SELECT 1 FROM inbox WHERE id=? AND status='running'").get(job.id)
+  )
+    return;
   const { blocked, text, stderr } = result;
   if (blocked) {
     const action = JSON.stringify(blocked);
@@ -105,7 +138,7 @@ function finish(db: DB, job: Job, task: Task, result: Awaited<ReturnType<typeof 
   if (task.kind === "grade") {
     if (!finishGrade(db, job, task.words, text, unit)) return;
   } else {
-    mail(db, job.id, task.kind === "quiz" ? "quiz" : "info", text);
+    mail(db, job.id, task.kind === "chat_task" ? "info" : task.kind, text);
   }
   db.prepare("UPDATE inbox SET status='done', error=?, updated=? WHERE id=?").run(
     stderr || null,
@@ -131,26 +164,36 @@ export async function tick(
   unit: Unit,
   signal: AbortSignal,
   onTool: (name: string) => void,
-  options: { answering?: boolean; timeoutMs?: number } = {},
+  options: TickOptions = {},
 ) {
   if (signal.aborted) return;
-  checkTimer(db, unit, !!options.answering);
+  checkTimers(db, unit, options);
   const job = claim(db);
   if (!job) return;
+  let smalltalk = false;
   try {
     const task: Task = JSON.parse(job.payload);
+    smalltalk = task.kind === "smalltalk";
     const prompt = buildPrompt(db, job.id, task);
     const result = await runWorker(prompt, {
       id: job.id,
+      smalltalk,
       grants: JSON.parse(job.grants),
       unit,
-      signal,
+      signal: smalltalk && options.chatSignal ? AbortSignal.any([signal, options.chatSignal]) : signal,
       onTool,
       dbPath: db.location() ?? undefined,
       timeoutMs: options.timeoutMs,
     });
     transaction(db, () => finish(db, job, task, result, unit));
   } catch (error) {
+    if (smalltalk) {
+      const message = signal.aborted ? "闲聊已取消" : error instanceof Error ? error.message : String(error);
+      db.prepare(
+        "UPDATE inbox SET status='failed', failures=1, error=?, updated=? WHERE id=? AND status='running'",
+      ).run(message, Date.now(), job.id);
+      return;
+    }
     if (signal.aborted) {
       db.prepare("UPDATE inbox SET status='pending', updated=? WHERE id=?").run(Date.now(), job.id);
       return;

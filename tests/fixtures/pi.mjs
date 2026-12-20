@@ -27,7 +27,14 @@ async function call(toolName, input) {
   return tools[toolName].execute("call", input);
 }
 
-if (mode === "hang") {
+if (mode === "smalltalk") {
+  const args = process.argv.slice(2);
+  if (!args.includes("--no-tools") || ["--tools", "-e", "--skill"].some((flag) => args.includes(flag))) {
+    throw new Error("主动闲聊不应加载工具或技能");
+  }
+  if (!args.at(-1).includes("任务类型 smalltalk")) throw new Error("缺少闲聊模板");
+  answer("嗨，今天来听个双关笑话吧！");
+} else if (mode === "hang") {
   setTimeout(() => process.exit(1), 60_000);
 } else if (mode === "delete" || mode === "different") {
   const word = mode === "delete" ? "apple" : "walk";

@@ -14,13 +14,14 @@ type WorkerOptions = {
   onTool?: (name: string) => void;
   dbPath?: string;
   timeoutMs?: number;
+  smalltalk?: boolean;
 };
 
 export async function runWorker(prompt: string, options: WorkerOptions): Promise<Result> {
   const { id, grants, unit, signal, onTool } = options;
   const { dbPath = resolve("context/memory.db"), timeoutMs = 180_000 } = options;
   signal.throwIfAborted();
-  const tools = allowedTools();
+  const tools = options.smalltalk ? [] : allowedTools();
   const args = [
     "--mode",
     "json",
@@ -37,9 +38,9 @@ export async function runWorker(prompt: string, options: WorkerOptions): Promise
     "--system-prompt",
     "prompts/worker-subagent.system.md",
     ...(tools.length ? ["--tools", tools.join(",")] : ["--no-tools"]),
-    "-e",
-    "extensions/worker.ts",
-    ...skillPaths().flatMap((path) => ["--skill", path]),
+    ...(options.smalltalk
+      ? []
+      : ["-e", "extensions/worker.ts", ...skillPaths().flatMap((path) => ["--skill", path])]),
     "--",
     prompt,
   ];

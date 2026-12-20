@@ -9,7 +9,12 @@ export type Job = {
   failures: number;
   missed: number;
 };
-type Mail = { id: number; job_id: number; kind: "quiz" | "feedback" | "approval" | "info"; body: string };
+type Mail = {
+  id: number;
+  job_id: number;
+  kind: "quiz" | "feedback" | "approval" | "info" | "smalltalk";
+  body: string;
+};
 
 export function openDb(path = "context/memory.db") {
   const db = new DB(path);
@@ -93,6 +98,13 @@ export function mail(db: DB, id: number, kind: Mail["kind"], body: string) {
     body,
     Date.now(),
   );
+}
+
+export function expireSmalltalk(db: DB) {
+  db.prepare(
+    "UPDATE inbox SET status='cancelled', updated=? WHERE kind='smalltalk' AND status IN ('pending','running')",
+  ).run(Date.now());
+  db.exec("UPDATE outbox SET status='dismissed' WHERE kind='smalltalk' AND status='unread'");
 }
 
 export function takeMail(db: DB) {

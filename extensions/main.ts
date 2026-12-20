@@ -2,14 +2,15 @@ import type { DatabaseSync } from "node:sqlite";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
-import { mainPrompt, readModel } from "./config.ts";
+import { agentName, mainPrompt, readModel } from "./config.ts";
 import { bookBrowser } from "./book-browser.ts";
 import { bookLayout } from "./book-grid.ts";
 import { memoryCard } from "./memory-card.ts";
 import { outboxCard, permissionCard } from "./inspection.ts";
 import { agentCard, completeAgent, inspectCommand } from "./agent.ts";
 import { clean, renderCard, type Card } from "./cards.ts";
-import { ladder, notebook, quizCard, feedbackCard, pageSize } from "./learning.ts";
+import { completeTimer, timerCard } from "./timers.ts";
+import { notebook, quizCard, feedbackCard, pageSize } from "./learning.ts";
 import {
   dashboard,
   heartbeatCard,
@@ -18,7 +19,6 @@ import {
   renderDashboard,
   renderFooter,
   renderHeader,
-  timerText,
 } from "./dashboard.ts";
 import { decide, enqueue, openDb, takeMail } from "./db.ts";
 import { initialize, queueQuiz, tick } from "./loop.ts";
@@ -43,6 +43,7 @@ export default function main(pi: ExtensionAPI) {
   let round: Round | undefined;
   let tool = "";
   let stop: AbortController;
+  let chatStop = new AbortController();
   let pulse: NodeJS.Timeout;
   let refresh: NodeJS.Timeout;
   let running: Promise<void> | undefined;
@@ -56,6 +57,27 @@ export default function main(pi: ExtensionAPI) {
     if (!content || typeof content === "string") return new Text(clean(content ?? ""), 1, 0);
     return { render: (width) => renderCard(content, theme, width, expanded), invalidate() {} };
   });
+  pi.registerMessageRenderer<Card>("smalltalk", (message, _, theme) => {
+    const card = message.details;
+    if (!card) return;
+    return { render: (width) => renderCard(card, theme, width), invalidate() {} };
+  });
+  function say(body: string) {
+    pi.sendMessage<Card>(
+      {
+        customType: "smalltalk",
+        content: `「${agentName}主动闲聊」${body}`,
+        display: true,
+        details: {
+          title: `${agentName} · 闲聊`,
+          badge: "Timer → Inbox → Worker → Outbox",
+          rows: [{ text: body }],
+          hint: "直接输入就能接着聊    /timer chat pause 暂停闲聊",
+        },
+      },
+      { triggerTurn: false },
+    );
+  }
   function show(content: Display) {
     pi.appendEntry("coach", content);
   }
@@ -95,6 +117,9 @@ export default function main(pi: ExtensionAPI) {
       invalidate() {},
     }));
   }
+  function busy() {
+    return ctx.mode !== "tui" || !ctx.isIdle() || !!ctx.ui.getEditorText().trim();
+  }
   function deliver() {
     const request = db
       .prepare("SELECT max(id) AS id FROM outbox WHERE kind='approval' AND status='unread'")
@@ -102,6 +127,23 @@ export default function main(pi: ExtensionAPI) {
     if (Number(request?.id) > lastApproval) {
       lastApproval = Number(request?.id);
       ctx.ui.notify("✋ 等你批准，输入 /approvals 查看。", "warning");
+    }
+    if (!round && !busy()) {
+      const chat = db
+        .prepare(
+          `
+        SELECT id, body FROM outbox WHERE kind='smalltalk' AND status='unread'
+        AND EXISTS (SELECT 1 FROM timers WHERE id='smalltalk' AND paused=0)
+        AND NOT EXISTS (SELECT 1 FROM inbox WHERE status IN ('pending','running','waiting'))
+        AND NOT EXISTS (SELECT 1 FROM outbox WHERE status='unread' AND kind!='smalltalk')
+        LIMIT 1
+      `,
+        )
+        .get();
+      if (chat) {
+        say(String(chat.body));
+        db.prepare("UPDATE outbox SET status='read' WHERE id=?").run(chat.id);
+      }
     }
     if (!round?.gradeId) return;
     const feedback = db
@@ -134,7 +176,7 @@ export default function main(pi: ExtensionAPI) {
           (name) => {
             tool = name;
           },
-          { answering: !!round },
+          { answering: !!round, busy: busy(), chatSignal: chatStop.signal },
         )
           .catch(report)
           .finally(() => {
@@ -242,7 +284,7 @@ export default function main(pi: ExtensionAPI) {
   function command(
     name: string,
     description: string,
-    run: (args: string) => Display,
+    run: (args: string) => Display | void,
     getArgumentCompletions?: (
       prefix: string,
     ) => { value: string; label: string; description?: string }[] | null,
@@ -252,7 +294,8 @@ export default function main(pi: ExtensionAPI) {
       getArgumentCompletions,
       async handler(args) {
         try {
-          show(run(args.trim()));
+          const result = run(args.trim());
+          if (result !== undefined) show(result);
           paint();
         } catch (error) {
           ctx.ui.notify(String(error), "error");
@@ -327,6 +370,7 @@ export default function main(pi: ExtensionAPI) {
           return quizCard(body, task.words.length);
         }
       }
+      if (kind === "smalltalk") return say(body);
       if (kind === "feedback") return feedbackCard(body);
       if (kind === "approval") return approvals();
       return { title: "教练回复", badge: "Outbox", rows: [{ text: body }] };
@@ -380,26 +424,13 @@ export default function main(pi: ExtensionAPI) {
   }
   command(
     "timer",
-    "查看、暂停或恢复定时检查",
-    (args) => {
-      if (args === "pause" || args === "resume") {
-        db.prepare("UPDATE timers SET paused=? WHERE id='review'").run(Number(args === "pause"));
-      } else if (args) return "用法 /timer、/timer pause 或 /timer resume";
-      const { due, available } = studyPlan(db);
-      return {
-        title: "Timer · 定时检查",
-        badge: unit === "day" ? "每天 19:00" : "每分钟",
-        rows: [
-          { label: "检查", text: timerText(db) },
-          { label: "间隔", text: ladder(unit) },
-          { label: "到期", text: "上次判题时间 + 当前轮次的复习间隔" },
-          { label: "本册", text: `已到期 ${due} 词，今天还可学 ${available} 个新词` },
-          { label: "出题", text: "先取到期旧词，再按今日剩余额度补新词。每组最多 5 题。" },
-        ],
-        hint: "/timer pause 暂停    /timer resume 恢复    /progress 查看每个词的到期时间",
-      };
-    },
-    (prefix) => complete(["pause", "resume"], prefix),
+    "查看定时安排 · pause / resume 控制复习，chat 控制主动闲聊",
+    (args) =>
+      timerCard(db, unit, args, () => {
+        chatStop.abort();
+        chatStop = new AbortController();
+      }),
+    completeTimer,
   );
   command(
     inspectCommand,
