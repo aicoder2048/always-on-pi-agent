@@ -5,8 +5,8 @@ import type { Word } from "./words.ts";
 import { describeOutput, outsideBook } from "./inspection.ts";
 import { agentName } from "./config.ts";
 import { summary } from "./learning.ts";
-import { intervals, notes, studyPlan, type Unit } from "./memory.ts";
-export { renderDashboard, renderFooter, renderHeader } from "./dashboard-view.ts";
+import { intervals, notes, studyPlan, type Review, type Unit } from "./memory.ts";
+export { renderDashboard, renderFooter, renderHeader, renderStats } from "./dashboard-view.ts";
 
 export const heartbeatMs = 3_000;
 export const heartbeatTimeoutMs = 12_000;
@@ -110,6 +110,24 @@ function recentTasks(db: DatabaseSync) {
     }));
 }
 
+function learningMetrics(words: Review[], now: number) {
+  const rounds = intervals.map(() => 0);
+  for (const word of words) {
+    if (!word.fresh && !word.mastered) rounds[word.stage]++;
+  }
+  return { book: summary(words, now), rounds };
+}
+
+export function statsSnapshot(db: DatabaseSync, unit: Unit, now = Date.now()) {
+  const { words, bookTitle, used, limit } = studyPlan(db, now);
+  return {
+    title: `学习概览 · ${new Date(now).toTimeString().slice(0, 8)}`,
+    unit,
+    plan: { bookTitle, used, limit },
+    ...learningMetrics(words, now),
+  };
+}
+
 export function dashboard(
   db: DatabaseSync,
   phase: Phase,
@@ -121,7 +139,7 @@ export function dashboard(
   const h = heartbeat(db)!;
   const plan = studyPlan(db, now);
   const { words, limit, available } = plan;
-  const book = summary(words, now);
+  const { book, rounds } = learningMetrics(words, now);
   const memo = notes(db);
   const earliest = words.reduce(
     (time, w) => (w.fresh || w.mastered ? time : Math.min(time, w.due)),
@@ -250,7 +268,7 @@ export function dashboard(
     recent: recentTasks(db),
     plan,
     book,
-    rounds: intervals.map((_, i) => words.filter((word) => !word.fresh && word.stage === i).length),
+    rounds,
     flow,
     timer,
     chat: timerState(db, "smalltalk", now),

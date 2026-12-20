@@ -5,7 +5,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { renderCard, type Palette } from "../extensions/cards.ts";
-import { dashboard, renderDashboard, renderFooter, renderHeader } from "../extensions/dashboard.ts";
+import {
+  dashboard,
+  renderDashboard,
+  renderFooter,
+  renderHeader,
+  renderStats,
+} from "../extensions/dashboard.ts";
 import { enqueue, mail, openDb } from "../extensions/db.ts";
 import { feedbackCard, notebook, quizCard, summary } from "../extensions/learning.ts";
 import { initialize } from "../extensions/loop.ts";
@@ -107,9 +113,25 @@ test("面板显示五项机制，提示随交卷、审批和输出而变", (t) =
     for (const cmd of ["/memory", "/permissions", "/timer", "/outbox list", "/status"])
       assert.ok(output.includes(cmd), cmd);
   }
-  const actions = renderDashboard(view(), theme, 146).at(-1)!;
-  assert.match(actions, /outbox.*练习题.*progress.*words.*agent <main \| worker>.*Tab.*quit/);
+  const old = { ...view(), hint: "/outbox 打开旧练习题    /done 跳过    /quiz 练新词表" };
+  const actions = renderDashboard(old, theme, 146).at(-1)!;
+  assert.match(actions, /outbox.*练习题.*progress.*words.*agent 智能体.*stats 学习概览.*Tab.*quit/);
   assert.doesNotMatch(actions, /status/);
+  const snapshot = { ...view(), title: "学习概览 · 12:30:00" };
+  for (const width of [36, 80, 93, 94, 108, 146]) {
+    const lines = renderStats(snapshot, theme, width);
+    assert.ok(lines.every((line) => visibleWidth(line) <= width));
+    const report = lines.join("\n");
+    assert.match(report, /学习概览/);
+    assert.match(report, /今日新词.*全部词库.*0\/\d+/);
+    assert.match(report, /到期.*未学.*学习中.*已掌握/s);
+    assert.match(report, /0.*4.*轮/s);
+    assert.match(report, /1.*2.*4.*7.*15/s);
+    assert.doesNotMatch(report, /下一步|最近任务|#18|练习题已就绪/);
+    if (width >= 94) {
+      assert.deepEqual(lines, renderHeader(snapshot, theme, width, 47).slice(0, lines.length));
+    }
+  }
   const home = renderHeader(view(), theme, 146, 47).join("\n");
   assert.match(home, /演示 · 按分钟/);
   assert.match(home, /今日新词.*全部词库.*0\/\d+/);

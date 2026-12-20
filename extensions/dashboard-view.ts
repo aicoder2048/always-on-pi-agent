@@ -1,10 +1,11 @@
 import { brush, type Palette } from "./theme.ts";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-import { clean, fit } from "./cards.ts";
-import type { dashboard } from "./dashboard.ts";
+import { clean, fit, renderCard } from "./cards.ts";
+import type { dashboard, statsSnapshot } from "./dashboard.ts";
 import { intervals } from "./memory.ts";
 
 type Snapshot = ReturnType<typeof dashboard>;
+type LearningStats = ReturnType<typeof statsSnapshot>;
 
 function split(left: string, right: string, width: number) {
   const room = width - visibleWidth(right);
@@ -20,11 +21,48 @@ function columns(cells: string[], width: number) {
     .join("");
 }
 
-function mode(d: Snapshot) {
+function mode(d: LearningStats) {
   return d.unit === "day" ? "日常 · 按天" : "演示 · 按分钟";
 }
 
+export function renderStats(d: LearningStats, theme: Palette, width: number) {
+  if (width >= 94) return overview(d, theme, width);
+  const { book: b, plan } = d;
+  const compact = width < 56;
+  return renderCard(
+    {
+      title: d.title,
+      badge: compact ? (d.unit === "day" ? "按天" : "按分钟") : mode(d),
+      rows: [
+        { label: "本册", text: `${clean(plan.bookTitle).replaceAll("\n", " ")} · ${b.total} 词` },
+        { label: "今日新词", text: `全部词库 ${plan.used}/${plan.limit}` },
+        { label: "轮次进度", text: `${b.steps}/${b.goal} 轮 · ${b.percent}%` },
+        {
+          label: "词数",
+          text: `到期 ${b.due} · 未学 ${b.fresh}${compact ? "\n" : " · "}学习中 ${b.active} · 已掌握 ${b.learned}`,
+        },
+        { label: "第 0–4 轮", text: d.rounds.join(compact ? "/" : " / ") + " 词" },
+        {
+          label: "复习间隔",
+          text: intervals.join(compact ? "→" : " → ") + (d.unit === "day" ? " 天" : " 分钟"),
+        },
+      ],
+    },
+    theme,
+    width,
+  );
+}
+
 export function renderHeader(d: Snapshot, theme: Palette, width: number, rows: number) {
+  return overview(d, theme, width, { view: d, rows });
+}
+
+function overview(
+  d: LearningStats,
+  theme: Palette,
+  width: number,
+  header?: { view: Snapshot; rows: number },
+) {
   const paint = brush(theme);
   const b = d.book;
   const bookTitle = truncateToWidth(clean(d.plan.bookTitle), 20, "…");
@@ -39,7 +77,8 @@ export function renderHeader(d: Snapshot, theme: Palette, width: number, rows: n
     return paint("━".repeat(filled), "mint") + paint("━".repeat(size - filled), "track");
   };
   const unit = d.unit === "day" ? "天" : "分钟";
-  if (width < 94 || rows < 31) {
+  if (header && (width < 94 || header.rows < 31)) {
+    const { view, rows } = header;
     const counts = "到期 " + b.due + "   掌握 " + b.learned + "/" + b.total;
     const label = bookTitle + "  " + percent;
     const room = w - visibleWidth(label + counts) - 5;
@@ -52,8 +91,8 @@ export function renderHeader(d: Snapshot, theme: Palette, width: number, rows: n
     if (rows >= 24 && width >= 55) {
       lines.push(
         "",
-        paint("  " + fit(d.headline, w - 2), "mint", true, "panel"),
-        paint("  " + fit(d.detail, w - 2), "text", false, "panel"),
+        paint("  " + fit(view.headline, w - 2), "mint", true, "panel"),
+        paint("  " + fit(view.detail, w - 2), "text", false, "panel"),
       );
     }
     return lines.map((line) => truncateToWidth("  " + line, width, "…"));
@@ -101,9 +140,10 @@ export function renderHeader(d: Snapshot, theme: Palette, width: number, rows: n
     paint("   " + fit(line, size) + "   ", "text", false, "panel");
   const pair = (l: string, r: string) => "  " + panel(l, left) + "  " + panel(r, right);
   const lines = ["  " + heading, "", pair("", ""), ...stats.map((s, i) => pair(s, spacing[i])), pair("", "")];
-  if (rows >= 37 && width >= 108) {
-    const activity = d.recent.length
-      ? d.recent.map((task) =>
+  if (header && header.rows >= 37 && width >= 108) {
+    const { view } = header;
+    const activity = view.recent.length
+      ? view.recent.map((task) =>
           split(
             paint(task.time + "   ", "muted") + paint(`#${task.id}  ${task.source}`, "text"),
             paint(task.state, task.state === "已完成" ? "mint" : "amber"),
@@ -121,15 +161,15 @@ export function renderHeader(d: Snapshot, theme: Palette, width: number, rows: n
       pair(
         paint("下一步", "muted"),
         split(
-          paint(d.recent.length ? "最近任务" : "任务来源", "text", true),
-          paint(d.recent.length ? "/status" : "Inbox", "muted"),
+          paint(view.recent.length ? "最近任务" : "任务来源", "text", true),
+          paint(view.recent.length ? "/status" : "Inbox", "muted"),
           right,
         ),
       ),
       pair("", ""),
-      pair(paint(d.headline, d.waiting ? "amber" : "mint", true), activity[0]),
+      pair(paint(view.headline, view.waiting ? "amber" : "mint", true), activity[0]),
       pair("", activity[1] ?? ""),
-      pair(paint(d.detail, "text"), activity[2] ?? ""),
+      pair(paint(view.detail, "text"), activity[2] ?? ""),
       pair("", ""),
     );
   }
@@ -164,12 +204,13 @@ export function renderDashboard(d: Snapshot, theme: Palette, width: number, rows
   const navigation = [
     ["/progress", "复习进度"],
     ["/words", "单词本"],
-    ["/agent", "<main | worker> 四大基石"],
+    ["/agent", "智能体"],
+    ["/stats", "学习概览"],
   ].filter(([command]) => !d.hint.includes(command));
   const help = paint("Tab 补全    /quit 退出", "muted");
   for (const level of [2, 1, 0]) {
     const shortcuts = navigation.map(([command, label]) => {
-      const detail = level === 2 ? label : level === 1 && command === "/agent" ? "<main | worker>" : "";
+      const detail = level ? label : "";
       return paint(command, "mint", true) + (detail ? " " + detail : "");
     });
     const gap = level === 2 ? "    " : "  ";
@@ -240,7 +281,8 @@ export function renderDashboard(d: Snapshot, theme: Palette, width: number, rows
     }
   }
   if (rows >= 31) lines.push("");
-  lines.push(split(hint, help, w));
+  const footerHelp = visibleWidth(hint + help) < w ? help : paint("Tab 补全  /quit", "muted");
+  lines.push(split(hint, footerHelp, w));
   return lines.map((line) => truncateToWidth("  " + line, width, "…"));
 }
 

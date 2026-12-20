@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { enqueue, mail, openDb, takeMail } from "../extensions/db.ts";
-import { dashboard } from "../extensions/dashboard.ts";
+import { dashboard, statsSnapshot } from "../extensions/dashboard.ts";
 import { notebook } from "../extensions/learning.ts";
 import { initialize, queueQuiz } from "../extensions/loop.ts";
 import { dailyLimit, dueWords, markWord, reviews, studyPlan, type Review } from "../extensions/memory.ts";
@@ -176,4 +176,30 @@ test("换书后标明未打开的旧题，保留原题并提示跳过方法", (t
     JSON.parse(String(payload)).words.map((w: Review) => w.word),
     ["cell", "tissue"],
   );
+});
+
+test("/stats 与 Header 共用学习统计，查询不改变任务和未读输出，也不复制词表", (t) => {
+  book(t);
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  const now = new Date(2026, 11, 19, 17, 30, 10).getTime();
+  initialize(db, "minute");
+  db.prepare("INSERT INTO heartbeat VALUES ('main', 42, '待命', '', ?, 0, ?)").run(now, now);
+  markWord(db, "w0", false, "答错", now - 60_000, "minute");
+  markWord(db, "w1", true, undefined, now, "minute");
+  mail(db, 1, "info", "未读消息");
+  const header = dashboard(db, "idle", "", "minute", now);
+  db.exec("PRAGMA query_only = ON");
+  const stats = statsSnapshot(db, "minute", now);
+  assert.deepEqual(stats.book, header.book);
+  assert.deepEqual(stats.rounds, header.rounds);
+  assert.deepEqual(stats.rounds, [1, 1, 0, 0, 0]);
+  assert.equal(stats.book.due, 1);
+  assert.equal(stats.plan.used, 2);
+  assert.match(stats.title, /学习概览.*17:30:10/);
+  assert.doesNotMatch(JSON.stringify(stats), /words|w0|答错|未读消息/);
+  db.exec("PRAGMA query_only = OFF");
+  markWord(db, "w2", true, undefined, now, "minute");
+  assert.equal(statsSnapshot(db, "minute", now).plan.used, 3);
+  assert.equal(stats.plan.used, 2);
 });

@@ -19,6 +19,8 @@ import {
   renderDashboard,
   renderFooter,
   renderHeader,
+  renderStats,
+  statsSnapshot,
 } from "./dashboard.ts";
 import { decide, enqueue, openDb, takeMail } from "./db.ts";
 import { initialize, queueQuiz, tick } from "./loop.ts";
@@ -28,7 +30,7 @@ import { addWord, parseWords } from "./words.ts";
 
 type Round = { quiz: string; words: Review[]; gradeId?: number };
 
-type Display = Card | string;
+type Display = Card | string | ReturnType<typeof statsSnapshot>;
 
 function complete(options: string[], prefix: string) {
   if (options.includes(prefix.trim())) return null;
@@ -55,6 +57,7 @@ export default function main(pi: ExtensionAPI) {
   pi.registerEntryRenderer<Display>("coach", (entry, { expanded }, theme) => {
     const content = entry.data;
     if (!content || typeof content === "string") return new Text(clean(content ?? ""), 1, 0);
+    if ("book" in content) return { render: (width) => renderStats(content, theme, width), invalidate() {} };
     return { render: (width) => renderCard(content, theme, width, expanded), invalidate() {} };
   });
   pi.registerMessageRenderer<Card>("smalltalk", (message, _, theme) => {
@@ -337,6 +340,7 @@ export default function main(pi: ExtensionAPI) {
       },
     });
   }
+  command("stats", "学习概览 · 查看本册进度、今日新词和轮次分布", () => statsSnapshot(db, unit));
   command("heartbeat", "心跳概览 · 活性、频率与超时规则", () => heartbeatCard(db));
   command("hearbeat", "心跳概览 · /heartbeat 的别名", () => heartbeatCard(db));
   command("memory", "查看记忆、今日新词和本册错词", () => memoryCard(db));
@@ -434,7 +438,7 @@ export default function main(pi: ExtensionAPI) {
   );
   command(
     inspectCommand,
-    "四大基石 · 选择 main 或 worker",
+    "智能体 · 选择 main 或 worker 查看四大基石",
     (args) => agentCard(db, mainModel(), args),
     completeAgent,
   );
