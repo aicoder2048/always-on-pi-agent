@@ -33,6 +33,8 @@ export async function runWorker(prompt: string, options: WorkerOptions): Promise
     "--no-mcp",
     "--offline",
     "--no-approve",
+    "--models",
+    "",
     "--model",
     readModel("worker-subagent"),
     "--system-prompt",
