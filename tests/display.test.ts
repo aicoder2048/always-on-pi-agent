@@ -142,9 +142,14 @@ test("面板显示五项机制，提示随交卷、审批和输出而变", (t) =
   assert.match(home, /按计划.*1分钟.*2分钟.*4分钟.*7分钟.*15分钟.*结束/);
   assert.match(home, /练习题已就绪/);
   assert.match(home, /#18.*定时器 → 子 Agent 出题.*已完成/);
-  const answering = renderHeader(dashboard(db, "answering", "", "minute"), theme, 80, 24);
-  assert.match(answering.join("\n"), /正在答题.*\n.*分隔答案/);
-  assert.match(dashboard(db, "answering", "", "minute").hint, /done/);
+  const sheet = { index: 1, total: 3 };
+  const answering = renderHeader(dashboard(db, "answering", "", "minute", now, undefined, sheet), theme, 80, 24);
+  assert.match(answering.join("\n"), /正在答第 2 \/ 3 题.*\n.*回车提交本题/);
+  assert.doesNotMatch(answering.join("\n"), /分隔/);
+  assert.match(dashboard(db, "answering", "", "minute", now, undefined, sheet).hint, /\/skip.*\/back.*\/done/);
+  const whole = dashboard(db, "answering", "", "minute", now, undefined, { index: 0, total: 1, whole: true });
+  assert.equal(whole.headline, "正在答题");
+  assert.doesNotMatch(whole.hint, /\/skip/);
   enqueue(db, { kind: "grade", quiz: "苹果", answer: "apple", words: [word] });
   assert.match(view().flow, /交卷.*子 Agent 判题/);
   db.exec("UPDATE inbox SET status='waiting' WHERE kind='grade'");

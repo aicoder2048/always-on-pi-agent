@@ -1,4 +1,5 @@
 import type { Card, Row } from "./cards.ts";
+import { current, parseQuestions, type Sheet } from "./answer-sheet.ts";
 import { workerName } from "./config.ts";
 import { dueReview, intervals, type Review, type StudyPlan, type Unit } from "./memory.ts";
 
@@ -84,28 +85,58 @@ export function notebook(
   };
 }
 
-export function quizCard(quiz: string, count: number): Card {
+/** 题目卡。传入答题卡时，标出已答的题和当前这一题。 */
+export function quizCard(quiz: string, count: number, sheet?: Sheet): Card {
+  let seen = 0;
   const rows = quiz
     .trim()
     .split(/\r?\n/)
     .filter((s) => s.trim())
     .map((line): Row => {
-      const parts = line.split(/[|｜]/).map((s) => s.trim());
-      if (parts.length === 4 && /^\d+[.、]?$/u.test(parts[0])) {
-        const [number, kind, question, hint] = parts;
-        return {
-          label: `${parseInt(number, 10).toString().padStart(2, "0")}  ${kind}`,
-          text: question,
-          detail: "提示 · " + hint.replace(/^提示[：: ]*/, ""),
-        };
-      }
-      return { text: line };
+      const [question] = parseQuestions(line);
+      if (!question) return { text: line };
+      const i = seen++;
+      const answered = sheet && !sheet.whole && i < sheet.index ? sheet.answers[i] : undefined;
+      // 有答题卡时每行都留两格，当前这题放 ▶，各行的题型和题干才能对齐
+      const mark = !sheet || sheet.whole ? "" : !sheet.done && i === sheet.index ? "▶ " : "  ";
+      return {
+        label: `${mark}${question.number.toString().padStart(2, "0")}  ${question.kind}`,
+        text: question.text,
+        detail: answered ? `你的答案 · ${answered}` : `提示 · ${question.hint}`,
+        tone: answered ? "muted" : undefined,
+      };
     });
+  const total = sheet?.total ?? count;
   return {
     title: `本轮练习 · ${count} 题`,
+    badge: sheet && !sheet.whole ? `第 ${Math.min(sheet.index + 1, total)} / ${total} 题` : `${workerName}出题`,
+    rows,
+    hint: sheet?.whole
+      ? "整组作答：按题号一次输入全部答案，按回车交卷    /done 退出"
+      : total === 1
+        ? "输入答案，按回车提交    /done 退出"
+        : "逐题作答：回车提交本题    /skip 跳过    /back 上一题    /done 退出",
+  };
+}
+
+/** 逐题作答时的小卡片：只显示当前这一题。note 是刚记下的上一题答案。 */
+export function questionCard(quiz: string, sheet: Sheet, note?: string): Card {
+  const rows: Row[] = [];
+  if (note) rows.push({ label: "已记下", text: note, tone: "muted" });
+  const question = current(sheet, quiz);
+  const previous = sheet.answers[sheet.index];
+  if (question) {
+    rows.push({
+      label: `${question.number.toString().padStart(2, "0")}  ${question.kind}`,
+      text: question.text,
+      detail: previous ? `原答案 · ${previous}，重新输入会覆盖` : `提示 · ${question.hint}`,
+    });
+  }
+  return {
+    title: `本轮练习 · 第 ${sheet.index + 1} / ${sheet.total} 题`,
     badge: `${workerName}出题`,
     rows,
-    hint: count === 1 ? "输入答案，按回车提交" : "按顺序一次提交，用 | 分隔答案，词组内保留空格。",
+    hint: "回车提交本题    /skip 跳过    /back 上一题    /quiz 看全部题目",
   };
 }
 

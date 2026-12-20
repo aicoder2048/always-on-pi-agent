@@ -10,9 +10,11 @@ import { memoryCard } from "./memory-card.ts";
 import { outboxCard, permissionCard } from "./inspection.ts";
 import { agentCard, completeAgent, inspectCommand } from "./agent.ts";
 import { clean, renderCard, type Card } from "./cards.ts";
+import { nextReply, replyCard, replyMessage } from "./replies.ts";
 import { chatBlocker } from "./smalltalk.ts";
 import { completeTimer, timerCard } from "./timers.ts";
-import { notebook, quizCard, feedbackCard, pageSize } from "./learning.ts";
+import { answerText, back, record, skip, startSheet, type Sheet } from "./answer-sheet.ts";
+import { notebook, questionCard, quizCard, feedbackCard, pageSize } from "./learning.ts";
 import {
   dashboard,
   heartbeatCard,
@@ -30,7 +32,7 @@ import { notes, remember, reviews, studyPlan, type Review } from "./memory.ts";
 import type { Task } from "./prompts.ts";
 import { addWord, parseWords } from "./words.ts";
 
-type Round = { quiz: string; words: Review[]; gradeId?: number };
+type Round = { quiz: string; words: Review[]; sheet: Sheet; gradeId?: number };
 
 type Display = Card | string | ReturnType<typeof statsSnapshot>;
 
@@ -62,11 +64,13 @@ export default function main(pi: ExtensionAPI) {
     if ("book" in content) return { render: (width) => renderStats(content, theme, width), invalidate() {} };
     return { render: (width) => renderCard(content, theme, width, expanded), invalidate() {} };
   });
-  pi.registerMessageRenderer<Card>("smalltalk", (message, _, theme) => {
-    const card = message.details;
-    if (!card) return;
-    return { render: (width) => renderCard(card, theme, width), invalidate() {} };
-  });
+  for (const type of ["smalltalk", "reply"]) {
+    pi.registerMessageRenderer<Card>(type, (message, _, theme) => {
+      const card = message.details;
+      if (!card) return;
+      return { render: (width) => renderCard(card, theme, width), invalidate() {} };
+    });
+  }
   function say(body: string) {
     pi.sendMessage<Card>(
       {
@@ -83,6 +87,13 @@ export default function main(pi: ExtensionAPI) {
       { triggerTurn: false },
     );
   }
+  // 教练回复同时显示给学生、写进主 Agent 的上下文，学生接着问时它接得上话。不触发新的模型调用。
+  function reply(body: string) {
+    pi.sendMessage<Card>(
+      { customType: "reply", content: replyMessage(body), display: true, details: replyCard(body) },
+      { triggerTurn: false },
+    );
+  }
   function show(content: Display) {
     pi.appendEntry("coach", content);
   }
@@ -94,7 +105,7 @@ export default function main(pi: ExtensionAPI) {
   function paint() {
     const phase = round?.gradeId ? "grading" : round ? "answering" : "idle";
     const previous = view?.plan.bookTitle;
-    view = dashboard(db, phase, tool, unit, Date.now(), round?.words);
+    view = dashboard(db, phase, tool, unit, Date.now(), round?.words, round?.sheet);
     if (ctx.mode === "tui" && previous && previous !== view.plan.bookTitle) {
       show({
         title: "已切换词库",
@@ -138,6 +149,12 @@ export default function main(pi: ExtensionAPI) {
     if (Number(request?.id) > lastApproval) {
       lastApproval = Number(request?.id);
       ctx.ui.notify("✋ 等你批准，输入 /approvals 查看。", "warning");
+    }
+    const answer = nextReply(db, activity());
+    if (answer) {
+      reply(answer.body);
+      db.prepare("UPDATE outbox SET status='read' WHERE id=?").run(answer.id);
+      return;
     }
     const chat = db
       .prepare("SELECT id, body FROM outbox WHERE kind='smalltalk' AND status='unread' LIMIT 1")
@@ -256,20 +273,41 @@ export default function main(pi: ExtensionAPI) {
     },
   });
 
+  // 逐题作答：每次输入记下一题。答完最后一题自动交卷，没答完就显示下一题。
   function answer(text: string) {
     if (!round) return;
     if (round.gradeId) return ctx.ui.notify("已交卷，等教练批改完再回答。");
+    try {
+      round.sheet = record(round.sheet, text);
+    } catch (error) {
+      return ctx.ui.notify(error instanceof Error ? error.message : String(error), "warning");
+    }
+    next(`第 ${round.sheet.index} 题 · ${round.sheet.answers[round.sheet.index - 1]}`);
+  }
+  function next(note?: string) {
+    if (!round) return;
+    if (round.sheet.done) return submit();
+    show(questionCard(round.quiz, round.sheet, note));
+    paint();
+  }
+  function submit() {
+    if (!round) return;
+    const text = answerText(round.sheet);
     round.gradeId = enqueue(db, { kind: "grade", quiz: round.quiz, words: round.words, answer: text });
     show({
       title: "已交卷",
       badge: `Inbox  #${round.gradeId} · grade`,
       rows: [
-        { label: "你的答案", text },
-        { label: "判题", text: "学生交卷 → Inbox → 子 Agent 判题 → Outbox", tone: "muted" },
+        ...text.split("\n").map((line, i) => ({ label: i ? " " : "你的答案", text: line })),
+        { label: "判题", text: "学生交卷 → Inbox → 子 Agent 判题 → Outbox", tone: "muted" as const },
       ],
       hint: "结果会自动显示，无需再次提交。",
     });
     paint();
+  }
+  function answering() {
+    if (!round) return "现在没有在答题。用 /outbox 打开练习题。";
+    if (round.gradeId) return "已交卷，等教练批改完。";
   }
   pi.on("input", (event) => {
     if (!round || event.text.trimStart().startsWith("/")) return { action: "continue" };
@@ -350,7 +388,7 @@ export default function main(pi: ExtensionAPI) {
     return `记住了，${match[1]} = ${match[2]}`;
   });
   command("quiz", "先复习到期词，再学新词 · 答题时重看题目", () => {
-    if (round && !round.gradeId) return quizCard(round.quiz, round.words.length);
+    if (round && !round.gradeId) return quizCard(round.quiz, round.words.length, round.sheet);
     return quiz("command");
   });
   command(
@@ -368,17 +406,32 @@ export default function main(pi: ExtensionAPI) {
         const job = db.prepare("SELECT payload FROM inbox WHERE id=?").get(id)!;
         const task: Task = JSON.parse(String(job.payload));
         if (task.kind === "quiz") {
-          round = { quiz: body, words: task.words };
-          return quizCard(body, task.words.length);
+          round = { quiz: body, words: task.words, sheet: startSheet(body, task.words.length) };
+          return quizCard(body, task.words.length, round.sheet);
         }
       }
       if (kind === "smalltalk") return say(body);
       if (kind === "feedback") return feedbackCard(body);
       if (kind === "approval") return approvals();
-      return { title: "教练回复", badge: "Outbox", rows: [{ text: body }] };
+      return reply(body);
     },
     (prefix) => complete(["list"], prefix),
   );
+  command("skip", "答题时跳过当前这题", () => {
+    const blocked = answering();
+    if (blocked || !round) return blocked;
+    round.sheet = skip(round.sheet);
+    next(`第 ${round.sheet.index} 题 · 跳过`);
+  });
+  command("back", "答题时回到上一题重答", () => {
+    const blocked = answering();
+    if (blocked || !round) return blocked;
+    const previous = back(round.sheet);
+    if (typeof previous === "string") return previous;
+    round.sheet = previous;
+    paint();
+    return questionCard(round.quiz, round.sheet);
+  });
   command("done", "退出答题模式", () => {
     const grading = round?.gradeId;
     round = undefined;
@@ -415,7 +468,12 @@ export default function main(pi: ExtensionAPI) {
       (args) => {
         if (!/^\d+$/.test(args)) return `用法 /${name} 任务号，请先用 /approvals 查编号。`;
         decide(db, Number(args), name === "approve");
-        return name === "approve" ? `已批准，任务 #${args} 重新排队。` : `已拒绝任务 #${args}。`;
+        if (name === "approve") return `已批准，任务 #${args} 重新排队。`;
+        // decide() 会往 Outbox 写一条「已拒绝」，这里已经告诉学生了，标记已读，免得再自动弹一次
+        db.prepare(
+          "UPDATE outbox SET status='read' WHERE id=(SELECT max(id) FROM outbox WHERE job_id=? AND kind='info')",
+        ).run(Number(args));
+        return `已拒绝任务 #${args}。`;
       },
       (prefix) =>
         complete(

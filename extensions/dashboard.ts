@@ -135,6 +135,7 @@ export function dashboard(
   unit: Unit,
   now = Date.now(),
   answering?: Word[],
+  sheet?: { index: number; total: number; whole?: boolean },
 ) {
   const h = heartbeat(db)!;
   const plan = studyPlan(db, now);
@@ -194,13 +195,14 @@ export function dashboard(
       return {
         headline: "正在答旧词表的题",
         detail: "可以继续作答，也可以跳过这组题。",
-        hint: "/done 跳过旧题，再用 /quiz 练新词表    回车提交旧题",
+        hint: "/done 跳过旧题，再用 /quiz 练新词表    回车提交本题",
       };
     if (phase === "answering")
       return {
-        headline: "正在答题",
-        detail: "用 | 分隔答案，按回车一起提交。",
-        hint: "回车交卷    /quiz 重看题目    /done 退出",
+        headline:
+          sheet && !sheet.whole ? `正在答第 ${Math.min(sheet.index + 1, sheet.total)} / ${sheet.total} 题` : "正在答题",
+        detail: sheet?.whole ? "按题号一次输入全部答案，按回车交卷。" : "回车提交本题，答完最后一题自动交卷。",
+        hint: sheet?.whole ? "回车交卷    /quiz 看全部题目    /done 退出" : "/skip 跳过    /back 上一题    /quiz 看全部题目    /done 退出",
       };
     if (phase === "grading")
       return {
@@ -217,7 +219,7 @@ export function dashboard(
     if (first)
       return {
         headline: `${next}已就绪`,
-        detail: `输入 /outbox 查看${next}。`,
+        detail: first.kind === "info" ? "空闲时会自动显示，也可以输入 /outbox 查看。" : `输入 /outbox 查看${next}。`,
         hint: `/outbox 查看${next}`,
       };
     if (job)

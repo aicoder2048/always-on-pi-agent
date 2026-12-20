@@ -244,6 +244,7 @@ test("两位智能体的名字只在 config.ts 定义，提示词和界面代码
   assert.match(main, new RegExp(`你叫「${agentName}」，是小夏的常驻智能体`));
   assert.match(main, new RegExp(`搭档是单词教练${workerName}`));
   assert.match(worker, new RegExp(`你是单词教练${workerName}`));
+  assert.match(main, new RegExp(`收到「${workerName}回复」时`));
   for (const text of [main, worker]) assert.doesNotMatch(text, /\{(智能体|教练|学生)名字\}/);
 });
 
