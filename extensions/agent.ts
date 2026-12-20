@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Card } from "./cards.ts";
-import { agentName, allowedTools, mainPrompt, readModel, readText } from "./config.ts";
+import { agentName, allowedTools, mainPrompt, readModel, readText, workerPrompt } from "./config.ts";
 import { toolRules } from "./inspection.ts";
 import { notes, studyPlan } from "./memory.ts";
 
@@ -57,7 +57,7 @@ export function agentCard(db: DatabaseSync, mainModel: string, args: string): Ca
   const promptPath = `prompts/${role}.system.md`;
   function prompt() {
     const text = readText(promptPath).trim();
-    return main ? mainPrompt(text, notes(db).name) : text;
+    return main ? mainPrompt(text, notes(db).name) : workerPrompt(text);
   }
 
   if (!corner) {

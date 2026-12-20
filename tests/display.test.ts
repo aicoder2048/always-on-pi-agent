@@ -13,6 +13,7 @@ import {
   renderStats,
 } from "../extensions/dashboard.ts";
 import { enqueue, mail, openDb } from "../extensions/db.ts";
+import { workerName } from "../extensions/config.ts";
 import { feedbackCard, notebook, quizCard, summary } from "../extensions/learning.ts";
 import { initialize } from "../extensions/loop.ts";
 import { studyPlan, type Review } from "../extensions/memory.ts";
@@ -73,6 +74,8 @@ test("练习卡兼容旧题，长提示可折叠，任意宽度不越界", (t) =
   const feedback = feedbackCard(
     "答对 1 / 2\n❌ aple → apple\n✅ 词组\n\n下一轮：\napple 1 分钟后 · 1 → 0 轮",
   );
+  assert.equal(quiz.badge, `${workerName}出题`);
+  assert.equal(feedback.title, `${workerName} · 批改结果`);
   assert.equal(quiz.rows[0].detail, "提示 · 双写字母");
   assert.equal(quiz.rows[1].text, "2. 旧题照常显示");
   assert.equal(feedback.rows[0].tone, "error");

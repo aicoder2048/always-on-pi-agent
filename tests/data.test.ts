@@ -1,9 +1,18 @@
 import { strict as assert } from "node:assert";
-import { mkdirSync, mkdtempSync, openSync, closeSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, openSync, closeSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { allowedTools, permissions, readModel, skillPaths } from "../extensions/config.ts";
+import {
+  agentName,
+  allowedTools,
+  mainPrompt,
+  permissions,
+  readModel,
+  skillPaths,
+  workerName,
+  workerPrompt,
+} from "../extensions/config.ts";
 import { mail, openDb } from "../extensions/db.ts";
 import { markWord, notes, remember, reviews, schedule } from "../extensions/memory.ts";
 import { buildPrompt, render } from "../extensions/prompts.ts";
@@ -200,4 +209,25 @@ test("主动闲聊只传昵称、兴趣和最近三次闲聊，不混入其他�
   mail(db, 2, "feedback", "批改内容");
   const prompt = buildPrompt(db, 3, { kind: "smalltalk", source: "timer" });
   assert.equal(prompt, "青鸟 小夏 恐龙 丙\n乙\n甲");
+});
+
+test("两位智能体的名字只在 config.ts 定义，提示词和界面代码都用占位符或常量", () => {
+  const files = [
+    ...readdirSync("prompts").map((name) => `prompts/${name}`),
+    ...["extensions", "just"].flatMap((dir) =>
+      readdirSync(dir)
+        .filter((name) => name.endsWith(".ts") && name !== "config.ts")
+        .map((name) => `${dir}/${name}`),
+    ),
+  ];
+  for (const path of files) {
+    const text = readFileSync(path, "utf8");
+    for (const name of [agentName, workerName]) assert.ok(!text.includes(name), `${path} 写死了「${name}」`);
+  }
+  const main = mainPrompt(readFileSync("prompts/main-agent.system.md", "utf8"), "小夏");
+  const worker = workerPrompt(readFileSync("prompts/worker-subagent.system.md", "utf8"));
+  assert.match(main, new RegExp(`你叫「${agentName}」，是小夏的常驻智能体`));
+  assert.match(main, new RegExp(`搭档是单词教练${workerName}`));
+  assert.match(worker, new RegExp(`你是单词教练${workerName}`));
+  for (const text of [main, worker]) assert.doesNotMatch(text, /\{(智能体|教练|学生)名字\}/);
 });

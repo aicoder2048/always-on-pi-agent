@@ -41,8 +41,8 @@ test("四大基石分角色展示模型、实际提示词、上下文和工具�
   process.chdir(dir);
   for (const name of ["context", "models", "prompts", "tools"]) mkdirSync(name);
   writeFileSync("models/worker-subagent.md", "example/coach:low");
-  writeFileSync("prompts/main-agent.system.md", "你好，{学生名字}。我是{智能体名字}。\n负责前台。");
-  writeFileSync("prompts/worker-subagent.system.md", "教练。\n\n帮学生批改。");
+  writeFileSync("prompts/main-agent.system.md", "你好，{学生名字}。我是{智能体名字}，搭档是{教练名字}。\n负责前台。");
+  writeFileSync("prompts/worker-subagent.system.md", "我是{教练名字}，搭档是{智能体名字}。\n\n帮学生批改。");
   writeFileSync("context/words.txt", "elephant: 大象\nvolcano: 火山\n");
   writeFileSync(
     "tools/builtin.md",
@@ -70,8 +70,8 @@ test("四大基石分角色展示模型、实际提示词、上下文和工具�
   }
   assert.match(text("main model"), /live.*high/s);
   assert.match(text("worker model"), /coach.*low/s);
-  assert.match(text("main prompt"), /你好，小明。我是青鸟/);
-  assert.equal(text("worker prompt"), "教练。\n帮学生批改。");
+  assert.match(text("main prompt"), /你好，小明。我是青鸟，搭档是豆芽/);
+  assert.equal(text("worker prompt"), "我是豆芽，搭档是青鸟。\n帮学生批改。");
   assert.match(text("main context"), /本次会话/);
   assert.match(text("worker context"), /1 条学习特点.*2 个词.*0 个到期.*今日可学新词 1/s);
   assert.doesNotMatch(text("worker context"), /elephant|大象|volcano|火山/);

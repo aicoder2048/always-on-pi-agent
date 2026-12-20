@@ -1,9 +1,18 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 
 export const agentName = "青鸟";
+export const workerName = "豆芽";
+
+function fillNames(text: string) {
+  return text.replaceAll("{智能体名字}", agentName).replaceAll("{教练名字}", workerName);
+}
 
 export function mainPrompt(text: string, student?: string) {
-  return text.replaceAll("{智能体名字}", agentName).replaceAll("{学生名字}", () => student ?? "这位同学");
+  return fillNames(text).replaceAll("{学生名字}", () => student ?? "这位同学");
+}
+
+export function workerPrompt(text: string) {
+  return fillNames(text);
 }
 
 export function readText(path: string): string {

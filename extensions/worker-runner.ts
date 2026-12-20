@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
-import { allowedTools, readModel, skillPaths } from "./config.ts";
+import { allowedTools, readModel, readText, skillPaths, workerPrompt } from "./config.ts";
 import type { Action } from "./db.ts";
 import type { Unit } from "./memory.ts";
 
@@ -38,7 +38,7 @@ export async function runWorker(prompt: string, options: WorkerOptions): Promise
     "--model",
     readModel("worker-subagent"),
     "--system-prompt",
-    "prompts/worker-subagent.system.md",
+    workerPrompt(readText("prompts/worker-subagent.system.md")),
     ...(tools.length ? ["--tools", tools.join(",")] : ["--no-tools"]),
     ...(options.smalltalk
       ? []

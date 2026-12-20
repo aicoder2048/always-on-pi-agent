@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { readModel, permissions, readText } from "../extensions/config.ts";
+import { agentName, readModel, permissions, readText } from "../extensions/config.ts";
 import { readWords } from "../extensions/words.ts";
 import { render } from "../extensions/prompts.ts";
 import { dailyLimit } from "../extensions/memory.ts";
@@ -50,7 +50,7 @@ try {
     const path = `prompts/worker-subagent.${kind}.user.md`;
     const fields: Record<string, string> =
       kind === "smalltalk"
-        ? { now: common.now, name: common.name, agent: "青鸟", likes: "兴趣", recent: "最近闲聊" }
+        ? { now: common.now, name: common.name, agent: agentName, likes: "兴趣", recent: "最近闲聊" }
         : kind === "quiz"
           ? { ...common, due_words: "到期词" }
           : { ...common, quiz: "原题", answer: "答案", words: "本轮词" };

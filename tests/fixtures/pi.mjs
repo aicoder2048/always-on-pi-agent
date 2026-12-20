@@ -1,4 +1,11 @@
+import { workerName } from "../../extensions/config.ts";
 import worker from "../../extensions/worker.ts";
+
+const argv = process.argv.slice(2);
+const system = argv[argv.indexOf("--system-prompt") + 1] ?? "";
+if (!system.includes(`单词教练${workerName}`) || /\{(智能体|教练|学生)名字\}/.test(system)) {
+  throw new Error("子 Agent 的系统提示词没有替换好名字：" + system.slice(0, 40));
+}
 
 const mode = process.env.STUB_PI;
 const hooks = {};

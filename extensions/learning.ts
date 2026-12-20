@@ -1,4 +1,5 @@
 import type { Card, Row } from "./cards.ts";
+import { workerName } from "./config.ts";
 import { dueReview, intervals, type Review, type StudyPlan, type Unit } from "./memory.ts";
 
 export const pageSize = 6;
@@ -102,7 +103,7 @@ export function quizCard(quiz: string, count: number): Card {
     });
   return {
     title: `本轮练习 · ${count} 题`,
-    badge: "豆芽出题",
+    badge: `${workerName}出题`,
     rows,
     hint: count === 1 ? "输入答案，按回车提交" : "按顺序一次提交，用 | 分隔答案，词组内保留空格。",
   };
@@ -128,7 +129,7 @@ export function feedbackCard(body: string): Card {
       .forEach((text, i) => rows.push({ label: i ? " " : "下一轮", text, tone: "muted" }));
   }
   return {
-    title: "豆芽 · 批改结果",
+    title: `${workerName} · 批改结果`,
     badge: score,
     rows,
     hint: "进度已更新    /progress 看复习计划    /status 看判题任务",
