@@ -1,0 +1,21 @@
+# 初三 · 演示选词（20 词）
+conversation: 交谈, 对话
+pronunciation: 发音, 读音
+discover: 发现
+knowledge: 知识
+lantern: 灯笼
+admire: 欣赏, 钦佩
+convenient: 方便的
+polite: 有礼貌的
+influence: 影响
+proud: 自豪的, 骄傲的
+material: 材料, 原料
+product: 产品
+translate: 翻译
+safety: 安全
+valuable: 贵重的, 有价值的
+mystery: 谜, 神秘的事物
+prefer: 更喜欢
+recycle: 回收利用
+overcome: 克服, 战胜
+responsible: 负责的, 有责任的

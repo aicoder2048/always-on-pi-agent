@@ -10,25 +10,70 @@ import { initialize } from "../extensions/loop.ts";
 import { remember } from "../extensions/memory.ts";
 import { readWords } from "../extensions/words.ts";
 
-test("四套课堂词表都需要确认才替换已有词表", (t) => {
+const books = {
+  grade3: 218,
+  grade4: 186,
+  grade5: 283,
+  grade6: 233,
+  grade7: 748,
+  grade8: 1095,
+  grade9: 623,
+  grade10: 1258,
+  grade11: 1456,
+  grade12: 2712,
+  cet4: 4125,
+  cet6: 5401,
+  tech: 100,
+  finance: 100,
+  biomed: 100,
+};
+
+test("正式词库无重复词头，每个词有中文释义，高三和六级覆盖前一级", () => {
+  const keys = (grade: string) => readWords(`data/wordlists/${grade}.txt`).map((w) => w.word.toLowerCase());
+  for (const [grade, count] of Object.entries(books)) {
+    const path = `data/wordlists/${grade}.txt`;
+    const words = readWords(path);
+    assert.equal(words.length, count, grade);
+    assert.equal(
+      readFileSync(path, "utf8")
+        .split("\n")
+        .filter((line) => line.trim() && !line.startsWith("#")).length,
+      count,
+      grade,
+    );
+    for (const entry of words)
+      assert.match(entry.meanings.join(""), /\p{Script=Han}/u, grade + " " + entry.word);
+  }
+  assert.deepEqual(new Set(keys("grade12")), new Set([...keys("grade10"), ...keys("grade11")]));
+  assert.deepEqual(keys("cet6").slice(books.cet6 - books.cet4), keys("cet4"));
+});
+
+test("正式词库和课堂词表都需要确认才替换已有词表", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "aoa-words-"));
   t.after(() => rmSync(cwd, { recursive: true }));
   mkdirSync(join(cwd, "context"));
-  cpSync("data/wordlists", join(cwd, "data/wordlists"), { recursive: true });
+  cpSync("data", join(cwd, "data"), { recursive: true });
   const path = join(cwd, "context/words.txt");
   writeFileSync(path, "hello: 你好");
-  function choose(grade: string, input: string) {
-    return spawnSync(process.execPath, [resolve("just/words.ts"), grade], { cwd, input });
+  function choose(input: string, ...args: string[]) {
+    return spawnSync(process.execPath, [resolve("just/words.ts"), ...args], { cwd, input });
   }
-  for (const grade of ["grade3", "grade7", "cet4", "cet6"]) {
-    const old = readFileSync(path, "utf8");
-    assert.equal(choose(grade, "n\n").status, 0);
+  for (const grade of Object.keys(books)) {
+    for (const folder of ["wordlists", "demo"]) {
+      const args = folder === "demo" ? [grade, "demo"] : [grade];
+      const old = readFileSync(path, "utf8");
+      assert.equal(choose("n\n", ...args).status, 0);
+      assert.equal(readFileSync(path, "utf8"), old);
+      assert.equal(choose("y\n", ...args).status, 0);
+      if (folder === "demo") assert.equal(readWords(path).length, 20);
+      assert.equal(readFileSync(path, "utf8"), readFileSync(`data/${folder}/${grade}.txt`, "utf8"));
+    }
+  }
+  const old = readFileSync(path, "utf8");
+  for (const args of [["../context/words"], ["grade3", "typo"], ["cet4", "demo", "extra"]]) {
+    assert.notEqual(choose("y\n", ...args).status, 0);
     assert.equal(readFileSync(path, "utf8"), old);
-    assert.equal(choose(grade, "y\n").status, 0);
-    assert.equal(readWords(path).length, 20);
-    assert.equal(readFileSync(path, "utf8"), readFileSync(`data/wordlists/${grade}.txt`, "utf8"));
   }
-  assert.notEqual(choose("../context/words", "y\n").status, 0);
 });
 
 test("心跳超时优先于审批、工具、答题和新输出", (t) => {

@@ -1,21 +1,5404 @@
-# 大学英语六级 · 研究与论证
-ambiguous: 模棱两可的, 含糊的
-anticipate: 预期, 预料, 期待
+# 大学英语六级 · 先学新增词形，再复习四级词形
+abbreviation: 缩写, 缩略词
+abide: 遵守, 忍受
+abnormal: 异常的, 不正常的
+abort: 中止, 终止, 流产
+abreast: 并肩地, 并列地
+abrupt: 突然的, 唐突的
+absurd: 荒谬的, 荒诞
+accessory: 附件, 附属的
+acclaim: 喝彩, 欢呼
+activate: 激活, 使运作
+acupuncture: 针灸, 针刺疗法
+adhere: 坚持, 遵守, 黏附
+adjacent: 毗连的, 邻近的
+adolescent: 青春期的, 青少年
+adore: 崇拜, 爱慕
+advent: 到来, 出现
+adversary: 对手, 敌手
+adverse: 不利的, 敌对的
+aesthetic: 美学的, 审美的
+affiliate: 附属机构, 使隶属
+affirm: 断言, 确认
+affix: 词缀, 附上
+afloat: 飘浮着的, 飘浮着
+aftermath: 后果, 余波
+aggravate: 使恶化, 使更严重
+aggregate: 合计, 合计的, 聚集
+agitate: 使摇动, 搅动
+agony: 剧痛, 极度痛苦
+aide: 助手, 副官
+ail: 使苦恼, 生病
+airborne: 升空的, 空运的
+akin: 同类的, 同族的
+ale: 麦芽酒
+alien: 外星人, 外国的, 陌生的
+align: 排列, 排成一行
+allergic: 对…过敏的, 极反感的
+alleviate: 减轻, 使缓和
+allocate: 分派, 分配
+allot: 分配, 分派
+alloy: 合金, 将…铸成合金
+allude: 暗指, 提及
+allure: 引诱, 魅力
+almighty: 万能的, 全能的
+aloft: 在高处, 在上
+alternate: 交替的, 轮流
+amass: 积聚, 堆积
+ambiguous: 不明确的, 模棱两可的
+amend: 修改, 改善
+amiable: 亲切的, 和蔼可亲的
+ammunition: 军火, 弹药
+amplify: 增强, 放大
+analogue: 类似物, 相似情况
+analogy: 相似, 类似
+anecdote: 轶事, 奇闻
+anguish: 剧痛, 使极痛苦
+animate: 使有活力, 制作动画
+annex: 附加物, 附加
+anonymous: 姓氏不详的, 无名的
+antagonism: 对立, 敌对
+antenna: 天线, 触须
+antibiotic: 抗生素, 抗生的
+antonym: 反义词
+ape: 无尾猿
+appal: 使惊骇, 使吓坏
+appall: 使丧胆, 使惊骇
+appease: 抚慰, 缓解
+appendix: 附录, 附加物
+appraise: 评价, 估价
+apprentice: 学徒, 使做学徒
+apron: 围裙
+apt: 有…倾向的, 易于的
+arbitrate: 仲裁, 公断
+arc: 弧, 弧形
+arch: 拱门, 拱形
+archive: 把…存档, 档案馆
+ardent: 热心的, 激动的
+arena: 角斗场, 舞台
+aristocrat: 贵族
+armor: 盔甲, 为…装甲
+armour: 甲胄, 装甲
+array: 排列, 布署
+arrogant: 自大的, 傲慢的
+artery: 动脉, 干道
+articulate: 发音清晰的, 明白地说
+artifact: 人工制品
+artillery: 火炮, 炮兵
+ascend: 上升, 追溯
+ascertain: 确定, 查明
+ascribe: 归因于, 归咎于
+aspire: 渴望, 立志于
+assassinate: 暗杀, 行刺
+assault: 攻击, 袭击
+assert: 主张, 坚称
+assimilate: 使同化, 吸收
+assorted: 各种各样的, 分类的
+assortment: 分类, 各种各样
+astray: 迷途地, 入歧途地
+asylum: 庇护, 收容所
+atlas: 地图集, 图表集
+atrocity: 残暴, 凶恶
+auction: 拍卖
+audit: 审计, 旁听
+augment: 增加, 增长
+autobiography: 自传
+autonomous: 自治的
+auxiliary: 辅助者, 辅助的
+avail: 有用, 效用
+avenge: 为…报复, 报仇
+avert: 转开, 避免
+baffle: 困惑, 迷惑
+bald: 秃头的, 变秃
+barge: 驳船, 用船运输
+barn: 谷仓
+barometer: 气压计
+barracks: 兵营, 营房
+barren: 不育的, 荒地
+bass: 低沉的声音, 低音的
+batter: 猛击, 击球员
+bead: 珠子, 水珠
+beak: 鸟嘴, 喙
+beckon: 招手示意, 召唤
+beetle: 甲虫, 快速移动
+benevolent: 善意的, 慈善的
+benign: 善良的, 良性的
+beset: 围绕, 使苦恼
+besiege: 围攻, 包围
+beware: 小心, 谨防
+bewilder: 使迷惑, 使不知所措
+bibliography: 参考书目
+bilateral: 有两边的, 双边的
+binoculars: 双目镜, 双筒镜
+bishop: 主教, 热果子酒
+bizarre: 奇异的
+blackmail: 勒索
+blaze: 火焰, 燃烧
+bleach: 漂白, 变白
+bleak: 萧瑟的, 荒凉的
+blink: 眨眼, 闪亮
+bloc: 集团
+bluff: 断崖, 直率的, 吓唬
+blunder: 大错, 失策
+blunt: 钝的, 坦率的
+blush: 脸红, 羞愧
+bolster: 支持, 长枕
+botany: 植物学
+bouquet: 花束
+bout: 一回, 回合
+boycott: 联合抵制
+brace: 支柱, 紧缚
+breach: 裂口, 攻破
+brew: 酿造酒, 酿造
+brigade: 旅, 队
+brink: 边缘, 陡岸
+brisk: 强烈的, 使活泼
+bronze: 青铜, 青铜色的
+brood: 一窝, 孵
+bruise: 青肿, 受伤
+Buddhism: 佛教
+buffalo: 水牛
+buffer: 缓冲器, 缓冲
+bureaucrat: 官僚作风的人, 官僚
+burglar: 窃贼
+bust: 半身像, 使爆裂
+butt: 粗大的一头, 烟头
+buzz: 嗡嗡声, 发出嗡嗡声
+calcium: 钙
+cannon: 大炮, 炮轰
+canoe: 独木舟, 乘独木舟
+canvas: 帆布, 画布
+cape: 岬, 海角
+capsule: 胶囊, 蒴果
+caption: 标题, 图片说明, 字幕
+captive: 俘虏, 被俘的
+caravan: 旅行队, 有篷顶的大车
+carbohydrate: 碳水化合物, 糖类
+cardinal: 红衣主教, 主要的
+carton: 硬纸盒, 纸板箱
+carve: 雕刻, 切开
+casino: 卡西诺赌场, 卡西诺牌戏
+casualty: 意外事故, 伤亡
+catastrophe: 大灾难, 大祸
+cathedral: 大教堂
+Catholic: 天主教徒, 天主教的
+cauliflower: 花椰菜
+cavity: 洞, 空穴
+celebrity: 名声, 名人
+cemetery: 墓地, 公墓
+censor: 检查员, 检查
+census: 户口普查, 实施统计调查
+ceramic: 陶瓷的, 陶瓷制品
+certify: 证明, 保证
+chamber: 房间, 议院, 腔室
+chancellor: 大臣, 总理
+chant: 圣歌, 吟唱
+chapel: 小教堂, 礼拜式
+choir: 唱诗班, 合唱
+chord: 弦, 和音
+chronic: 慢性的, 慢性病患者
+chronicle: 年代记, 把…载入编年史
+chunk: 大块
+civic: 市的, 市民的
+clamp: 夹钳, 夹紧
+clan: 氏族, 宗族
+clasp: 扣子, 扣紧
+cleanse: 使清洁, 净化
+clearance: 清除, 间隙
+clearing: 清扫, 空地
+clench: 牢牢抓住, 紧握
+clergy: 牧师, 僧侣
+cliché: 陈词滥调
+cloak: 斗蓬, 遮掩
+clog: 障碍, 脚坠
+closet: 壁橱, 衣橱
+cluster: 串, 成串
+clutch: 抓紧, 抓住
+coalition: 结合体, 结合
+cocaine: 可卡因, 古柯碱
+cockpit: 驾驶舱
+cocktail: 鸡尾酒, 鸡尾酒会的
+coconut: 椰子
+coexist: 共存
+cognitive: 认知的, 认识的
+coincide: 一致, 符合
+collide: 碰撞, 互撞
+colonel: 陆军上校, 长官
+comet: 彗星
+comic: 连环漫画, 滑稽的
+commemorate: 纪念
+commend: 嘉奖, 委托给
+commonwealth: 共和国, 联邦
+compartment: 分隔间, 卧车包房
+compassion: 同情, 怜悯
+compile: 编译, 编辑
+complacent: 满足的, 自满的
+complement: 补足物, 补充
+complexion: 肤色, 情况
+compliment: 称赞, 恭维
+composite: 合成的, 合成物
+compress: 压缩, 压紧
+concede: 承认, 退让
+conceit: 自负, 空想
+conceive: 构思, 认为
+concise: 简洁的, 简明的
+concurrent: 同时发生的事件, 同时发生的
+condolence: 哀悼, 吊唁
+conducive: 有助于…的
+confederation: 同盟, 联盟
+confer: 授予, 带来
+confide: 吐露, 委托
+configuration: 结构, 表面配置
+congregate: 集合在一起的, 集体的
+connotation: 含蓄, 内涵
+consecutive: 连续的, 联贯的
+conserve: 蜜饯, 保存
+console: 安慰, 控制台
+conspicuous: 显著的, 显眼的
+conspire: 阴谋, 协力
+constituent: 成分, 构成的
+constrain: 强迫, 限制
+consulate: 领事, 领事任期
+contagious: 触染性的, 会蔓延的
+contemplate: 注视, 沉思
+contingent: 或许发生的, 偶然事件
+contrive: 发明, 设计
+convene: 集合, 召集
+converge: 聚合, 集中于一点
+convict: 囚犯, 宣告有罪
+convoy: 护送, 护航
+coral: 珊瑚, 珊瑚色
+cordial: 兴奋剂, 热忱的
+cork: 软木塞, 软木树
+corporal: 下士, 肉体的
+corpse: 尸体
+correlate: 相关, 使相互关联
+corrode: 使腐蚀, 侵蚀
+cosmetic: 化妆品, 化妆用的
+cosmopolitan: 世界性的, 国际化的
+counteract: 抵消, 阻碍
+counterfeit: 赝品, 假冒的, 仿造
+coup: 政变, 壮举
+coup d'état: 政变
+courtesy: 礼貌, 谦恭
+cozy: 舒适的, 舒适的座位, 以假话使安心
+cosy: 温暖舒适的, 保暖套
+crackdown: 制裁, 镇压
+cradle: 摇篮, 放在摇篮内
+cram: 塞满, 极度拥挤
+crate: 板条箱, 装货箱
+crave: 渴望, 热望
+credential: 国书, 凭据
+credible: 可信的, 可靠的
+cricket: 蟋蟀, 板球
+cripple: 严重削弱, 使瘫痪
+crisp: 脆的, 松脆物
+crouch: 蹲伏, 蹲下
+crow: 啼叫, 乌鸦
+crude: 天然的, 天然的物质
+crumble: 瓦解, 崩溃
+crunch: 嘎吱嘎吱的咬嚼, 咬碎
+crust: 外壳, 盖以硬皮
+cub: 幼兽, 年轻人
+cuisine: 烹调风格, 烹调法
+culminate: 到绝顶, 达于极点
+cult: 膜拜, 礼拜式
+cumulative: 累积的
+cunning: 狡猾的, 巧妙的
+curfew: 晚钟, 打晚钟时刻
+curtail: 缩减, 剥夺
+custody: 监护, 拘留
+cylinder: 圆筒, 圆筒状物
+cynical: 愤世嫉俗的, 讽刺的
+dart: 飞镖, 投射
+dazzle: 炫耀, 耀眼
+deadlock: 僵局, 停顿
+debris: 碎片, 残骸
+debut: 初次登台, 开张
+decimal: 小数, 十进制的
+decree: 法令, 颁布
+dedicate: 献出, 贡献
+deduce: 推论, 演绎出
+deduct: 扣除, 减去
+default: 违约, 疏怠职责
+defer: 推迟, 延期
+degenerate: 堕落的, 退化
+degrade: 降低, 降解, 贬低
+delicacy: 细软, 精致
+delude: 迷惑, 蛊惑
+demographic: 人口统计的
+denote: 指示, 表示
+denounce: 告发, 抨击
+depict: 描述, 描写
+deplete: 耗尽, 使衰竭
+deplore: 悲悼, 哀叹
+deploy: 展开, 配置
+deport: 举止, 驱逐出境
+depot: 停车场, 车站
+depreciate: 贬值, 降价
+derail: 脱轨, 使偏离轨道
+deregulate: 解除管制
+designate: 指定, 已选出而未上任的
+desolate: 荒凉的
+despise: 轻视
+destiny: 命运, 定数
+detach: 使分离, 分遣
+detain: 扣留, 扣押
+deter: 制止, 吓住
+detergent: 清洁剂
+detriment: 损害, 损害物
+devastate: 毁坏
+deviate: 脱离, 脱离常规的, 脱离常规的人
+devour: 吞食, 挥霍
+diesel: 内燃机, 柴油机
+differentiate: 区别, 区分
+diffuse: 散播, 散开的
+dilute: 冲淡, 淡的
+diminish: 减少, 缩小
+dinosaur: 恐龙
+directory: 目录, 工商名录
+disarm: 解除武装, 裁军
+discern: 辨别, 看清楚
+disclose: 揭露, 透露
+discord: 不调和, 不一致
+discourse: 谈话, 演讲
+discreet: 小心的, 慎重的
+discrepancy: 不符合, 差异
+dismantle: 拆除, 拆开
+dismay: 沮丧, 使惊愕
+dispatch: 派遣, 急件
+dispense: 分发, 分配
+disperse: 分散, 分散的
+displace: 移置, 替换
+disposition: 性情, 处置
+disregard: 忽视, 漠视
+dissent: 异议, 持异议
+dissertation: 论文
+dissident: 意见不同的, 意见不同的人
+distil: 蒸馏, 滴下
+distill: 蒸馏, 滴下
+distort: 扭曲, 歪曲
+divert: 转移, 使欢娱
+dividend: 被除数, 股利
+divine: 神的, 神学家
+doctrine: 教条, 学说
+dodge: 避开, 诡计
+dogma: 教条
+dole: 救济品, 发放救济
+domain: 领域, 领土
+dome: 圆顶, 加圆顶
+dough: 生面团
+downgrade: 降低, 下坡
+doze: 打瞌睡, 瞌睡
+drawback: 缺点, 退税
+dread: 恐惧, 可怕的
+dressing: 调味品, 穿衣
+dub: 配音, 一下击鼓声
+dubious: 可疑的, 不确定的
+duplicate: 副本, 复制的, 复制
+dwarf: 矮子, 侏儒
+dwell: 居住
+Easter: 复活节
+eccentric: 怪人, 古怪的
+eclipse: 日食, 引起日食
+ecosystem: 生态系统
+edible: 食品, 可食用的
+ego: 自我
+eject: 逐放, 放逐
+elaborate: 精细的, 详细地说明
+elapse: 逝去, 过去
+elastic: 松紧带, 有弹性的
+electoral: 选举人的, 选举的
+elicit: 引出, 推导出
+eligible: 有资格当选的, 有资格者
+eloquent: 雄辩的, 有口才的
+emancipate: 释放, 解放
+embargo: 封港令, 禁止出入港口
+embark: 乘船, 着手
+embed: 使插入, 使嵌入
+embody: 具体表达, 使具体化
+embroidery: 刺绣品, 粉饰
+emigrate: 移居国外
+eminent: 显赫的, 杰出的
+empirical: 完全跟据经验的, 经验主义的
+emulate: 效法, 尽力赶上
+enact: 制定法律, 扮演
+enclose: 围绕, 圈起
+encyclopedia: 百科全书
+encyclopaedia: 百科全书
+endeavor: 努力, 尽力
+endeavour: 努力, 力图
+endorse: 支持, 赞同
+endow: 捐赠, 捐助
+enlist: 征募, 参与
+ensue: 跟着发生, 继起
+entail: 意味着, 需要
+entity: 实体, 实存物
+entrust: 信托, 交托
+envelop: 包封, 信封
+envisage: 面对, 正视
+envoy: 外交使节, 特使
+epic: 史诗, 史诗的
+epidemic: 传染病, 流行的
+epoch: 新纪元, 时代
+equate: 使相等, 视为平等
+equator: 赤道
+equity: 公平, 公正
+eradicate: 根除, 扑灭
+erect: 直立的, 使竖立
+erode: 腐蚀, 侵蚀
+errand: 任务, 差使
+erupt: 爆发, 喷出
+escalate: 逐步扩大, 逐步升高
+escort: 护送者, 护卫
+esteem: 尊敬, 尊重
+esthetic: 审美的
+etiquette: 礼仪, 礼节
+evacuate: 疏散, 撤出
+evade: 规避, 逃避
+evaporate: 蒸发, 失去水分
+evoke: 唤起, 引起
+excerpt: 摘录, 引用
+exempt: 免税者, 免除的, 使免除
+exotic: 异国的, 外来人
+expedition: 远征, 探险队
+expire: 期满, 呼气
+exponent: 说明者, 说明的
+exposition: 阐述, 讲解
+exquisite: 精致的, 细腻的
+extinct: 熄灭的, 灭绝的
+extract: 榨出物, 采掘
+extravagant: 奢侈的, 挥霍无度的
+fabricate: 制造, 建造
+fabulous: 传说的, 寓言般的
+facet: 方面, 琢面
+faction: 小派系, 内讧
+fascist: 法西斯主义者, 法西斯党员
+feast: 宴会, 款待
+feat: 壮举, 灵巧的
+feeble: 微弱的, 衰弱的
+feminine: 女性的, 阴性的
+finite: 有限的, 有限物
+fiscal: 财政的, 国库的
+flank: 侧面, 攻击侧面
+flap: 飘, 拍打
+flare: 闪光, 闪耀
+flatter: 奉承, 阿谀
+fling: 投掷, 投
+flip: 掷, 抛, 无礼的
+flirt: 调情, 轻率对待
+flush: 流溢, 丰足的, 齐平地, 脸发红
+flutter: 摆动, 鼓翼
+foam: 泡沫, 起泡沫
+foe: 仇敌, 反对者
+foil: 箔, 贴箔于
+folklore: 民俗学, 民间风俗
+foretell: 预言, 预告
+forfeit: 没收物, 没收, 丧失了的
+formidable: 巨大的, 优秀的
+fort: 堡垒, 设要塞保卫
+fortify: 设要塞于, 加强
+fortnight: 两星期
+foster: 收养的, 养育
+foul: 犯规, 恶臭的, 弄脏
+fracture: 破碎, 骨折
+fragile: 易碎的, 脆的
+fragrant: 芬香的, 馥郁的
+franchise: 公民权, 给以特权
+frantic: 狂乱的, 疯狂的
+fraud: 欺骗, 欺诈
+friction: 摩擦, 摩擦治疗
+fringe: 边缘, 刘海, 流苏
+frown: 皱眉, 皱眉头
+fury: 愤怒, 狂暴
+fuse: 保险丝, 熔化
+fusion: 熔合物, 结合
+futile: 无用的, 琐细的
+galaxy: 银河, 星系
+garlic: 大蒜
+gasp: 喘气, 喘息
+gauge: 标准度量, 精确计量
+genre: 类型, 流派
+giggle: 吃吃地笑, 咯咯笑
+glacier: 冰川
+glamor: 魅力, 迷惑
+glamour: 魅力, 迷惑
+gland: 腺, 密封套
+glare: 闪耀光, 发眩光
+gleam: 光束, 闪烁
+glide: 滑动, 滑过
+glitter: 灿烂, 闪烁
+glossary: 专业词典, 术语集
+gorge: 峡谷, 狼吞虎咽
+gospel: 福音, 信仰
+graze: 吃草, 放牧
+grease: 脂肪, 涂脂于
+greed: 贪欲, 贪婪
+grid: 格子, 栅格
+grill: 烧烤, 烤架
+grim: 冷酷的, 坚强的
+groan: 呻吟, 叹息
+groove: 凹槽, 开槽于
+grope: 摸索
+hamper: 食篮, 阻碍
+handicraft: 手工艺, 手艺
+harass: 使困扰, 使烦恼
+hardy: 难的, 努力地
+haven: 避风港, 安全之地
+havoc: 大破坏, 严重破坏
+hawk: 鹰, 放鹰行猎
+heave: 举, 用力举起
+hectic: 脸上发红, 脸红
+helmet: 头盔, 安全帽
+hemisphere: 半球, 地球的半面
+henceforth: 自此以后, 今后
+herald: 使者, 预报
+herb: 药草, 香草
+heroin: 海洛因, 吗啡
+hibernate: 过冬, 冬眠
+hierarchy: 等级制度, 僧侣统治
+hike: 徒步旅行, 步行
+hinge: 铰链, 装铰链
+hitherto: 迄今, 至今
+hive: 蜂房, 进入蜂房
+hockey: 冰球, 曲棍球
+hoist: 升高, 升起
+homogeneous: 同种的, 同质的
+hop: 单脚跳, 跳跃
+hose: 水管, 用水管浇
+hostage: 人质, 抵押品
+hound: 猎犬, 带猎犬狩猎
+hover: 盘旋, 翱翔
+howl: 嗥叫, 狂吠
+huddle: 挤在一起, 围成一团
+hum: 嗡嗡声, 发低哼声, 哼
+humane: 有人情的, 人道的
+humid: 潮湿的, 湿润的
+humiliate: 使丢脸, 使蒙羞
+hurdle: 障碍, 用篱笆围
+hurl: 用力的投掷, 用力投掷
+hurricane: 飓风, 暴风
+hybrid: 混合体, 混合的, 混合动力的
+hygiene: 卫生保健, 卫生学
+hypocrisy: 伪善
+hypothesis: 假设
+hysterical: 歇斯底里的, 异常兴奋的
+iceberg: 冰山, 冷冰冰的人
+icon: 画像, 肖像
+ideology: 思想体系, 意识形态
+idiot: 对愚蠢者的贬称
+idol: 偶像, 崇拜物
+ignite: 点燃, 使灼热
+illicit: 不法的, 不正当的
+illiterate: 文盲, 目不识丁的
+illuminate: 照明, 用灯装饰
+immerse: 沉浸, 使陷入
+imminent: 即将来临的, 逼近的
+impair: 损害, 减少
+impart: 给予, 传授
+imperative: 命令, 命令式的
+impetus: 动力, 推动力
+imprison: 使下狱, 关闭
+impromptu: 即席演出, 即席的, 即席
+inaugurate: 开始, 举行…就职典礼
+inborn: 天生的, 先天的
+incorporate: 合并的, 吸收
+incumbent: 现任的, 领圣俸者
+incur: 招致, 蒙受
+indebted: 负债的, 受惠的
+indefinite: 模糊的, 不确定的
+indict: 起诉, 控告
+indigenous: 本土的, 国产的
+indignant: 愤怒的, 愤慨的
+indulge: 纵情于, 使高兴
+inertia: 惯性, 惰性
+inflict: 施以, 加害
+infringe: 破坏, 侵犯
+ingenious: 灵敏的, 精巧的
+inherent: 固有的, 与生俱来的
+inhibit: 禁止, 抑制
+inject: 注射, 注入
+inmate: 同住者, 被收容者
+innumerable: 无数的, 数不清的
+insulate: 使绝缘, 隔离
+integral: 整体, 固有的
+intellect: 智力, 出众的才华
+intelligible: 可理解的, 易理解的
+intercourse: 交往, 交流
+interim: 暂时的, 过渡时期
+intermittent: 间歇的, 断断续续的
+interrogate: 质问, 讯问
+intervene: 插入, 调停
+intimidate: 威胁, 恐吓
+intricate: 复杂的, 错综的
+intrigue: 阴谋, 密谋
+intrinsic: 本质的, 原有的
+intuition: 直觉, 直觉的知识
+inventory: 详细目录, 列入详细目录
+invert: 转化的, 使反转, 颠倒的事物
+irrespective: 不顾的, 无关的
+irritate: 激怒, 使发怒
+isle: 小岛
+ivory: 象牙, 象牙制的
+jack: 插座, 抬起, 雄的
+jargon: 专门术语, 行话
+jelly: 果冻, 果冻甜食
+jeopardize: 危害, 使受危困
+jeopardise: 使受危险, 危及
+jerk: 性情古怪的人, 痉挛
+jockey: 赛马骑师, 骗
+jolly: 愉快的, 恭维, 非常
+judicial: 法庭的, 公正的
+judiciary: 司法的, 司法部
+junction: 连接, 会合处
+jurisdiction: 司法权, 审判权
+juvenile: 少年, 少年的
+kidnap: 绑架, 诱拐
+kidney: 肾, 个性
+knight: 骑士, 授以爵位
+knob: 旋钮, 把手
+lad: 小伙子, 少年
+landmark: 陆标, 划时代的事
+lash: 鞭子, 鞭打
+latitude: 纬度, 范围
+lavish: 大方的, 浪费
+lawsuit: 诉讼
+layman: 俗人, 门外汉
+leaflet: 小叶, 传单
+legacy: 祖先传下来之物, 遗赠物
+legitimate: 合法的, 认为正当
+lenient: 宽大的, 温和的
+lesbian: 女同性恋的, 女同性恋者
+lever: 杠杆, 撬开
+levy: 税款, 征税
+lieutenant: 中尉, 助理人员
+lime: 石灰, 以石灰处理
+limelight: 石灰光, 使受到注目
+limp: 跛行, 柔软的
+linen: 亚麻布, 亚麻布制的
+liner: 班机, 划线者
+linger: 逗留, 消磨
+linguistic: 语言的, 语言学的
+lipstick: 口红, 唇膏
+livestock: 家畜
+locomotive: 火车头, 运转的
+lofty: 高的, 傲慢的
+logistics: 后勤学, 后勤
+longevity: 长命, 长寿
+longitude: 经度, 经线
+loom: 织布机, 朦胧地出现
+loop: 环, 循环
+loot: 赃物, 洗劫
+lotion: 洗液
+lottery: 奖券, 彩票
+lounge: 闲逛, 闲混
+lubricate: 使润滑, 涂油
+lucrative: 有利益的, 获利的
+luminous: 发光的, 明亮的
+lure: 饵, 引诱
+lyric: 抒情诗, 抒情的
+magistrate: 长官, 法官
+magnify: 放大, 扩大
+magnitude: 巨大, 重大
+majesty: 最高权威, 威严
+malice: 恶意, 蓄意害人
+malignant: 有恶意的, 恶性的
+malpractice: 不当治疗, 不端行为
+mandate: 命令, 委任统治
+maneuver: 演习, 调遣
+manoeuvre: 调遣, 调动
+manifest: 载货单, 显然的, 显示
+mansion: 大厦, 宅邸
+manuscript: 手稿, 手写的
+mar: 损毁, 三月
+marble: 大理石, 大理石的
+maritime: 海的, 海上的
+martyr: 烈士, 殉道者
+masculine: 阳性, 男性的
+massacre: 大屠杀, 残杀
+maternal: 母亲的, 母系的
+meadow: 草地, 牧场
+mediate: 居间的, 斡旋
+medication: 药物治疗, 药物处理
+medieval: 中古的, 中世纪的
+melody: 曲子, 美妙音乐
+menace: 威胁, 威吓
+mentor: 指导者, 良师益友
+merchandise: 商品, 交易
+mercury: 水银, 汞
+merge: 使合并, 使消失
+metabolism: 新陈代谢
+metaphor: 隐喻
+meticulous: 一丝不苟的, 精确的
+metropolitan: 大都市居民, 大都市的
+midst: 中间, 在…中间
+midwife: 助产士, 接生婆
+milestone: 里程碑, 里程石
+militant: 好战的
+militia: 义勇军, 民兵组织
+mindset: 心态, 倾向
+mingle: 混合, 交往
+miniature: 缩图, 小规模的
+mint: 薄荷, 铸造
+missionary: 传教士, 传教的
+moan: 呻吟, 悲叹
+mobilize: 动员, 调动
+mobilise: 动员, 松动
+mock: 嘲笑, 假的, 虚伪地, 嘲弄
+molecule: 分子, 些微
+momentum: 动力, 动量
+monarchy: 君主政体, 君主国
+monopoly: 垄断, 专卖权
+monotony: 单调, 缺乏变化
+morale: 士气, 道德
+mortal: 凡人, 致命的
+mosquito: 蚊子
+mourn: 哀悼, 忧伤
+mow: 草堆, 割草
+multilateral: 多边的, 多国的
+multitude: 多数, 群众
+murmur: 低语, 低声的怨言
+mute: 哑子, 哑的, 减弱…的声音
+mutter: 喃喃低语, 喃喃自语
+naive: 天真的, 纯真的
+navigate: 航行, 航行于
+negligent: 疏忽的, 粗心的
+negligible: 可以忽略的, 不足取的
+nickname: 绰号, 给…取绰号
+nil: 无, 全无
+nitrogen: 氮
+nominal: 名义上的, 名词性词
+nominate: 提名, 任命
+nonetheless: 然而, 不过
+noteworthy: 值得注目的, 显著的
+notorious: 声名狼藉的, 臭名昭著的
+notwithstanding: 虽然, 尽管
+numb: 麻木的, 使麻木
+numerical: 数字的, 数值的
+nurture: 养育, 营养物
+oak: 橡树, 橡木制的
+oar: 桨, 划桨
+oath: 誓约, 誓言
+obscene: 淫秽的, 猥亵的
+obscure: 模糊的, 使变暗
+observatory: 天文台, 气象台
+obsess: 迷住, 使困扰
+obstruct: 阻隔, 妨碍
+offset: 抵消, 弥补
+offspring: 子孙, 后代
+olive: 橄榄, 黄绿色的
+onset: 开始, 攻击
+opaque: 不透明物, 不透明的
+operative: 动作的, 技工
+oppress: 压迫, 压抑
+optic: 眼睛的, 镜片
+optimum: 最适条件, 最优的
+ordeal: 严酷考验, 痛苦经历
+orthodox: 正统的, 传统的
+outfit: 用具, 配备
+outlaw: 宣布…非法, 逃犯
+outrage: 暴行, 凌辱
+overflow: 溢值, 超值
+overhaul: 分解检查, 翻修
+overlap: 重叠, 重复
+override: 推翻, 无视
+overstate: 夸大的叙述, 夸张
+overt: 明显的, 公然的
+overturn: 倾覆, 推翻
+owl: 猫头鹰
+oxide: 氧化物
+pact: 契约, 协定
+pamphlet: 小册子, 活页文选
+panorama: 全景, 全貌
+pant: 喘息, 悸动
+parachute: 降落伞, 跳伞
+paradigm: 范例, 式样
+paradise: 天堂, 乐园
+paralyze: 使瘫痪, 使麻痹
+paralyse: 使麻痹, 使瘫痪
+parameter: 参变数, 参变量
+parasite: 寄生生物, 寄生虫
+parish: 教区, 堂区
+parole: 假释, 宣誓后释放
+parrot: 鹦鹉, 学舌
+partisan: 党羽, 党派的
+partition: 分割, 区分
+passerby: 过路人, 行人
+pasta: 意大利面食
+pastry: 油酥点心, 面粉糕饼
+pasture: 牧场, 放牧
+pathetic: 悲哀的, 可怜的
+patriot: 爱国者, 爱国主义者
+patrol: 巡逻, 巡逻员
+patron: 赞助人, 顾客
+peck: 啄痕, 啄
+pedal: 踏板, 脚的, 用脚踏动
+peddle: 挑卖, 沿街叫卖
+peel: 皮, 削…皮
+peep: 一瞥, 窥视
+peg: 钉, 钉木钉
+pending: 未决定的, 在等待…之际
+pendulum: 钟摆, 摇锤
+penguin: 企鹅
+peninsula: 半岛, 突出的地方
+perch: 栖木, 就位
+perfume: 香水, 洒香水于
+perish: 毁灭, 丧生
+permeate: 弥漫, 渗透
+perpetual: 永久的, 不断的
+perplex: 使困惑, 使复杂化
+persecute: 迫害, 虐待
+pest: 令人讨厌之物, 有害之物
+pesticide: 杀虫剂
+petition: 请愿, 正式请求
+petrochemical: 石化的, 石化产品
+pharmacy: 药房, 配药学
+physiological: 生理学的, 生理学上的
+pilgrim: 旅行者, 朝圣
+plaintiff: 原告, 起诉人
+plateau: 高地, 高原
+plausible: 貌似真实的, 貌似合理的
+plaza: 广场, 市场
+plea: 恳求, 辩解
+plead: 辩护, 恳求
+plight: 困境, 宣誓
+plumber: 水管工人
+plumbing: 测深, 管子工行业
+poise: 平衡, 使平衡
+poke: 刺, 戳
+polytechnic: 各种工艺的, 工艺专科学校
+ponder: 沉思, 考虑
+porcelain: 瓷器, 瓷制的
+porch: 门廊, 走廊
+porridge: 粥, 糊
+portfolio: 皮包, 公文包
+portray: 描绘, 描写
+potent: 有力的, 有说服力的
+pottery: 陶器, 陶器厂
+poultry: 家禽
+practitioner: 从业者, 开业者
+precede: 在…之前, 优于
+predator: 食肉动物, 掠夺者
+predecessor: 前任, 先辈
+predominate: 掌握, 控制
+premature: 早产的, 早产儿
+premise: 前提, 预先提出
+premium: 额外补贴, 奖金
+preoccupy: 使全神贯注, 占据心思
+prerequisite: 先决条件的, 先决条件
+preside: 统辖, 当主人
+prestige: 声望, 威望
+presume: 假定, 推测
+pretext: 借口, 以…为借口
+prey: 被掠食者, 捕食
+probe: 探索, 用探针探测
+profile: 侧面, 描绘…轮廓
+prolong: 延长, 拖延
+prone: 俯伏的, 面向下的
+proofread: 校正, 校对
+prop: 支柱, 支撑
+propaganda: 宣传, 宣传活动
+propagate: 繁殖, 传播
+propel: 推进, 驱使
+prosecute: 告发, 起诉
+prosper: 繁荣, 兴隆
+protocol: 草案, 拟定
+prototype: 原型
+proximate: 最近的, 将临的
+psychiatry: 精神病学, 精神病治疗
+pudding: 布丁
+pumpkin: 南瓜
+pyramid: 角锥, 金字塔
+quart: 夸脱
+query: 疑问, 询问
+quest: 探索, 寻找
+quiver: 震动, 颤抖, 敏捷的
+radiate: 放射, 有射线的
+radioactive: 放射性的, 有放射能的
+ranch: 大牧场, 经营牧场
+random: 随意, 任意的, 胡乱地
+rap: 轻敲, 拍击
+rape: 强奸, 油菜
+rash: 轻率的, 皮疹
+ratify: 批准, 认可
+ration: 定额, 配给
+rattle: 使嘎嘎响, 格格声
+reassure: 使安心, 打消疑虑
+recede: 向后退, 退却
+recipe: 食谱, 处方
+reciprocal: 互惠的, 倒数
+reckless: 不介意的, 大意的
+reconcile: 使和解, 调停
+rectify: 订正, 矫正
+recur: 复发, 回到
+redundant: 多余的, 过多的
+reel: 卷轴, 卷…于轴上
+referee: 仲裁人, 仲裁
+referendum: 全民投票
+refuge: 避难所, 躲避
+refund: 偿还, 付还
+refute: 反驳, 驳斥
+regime: 政权, 当权期间
+regiment: 组编成团, 组织
+rehabilitate: 恢复原状, 修复
+rehearse: 预演, 排演
+reign: 为王, 为君
+rein: 缰绳, 驾驭
+rejoice: 使欢喜, 欣喜
+relentless: 无情的, 冷酷的
+relic: 遗物, 遗迹
+relish: 滋味, 调味
+reminiscent: 回忆的, 往事叙述者
+remnant: 剩余, 剩余的
+renaissance: 复活, 文艺复兴的
+renown: 声誉, 名望
+repel: 逐退, 抵制
+repertoire: 全部剧目, 全部技能
+repress: 镇压, 抑制
+reproach: 责备, 耻辱
+repute: 名望, 认为
+reservoir: 贮水池, 储藏
+reshuffle: 重新洗牌, 改组
+restless: 不安静的, 慌张的
+retaliate: 报复, 回敬
+retarded: 延迟的, 发展受阻的
+retort: 反驳, 顶嘴
+retrieve: 取回, 挽回
+retrospect: 回顾, 追忆
+revenge: 报仇, 复仇
+revive: 使苏醒, 使复兴
+revolt: 叛乱, 反抗
+rhetoric: 修辞, 修辞学
+ridge: 脊, 山脊
+rig: 装备, 装配
+rigid: 坚硬的, 刚性的
+rigor: 严格, 严厉
+rigour: 严格, 严厉
+rim: 边, 镶边
+ritual: 仪式, 仪式的
+robust: 健康的, 强健的
+rot: 腐烂, 腐蚀
+rotate: 辐状的, 使旋转
+rust: 锈, 生锈
+ruthless: 无情的, 残忍的
+sacred: 神圣的, 献给上帝的
+saddle: 鞍, 装以马鞍
+safeguard: 保卫, 保护措施
+salmon: 鲑鱼, 大麻哈鱼
+salon: 大会客室, 大厅
+salute: 行礼, 招呼
+salvage: 海上救助, 抢救
+salvation: 拯救, 救助
+sanction: 核准, 制定制裁规则
+sanctuary: 避难所, 保护区
+sanitation: 卫生设备, 下水道设施
+sarcasm: 挖苦, 讽刺
+satire: 讽刺文学, 讽刺
+saturate: 使渗透, 浸透的, 饱和化合物
+savage: 凶猛的, 残暴的
+scenario: 剧本提纲, 情节
+scorn: 轻蔑, 藐视
+scramble: 攀缘, 爬行
+scrap: 碎片, 扔弃, 零碎拼凑成的
+scrape: 刮, 刮掉
+scrub: 用力擦洗, 次等的
+scrutiny: 细看, 仔细检查
+sculpture: 雕刻, 雕塑
+secular: 修道院外的教士, 世俗的
+seduce: 唆使, 怂恿
+segregate: 分离的, 分离
+sensation: 感觉, 轰动
+sentiment: 感情, 感伤
+sergeant: 警察小队长, 军士
+serial: 分期连载作品, 连续的
+shabby: 衣衫褴褛的, 低劣的
+shaft: 轴, 杆, 竖井
+shark: 鲨鱼, 诈骗
+shatter: 碎片, 打碎
+shepherd: 牧羊人, 看守
+shield: 盾, 保护
+shipyard: 造船厂
+shorthand: 速记
+shove: 推, 推挤
+showcase: 陈列橱
+shred: 碎布条, 撕碎
+shrewd: 精明的, 锐利的
+shrub: 矮树, 灌木
+signify: 象征, 预示
+simulate: 模拟, 假装
+simultaneous: 同时的, 同时发生的
+sinister: 不吉利的, 凶恶的
+skeptical: 怀疑论的, 怀疑的
+sceptical: 怀疑论的, 怀疑的
+skim: 撇取浮沫, 脱脂乳, 撇去浮沫的
+skull: 头骨, 颅骨
+slack: 松弛, 松弛的, 马虎地, 放松
+slam: 砰然声, 猛然关上
+slash: 猛砍, 乱砍
+slaughter: 残杀, 屠杀
+slot: 水沟, 开槽于
+slum: 贫民窟, 访问贫民区
+slump: 暴跌, 猛然掉落
+smuggle: 偷运, 走私
+snail: 蜗牛, 缓慢移动
+snap: 使突然中断, 猛咬, 突然的, 猛地
+snatch: 抢夺, 夺取
+sneak: 鬼鬼祟祟做事, 鬼鬼祟祟的人, 暗中进行的
+sniff: 以鼻吸气, 嗅
+snob: 势利的人, 假内行
+sob: 啜泣, 呜咽
+sober: 未醉的, 使醒酒
+socket: 窝, 插进插座
+sodium: 钠
+solicit: 请求, 乞求
+solidarity: 团结, 团结一致
+solitary: 独居者, 孤独的
+solo: 独奏, 单独的, 放单飞
+soothe: 缓和, 使安静
+sovereign: 元首, 具有主权的
+spaghetti: 意大利面条
+spear: 矛, 用矛刺, 父系的
+specialty: 专业, 专门的
+speciality: 专长, 擅长
+spectacle: 引人羡慕的东西, 景象
+spectator: 观众, 目击者
+spectrum: 光谱, 范围
+spice: 香料, 加香料
+spider: 蜘蛛, 设圈套者
+spine: 背骨, 脊柱
+spiral: 螺旋形之物, 螺旋形的, 螺旋形下降
+sponge: 海绵, 用海绵擦拭
+spotlight: 照明灯, 反光灯
+sprawl: 伸开手足躺, 伸开手足躺卧姿势
+sprinkle: 洒, 散置
+squad: 班, 编成班
+stab: 刺, 戳
+stagger: 蹒跚, 交错的
+stagnate: 停滞, 不流动
+stalk: 茎, 悄悄靠近
+stall: 厩, 关入厩
+stammer: 口吃, 结结巴巴地说
+stance: 立场, 姿势
+standby: 可依靠的人, 被喜爱的食品
+stark: 僵硬的, 突出地
+static: 静电, 静态的
+stationery: 文具, 信纸
+statute: 法令, 成文法律
+stereotype: 铅版, 使用铅版
+stern: 尾部, 严厉的
+steward: 管理人, 招待员
+stewardess: 空中小姐, 女管理人
+stifle: 使窒息, 抑止
+stigma: 耻辱, 污名
+stipulate: 规定, 保证
+stitch: 一针, 缝
+stoop: 佝偻, 弯下
+stout: 结实的, 粗壮的
+strait: 海峡, 困难的
+strand: 绳, 搁浅
+strangle: 勒死, 扼死
+stray: 走失的家畜, 迷途的, 迷路
+streak: 条理, 加条纹
+streamline: 精简, 使成流线型
+stroll: 闲逛, 漫步
+stubborn: 顽固的, 不听话的
+stumble: 绊倒, 使绊倒
+stump: 残株, 砍断
+stun: 使昏迷, 昏迷
+sturdy: 强健的, 健全的
+submarine: 潜水艇, 水下的
+submerge: 使浸水, 使陷入
+subordinate: 属下, 下级的, 使居下位
+subscribe: 捐献, 签署
+subsidy: 补助金, 津贴
+subsistence: 生存, 生活
+subtle: 敏锐的, 精细的
+sue: 控告, 起诉
+suffice: 足够, 有能力
+suicide: 自杀, 自杀的
+suite: 随员, 套房
+sulfur: 硫, 用硫磺处理
+sulphur: 硫, 硫磺
+summon: 召唤, 召集
+superintendent: 监督人, 主管人
+superstition: 迷信
+suppress: 镇压, 使止住
+surpass: 超越, 凌驾
+surveillance: 监视, 监督
+susceptible: 易受影响的, 易感动的
+swamp: 沼泽, 淹没
+swap: 以货易货, 交换
+symmetry: 对称, 匀称
+symphony: 交响乐, 交响曲
+symposium: 讨论会, 座谈会
+syndicate: 企业联合, 联合成辛迪加
+syndrome: 并发症状, 综合征
+synonym: 同义词
+synthesis: 综合, 组织
+taboo: 禁忌, 禁忌的
+tack: 平头钉, 以大头针钉住
+tact: 机智, 手法
+tactic: 一项战术, 战术的
+tan: 黄褐色, 黄褐色的, 晒成棕褐色
+tangle: 缠结, 使缠结
+tanker: 坦克手, 油船
+tariff: 关税, 课以关税
+tease: 揶揄, 戏弄
+temperament: 气质, 性格
+tempo: 速度, 节奏
+temporal: 时间的, 世间万物
+tempt: 诱惑, 引诱
+tenant: 承租人, 租借
+tentative: 试验, 试验性的
+tenure: 享有, 保有期
+terminate: 有结尾的, 结束
+terrace: 露台, 梯田
+terrain: 地带, 地区
+tertiary: 第三的, 第三修道会会员
+testify: 证明, 作证
+testimony: 证言, 证据
+texture: 纹理
+thermal: 热的, 上升温暖气流
+thigh: 大腿, 股
+thorn: 刺, 棘
+threshold: 门槛, 入口
+thrift: 节约, 茂盛
+thrill: 震颤, 激动
+throne: 王座, 君主
+tickle: 胳肢, 痒
+tile: 砖瓦, 铺以瓦
+tilt: 倾斜, 使倾斜
+timid: 胆小的, 羞怯的
+toil: 辛苦, 苦干
+topple: 推翻, 颠覆
+tornado: 旋风, 龙卷风
+tournament: 比赛, 竞赛
+tow: 拖, 拖绳
+toxic: 有毒的, 中毒的
+tract: 大片土地, 地带
+trait: 特征, 特性
+tranquil: 安静的
+transcend: 超越, 胜过
+transient: 瞬, 短暂的
+transistor: 晶体管
+transition: 转变, 转换
+trauma: 外伤, 损伤
+tread: 踏, 步态
+treasury: 国库, 宝库
+trek: 牛拉货车, 牛车旅行
+trench: 渠, 在…开沟
+tribe: 宗族, 部落
+tribune: 护民官, 军团指挥官
+tribute: 贡物, 礼物
+trickle: 滴, 细流
+trillion: 大量
+trim: 整齐, 整齐的, 使整齐
+trivial: 琐碎的, 不重要的
+trophy: 奖杯, 战利品
+tropic: 回归线
+trumpet: 喇叭, 吹喇叭
+tub: 桶, 装入桶
+tuck: 缝褶, 打褶
+tug: 用力拉, 拖曳
+tumble: 跌倒, 翻倒
+turbulent: 狂暴的, 骚乱的
+turmoil: 骚动, 混乱
+turnout: 聚集的人群, 出席者
+turnover: 营业额, 人员流动率
+turtle: 海龟
+ultra: 过分的, 极端主义者
+unanimous: 意见一致的, 无异议的
+underlie: 位于…之下, 成为…的基础
+unfold: 展开, 打开
+unify: 统一, 使成一体
+unilateral: 单方面的, 单边的
+unleash: 解开…的皮带, 发出
+unprecedented: 空前的
+unveil: 揭开, 揭幕
+uphold: 支撑, 赞成
+uprising: 起义, 升起
+uranium: 铀
+urine: 小便, 尿
+vaccine: 牛痘苗, 疫苗的
+valve: 活瓣, 装阀
+vegetation: 植物
+vein: 静脉, 叶脉
+velocity: 速度, 迅速
+velvet: 天鹅绒, 天鹅绒的
+vent: 排气口, 发泄
+ventilate: 使空气流通, 使通风
+venue: 犯罪地点, 审判地
+verdict: 裁决, 判决
+verge: 边缘, 处在边缘
+versatile: 多才多艺的, 万用的
+verse: 诗, 用诗表达
+vest: 背心, 马甲, 授予
+viable: 能养活的, 能生长发育的
+vibrate: 振动, 颤动
+vice: 恶习, 钳住, 代替
+vicinity: 附近, 邻近
+vicious: 邪恶的, 堕落的
+virgin: 处女, 处女的
+vocal: 嗓音的, 元音
+vogue: 时尚, 流行的
+void: 空虚, 空的
+volatile: 挥发性的, 有翅动物
+voucher: 证人, 证实…的可靠性
+vow: 誓约, 起誓
+vulgar: 粗俗的, 庸俗的
+waive: 不坚持要求, 放弃
+wardrobe: 衣橱, 衣室
+warrant: 授权, 授权给
+warranty: 正当理由, 授权
+watt: 瓦特
+weary: 疲倦的, 使疲倦
+wedge: 楔子, 楔住
+wharf: 码头, 卸在码头上
+whereabouts: 下落, 在何处
+whereby: 靠什么, 如何
+whirl: 回旋, 使旋转
+wholesale: 批发, 批发的, 大规模, 经营批发业
+wholesome: 有益健康的, 合乎卫生的
+wicked: 坏的, 邪恶的
+wield: 挥舞, 运用
+wink: 眨眼, 使眼色
+witch: 巫婆, 施巫术
+wither: 使凋谢, 使消亡
+withhold: 使停止, 扣留
+wrench: 扳钳, 猛扭
+wrestle: 摔跤, 角力
+wretched: 可怜的, 不幸的
+yacht: 快艇, 驾游艇
+yawn: 哈欠, 打哈欠
+yearn: 渴望, 想念
+zeal: 热心, 热衷
+zigzag: 之字形, 曲折前进
+zip: 拉链, 拉上拉链, 压缩文件
+zoom: 急速上升, 猛增
+
+# 大学英语四级 · 2016 年版大纲基础词形
+a: 一个, 一件
+an: 一个, 一件
+abandon: 放弃, 抛弃, 遗弃
+able: 能够的, 有能力的
+aboard: 在船上, 在飞机上, 上车
+abolish: 废除, 取消
+about: 关于, 大约
+above: 在…上方, 超过, 上述的
+abroad: 在国外, 到国外
+absent: 缺席的, 不在的
+absolute: 绝对的, 完全的
+absorb: 吸收, 使全神贯注
+abstract: 抽象的, 摘要
+abundant: 丰富的, 充分的
+abuse: 滥用, 虐待
+academy: 学院, 院校
+accelerate: 加速, 促进
+accent: 重音, 重读
+accept: 接受, 承认
+access: 使用权, 通道, 访问
+accident: 事故, 意外
+accommodate: 容纳, 提供住宿, 适应
+accompany: 陪伴, 伴随
+accomplish: 完成, 达到
+accord: 一致, 协议, 给予
+accordance: 一致, 和谐
+according to: 根据, 按照
+accordingly: 相应地, 因此
+account: 账户, 叙述, 解释
+accountable: 负有责任的, 可说明的
+accumulate: 积聚, 堆积
+accurate: 正确的, 精确的
+accuse: 指责, 控告
+accustom: 使习惯于
+ace: 王牌, 能手
+ache: 疼痛, 痛
+achieve: 完成, 达到
+acid: 酸, 酸的
+acknowledge: 承认, 告知收悉
+acquaint: 使认识, 介绍
+acquire: 获得, 学到
+acre: 英亩
+across: 穿过, 在…对面
+act: 行动, 行为, 表演
+active: 活跃的, 主动语态
+actor: 男演员, 行动者
+actual: 真实的, 实际的
+acute: 尖锐的, 敏锐的
+adapt: 使适应, 改编
+add: 增加, 添加
+addict: 成瘾者, 使沉迷
+address: 地址, 演讲, 处理
+adequate: 适当的, 足够的
+adjective: 形容词, 形容词的
+adjust: 调整, 适应
+administer: 管理, 料理
+administrate: 管理, 支配
+admire: 赞美, 钦佩
+admit: 承认, 接受
+adopt: 采用, 正式通过
+adult: 成人, 成年的
+advance: 前进, 前面的
+advantage: 优点, 有助于
+adventure: 冒险, 冒险经历
+adverb: 副词
+advertise: 做广告, 通知
+advice: 忠告, 劝告
+advise: 劝告, 给…出主意
+advocate: 提倡者, 主张
+aerial: 空中的, 天线
+affair: 事件, 事务
+affect: 影响, 自觉感情
+affection: 影响, 病
+affluent: 丰富的, 支流
+afford: 买得起, 足以
+afraid: 害怕的, 恐怕的
+after: 在…之后, 后来
+afternoon: 午后, 下午
+afterward: 然后, 后来
+afterwards: 然后, 后来
+again: 再一次, 又
+against: 反对, 对着
+age: 年龄, 变老
+agenda: 议程, 日常工作事项
+agent: 代理商, 政府代表
+aggressive: 侵略的, 挑畔的
+ago: 以前
+agree: 同意, 赞成
+agriculture: 农业
+ahead: 领先的, 领先
+aid: 帮助, 援助
+AIDS: 艾滋病
+aim: 目标, 对准目标, 应用接口模块
+air: 空气, 晾晒, 播出
+air-conditioning: 空调, 空气调节
+aircraft: 航空器, 飞机
+airline: 航空公司, 航线
+airplane: 飞机
+aeroplane: 飞机
+airport: 飞机场
+aisle: 走廊, 侧廊
+alarm: 惊恐, 使惊恐
+album: 粘贴簿, 唱片套
+alcohol: 酒精, 酒
+alert: 警觉的, 警报, 使警觉
+algebra: 代数学
+alike: 相似的, 一样
+alive: 活着的, 活泼的
+all: 所有的, 全部
+allege: 宣称, 主张
+alley: 小路, 巷
+allow: 允许, 准许
+allowance: 津贴, 定量供应
+ally: 同盟者, 使联盟
+almost: 几乎, 差不多
+alone: 孤独的, 独自地
+along: 沿着, 向前
+alongside: 在旁边, 在…旁边
+aloud: 出声地, 大声地
+alphabet: 字母
+already: 已经, 早已
+also: 也, 并且
+alter: 改变
+alternative: 两者择一, 两者择一的
+although: 虽然, 尽管
+altitude: 高度, 海拔
+altogether: 完全地, 总而言之
+aluminum: 铝
+aluminium: 铝, 铝的
+always: 总是, 始终
+am: 是
+amateur: 业余爱好者, 外行
+amaze: 使吃惊
+ambassador: 大使
+ambition: 野心, 志向
+ambulance: 救护车
+amid: 在其间, 在其中
+amidst: 在…当中
+among: 在…之中
+amongst: 在…当中, 在…之间
+amount: 总数, 总计
+ample: 大量的, 充足的
+amuse: 消遣, 娱乐
+analyze: 分析, 细察
+analyse: 分析, 细察
+ancestor: 祖先, 祖宗
+anchor: 锚, 抛锚停泊
+ancient: 古代的, 古老的
+and: 和, 与
+anew: 重新, 再
+angel: 天使, 守护神
+angle: 角, 钓鱼
+angry: 生气的, 愤怒的
+animal: 动物
+ankle: 踝
+anniversary: 周年纪念
+announce: 宣布, 声称
+annoy: 使恼怒, 打扰
+annual: 年刊, 每年的
+another: 另外的, 又一个
+answer: 答案, 回答
+ant: 蚂蚁
+anticipate: 预期, 占先
+antique: 古董, 古老的
+anxious: 忧虑的, 发愁的
+any: 任何的, 任何
+anybody: 任何人, 重要人物
+anyone: 任何人
+anyhow: 无论如何, 至少
+anything: 任何事
+anyway: 无论如何, 至少
+anywhere: 无论何处
+apart: 成零碎, 分离的
+apartment: 房间, 公寓
+apt.: 公寓
+apology: 道歉, 辩护
+app: 应用程序
+apparatus: 装置, 器具
+apparent: 清晰可见的, 显然的
+appeal: 恳求, 呼吁
+appear: 出现, 显得
+appetite: 食欲, 欲望
+applaud: 拍手喝彩, 称赞
+apple: 苹果
+appliance: 器械, 用具
+apply: 涂, 应用
+appoint: 任命, 指定
+appreciate: 赏识, 鉴别
+approach: 接近, 方法, 途径
+appropriate: 适当的, 挪用, 拨款
+approve: 赞同, 核准
+approximate: 大约的, 接近
+April: 四月
+aptitude: 资质, 才能
 arbitrary: 任意的, 武断的
-coherent: 连贯的, 条理清楚的
-compelling: 令人信服的, 引人入胜的
-consensus: 共识, 一致意见
-constrain: 限制, 约束
-contradict: 反驳, 与…矛盾
-controversial: 有争议的, 引起争论的
+architect: 建筑师, 设计者
+architecture: 建筑学, 建筑式样
+area: 区域, 面积
+argue: 提出理由, 争论
+arise: 站立, 出现
+arithmetic: 算术, 算术知识
+arm: 手臂, 武装
+army: 军队, 陆军
+around: 在…周围, 大约
+arouse: 唤醒, 鼓励
+arrange: 安排, 排列
+arrest: 逮捕, 拘捕
+arrive: 到达, 抵达
+arrow: 箭, 箭状物
+art: 艺术, 人文科学
+article: 文章, 冠词
+artificial: 人造的, 假的
+as: 作为, 如同, 当…时
+ash: 灰, 灰烬
+ashamed: 惭愧的, 羞耻的
+ashore: 向岸, 在岸上
+aside: 小声说的话, 在一边
+ask: 问, 询问, 要求
+asleep: 睡着的, 熟睡地
+aspect: 外观, 方面
+ass: 驴
+assemble: 集合, 收集
+assess: 评估, 评价
+asset: 资产, 有益的东西
+assign: 分配, 指派
+assist: 帮助, 协助
+associate: 同伴, 使联合
+assume: 假定, 承担
+assure: 保证, 使确信
+astonish: 使惊讶
+astronaut: 太空旅行者, 宇航员
+astronomy: 天文学
+at: 在, 向
+athlete: 运动员, 运动选手
+atmosphere: 大气, 空气
+atom: 原子, 核能
+atop: 在顶上, 在…的顶上
+attach: 附上, 使依附
+attack: 攻击, 抨击
+attain: 达到, 获得
+attempt: 尝试, 企图
+attend: 参加, 照料
+attention: 注意, 注意力
+attic: 阁楼, 顶楼
+attitude: 态度, 看法
+attorney: 代理人, 律师
+attract: 吸引, 诱惑
+attribute: 属性, 把…归于
+audience: 听众, 观众
+audio: 音频的, 声音的
+auditorium: 听众席, 礼堂
+August: 八月, 威严的
+aunt: 阿姨, 姨妈
+authentic: 可靠的, 可信的
+author: 作家, 作家的著作
+authority: 权力, 当权者
+authorize: 授权, 批准
+authorise: 授权, 批准
+auto: 汽车
+automobile: 汽车
+automate: 使自动化
+autumn: 秋天, 成熟期
+available: 可利用的, 可获得的
+avenue: 大街, 途径
+average: 平均, 平均的, 算出…平均数
+aviation: 航空, 航空学
+avoid: 避免, 防止
+await: 等候, 等待着
+awake: 醒着的, 唤醒
+award: 奖品, 授予
+aware: 知道的, 有觉悟的
+away: 离开, 在远处
+awe: 敬畏, 使敬畏
+awesome: 引起敬畏的, 可怕的
+awful: 可怕的, 庄严的
+awkward: 笨拙的, 棘手的
+ax: 斧头, 用斧削或砍
+axe: 斧头, 削减
+axis: 轴
+baby: 婴孩
+babyboom: 生育高峰期
+bachelor: 单身汉, 学士
+back: 背部, 后面, 回来, 支持
+background: 背景, 背景资料
+backup: 倒车, 做备份, 候补的
+backward: 向后地, 向后的
+backyard: 后院, 后庭
+bacon: 熏猪肉
+bacteria: 细菌
+bad: 坏的, 糟糕的
+badge: 徽章, 标记
+badly: 严重地, 恶劣地
+badminton: 羽毛球运动
+bag: 包, 袋子
+baggage: 行李
+bail: 保释, 拎环
+bait: 饵, 以饵引诱
+bake: 烘焙, 烤
+balance: 平衡, 差额
+balcony: 阳台, 戏院楼厅
+ball: 球, 舞会
+ballet: 芭蕾舞
+balloon: 气球, 膨胀
+ballot: 投票, 投票用纸
+bamboo: 竹子
+ban: 禁令, 禁止
+banana: 香蕉
+band: 带子, 联合
+bandage: 绷带
+bang: 重击, 发巨响, 砰然地
+bank: 银行, 河岸
+banknote: 钞票
+bankrupt: 破产者, 破产的, 使破产
+banner: 旗帜, 显著的
+banquet: 宴会
+bar: 酒吧, 条, 栏杆
+barbecue: 烤肉, 烧烤
+BBQ: 烧烤, 烧烤架
+barber: 理发师
+bare: 赤裸的, 使赤裸
+bargain: 交易, 讲价
+bark: 树皮, 吠
+barrel: 桶, 装入桶内
+barrier: 障碍, 栅栏
+base: 基础, 基地, 以…为基础
+baseball: 棒球
+basement: 地下室, 墙脚
+basic: 基本原理, 基本的
+basin: 盆, 盆地
+basis: 基础, 主要成分
+basket: 篮, 装入篮
+basketball: 篮球
+bat: 蝙蝠, 球棒
+batch: 一次所烘的面包, 成批
+bath: 沐浴, 浴室
+bathe: 沐浴, 用水洗
+bathroom: 浴室, 厕所
+battalion: 营, 军队
+battery: 电池, 电池组
+battle: 战役, 战斗
+bay: 海湾
+be: 是, 存在
+beach: 海滩
+beam: 横梁, 用梁支承
+bean: 豆子
+bear: 熊, 忍受
+beard: 胡须, 抓住胡须
+bearing: 举止, 轴承
+beast: 野兽, 动物
+beat: 击败, 敲打, 节拍
+beauty: 美, 美人
+because: 因为
+become: 成为, 变得
+bed: 床, 提供宿处
+bee: 蜜蜂
+beef: 牛肉, 抱怨
+beer: 啤酒
+before: 在…之前, 在前
+beforehand: 预先
+beg: 乞求, 乞讨
+begin: 开始
+behalf: 利益, 方面
+behave: 举止端正, 行为规矩
+behind: 在…后面, 落后于
+being: 存在, 性质
+belief: 信念, 相信
+believe: 相信
+bell: 铃, 钟
+belly: 腹部, 使鼓起
+belong: 属于, 合适
+beloved: 心爱的, 心爱的人
+below: 在下面
+belt: 带子, 地带
+bench: 长椅子
+bend: 变弯曲, 弯曲
+beneath: 在…下方
+benefit: 利益, 有益于
+berry: 浆果, 采集浆果
+beside: 在旁边
+besides: 除…之外, 而且
+best: 最好的, 最好地, 最好的人
+best-seller: 畅销书或唱片, 畅销书作者
+bet: 打赌, 赌注
+betray: 出卖, 背叛
+better: 较好的, 比较好
+between: 在…之间
+beverage: 饮料
+beyond: 超过, 在远处, 更远处
+bias: 偏见, 偏向
+Bible: 圣经
+bicycle: 自行车
+bike: 自行车, 脚踏车
+bid: 出价, 命令
+big: 大的, 重要的
+bill: 账单, 钞票, 法案
+billion: 十亿, 十亿个
+bin: 箱子
+bind: 绑, 约束
+biochemistry: 生物化学
+biography: 传记
+biology: 生物学
+biotechnology: 生物工艺学, 生物技术
+bird: 鸟, 打鸟
+birth: 出生, 起源
+birthday: 生日
+biscuit: 饼干
+bit: 一点, 少量, 比特
+bitch: 母狗, 母狼
+bite: 咬, 一口
+bitter: 苦的, 刺骨
+black: 黑色, 黑色的
+blackboard: 黑板
+blade: 叶片, 刀锋
+blame: 过失, 责备
+blank: 空格, 空白的, 消失
+blanket: 毛毯, 掩盖, 总共的
+blast: 一阵风, 炸
+bleed: 流血, 悲痛
+blend: 混合
+bless: 祝福, 祈佑
+blind: 失明的, 盲目的, 百叶窗
+block: 街区, 阻塞
+blog: 博客
+blond: 金发的, 白肤碧眼金发的人
+blonde: 淡色的, 白肤金发碧眼的
+blood: 血, 使出血
+bloom: 花, 开花
+blossom: 花, 开花
+blouse: 宽松的上衣
+blow: 吹, 打击
+blue: 蓝色, 蓝色的, 忧郁的
+blueprint: 蓝图, 制成蓝图
+blur: 使模糊, 弄脏
+board: 木板, 乘船
+boast: 吹牛, 自夸
+boat: 船, 乘船
+body: 身体, 主体
+boil: 煮沸, 沸腾
+bold: 大胆的, 粗体
+bolt: 门闩, 闩住, 突然
+bomb: 炸弹, 轰炸
+bond: 捆绑物, 存入关栈
+bone: 骨头, 剔骨
+bonus: 奖金, 红利
+book: 书, 预订
+boom: 繁荣, 急速发展
+boost: 推进, 吹捧
+boot: 靴子, 启动
+booth: 亭, 摊棚
+border: 边界, 边境, 与…接壤
+bore: 使厌烦, 钻孔
+born: 出生的, 天生的
+borrow: 借, 借入
+boss: 老板, 指挥
+both: 两者都, 双方
+bother: 烦扰, 麻烦
+bottle: 瓶子, 装瓶
+bottom: 底部, 最下面的
+bounce: 跳, 反跳
+bound: 一定会, 前往…的, 界限
+boundary: 边界, 分界线
+bow: 鞠躬, 弓, 蝴蝶结
+bowel: 肠, 挖…的内脏
+bowl: 碗, 一碗
+box: 盒子, 箱子, 拳击
+boxing: 拳击
+boy: 男孩
+bracket: 支架, 装托架
+brag: 吹牛
+brain: 大脑, 头脑
+brake: 刹车, 阻碍
+branch: 树枝, 分支
+brand: 商标, 打烙印于
+brand-new: 崭新的
+brandy: 白兰地酒
+brass: 黄铜, 黄铜的, 镀以黄铜
+brave: 勇敢的, 勇敢者, 勇敢地面对
+bread: 面包, 裹以面包屑
+break: 打破, 休息, 中断
+breakdown: 崩溃, 故障
+breakfast: 早餐
+breakthrough: 突破
+breast: 胸部, 乳房
+breath: 呼吸, 气息
+breathe: 呼吸, 生存
+breed: 品种, 繁殖, 饲养
+breeze: 微风, 吹微风
+bribe: 贿赂, 收买
+brick: 砖块, 用砖做的, 用砖造
+bride: 新娘
+bridegroom: 新郎
+bridge: 桥, 架桥于
+brief: 摘要, 简短的, 对…作简报
+briefcase: 公事包
+bright: 明亮的, 明亮地
+brilliant: 光辉的, 灿烂的
+bring: 带来, 带到
+broad: 宽广的, 宽阔地, 宽阔部分
+broadcast: 广播, 广播的, 经广播
+brochure: 小册子, 小册
+broke: 一文不名的
+broker: 掮客, 经纪人
+broom: 扫帚, 扫除
+brother: 兄弟
+brow: 眉毛, 额
+brown: 褐色, 褐色的
+browse: 浏览, 吃草
+brunch: 早午餐
+brush: 刷子, 刷
+brutal: 残忍的, 野蛮的
+bubble: 泡沫, 冒泡
+buck: 元, 马背突然拱起, 雄的
+bucket: 桶
+buckle: 皮带扣, 扣住
+bud: 芽, 发芽
+buddy: 好朋友, 伙伴
+budget: 预算, 编预算, 廉价的
+buffet: 自助餐, 连续打
+bug: 虫子, 程序错误
+build: 建造, 建立
+bulb: 球茎, 电灯泡
+bulk: 大小, 显得大
+bull: 公牛
+bullet: 子弹
+bulletin: 公告, 布告
+bully: 欺凌弱小者, 威胁, 特好的, 十分
+bump: 撞击, 碰撞
+bumper: 缓冲器, 大胜利的
+bunch: 串, 束
+bundle: 捆, 包扎
+burden: 负担, 重担, 使负担
+bureau: 局, 办公处
+burn: 烧, 烧伤
+burst: 破裂, 爆裂
+bury: 埋葬, 埋藏
+bus: 公共汽车
+bush: 矮树丛
+business: 生意, 事情
+businessman: 商人, 实业家
+busy: 忙碌的, 使忙
+but: 但是, 然而, 除了
+butcher: 屠夫, 屠宰
+butter: 奶油, 涂黄油于
+butterfly: 蝴蝶
+button: 钮扣, 扣住
+buy: 购买, 买
+by: 由, 被, 在…旁边
+bypass: 旁路, 省略
+bystander: 旁观者, 目击者
+cab: 出租车, 出租汽车
+cabbage: 卷心菜
+cabin: 小屋, 关在小屋
+cabinet: 橱柜, 内阁的
+cable: 电缆, 打海底电报
+cafe: 咖啡馆, 酒店
+cafeteria: 自助餐厅
+cage: 笼, 关进笼内
+cake: 蛋糕, 使结块
+calculate: 计算, 预测
+calendar: 日历, 列入表中
+calf: 小牛, 小牛皮
+call: 打电话, 称呼, 呼叫
+calling: 职业, 行业
+calm: 平稳, 平静的, 平静下来
+calorie: 卡路里
+camel: 骆驼, 打捞浮筒
+camera: 照相机, 摄影机
+camp: 露营, 帐篷
+campaign: 活动, 竞选, 战役
+campus: 校园, 大学生活
+can: 能够, 可以, 罐头
+canal: 运河, 开运河
+cancel: 取消, 撤消
+cancer: 癌, 恶性肿瘤
+candidate: 候选人, 投考者
+candle: 蜡烛, 对着光检查
+candy: 糖果, 用糖煮
+cane: 手杖, 以杖击
+canteen: 食堂, 水壶
+cap: 盖子, 戴帽子
+capable: 有能力的, 能的
+capacity: 容量, 能力
+capital: 首都, 资本, 大写字母
+captain: 船长, 率领
+capture: 抓取, 战利品
+car: 汽车, 客车
+carbon: 碳, 副本
+card: 卡片, 备置卡片
+cardboard: 薄纸板
+care: 关心, 照顾, 小心
+career: 事业, 生涯
+cargo: 货物
+carpenter: 木匠
+carpet: 地毯, 铺以地毯
+carriage: 马车, 客车
+carrier: 运送者, 邮递员
+carrot: 胡萝卜
+carry: 携带, 搬运, 运送
+cart: 二轮运货马车, 驾运货马车
+cartoon: 卡通画, 画漫画
+case: 情形, 装箱
+cash: 现金, 兑现
+cashier: 出纳员
+cast: 演员阵容, 投
+castle: 城堡
+casual: 偶然的, 临时工
+cat: 猫
+catalog: 目录, 编目录
+catalogue: 目录, 编入目录
+catch: 捕捉, 陷阱
+category: 类别, 范畴
+cater: 提供饮食及服务, 投合
+cattle: 牛, 家畜
+cause: 引起, 原因, 事业
+caution: 小心, 警告
+cave: 洞, 凹陷
+cease: 停止, 终了
+ceiling: 天花板
+celebrate: 庆祝, 祝贺
+cell: 单元, 细胞
+cellar: 地窖, 地下室
+cell-phone: 移动电话, 手机
+Celsius: 摄氏的
+cement: 水泥, 胶合
+cent: 分
+center: 中心, 中央
+centre: 中心, 中央
+centigrade: 百分度的, 摄氏的
+centimeter: 厘米
+centimetre: 厘米, 公分
+century: 世纪, 百年
+cereal: 谷类食品, 谷类的
+ceremony: 典礼, 仪式
+certain: 确定的, 某一个的
+certificate: 证书, 发给证明书
+chain: 链, 用铁练锁住
+chair: 椅子, 主持
+chairman: 主席, 会长
+chairperson: 主席
+chalk: 粉笔, 用粉笔写
+challenge: 挑战, 向…挑战
+champagne: 香槟酒, 香槟酒色
+champion: 冠军, 保卫, 优胜的
+chance: 机会, 偶然发生
+change: 变化, 改变
+channel: 海峡, 引导
+chaos: 大混乱, 混沌
+chapter: 章, 篇
+character: 个性, 字符
+charge: 收费, 指控, 充电
+charity: 慈悲, 博爱
+charm: 吸引力, 迷住
+chart: 图表, 制成图表
+charter: 特许状, 特许
+chase: 追求, 追捕
+chat: 闲谈, 聊天
+cheap: 便宜的, 便宜地
+cheat: 欺骗, 作弊
+check: 检查, 核对, 支票
+cheque: 支票
+cheek: 颊, 厚颜
+cheer: 愉快, 欢呼
+cheese: 乳酪
+chef: 厨师
+chemistry: 化学, 化学过程
+cherish: 珍爱, 怀有
+chess: 国际象棋
+chest: 胸, 胸部
+chew: 咀嚼, 嚼碎
+chicken: 小鸡, 鸡肉
+chief: 领袖, 主要的
+child: 孩子, 儿童
+chill: 寒冷, 寒冷的, 使寒心
+chimney: 烟囱, 灯罩
+chin: 下巴, 颏
+china: 中国, 中国的
+chip: 屑片, 削
+chocolate: 巧克力, 巧克力制的
+choice: 选择, 精选的
+choke: 窒息, 阻塞
+cholesterol: 胆固醇
+choose: 选择, 宁愿
+chop: 肋条肉, 剁碎
+chopstick: 筷子
+chore: 零工, 家务
+chorus: 合唱队, 齐声说道
+Christ: 基督, 救世主
+church: 教堂, 使人接受宗教仪式, 教堂的
+cigar: 雪茄
+cigaret: 纸烟, 卷烟
+cigarette: 香烟, 纸烟
+cinema: 电影院, 电影
+circle: 圆周, 围着
+circuit: 电路, 巡回
+circulate: 流通, 循环, 传播
+circumstance: 环境, 状况
+circus: 马戏团, 马戏
+cite: 引用, 引证
+citizen: 市民, 公民
+city: 城市, 市
+civil: 市民的, 公民的
+civilian: 平民, 平民的
+claim: 声称, 要求, 索赔
+clap: 拍手, 鼓掌
+clarity: 清楚, 明晰
+clash: 冲突, 撞击声
+class: 班级, 课程, 类别
+classic: 古典作品, 第一流的
+classify: 分类, 归类
+classmate: 同班同学
+classroom: 教室
+clause: 子句, 条款
+claw: 爪, 用爪抓
+clay: 泥土, 肉体
+clean: 干净的, 清洁地, 清理, 打扫
+clear: 清楚的, 清除, 澄清
+clear-cut: 轮廓清晰的, 明确的
+clerk: 办事员, 当店员
+clever: 聪明的, 精明的
+click: 点击, 咔哒声
+client: 客户, 顾客
+cliff: 悬崖, 绝壁
+climate: 气候, 社会趋势
+climax: 高潮, 极点
+climb: 攀登, 上升
+cling: 粘紧, 附着
+clinic: 诊所, 临床教学
+clip: 修剪, 夹子
+clock: 时钟, 绣花样
+clockwise: 顺时针方向的, 顺时针方向地
+clone: 无性系
+close: 结束, 靠近的, 关, 接近地
+cloth: 布料, 织品
+clothe: 给…穿衣, 盖上
+clothes: 衣服
+cloud: 云, 以云遮敝
+clown: 小丑, 乡下人
+club: 俱乐部, 社团, 球杆
+clue: 线索, 暗示
+clumsy: 笨拙的, 不雅观的
+coach: 四轮大马车, 训练
+coal: 煤, 加煤
+coarse: 粗糙的, 下等的
+coast: 海岸, 沿海岸而行
+coat: 外套, 外面覆盖
+cock: 公鸡
+code: 代码, 把…编码
+coffee: 咖啡, 咖啡色
+coherent: 互相耦合的, 清晰的
+cohesion: 结合, 黏聚
+coil: 线圈, 盘绕
+coin: 硬币, 铸币
+cold: 感冒, 寒冷的, 完全地
+collaborate: 合作, 勾结
+collapse: 崩溃, 倒塌
+collar: 衣领, 控制
+colleague: 同事, 同僚
+collect: 收集, 由收到者付款的, 由收到者付款地
+collective: 集体的, 聚集的
+college: 学院, 大学
+colon: 冒号, 结肠
+colony: 殖民地, 移民队
+color: 颜色, 把…涂上颜色
+colour: 颜色, 把…涂上颜色
+column: 专栏, 圆柱
+comb: 头梳, 梳头发
+combat: 争斗, 战斗
+combine: 联合收割机
+come: 来, 到达
+comedy: 喜剧, 有趣的事情
+comfort: 舒适, 安慰
+comma: 逗点, 逗号
+command: 命令, 指挥
+commence: 得学位
+comment: 注解, 评论
+commerce: 商业, 商务
+commission: 委任状, 委任
+commit: 犯罪, 指派…作战
+committee: 委员会
+commodity: 农产品, 商品
+common: 通常的, 共同的
+commonplace: 寻常事, 平凡的
+communicate: 显露, 传达
+commune: 恳谈, 亲密交谈
+community: 社区, 公众
+commute: 交换, 折偿
+compact: 紧凑的, 使紧密结合
+companion: 朋友, 陪伴
+company: 公司, 陪伴
+compare: 比较, 比喻
+compass: 指南针, 包围
+compatible: 能共处的, 可并立的
+compel: 强迫, 迫使
+compensate: 偿还, 补偿
+compete: 竞争, 对抗
+competent: 能干的, 胜任的
+complain: 抱怨, 抗议
+complete: 完全的, 完成
+complex: 综合体, 复杂的
+complicate: 弄复杂, 使错综
+comply: 顺从, 依从
+component: 元件, 组成的
+compose: 组成, 写作
+compound: 化合物, 复合的, 加剧
+comprehend: 理解, 包括
+comprehensive: 广泛的, 有理解力的
+comprise: 包含, 构成
+compromise: 妥协, 妥协处理
+compulsory: 被强制的, 强迫的
+compute: 计算, 估算
+comrade: 同志, 伙伴
+conceal: 隐藏, 掩盖
+concentrate: 浓缩, 集中
+concept: 观念, 概念
+concern: 关心, 与…有关
+concert: 音乐会, 协力
+conclude: 结束, 作结论
+concrete: 凝结物, 具体的, 用混凝土浇筑
+condemn: 判刑, 责备
+condense: 使浓缩, 使压缩
+condition: 条件, 状况
+conduct: 行为, 为人
+conference: 会议
+confess: 承认, 坦白
+confidence: 信心
+confine: 限制, 边缘
+confirm: 证实, 确定
+conflict: 战斗, 争执
+conform: 使一致, 使遵守
+confront: 使面对, 对抗
+Confucian: 孔子的, 孔子的门徒
+confuse: 使混乱, 使狼狈
+congratulate: 祝贺, 庆贺
+congress: 国会, 会议
+conjunction: 连接词, 联合
+connect: 连接, 联合
+conquer: 克服, 征服
+conscience: 良心
+conscientious: 有责任心的, 负责的
+conscious: 有意识的, 知觉的
+consensus: 合意, 一致
+consent: 同意, 许可
+consequence: 结果, 重要性
+conservative: 保守的, 守旧的
+consider: 考虑, 思考
+considerable: 相当的, 可观的
+considerate: 体贴的, 体谅的
+consist: 组成, 存在于
+consistent: 一致的, 坚持的
+consolidate: 巩固, 使联合
+constant: 常数, 不变的
+constitute: 构成, 组成
+constitution: 构成, 宪法
+construct: 构造, 构成物
+consult: 商讨, 商量
+consume: 消耗, 消费
+contact: 联系, 接触
+contain: 包含, 容纳
+contaminate: 弄污, 弄脏
+contemporary: 同时代的人, 同时代的
+contempt: 轻视, 轻蔑
+contend: 奋斗, 斗争
+content: 内容, 满意的
+contest: 竞赛, 竞争
+context: 上下文, 背景
+continent: 大陆, 自制的
+continue: 继续, 延续
+contract: 合同, 收缩, 签约
+contradict: 反驳, 与…抵触
+contrary: 相反的, 相反, 相反地
+contrast: 差别, 使对比
+contribute: 有助于, 捐助
+control: 控制, 管理
+controversy: 论争, 辩论
+convenient: 方便的, 合宜的
+convention: 大会, 协定
+converse: 交谈, 相反的
+convert: 皈依者, 使改变信仰
+convey: 传达, 运输
+convince: 说服, 使相信
+cook: 厨子, 烹调
+cookie: 饼干, 小甜点
+cool: 凉爽, 凉爽的, 冷却
+cooperate: 合作, 协力
+coordinate: 坐标, 同等的
+cop: 警官, 抓住
+cope: 竞争, 长袍
+copper: 铜, 警察
+copy: 副本, 复印
+copyright: 版权, 著作权
+cord: 绳索, 束缚
+core: 核心, 挖…的核
+corn: 玉米, 谷物
+corner: 角落, 迫至一隅
+cornerstone: 奠基石, 基础
+corporation: 公司, 合作
+corps: 军, 队
+correct: 正确的, 改正
+correspond: 符合, 通信
+corridor: 走廊, 回廊
+corrupt: 腐败的, 使腐烂
+cosmos: 宇宙, 秩序
+cost: 代价, 花费
+costume: 装束, 服装
+cottage: 小屋, 茅舍
+cotton: 棉花, 和谐
+couch: 长沙发, 横躺
+cough: 咳嗽, 咳出
+could: 可以, 能
+council: 会议, 委员会
+counsel: 商议, 忠告
+count: 数数, 计数, 重要
+countdown: 倒计数
+counter: 计算器, 反方向的, 反方向地
+counterpart: 副本, 复本
+country: 国家, 乡村
+countryside: 乡下地方, 乡下居民
+county: 县, 郡
+couple: 一对, 夫妇, 几个
+coupon: 息票, 赠券
+courage: 勇气, 胆量
+course: 课程, 路线, 过程
+court: 法庭, 球场, 庭院
+courtyard: 庭院, 天井
+cousin: 堂兄弟姊妹, 表兄弟姊妹
+cover: 覆盖, 封面, 涉及
+cow: 奶牛, 母牛
+coward: 懦弱的人, 胆小的人
+cowboy: 牛仔, 牛郎
+crab: 螃蟹, 捕蟹
+crack: 裂缝, 第一流的, 啪地一声
+cracker: 饼干, 爆竹
+craft: 技艺, 精心制作
+crane: 鹤, 伸颈
+crash: 哗啦声, 撞碎, 速成的
+crawl: 爬行, 匍匐而行
+crazy: 发狂的, 狂热的
+cream: 乳酪, 奶油
+create: 创造, 建造
+creature: 人, 动物
+credit: 信用, 学分, 归功于
+creep: 爬, 徐行
+crew: 全体人员, 一群人
+crime: 犯罪, 罪行
+crisis: 危机, 危险期
+criterion: 标准, 准则
+criticize: 批评, 吹毛求疵
+criticise: 批评, 吹毛求疵
+crocodile: 鳄鱼
+crop: 农作物, 收割
+cross: 十字架, 生气的, 交叉
+crowd: 群众, 拥挤
+crown: 王冠, 加冕
+crucial: 决定性的, 重要的
+cruel: 残酷的, 令人极痛苦的
+cruise: 巡航, 巡弋
+crush: 压碎, 压破
+cry: 叫声, 哭
+crystal: 水晶, 水晶的
+cube: 立方体, 立方
+cucumber: 黄瓜
+cue: 提示, 线索
+cultivate: 培养, 耕作
+culture: 文化, 耕种
+cup: 杯子, 奖杯
+cupboard: 食橱, 碗柜
+curb: 抑制, 勒马绳
+cure: 治疗, 治愈
+curious: 好奇的, 求知的
+curl: 拳曲, 弄卷
+currency: 货币, 通货
+current: 当前的, 电流, 水流
+curriculum: 课程
+curse: 咒骂, 诅咒
+curtain: 窗帘, 幕布
+curve: 曲线, 弯
+cushion: 垫子, 加垫褥
+custom: 习惯, 定制的
+customer: 消费者
+customs: 海关, 关卡
+cut: 切, 削减, 伤口
+cute: 可爱的, 聪明的
+cyberspace: 网络空间
+cycle: 周期, 循环
+dad: 爸爸, 爹爹
+daddy: 爸爸
+daily: 每日的, 每日地, 日报
+dairy: 牛奶公司, 乳品店
+dam: 水坝, 控制
+damage: 损害, 伤害
+damn: 诅咒, 表达恼怒的粗话
+damp: 潮湿, 潮湿的, 使潮湿
+dance: 跳舞, 舞蹈
+danger: 危险, 威胁
+dare: 挑战, 敢
+dark: 黑暗, 黑暗的
+darling: 亲爱的, 可爱的
+dash: 冲撞, 猛冲
+data: 资料, 数据
+database: 数据库
+date: 日期, 约会, 枣
+daughter: 女儿
+dawn: 破晓, 黎明
+day: 天, 白天, 日子
+daylight: 白昼, 使沐浴于日光
+dead: 死的, 死者, 完全地
+deadline: 最后期限, 截止期限
+deadly: 致命的, 非常
+deaf: 聋的
+deal: 交易, 处理, 发牌
+dean: 院长, 主持牧师
+dear: 亲爱的人, 亲爱的, 啊, 深爱地
+death: 死亡
+debate: 辩论, 争论
+debt: 债务, 罪过
+decade: 十年, 十
+decay: 衰退, 腐败
+deceive: 欺骗, 行骗
+December: 十二月
+decent: 有分寸的, 得体的
+decide: 决定, 判决
+deck: 甲板, 装饰
+declare: 宣布, 声明
+decline: 衰退, 使降低
+decorate: 装饰
+decrease: 减少, 减少量
+deed: 行为, 立契转让
+deem: 认为, 相信
+deep: 深的, 深入地, 深渊
+deer: 鹿
+defeat: 败北, 击败
+defect: 缺陷, 叛逃
+defend: 防护, 辩护
+deficient: 不足的, 不充分的
+deficit: 赤字, 不足额
+define: 定义, 规定
+definite: 明确的, 一定的
+defy: 藐视, 挑战
+degree: 程度, 度数
+delay: 耽搁, 迟滞
+delegate: 代表, 委派…为代表
+delete: 删除
+deliberate: 深思熟虑的, 仔细考虑
+delicate: 细致优雅的, 微妙的
+delicious: 美味的
+delight: 高兴, 使高兴
+deliver: 递送, 陈述
+demand: 要求, 需求
+democracy: 民主政治, 民主主义
+demonstrate: 示范, 证明
+dense: 密集的, 浓厚的
+dent: 凹痕, 使凹下
+dental: 牙齿的
+dentist: 牙科医生
+deny: 否认, 拒绝
+depart: 离开, 出发
+department: 部门, 系
+depend: 靠, 视…而定
+deposit: 存款, 存放
+depress: 使沮丧, 压低
+deprive: 剥夺, 使丧失
+depth: 深度, 深处
+deputy: 副手, 代理人
+derive: 得自, 起源
+descend: 下降, 世代相传
+describe: 描述, 描绘
+desert: 沙漠, 抛弃
+deserve: 该得到, 值得
+design: 设计, 图样
+desire: 欲望, 想要
+desk: 书桌, 办公桌
+desktop: 桌面
+despair: 绝望, 失望
+despatch: 派遣
+despite: 轻视, 虽然
+dessert: 餐后甜点
+destination: 目的地, 目标
+destroy: 破坏, 毁坏
+detail: 细节, 详述
+detect: 发现, 察觉
 deteriorate: 恶化, 变坏
-discrepancy: 差异, 不一致
-empirical: 以实验为依据的, 基于经验的
-fluctuate: 波动, 起伏
-hypothesis: 假设, 假说
-incentive: 激励, 诱因
-inevitable: 不可避免的, 必然发生的
-justify: 证明…合理, 为…辩护
-negligible: 微不足道的, 可以忽略的
-substantial: 大量的, 实质性的
-undermine: 削弱, 逐渐破坏
+determine: 决定, 决心
+develop: 发展, 开发, 培养
+device: 装置, 设计
+devil: 魔鬼, 折磨
+devise: 设计, 遗赠
+devote: 投入于, 献身
+dew: 露珠, 结露水
+diabetes: 糖尿病
+diagnose: 诊断
+diagram: 图表, 图解
+dial: 刻度盘, 拨
+dialect: 方言, 同源语
+dialog: 会话, 对话
+dialogue: 对话, 用对话表达
+diameter: 直径
+diamond: 钻石, 菱形
+diary: 日记
+dictate: 听写, 命令
+dictionary: 字典, 词典
+die: 死, 死亡
+diet: 日常饮食, 照规定饮食
+differ: 不一致, 不同
+difficult: 困难的
+dig: 挖, 挖掘
+digest: 文摘, 消化
+digit: 数字, 位数
+dignity: 尊严, 高贵
+dilemma: 困境
+diligent: 勤勉的, 用功的
+dim: 暗淡的, 使暗淡
+dime: 一角硬币
+dimension: 尺寸, 标出尺寸
+dine: 用正餐, 进餐
+dinner: 晚餐, 正餐
+dioxide: 二氧化物
+dip: 浸, 降下
+diploma: 文凭, 毕业证书
+diplomat: 外交官, 有外交手腕的人
+direct: 直接的, 指示, 直接地
+dirt: 污垢, 泥土
+disable: 使失去能力, 禁用
+disagree: 不一致, 不适宜
+disappear: 消失, 不见
+disappoint: 使失望
+disapprove: 不赞成
+disaster: 灾祸, 不幸
+discard: 丢弃, 垫牌
+discharge: 卸下, 卸货
+discipline: 训练, 纪律
+disco: 夜总会, 迪斯科
+discount: 折扣, 打折扣
+discourage: 使气馁, 阻碍
+discover: 发现, 找到
+discriminate: 区别, 差别待遇
+discuss: 讨论, 论述
+disease: 疾病, 弊病
+disguise: 假面目, 假装
+disgust: 厌恶, 令人厌恶
+dish: 盘子, 碟
+disintegrate: 瓦解, 分解
+disk: 圆盘, 磁盘
+disc: 圆盘, 灌唱片
+dislike: 嫌恶, 讨厌
+dismiss: 解散, 开除
+disorder: 杂乱, 扰乱
+display: 显示, 陈列
+dispose: 处理, 排列
+dispute: 争论
+disrupt: 分裂的, 使分裂
+dissolve: 溶解, 解散
+distance: 距离, 远方
+distinct: 清楚的, 显著的
+distinguish: 区别, 辨别
+distract: 转移, 分心
+distress: 苦恼, 使苦恼, 亏本出售的
+distribute: 分配, 散布
+district: 区域, 地方
+disturb: 扰乱, 妨碍
+ditch: 沟渠, 在…开沟
+dive: 潜水, 跳水
+diverse: 不同的, 变化多的
+divide: 分开, 分配
+divorce: 离婚, 与…离婚
+dizzy: 晕眩的, 使晕眩
+do: 做, 进行
+dock: 码头, 使靠码头
+doctor: 医生, 授以博士学位
+document: 文件, 证明
+dog: 狗, 跟踪
+doll: 洋娃娃, 玩偶
+dollar: 美元
+dolphin: 海豚
+domestic: 家庭的, 国内的
+dominate: 支配, 占优势
+donate: 捐赠
+donkey: 驴
+doom: 厄运, 命中注定
+door: 门
+dormitory: 宿舍
+dorm: 宿舍
+dose: 剂量, 给药
+dot: 点, 圆点
+double: 两倍, 两倍的, 使加倍
+doubt: 怀疑, 疑惑
+dove: 鸽子
+down: 向下, 降低
+download: 下载
+downstairs: 楼下, 楼下的, 在楼下
+downtown: 市中心区, 市中心的, 往闹市区
+downward: 向下的
+dozen: 打, 一打的
+draft: 气流, 起草
+drag: 拖, 拖累
+dragon: 龙, 凶暴的人
+drain: 排水沟, 排出
+drama: 戏剧, 戏剧艺术
+drastic: 激烈的
+draw: 画, 拉, 吸引
+drawer: 抽屉, 开票人
+dream: 梦, 做梦
+dress: 服装, 穿着
+drift: 漂流物, 漂流
+drill: 钻孔机, 训练
+drink: 喝, 饮料
+drip: 水滴
+drive: 驾驶, 驱动
+drop: 滴, 放下
+dropout: 退学学生, 中途退学
+drought: 干旱, 缺乏
+drown: 淹死, 把…淹死
+drug: 药物, 毒品
+drum: 鼓, 击鼓
+drunk: 喝醉了的
+dry: 干的, 把…弄干, 干
+dual: 双重的, 双数
+duck: 鸭子, 没入水中
+due: 应得的东西, 到期的
+dull: 乏味的, 迟钝的, 钝的
+dumb: 哑的, 不说话的
+dump: 垃圾场, 倾倒
+durable: 持久的, 耐用的
+duration: 持续时间, 持续
+during: 在…的时候
+dusk: 薄暮, 微暗的
+dust: 灰尘, 拂去灰尘
+duty: 责任, 关税
+dye: 颜料, 染
+dynamic: 动态的, 动力
+dynasty: 朝代, 王朝
+each: 每个, 每一
+eager: 热心的, 渴望的
+eagle: 鹰, 鹰状标饰
+ear: 耳朵, 抽穗
+early: 早的, 很早
+earn: 赚得, 获得
+earnest: 定金, 认真的
+earth: 地球, 土壤
+earthquake: 地震
+ease: 安乐, 使安乐
+east: 东方, 东方的, 向东方
+easy: 容易的, 容易地
+easy-going: 随和的
+eat: 吃, 进食
+echo: 回声, 发回声
+ecology: 生态学, 社会生态学
+economics: 经济学
+economy: 经济, 理财
+edge: 边缘, 使锐利
+edit: 编辑, 编校
+editorial: 社论, 编辑的
+educate: 教育, 培养
+effect: 效果, 影响
+efficient: 有效率的, 能干的
+effort: 努力, 成就
+egg: 蛋, 挑唆
+eggplant: 茄子
+eight: 八, 八个
+eighteen: 十八, 十八个
+eighth: 第八, 八分之一
+eighty: 八十, 八十个
+either: 两者之一, 要么, 也不
+elbow: 手肘, 用手肘推开
+elder: 年长者, 年长的
+elect: 当选人, 被选的, 选举
+electricity: 电, 电流
+electron: 电子
+elegant: 优雅的, 端庄的
+element: 元件, 元素
+elementary: 初步的, 基本的
+elephant: 象
+elevate: 举起, 提拔
+eleven: 十一, 十一个
+eliminate: 除去, 排除
+elite: 精华, 精锐
+else: 别的, 另外
+elsewhere: 在别处
+email: 电子邮件, 发送邮件
+embarrass: 使困窘, 使局促不安
+embassy: 大使馆, 大使馆全体人员
+embrace: 拥抱, 互相拥抱
+emerge: 浮现, 形成
+emergency: 紧急状况, 紧急事件
+emit: 发出, 放射
+emotion: 情绪, 激动
+emperor: 皇帝, 君主
+emphasis: 强调, 加强
+empire: 帝国, 帝权
+employ: 雇用, 使用
+empty: 空的, 空的东西, 倒空
+enable: 使能够
+encounter: 相会, 遇见
+encourage: 鼓励, 支持
+end: 结束, 末尾
+endanger: 危及
+endure: 忍受, 忍耐
+enemy: 敌人, 敌人的
+energy: 能源, 能量, 精力
+enforce: 强迫, 执行
+engage: 答应, 从事
+engine: 发动机, 引擎
+engineer: 工程师, 设计
+enhance: 提高, 加强
+enjoy: 享受, 喜欢
+enlarge: 扩大, 增大
+enlighten: 教育, 启发
+enormous: 巨大的, 庞大的
+enough: 充足, 充足的, 足够, 够了
+enquire: 询问
+enrich: 使富足, 使肥沃
+enrol: 登记, 使加入
+enroll: 登记, 使加入
+ensure: 确定, 保证
+enter: 进入, 参加
+enterprise: 企业, 事业心
+entertain: 娱乐, 招待
+enthusiasm: 巨大的热情, 热心
+entire: 整个, 全体的
+entitle: 给…权利, 取名为
+entrepreneur: 企业家, 主办人
+envelope: 信封, 封套
+environment: 环境, 外界
+envy: 羡慕, 嫉妒
+episode: 插曲, 插话
+equal: 对手, 相等的, 等于
+equip: 装备, 配备
+equivalent: 同等物, 相等的
+era: 时代, 纪元
+erase: 抹去, 擦掉
+err: 犯错, 做错
+escape: 逃亡, 逃脱
+especially: 尤其, 特别
+essay: 随笔, 试图
+essence: 实质, 本质
+establish: 建立, 确立
+estate: 不动产, 阶层
+estimate: 估计, 判断
+eternal: 永恒的, 永远的
+ethic: 道德规范, 伦理
+ethnic: 人种的, 种族的
+euro: 欧元
+evaluate: 评估, 评价
+eve: 前夕, 前夜
+even: 甚至, 即使, 偶数的, 平坦的
+evening: 傍晚, 晚间
+event: 事件, 活动
+eventually: 最后, 终于
+ever: 曾经, 究竟
+every: 每一, 所有的
+everybody: 每个人, 人人
+everyday: 每天的, 日常的
+everyone: 每个人, 人人
+everything: 每件事物, 所有事物
+everywhere: 各处, 到处
+evident: 显然的, 明显的
+evil: 邪恶, 邪恶的
+evolve: 进展, 进化
+exact: 精确的, 强求
+exaggerate: 夸大, 夸张
+examine: 检查, 调查
+example: 例子, 样本
+exceed: 超过, 超越
+excel: 胜过, 优于
+excellent: 优良的, 杰出的
+except: 除, 除了…之外, 只是
+exception: 例外, 除外
+excess: 过度, 过量的
+exchange: 交换, 交换机
+excite: 刺激, 使兴奋
+exclaim: 大叫, 呼喊
+exclude: 除外, 排除
+excursion: 远足, 游览圆
+excuse: 借口, 原谅
+execute: 执行, 实行
+exercise: 行使, 运用
+exert: 发挥, 运用
+exhaust: 排气, 抽完
+exhibit: 显示, 展现
+exile: 放逐, 流放
+exist: 存在, 生存
+exit: 出口, 退出
+expand: 使膨胀, 详述
+expect: 预期, 盼望
+expel: 驱逐, 逐出
+expend: 花费, 消耗
+expense: 费用, 代价
+experience: 经历, 经验
+experiment: 实验, 试验
+expert: 专家, 老练的
+expertise: 专家意见, 专门技术
+explain: 解释, 说明
+explicit: 详述的, 清楚的
+explode: 爆炸, 爆发
+exploit: 功绩, 开发
+explore: 探险, 探测
+export: 输出品, 输出
+expose: 使暴露, 使曝光
+express: 快车, 明确的, 表达
+expressway: 高速公路
+extend: 扩充, 延伸
+extent: 范围, 程度
+exterior: 外部, 外部的
+external: 外部, 外部的
+extinguish: 熄灭, 使消亡
+extra: 额外的事物, 额外的, 额外地
+extraordinary: 非常的, 特别的
+extreme: 极端, 极端的
+eye: 眼睛, 注视
+eyebrow: 眉毛
+eyesight: 视力, 目力
+fable: 寓言, 虚构
+fabric: 织物, 布
+face: 脸, 面对
+facility: 容易, 灵巧
+fact: 事实, 真实性
+factor: 因素, 因数
+factory: 工厂, 产生地
+faculty: 才能, 能力
+fade: 褪色, 淡入, 平淡的
+fail: 失败, 不及格
+faint: 昏厥, 模糊的, 昏倒
+fair: 公平的, 集市, 晴朗的
+fairy: 仙女, 仙女的
+faith: 信心, 信任
+fake: 假货, 假的, 假造
+fall: 落下, 下降, 秋天
+false: 错误的, 不准确地
+fame: 名望, 名声
+familiar: 熟悉的, 熟友
+family: 家庭, 家人
+famine: 饥荒, 缺乏
+fan: 风扇, 爱好者
+fancy: 想象力, 想象的, 想象
+fantasy: 幻想, 想象的产物
+far: 远的, 遥远地
+fare: 费用, 进展
+farewell: 辞别, 再会
+farm: 农场, 耕种
+farther: 更远的, 进一步的
+fascinate: 令人入神, 使着迷
+fashion: 流行, 形成
+fast: 快速的, 很快地, 绝食
+fasten: 拴紧, 使固定
+fat: 脂肪, 胖的
+fatal: 致命的, 重大的
+fate: 命运, 注定
+father: 父亲, 爸爸
+fatigue: 疲乏, 使疲劳, 疲劳的
+fault: 过错, 挑剔
+favor: 好意, 赐予
+favour: 好感, 赞成
+fax: 传真, 发传真
+fear: 害怕, 恐惧
+feasible: 能实行的, 可行的
+feather: 羽毛, 长羽毛
+feature: 特征, 是…的特色
+February: 二月
+federal: 联邦的, 联合的
+federation: 联邦, 联合
+fee: 费用, 付费给
+feed: 饲料, 喂
+feedback: 反馈, 反应
+feel: 感觉, 觉得
+fellow: 男人, 同伴的
+female: 女性, 女性的
+fence: 围墙, 用篱笆围住
+ferry: 渡船, 渡口
+fertile: 可繁殖的, 肥沃的
+festival: 节日的, 节日
+fetch: 取得, 接来
+fever: 发烧, 发热
+few: 很少的, 少数
+fiber: 纤维, 构造
+fibre: 纤维, 构造
+fiction: 小说, 虚构故事
+field: 田地, 领域, 场地
+fierce: 凶猛的, 猛烈的
+fifteen: 十五, 十五个
+fifth: 第五, 五分之一
+fifty: 五十, 五十个
+fight: 打架, 对抗
+figure: 数字, 人物, 身材
+file: 文件, 档案, 提交
+fill: 装满, 满足
+film: 电影, 薄膜, 拍摄
+filter: 滤波器, 过滤
+final: 最后的, 期末考试, 决赛
+finance: 金融, 财政, 资助
+find: 找到, 发现
+fine: 好的, 精细的, 罚款
+finger: 手指, 用手指拨弄
+fingerprint: 指纹, 采指纹
+finish: 完成, 结束
+fire: 火, 点燃
+fireman: 救火队员, 消防队员
+fireplace: 壁炉
+fireworks: 烟火, 激烈争论
+firm: 公司, 坚固的, 坚定的
+first: 第一, 首先
+fish: 鱼, 钓
+fist: 拳头, 拳打
+fit: 适宜, 适宜的, 适合
+five: 五, 五个
+fix: 使固定, 困境
+flag: 标志, 悬旗
+flame: 火焰, 焚烧
+flash: 闪光, 闪现
+flat: 平坦的, 公寓
+flavor: 风味, 特色, 给…调味
+flavour: 风味, 特色, 给…调味
+flaw: 缺点, 裂纹
+flee: 逃避, 逃跑
+fleet: 舰队, 快速的, 浅, 疾驰
+flesh: 肉, 肌肤
+flexible: 易曲的, 灵活的
+float: 漂流物, 浮动
+flock: 兽群, 成群而行
+flood: 洪水, 淹没
+floor: 地板, 铺地板
+flour: 面粉, 粉沫
+flourish: 繁荣, 挥舞
+flow: 流程, 流动
+flower: 花, 开花
+fluctuate: 变动, 起伏
+fluent: 流利的, 流畅的
+fluid: 液体, 流动的
+fly: 飞, 苍蝇
+focus: 焦点, 聚焦
+fog: 雾, 被雾笼罩
+fold: 折层, 折叠
+folk: 人们, 民间的
+follow: 跟随, 沿行
+fond: 喜欢的, 宠爱的
+food: 食物, 养料
+fool: 愚弄, 受骗者
+foot: 脚, 英尺
+football: 足球, 橄榄球
+footprint: 足迹
+for: 为, 为了, 持续
+forbid: 禁止, 不准
+force: 力量, 强迫
+forecast: 预想, 预测
+forehead: 额, 前额
+foreign: 外国的, 外交的
+foremost: 最初的, 在最前
+foresee: 预见, 预知
+foresight: 远见, 深谋远虑
+forest: 森林, 植树于
+forever: 永远
+forge: 熔炉, 打制
+forget: 忘记, 忽略
+forgive: 原谅, 宽恕
+fork: 叉子, 分支
+form: 形式, 表格, 形成
+formal: 正式的, 正式的社交活动
+format: 开本, 格式化
+former: 以前的, 前者
+formula: 客套语, 公式
+formulate: 用公式表示, 明确叙述
+forth: 往前, 以后
+forthcoming: 即将来临的, 来临
+fortune: 财富, 运气
+forty: 四十, 四十个
+forum: 论坛, 公开讨论的广场
+forward: 向前的, 促进…的生长, 向前地
+fossil: 化石, 化石的
+found: 建立, 创立
+foundation: 基础, 根据
+fountain: 水源, 源
+four: 四, 四个
+fourteen: 十四, 十四个
+fox: 狐狸
+fraction: 小部分, 破片
+fragment: 碎片, 破片
+frame: 框, 构成
+framework: 结构, 骨架
+frank: 坦白的, 免费邮寄, 免费邮寄特权
+free: 自由的, 免费的, 空闲的
+freeway: 高速公路
+freeze: 冻结, 结冰
+freight: 船货, 装货
+frequent: 时常发生的, 时常来访
+fresh: 新鲜的, 最新地, 开始
+freshman: 新手, 生手
+Friday: 星期五
+friend: 朋友
+fright: 惊骇, 吃惊
+frog: 青蛙
+from: 从, 来自
+front: 前面, 面对
+frontier: 边界, 边境
+frost: 霜, 覆着霜
+fruit: 水果, 果类
+frustrate: 挫败, 无益的
+fry: 油炸食物, 油炸
+fuck: 表达愤怒或惊讶的粗话
+fuel: 燃料, 加燃料
+fulfil: 实践, 履行
+fulfill: 实践, 履行
+full: 满的, 完整的, 充满的
+fun: 乐趣, 开玩笑, 供娱乐用的
+function: 官能, 活动
+fund: 基金, 提供资金
+fundamental: 基本原理, 基本的
+funeral: 葬礼, 出殡
+fur: 毛皮, 以毛皮制作
+furnace: 火炉, 在炉中烧
+furnish: 供给, 提供
+furniture: 家具, 帆具
+further: 更远的, 促进, 更进一步地
+furthermore: 此外, 而且
+fuss: 大惊小怪, 无事自扰
+future: 未来, 将来的
+gadget: 小配件, 小玩意
+gain: 增益, 得到
+gallery: 走廊, 最高楼座
+gallon: 加仑
+gamble: 赌博, 冒险
+game: 游戏, 比赛
+gang: 队, 成群结队
+gaol: 监禁, 监狱
+gap: 缝隙, 打开缺口
+garage: 车库, 把车送入修车场
+garbage: 垃圾, 废物
+garden: 花园, 栽培花木, 花园的
+garment: 衣服, 衣装
+gas: 气体, 汽油
+gasoline: 汽油
+petrol: 汽油
+gate: 大门, 登机口
+gather: 集合, 聚集
+gay: 同性恋的, 快乐的
+gaze: 注视, 凝视
+gear: 齿轮, 以齿轮连起
+gender: 性, 产生
+gene: 基因
+general: 一般的, 普遍的, 将军
+generate: 产生, 发生
+generation: 一代, 一世
+generous: 慷慨的, 有雅量的
+genius: 天才, 天赋
+gentle: 温和的, 文雅的
+gentleman: 绅士, 先生
+genuine: 真正的, 真实的
+geography: 地理学, 地理
+geology: 地质学, 地质情况
+geometry: 几何学
+germ: 细菌, 种子
+gesture: 手势, 作手势
+get: 得到, 到达, 变得
+ghost: 鬼, 鬼似地游荡
+giant: 巨人, 庞大的
+gift: 礼物, 赋予
+girl: 女孩, 少女
+give: 给, 给予, 提供
+given: 给定的, 考虑到
+glad: 高兴的, 喜欢的
+glance: 一瞥, 扫视
+glass: 玻璃, 玻璃杯
+glimpse: 一瞥, 投以一瞥
+globe: 地球, 地球仪, 球体
+gloom: 忧郁, 变忧沉
+glory: 光荣, 自豪
+glove: 手套
+glow: 赤热, 发红光
+glue: 胶, 粘合
+go: 去, 走, 进行
+goal: 目标, 攻门
+goat: 山羊, 替罪羊
+god: 神, 上帝
+gold: 黄金, 金的
+golf: 高尔夫球, 打高尔夫球
+good: 好的, 善良的, 好处
+goodbye: 再见
+goodness: 仁慈, 善良
+goods: 货物
+goose: 鹅
+gorgeous: 华丽的, 灿烂的
+gossip: 闲聊, 说闲话
+govern: 统治, 支配
+gown: 长袍, 礼服, 睡袍
+grab: 抓握, 抓取
+grace: 优雅, 使优美
+grade: 年级, 等级, 成绩, 评分
+gradual: 逐渐的, 弥撒升阶圣歌
+graduate: 毕业生, 已得学位的, 毕业
+grain: 谷粒, 颗粒
+gram: 克, 绿豆
+gramme: 克
+grammar: 语法学, 入门书
+grand: 庄重的, 壮观的
+grandchild: 孙, 外孙女
+grandparent: 祖父母
+grant: 授予, 允许
+grape: 葡萄, 葡萄树
+graph: 曲线图, 图表
+grasp: 把握, 抓住
+grass: 草, 草原
+grateful: 感谢的, 感激的
+gratitude: 感激之情
+grave: 坟墓, 严重的
+gravitation: 引力, 重力
+gravity: 地心引力, 重力
+gray: 灰色, 灰色的
+grey: 灰色, 灰色的
+great: 伟大的, 很好的, 重大的
+green: 绿色, 绿色的
+greenhouse: 温室
+greet: 问候, 致敬
+grief: 伤心, 忧愁
+grin: 露齿笑, 露齿而笑
+grind: 磨, 磨擦
+grip: 紧握, 抓紧
+grocer: 食品商
+gross: 总数, 总共的, 总共收入
+ground: 地面, 土地, 理由
+group: 组, 团体, 分组
+grow: 生长, 增长, 种植
+guarantee: 担保, 保证
+guard: 守卫者, 保卫
+guess: 猜测, 臆测
+guest: 客人, 来宾
+guide: 引导者, 指导
+guideline: 指导路线, 方针
+guilt: 罪行, 内疚
+guitar: 吉他
+gulf: 海湾, 吞没
+gum: 树胶, 涂以树胶
+gun: 枪
+gut: 肠道, 直觉
+guy: 家伙, 男人
+gym: 体育馆, 健身房
+gymnasium: 健身房, 体育馆
+habit: 习惯
+habitat: 栖息地, 居留地
+hack: 砍, 非法侵入计算机
+hail: 冰雹, 欢呼, 招呼
+hair: 头发, 毛发
+half: 一半, 半个
+halfway: 中途的, 半路地
+hall: 门厅, 走廊
+halt: 停止, 使停止
+ham: 火腿, 过火的, 演得过火
+hamburger: 肉饼, 汉堡包
+burger: 汉堡包
+hammer: 锤, 锤打
+hand: 手, 交给
+handbook: 手册
+handicap: 障碍, 不利条件
+handle: 柄, 触摸
+handsome: 英俊的, 大方的
+handwriting: 笔迹
+handy: 便利的, 敏捷的
+hang: 悬挂, 诀窍
+happen: 发生, 恰巧
+happy: 快乐的, 幸福的
+harbor: 港, 庇护
+harbour: 港, 庇护
+hard: 难的, 坚硬的, 努力地
+hardly: 刚刚, 几乎不
+hardship: 艰难, 辛苦
+hardware: 硬件, 五金器具
+harm: 伤害, 害处
+harmony: 协调, 和睦
+harness: 利用, 马具, 安全带
+harsh: 粗糙的, 刺耳的
+harvest: 收获, 收割
+haste: 匆忙, 急忙
+hat: 帽子
+hatch: 孵化, 孵
+hate: 憎恨, 恨
+haul: 用力拖拉, 拖
+haunt: 常到的地方, 常到
+have: 有, 拥有, 吃
+hay: 干草, 制干草
+hazard: 冒险, 冒…的危险
+haze: 薄雾, 使变朦胧
+he: 他
+head: 头, 负责人, 前往
+headache: 头痛, 令人头痛之事
+heading: 标题, 起始字
+headline: 新闻标题, 头条
+headmaster: 监工
+headquarters: 总部, 司令部
+heal: 痊愈, 使复原
+health: 健康, 卫生
+heap: 堆, 堆积
+hear: 听到, 倾听
+heart: 心脏, 内心, 核心
+heartfelt: 衷心的, 真心真意的
+heat: 热, 加热
+heaven: 天堂, 上帝
+heavy: 重的, 沉重地, 重物
+hectare: 公顷
+hedge: 树篱, 用树篱围, 树篱的
+heel: 脚后跟, 尾随
+height: 高度, 海拔
+heir: 继承人, 嗣子
+helicopter: 直升机, 由直升机运送
+hell: 地狱, 狂饮
+hello: 你好, 喂
+help: 帮助, 帮忙
+hen: 母鸡, 雌禽
+hence: 因此, 从此
+her: 她的, 她
+herd: 兽群, 群集
+here: 在这里, 这里
+hereby: 因此, 据此
+heritage: 遗产, 祖先遗留物
+hero: 英雄, 超越常人者
+heroine: 巾帼英雄, 烈妇
+hers: 她的
+herself: 她自己, 她亲自
+hesitate: 犹豫, 迟疑
+hi: 你好, 嗨
+hide: 兽皮, 藏
+high: 高的, 高度
+highlight: 加亮区, 加亮
+high-tech: 高科技
+highway: 公路, 大道
+hijack: 抢劫, 劫持
+hill: 小山, 山丘
+him: 他
+himself: 他自己, 他亲自
+hinder: 后面的, 阻碍
+hint: 暗示, 提示
+hip: 臀部, 熟悉内情的, 使忧郁, 喝彩声
+hire: 租金, 雇请
+his: 他的
+history: 历史, 过去
+hit: 打击, 打
+hobby: 嗜好, 癖好
+hold: 拿着, 举行, 保持
+hole: 孔, 挖洞
+holiday: 假日, 度假
+hollow: 洞, 空的, 形成空洞
+holy: 神圣的
+home: 家, 在家, 回家
+homeland: 本国, 故国
+homework: 家庭作业, 家里做的工作
+homosexual: 同性恋的, 同性恋者
+honest: 诚实的, 坦直的
+honey: 蜂蜜, 蜂蜜似的, 加蜜使甜
+honeymoon: 蜜月, 渡蜜月
+honor: 荣誉, 尊敬
+honour: 荣誉, 尊敬
+hook: 钩, 挂…于钩上
+hope: 希望, 信心
+horizon: 地平线, 眼界
+horn: 角, 角制的, 用角触
+horror: 惊骇, 恐怖
+horse: 马, 骑马
+horsepower: 马力
+hospital: 医院
+hospitable: 好客的, 招待周到的
+host: 主人, 主持人, 主办
+hostile: 敌人的, 敌对分子
+hot: 热的, 热
+hotdog: 卖弄
+hotel: 旅馆, 客栈
+hour: 小时, 钟头
+house: 房子, 住宅, 容纳
+household: 一家人, 家庭的
+housewife: 主妇, 家庭妇女
+housework: 家事, 家务
+how: 如何, 方式
+however: 然而, 无论如何
+hug: 紧抱, 拥抱
+huge: 极大的, 巨大的
+human: 人, 人类的
+humble: 谦虚的, 卑微的
+humor: 幽默, 迎合
+humour: 幽默, 使满足
+hundred: 百, 一百的
+hunger: 饥饿, 使挨饿
+hunt: 狩猎, 追捕
+hurry: 匆忙, 急派
+hurt: 伤害, 创伤
+husband: 丈夫, 节俭
+hut: 小屋, 茅舍
+hydrogen: 氢
+hyphen: 连字符, 用连字符连接
+I: 我
+ice: 冰, 使结冰
+ice-cream: 冰淇淋
+idea: 想法, 主意, 观念
+ideal: 理想, 理想的
+identify: 识别, 认为…等同于
+identity: 身份, 相同
+idiom: 习语, 成语
+idle: 懒惰的, 无所事事, 空转
+if: 如果, 条件
+ignorant: 无知识的, 不知道的
+ignore: 不理睬, 忽视
+ill: 疾病, 生病的, 有害地
+illegal: 违法的, 不合规定的
+illusion: 幻影, 错觉
+illustrate: 举例说明, 作图解
+image: 影像, 作…的像
+imagine: 想像, 设想
+imitate: 模仿, 效法
+immediate: 立即的, 直接的
+immense: 极广大的, 无边的
+immigrate: 使移居入境, 移入
+immune: 免疫的, 免疫者
+impact: 冲击, 挤入
+impatient: 不耐烦的, 着急的
+imperial: 帝王的, 特等品
+implement: 实施, 工具
+implicit: 暗示的, 含蓄的
+imply: 暗示, 意味
+import: 进口, 导入, 进口商品
+important: 重要的, 有地位的
+impose: 强加, 征收, 施加
+impossible: 不可能的, 难以置信的
+impress: 给…留下深刻印象
+improve: 改良, 提高…的价值
+impulse: 冲动, 推动
+in: 在…里, 在…期间
+incentive: 动机, 激励的
+inch: 英寸, 慢慢前进
+incidence: 发生, 发生率
+incident: 事件, 附带的
+incline: 倾斜, 使倾向于
+include: 包括, 把…算入
+income: 收入, 收益
+increase: 增加, 增进
+incredible: 难以置信的
+indeed: 的确, 实在
+independent: 独立自主者, 独立的
+index: 索引, 编入索引中
+indicate: 显示, 象征
+indifferent: 漠不关心的, 无重要性的
+indispensable: 不可缺少之物, 不可缺少的
+individual: 人, 个别的
+indoor: 户内的, 室内的
+induce: 引诱, 招致
+industry: 工业, 行业, 勤奋
+inevitable: 不可避免的, 必然的
+infant: 婴儿, 婴儿的
+infect: 传染, 感染
+infer: 推论出, 推断
+inferior: 次等的, 部下
+infinite: 无限, 无穷的
+inflate: 使膨胀, 使得意
+influence: 影响力, 影响
+influenza: 流行性感冒
+flu: 流感, 流行性感冒
+inform: 通知, 使了解
+infrastructure: 基础结构, 基础设施
+ingredient: 成分, 因素
+inhabit: 居住于, 占据
+inherit: 继承, 遗传
+initial: 字首, 开始的
+initiate: 入会, 新加入的, 开始
+injure: 伤害, 损害
+ink: 墨水, 涂墨水于
+inland: 内陆的, 内地
+inn: 旅馆, 住旅馆
+inner: 内部的, 内部
+innocent: 无罪的, 天真的人
+innovate: 改革, 创新
+input: 输入, 输入电路
+inquire: 询问, 问明
+insane: 精神失常的, 荒唐的
+insect: 昆虫
+insert: 插入物, 插入
+inside: 内部, 内部的, 在里面, 在…之内
+insight: 察看, 洞察力
+insist: 坚持, 坚决主张
+inspect: 检查, 检阅
+inspire: 使感动, 激发
+instal: 任命, 使就任
+install: 安装, 安置
+instalment: 就职, 装设
+installment: 就职, 装设
+instance: 例子, 实例
+instant: 立即, 紧急的
+instead: 作为替代, 反而
+instinct: 本能, 充满着的
+institute: 学会, 创立
+institution: 机构, 惯例
+instruct: 教, 教育
+instrument: 工具, 手段
+insult: 侮辱, 损害
+insure: 保险, 确保
+intact: 尚未被人碰过的, 原封不动的
+intake: 入口, 吸入
+intangible: 难以明了的, 无形的
+integrate: 综合, 完整的
+integrity: 正直, 廉正
+intellectual: 智力的, 知识分子
+intelligent: 聪明的, 智能的
+intend: 计划, 打算
+intense: 非常的, 强烈的
+intensive: 加强的, 加强器
+interact: 互相影响, 幕间剧
+interest: 兴趣, 利息, 利益
+interfere: 妨碍, 冲突
+interior: 内部, 内部的
+intermediate: 中间的, 中级的
+internal: 内在的, 国内的
+international: 国际的, 国际间的
+Internet: 互联网, 因特网
+interpret: 解释, 演出
+interrupt: 中断, 妨碍
+interval: 间隔, 距离
+interview: 面谈, 接见
+intimate: 亲密的, 暗示, 至交
+into: 进入, 到…里面, 变成
+introduce: 介绍, 引入
+intrude: 闯入, 侵入
+invade: 侵入, 拥入
+invalid: 无效的, 病人
+invaluable: 无价的, 价值无法衡量的
+invariably: 不变化地, 恒定地
+invent: 发明, 创作
+invest: 投资, 花费
+investigate: 调查, 审查
+invisible: 看不见的, 无形的
+invite: 邀请, 请求
+involve: 涉及, 包括, 使参与
+inward: 内心的, 向内的
+iron: 铁, 烫平
+irony: 反语, 讽刺
+irrational: 无理数, 无理性的
+irregular: 不规则物, 不规则的
+irrigate: 灌溉, 冲洗伤口
+island: 岛, 岛屿
+isolate: 使隔离, 隔离种群
+issue: 发行, 问题
+it: 它
+item: 项目, 条款
+its: 它的
+itself: 它本身, 它自己
+jacket: 夹克, 外套
+jail: 监牢, 监禁
+jam: 果酱, 堵塞, 卡住
+January: 一月
+jar: 罐子, 震动
+jaw: 颚, 闲谈
+jazz: 爵士乐, 爵士乐的, 演奏爵士乐
+jealous: 嫉妒的, 羡慕的
+jeans: 工装裤, 牛仔裤
+jeep: 吉普车, 乘吉普车
+jet: 喷射流, 射出, 黑而发亮的
+jetlag: 时差反应
+jewel: 珠宝, 饰以珠宝
+job: 工作, 做零工
+jog: 慢跑, 轻推
+join: 参加, 连接
+joint: 连接处, 共同的, 连接
+joke: 笑话, 开玩笑
+journal: 日记, 杂志
+journalism: 新闻业, 报章杂志
+journey: 旅程, 旅行
+joy: 欢喜, 使快乐
+judge: 法官, 审理
+juice: 汁, 挤出汁来
+July: 七月
+jump: 跳跃, 跳动
+June: 六月
+jungle: 丛林, 杂乱的一堆
+junior: 年少者, 年少的
+junk: 垃圾, 乌七八糟的东西
+jury: 陪审团, 应急的
+just: 刚刚, 仅仅, 公正的
+justice: 正义, 公平
+justify: 替…辩护, 证明
+keen: 锋利的, 挽歌, 唱挽歌
+keep: 保持, 保留, 继续
+kettle: 茶壶, 罐
+key: 钥匙, 关键, 关键的
+keyboard: 键盘
+kick: 踢, 反冲
+kid: 小孩, 开玩笑, 小山羊
+kill: 杀, 杀戮
+kilogram: 千克, 公斤
+kilogramme: 公斤, 千克
+kilo: 千
+kilometer: 千米, 公里
+kilometre: 公里, 千米
+kin: 亲戚, 有亲属关系的
+kind: 种类, 亲切的, 善良的
+kindergarten: 幼稚园
+king: 国王
+kingdom: 王国, 领域
+kiss: 吻, 接吻
+kit: 装备, 工具箱
+kitchen: 厨房, 全套炊具
+kite: 风筝, 象风筝一样飞
+knee: 膝, 膝行
+kneel: 跪下
+knife: 小刀, 切割
+knit: 编织, 结合
+knock: 敲, 敲击
+knot: 结, 打结
+know: 知道, 认识, 了解
+knowhow: 情报, 实际的能力
+label: 标签, 贴标签于
+labor: 劳动, 努力
+labour: 劳动, 努力
+laboratory: 实验室, 研究室
+lab: 实验室, 研究室
+lace: 饰带, 结带子
+lack: 缺乏, 无
+ladder: 梯, 袜子抽丝
+lady: 淑女, 夫人
+lag: 落后, 最后的
+lake: 湖, 池
+lamb: 小羊, 产羊羔
+lame: 跛足的, 变跛
+lamp: 灯, 照亮
+land: 陆地, 登陆
+landlord: 房东, 地主
+landlady: 女房东, 女地主
+landscape: 风景, 从事景观美化
+lane: 小路, 巷
+language: 语言, 文字
+lap: 膝盖, 重叠
+laptop: 笔记本电脑
+large: 大的, 大大地
+laser: 激光
+lass: 少女, 爱人
+last: 最后的, 上一个, 持续
+late: 迟的, 很晚
+lately: 近来, 最近
+latter: 后者的, 较后的
+laugh: 笑, 笑声
+launch: 下水, 使下水
+laundry: 洗衣店, 洗好的衣服
+lavatory: 洗脸盆, 厕所
+law: 法律, 起诉
+lawn: 草地, 草坪
+lawyer: 律师
+lay: 放置, 位置, 世俗的
+layer: 层, 分层堆积
+layoff: 临时解雇, 操作停止
+layout: 布局, 陈列
+lazy: 懒惰的, 懒散
+lead: 带领, 领先, 铅
+leaf: 叶, 生叶
+league: 同盟, 组联盟
+leak: 漏洞, 漏
+lean: 瘦肉, 瘦的, 倚靠
+leap: 跳跃, 剧增
+learn: 学习, 学会, 得知
+lease: 租约, 出租
+least: 最少, 最少的, 最小
+leather: 皮革, 覆以皮革, 皮革的
+leave: 离开, 留下, 假期
+lecture: 讲座, 演讲, 讲课
+left: 左边的, 在左面, 左
+leg: 腿, 走
+legal: 法律的, 法定的
+legend: 传说, 传奇文学
+legislate: 制定法律, 用立法规定
+leisure: 空闲, 空闲的
+lemon: 柠檬, 柠檬树
+lend: 借, 贷款给
+lens: 透镜, 镜头, 晶状体
+less: 较少, 少的
+lesson: 课, 课业
+lest: 以免, 唯恐
+let: 让, 出租屋
+letter: 信, 写字母于
+level: 水平, 同高的, 弄平
+liable: 有义务的, 应负责的
+liberal: 开明的, 自由主义的
+liberate: 解放, 释放
+liberty: 自由, 特权
+library: 图书馆, 藏书
+license: 执照, 许可
+licence: 执照, 许可
+lick: 舔, 少许
+lid: 盖子, 眼睑
+lie: 躺, 位于, 说谎
+life: 生命, 生活
+lift: 举起, 升高
+light: 光, 轻的, 点燃
+lightning: 闪电, 闪电的
+like: 喜欢, 像
+likewise: 同样地, 也
+lily: 百合, 洁白的
+limb: 四肢, 切断…之手足
+limit: 界限, 限制
+line: 列, 排成一行
+link: 环, 连结
+lion: 狮子, 国际狮子会会员
+lip: 唇, 以嘴唇碰, 口头上的
+liquid: 液体, 液体的
+liquor: 酒, 浸水
+list: 目录, 列出
+listen: 听, 倾听
+liter: 公升
+litre: 升, 公升
+literal: 逐字的, 印刷错误
+literary: 文学的, 文艺的
+litter: 垃圾, 乱丢
+little: 小的, 很少的, 一点
+live: 居住, 活着, 现场直播的
+livelihood: 生计, 营生
+lively: 活泼的, 鲜明的
+liver: 肝脏, 生活者
+living-room: 起居室
+load: 负荷, 装载
+loaf: 一条面包, 游手好闲
+loan: 贷款, 借
+lobby: 大厅, 游说议员
+local: 地方性的, 当地居民
+locate: 找出, 设于
+lock: 锁, 刹车
+lodge: 小屋, 临时住宿
+log: 记录, 伐木
+logic: 逻辑, 逻辑学
+logo: 连合活字, 商标
+lonely: 孤单的, 孤寂的
+long: 长的, 渴望
+look: 看, 看起来, 外表
+loophole: 枪眼, 小窗
+loose: 发射, 宽松的, 释放, 松散地
+lord: 统治者, 称王
+lorry: 卡车, 货车
+lose: 遗失, 损失
+lot: 运气, 划分
+loud: 大声的, 高声地
+love: 爱, 恋爱
+low: 低点, 低的, 低下地, 牛叫
+loyal: 忠诚的, 忠实的
+luck: 运气, 靠好运成功
+luggage: 行李, 皮箱
+lump: 块, 肿块
+lunar: 阴历的, 月的
+lunch: 午餐
+lung: 肺, 肺脏
+luxury: 奢侈, 奢侈的
+machine: 机器, 以机器制造
+mad: 疯狂的, 狂怒
+madam: 女士, 夫人
+magazine: 杂志, 仓库
+magic: 魔术, 魔术的
+magnet: 磁铁, 有吸引力之人
+magnificent: 华丽的, 高尚的
+maid: 女佣
+maiden: 少女, 首次的
+mail: 邮件, 邮寄
+main: 主要部分, 主要的
+mainland: 大陆, 本土
+mainstream: 主流
+maintain: 维持, 维修
+major: 主修课, 主要的, 主修
+make: 制作, 使得, 做
+makeup: 组成, 性格
+male: 男人, 男性的
+mall: 林荫路
+mammal: 哺乳动物
+man: 男人, 人类
+manage: 处理, 管理
+manipulate: 操纵, 利用
+mankind: 人类
+manner: 样子, 礼貌
+manual: 手册, 手的
+manufacture: 产品, 制造
+many: 多数, 许多的, 许多
+map: 地图, 映射
+marathon: 马拉松, 耐力的考验
+March: 三月, 行军, 前进
+margin: 边缘, 页边空白, 利润率
+marine: 海洋的, 海军陆战队员
+mark: 标志, 做标记于
+market: 市场, 在市场上交易
+marry: 与…结婚, 娶
+marsh: 沼泽, 沼泽的
+marshal: 元帅, 整理
+marvel: 奇异事物, 惊异于
+Marxism: 马克思主义
+mask: 面具, 戴面具
+mass: 块, 群众的, 使集合
+massage: 按摩, 揉
+master: 主人, 主人的, 征服
+masterpiece: 杰作, 名著
+mat: 垫, 粗糙的, 纠缠在一起
+match: 比赛, 使相配
+mate: 配偶, 使配对
+material: 材料, 物质的
+math: 数学
+mathematics: 数学
+maths: 数学
+matter: 事件, 有关系
+mature: 成熟的, 使成熟
+maximum: 极点, 最高的
+May: 五月, 可以, 可能
+maybe: 也许, 可能性
+mayor: 市长
+me: 我
+meal: 一餐, 进餐
+mean: 意味着, 平均值, 吝啬的
+means: 方法, 手段
+meantime: 间隔时间, 其间
+meanwhile: 其时, 同时
+measure: 尺寸, 测量
+meat: 肉, 餐
+mechanic: 机械工, 手工的
+mechanize: 使机械化
+mechanise: 使机械化
+medal: 奖牌, 授勋予
+medical: 医生, 医学的
+Medicare: 医疗照顾方案, 医疗照顾项目
+medicine: 医学, 药物
+medium: 媒体, 半生熟的
+meet: 会, 适宜的, 遇见
+meeting: 会议, 会面
+melon: 瓜, 甜瓜
+melt: 熔化, 熔化物
+member: 成员, 会员
+memorandum: 备忘录, 外交备忘录
+memo: 备忘录
+memorial: 纪念物, 记念的
+memory: 记忆, 记忆力
+mend: 改进, 修改
+mental: 精神的, 心理的
+mention: 提到, 言及
+menu: 菜单
+merchant: 商人, 商业的
+mercy: 仁慈, 宽恕
+mere: 小湖, 仅仅的
+merit: 优点, 值得
+merry: 快乐的, 愉快的
+mess: 食堂, 将…弄糟
+message: 消息, 通知
+metal: 金属, 金属制的, 以金属覆盖
+meter: 米, 以仪表计量
+metre: 公尺, 格律
+method: 方法, 办法
+metro: 地铁
+microphone: 扩音器, 麦克风
+microscope: 显微镜
+microwave: 微波
+midday: 正午, 正午的
+middle: 中央, 中央的
+middle-class: 中层社会的, 中产阶级的
+midnight: 午夜, 午夜的
+might: 力量, 可能
+migrate: 移动, 移往
+mild: 温和的, 温柔的
+mile: 英里, 很大距离
+military: 军队, 军事的
+milk: 奶, 挤乳
+mill: 压榨机, 碾磨
+millimeter: 毫米
+millimetre: 毫米
+million: 百万, 无数
+mind: 思想, 介意
+mine: 我的, 矿井, 地雷
+minimum: 最小的, 最小值
+minister: 部长, 服侍
+minor: 未成年人, 较小的, 副修
+minus: 负号, 减的, 减
+minute: 分钟, 微小的
+miracle: 奇迹, 奇事
+mirror: 镜子, 反映
+miserable: 悲惨的, 痛苦的
+misfortune: 不幸, 灾祸
+mislead: 误导
+miss: 错过, 想念, 小姐
+missile: 发射物, 可发射的
+missing: 不见的, 缺少的
+mission: 任务, 派遣
+mist: 雾, 使模糊
+mistake: 错误, 犯错
+mister: 先生
+mistress: 主妇, 女主人
+misunderstand: 误解, 误会
+mix: 混合物, 使混合
+mobile: 移动的, 活动物体
+mode: 模态, 调式
+model: 模型, 模范的, 做模型
+moderate: 适度的, 节制
+modern: 现代的, 近代的
+modest: 谦逊的, 羞怯的
+modify: 修正, 变更
+moist: 潮湿的, 多雨的
+mold: 模子, 形成
+mould: 模子, 形成
+mom: 妈妈
+mommy: 妈咪
+moment: 片刻, 瞬间
+Monday: 星期一
+money: 金钱, 一笔款
+monitor: 监督器, 监视
+monkey: 猴子
+monster: 怪物
+month: 月
+monument: 纪念碑, 纪念物
+mood: 心情, 气氛
+moon: 月亮, 闲荡
+mop: 拖把, 用拖把洗擦
+moral: 道德, 道德的
+more: 更多, 多的, 多
+moreover: 而且, 此外
+morning: 早晨, 早上
+mortgage: 抵押, 约束性义务
+most: 最多, 大多数的, 最
+motel: 汽车旅馆
+mother: 母亲, 妈妈
+motion: 移动, 打手势
+motivate: 给与动机, 刺激
+motive: 动机, 运动的
+motor: 马达, 马达的, 推动
+motorway: 高速公路
+mount: 登上, 安装, 山
+mountain: 山, 山脉
+mouse: 老鼠, 鼠标
+mouth: 嘴, 装腔作势说话
+move: 移动, 迁居
+movie: 电影
+much: 许多, 非常
+mud: 泥, 弄脏
+mug: 马克杯, 抢劫
+mule: 骡, 倔强之人
+multiple: 倍数, 多样的
+municipal: 市政的, 自治区的
+murder: 谋杀, 损毁
+muscle: 肌肉, 臂力
+museum: 博物馆
+mushroom: 蘑菇形物, 迅速生长, 蘑菇形的
+music: 音乐, 乐曲
+must: 必须, 一定
+mutual: 相互的, 共有的
+my: 我的
+myself: 我自己, 我亲自
+mystery: 秘密, 神秘
+myth: 神话, 虚构的事
+nail: 钉子, 用钉钉牢
+naked: 裸体的, 无装饰的
+name: 名字, 命名, 姓名的
+namely: 即, 就是
+nap: 小睡, 稍睡
+napkin: 餐巾, 餐巾纸
+narrate: 说故事, 说明
+narrow: 狭窄部分, 狭窄的, 变窄
+nasty: 令人不快的, 恶劣的
+nation: 国家, 民族
+nationwide: 全国性的
+native: 本地人, 本国的
+nature: 自然, 大自然
+naughty: 顽皮的, 没规矩的
+navy: 海军, 海军人员
+near: 近的, 接近, 靠近
+nearby: 附近的, 在附近, 在…附近
+neat: 整洁的, 牛
+necessary: 必要的, 必然的
+necessity: 需要, 必需品
+neck: 脖子, 拥抱
+necklace: 项链
+need: 需要, 必须
+needle: 针, 用针缝
+negate: 否定, 否认
+neglect: 疏忽, 忽略
+negotiate: 商议, 谈判
+neighbor: 邻居, 邻接, 邻近的
+neighbour: 邻居, 邻接的, 邻近
+neither: 皆不, 两者都不, 既非
+nephew: 侄子, 外甥
+nerve: 神经, 勇气
+nest: 巢, 筑巢
+net: 网, 净的, 用网捕
+network: 网络, 广播网
+neutral: 中立者, 中立的
+never: 从不, 决不
+nevertheless: 然而, 虽然如此
+new: 新的, 新近的
+news: 新闻, 消息
+newspaper: 报纸
+next: 下一个, 下一个的, 然后
+nice: 美好的, 和蔼的
+nickel: 镍, 镀镍于
+niece: 侄女, 甥女
+night: 夜, 夜晚
+nightmare: 梦魇, 恶梦
+nine: 九, 九个
+nineteen: 十九, 十九个
+ninety: 九十, 九十个
+ninth: 第九, 九分之一
+no: 不, 没有
+noble: 贵族, 高贵的
+nobody: 小人物, 无人
+nod: 点头, 打盹
+noise: 噪音, 谣传
+none: 一点也不, 没有人, 没有的
+nonsense: 无意义的事, 荒谬言行
+noodle: 面条
+noon: 正午, 中午
+nor: 也不, 也没有
+norm: 基准, 模范
+normal: 常态, 正常的
+north: 北方, 北的, 向北方
+northeast: 东北, 东北的, 向东北
+northwest: 西北, 西北的, 向西北
+nose: 鼻子, 嗅到
+not: 不, 非
+note: 笔记, 记录
+notebook: 笔记本, 手册
+nothing: 无, 毫不, 什么也没有
+notice: 注意, 布告
+notify: 通知, 通告
+notion: 概念, 观念
+noun: 名词
+nourish: 滋养, 使健壮
+novel: 小说, 新颖的
+November: 十一月
+now: 现在, 此刻
+nowadays: 现在, 时下
+nowhere: 无处, 到处都无
+nuclear: 核子的, 原子能的
+nude: 裸的, 裸体画
+nuisance: 讨厌的东西, 讨厌的人
+number: 数, 数字
+numerous: 很多的, 数目众多的
+nurse: 护士, 看护
+nursery: 托儿所, 苗圃
+nut: 坚果, 核心
+nutrition: 营养, 营养学
+obese: 肥胖的
+obey: 服从, 遵从
+object: 物体, 目标, 反对
+objective: 目的, 客观的
+oblige: 迫使, 使有义务, 帮忙
+observe: 觉察到, 遵守
+obstacle: 障碍, 妨害物
+obtain: 获得, 达到
+obvious: 明显的, 明白的
+occasion: 场合, 惹起
+occupation: 职业, 占有
+occupy: 占领, 住进
+occur: 发生, 被想到
+ocean: 海洋, 广阔
+o'clock: …点钟, 钟头
+October: 十月
+odd: 奇数的, 奇特的事物
+odds: 可能性, 几率
+odor: 气味, 香味
+odour: 气味, 臭气
+of: 的, 属于
+off: 关着的, 走开, 离开, 关闭状态
+offend: 犯罪, 冒犯
+offer: 出价, 提供
+office: 办公室, 部
+officer: 官员, 警官, 军官
+official: 官员, 公务的
+often: 时常, 常常
+oftentimes: 时常地
+oil: 石油, 油
+okay: 好, 同意
+old: 老的, 年老的, 旧的
+old-fashioned: 旧式的, 过时的
+Olympic: 奥林匹亚的, 奥林匹斯山的
+omit: 省略, 删除
+on: 在…上, 在…时, 开着的
+once: 一次, 一旦, 从前的
+one: 一, 一个
+oneself: 自己, 亲自
+ongoing: 前进的, 前进
+onion: 洋葱, 因洋葱使掉泪
+online: 在线的, 在网上
+only: 只, 仅仅, 唯一的
+onto: 在…之上
+onward: 向前的, 向前
+open: 打开, 开放的
+opera: 歌剧
+operate: 操作, 运转
+opinion: 意见, 评价
+opportunity: 机会, 时机
+oppose: 反对, 以…对抗
+opposite: 相对的, 对面, 对立面
+opt: 选择
+optimism: 乐观主义, 乐观
+or: 或, 或者
+oral: 口试, 口头的
+orange: 柑橘, 橘色的
+orbit: 轨道, 绕…轨道而行
+orchestra: 管弦乐队
+order: 顺序, 订单, 命令, 点餐
+ordinary: 平常的, 普通的
+ore: 矿石
+organ: 风琴, 器官
+organic: 器官的, 有机的
+organism: 生物, 有机体
+organize: 组织, 有机化
+organise: 组织, 有机化
+orient: 东方, 使适应, 确定方向
+origin: 起源, 起因
+ornament: 装饰, 点缀品
+orphan: 孤儿
+other: 其他的, 另外的
+otherwise: 否则, 不同地
+ought to: 应该
+ounce: 盎司, 少量
+our: 我们的
+ours: 我们的
+ourselves: 我们自己
+out: 出去, 在外面
+outbreak: 爆发, 暴动
+outcome: 结果, 出口
+outdated: 旧式的, 落伍的
+outdoor: 户外的, 屋外的
+outer: 外部的, 外面的
+outgoing: 外出, 喜欢外出的
+outing: 郊游, 远足适用的
+outlet: 出口, 发泄方法
+outline: 大纲, 描画轮廓
+outlook: 观点, 景色
+output: 输出, 产品
+outset: 着手, 开头
+outside: 外面, 外面的
+outskirts: 近郊, 市郊
+outstanding: 杰出的, 突出的
+outward: 向外的, 向外
+oval: 椭圆形, 卵形的
+oven: 烤箱, 灶
+over: 在…上方, 超过, 结束
+overall: 全部的, 从头到尾, 罩衫
+overcoat: 外套大衣
+overcome: 战胜, 克服
+overdue: 过期的, 未兑的
+overhead: 经常开支, 在头上的, 在头顶上
+overhear: 无意中听到, 偷听
+overlook: 俯瞰, 眺望
+overnight: 前一天晚上, 通宵的, 在前一夜
+overseas: 海外的, 在海外
+oversee: 向下看, 了望
+oversight: 勘漏, 失察
+overtake: 赶上, 突然降临于
+overthrow: 推翻, 打倒
+overtime: 超时, 超时的, 加班地, 使超过时间
+overwhelm: 淹没, 受打击
+owe: 亏欠, 负…债
+own: 自己的, 拥有
+ox: 牛
+oxygen: 氧
+ozone: 新鲜的空气, 臭氧
+pace: 速度, 踱步
+pack: 包裹, 包装
+package: 包裹, 包装, 一揽子的
+packet: 小包, 打包
+pad: 填补, 衬垫
+paddy: 稻, 谷
+page: 页, 页面
+pain: 痛苦, 使痛苦
+paint: 油漆, 颜料
+pair: 一双, 一对
+palace: 宫, 宫殿
+pale: 栅栏, 苍白的, 变苍白
+palm: 手掌, 与…握手
+pan: 平锅, 上下左右移动
+panda: 大熊猫, 小熊猫
+panel: 嵌板, 嵌镶板
+panic: 恐慌, 惊慌的, 使惊慌
+pants: 裤子, 长裤
+paper: 纸, 论文, 试卷
+paperback: 平装本, 纸面本
+parade: 游行, 炫耀
+paradox: 似非而是的论点, 自相矛盾的话
+paragraph: 段落, 将…分段
+parallel: 平行, 平行的, 与…平行
+parcel: 包裹, 分配, 部分的, 局部地
+pardon: 原谅, 宽恕
+parent: 父母, 父母亲
+park: 公园, 停车
+parliament: 国会, 议会
+part: 部分, 分开, 部分的, 部分地
+participate: 参加, 分享
+particle: 颗粒, 粒子
+particular: 个别项目, 特别的
+partly: 部分地, 在一定程度上
+partner: 合伙人, 与…合伙
+party: 聚会, 政党, 一方
+pass: 通过, 经过, 传递
+passage: 通道, 通过
+passenger: 乘客, 旅客
+passion: 激情, 酷爱
+passive: 消极的, 被动的
+passport: 护照, 手段
+password: 密码, 口令
+past: 过去, 过去的, 越过
+paste: 面团, 用浆糊粘
+pastime: 消遣, 娱乐
+pat: 轻拍, 适时, 恰好的
+patch: 片, 补缀
+patent: 专利权, 专利的, 取得…的专利权
+path: 路径, 小路
+patient: 病人, 耐心的
+pattern: 模范, 模仿
+pause: 暂停, 中止
+pave: 铺设, 安排
+paw: 爪, 以蹄扒地
+pay: 薪资, 支付
+payroll: 工资名单, 饷金名单
+pea: 豌豆, 似豌豆的东西
+peace: 和平, 安宁
+peach: 桃子, 告发
+peak: 山峰, 最高的, 到达最高点
+peanut: 花生, 渺小的
+pear: 梨子, 梨树
+pearl: 珍珠, 用珍珠镶
+peasant: 农夫, 乡下人
+peculiar: 奇特的, 特有财产
+pedestrian: 行人, 人行的
+peer: 同等的人, 凝视
+pen: 钢笔, 写
+penalty: 处罚, 刑罚
+pencil: 铅笔, 用铅笔写或涂
+penetrate: 穿透, 刺穿
+penny: 便士, 一分
+pension: 养老金, 发给退休金
+people: 人们, 人民
+pepper: 胡椒粉, 胡椒
+per: 每一, 通过
+perceive: 感觉, 认知
+percent: 百分比, 百分数
+perfect: 完成时, 完美的, 使完美
+perform: 进行, 履行
+perhaps: 也许, 大概
+peril: 危险, 置…于险境
+period: 时期, 当时特有的, 就是这话
+permanent: 永久的, 烫发
+permit: 许可证, 允许
+persevere: 坚持, 孜孜不倦
+persist: 坚持, 固执
+person: 人, 个人
+personnel: 人员, 人事部门
+perspective: 远景, 透视的
+persuade: 劝, 使相信
+pessimism: 悲观, 悲观情绪
+pet: 宠物, 宠爱的, 宠爱
+petroleum: 石油
+petty: 琐碎的, 小规模的
+phase: 时期, 使调整相位
+phenomenon: 现象, 迹象
+philosophy: 哲学, 人生观
+photo: 相片, 照相, 照相的
+photograph: 相片, 照相
+phrase: 惯用语, 用短语表达
+physical: 身体的, 体格检查
+physician: 医师, 内科医师
+physics: 物理学, 物理过程
+piano: 钢琴
+pick: 精选, 摘
+picnic: 野餐, 去野餐
+picture: 图画, 画
+pie: 馅饼, 财富
+piece: 块, 修补
+pierce: 刺穿, 穿透
+pig: 猪, 生小猪
+pigeon: 鸽子, 易上当受骗的人
+pile: 堆, 堆起
+pill: 药丸, 做成药丸
+pillar: 柱子, 栋梁
+pillow: 枕头, 作…的枕头
+pilot: 飞行员, 领航, 引导的
+pin: 大头针, 将…用针别住, 针的
+pinch: 捏, 拧
+pine: 松树, 消瘦
+pink: 粉红色, 粉红的, 刺
+pint: 品脱
+pioneer: 先锋, 提倡, 最早的
+pipe: 管, 以管输送
+pirate: 海盗, 盗印
+pistol: 手枪, 信号枪
+pit: 深坑, 窖藏
+pitch: 程度, 投
+pity: 遗憾, 同情
+pizza: 比萨饼
+place: 地方, 放置
+plague: 瘟疫, 折磨
+plain: 平原, 简单的, 清楚地
+plan: 计划, 方案
+plane: 平面, 平的, 将…刨平
+planet: 行星, 命运星辰
+plant: 植物, 工厂, 种植
+plastic: 塑料, 塑料的
+plate: 碟, 镀金
+platform: 站台, 月台
+play: 玩, 演奏, 扮演, 比赛
+playground: 运动场, 操场
+please: 请, 使高兴
+pledge: 诺言, 许诺
+plenty: 充分, 很多的
+plot: 小块土地, 划分
+plough: 犁, 用犁耕田
+plow: 犁, 耕
+plug: 塞子, 插入
+plunge: 钻进, 投入
+plural: 复数, 复数的
+plus: 加上, 正的, 正号
+pocket: 口袋, 装…在口袋里, 袖珍的
+podcast: 播客
+poem: 诗, 诗般美的事物
+poet: 诗人
+point: 点, 指向, 观点, 得分
+poison: 毒药, 毒害
+pole: 波兰人, 用竿支撑
+police: 警察, 维持治安
+policy: 政策, 方针
+polish: 波兰的, 波兰人, 擦亮
+polite: 有礼貌的, 文雅的
+politics: 政治, 政治学
+poll: 民意调查, 投票
+pollute: 污染, 弄脏
+pond: 池塘, 筑成池塘
+pool: 池, 合伙经营
+poor: 贫穷的, 贫乏的
+pop: 砰然声, 流行的, 使发出爆裂声, 突然
+popular: 通俗的, 流行的
+population: 人口, 人口数
+pork: 猪肉
+port: 港口, 左转舵
+portion: 部分, 分配
+pose: 姿势, 摆姿势
+position: 位置, 职位, 立场
+positive: 肯定的, 积极的
+possess: 持有, 占有
+possible: 可能的, 可能性
+post: 邮寄, 职位, 柱子
+postcard: 明信片
+poster: 海报, 招贴
+postpone: 延迟, 使延期
+pot: 盆, 装入盆中
+potato: 马铃薯
+potential: 潜在性, 有潜力的
+pound: 磅, 英镑, 猛击
+pour: 流出, 倒
+powder: 粉, 搽粉于
+power: 力量, 权力, 电力
+practise: 实践, 实行
+practice: 实践, 练习
+practical: 实际的, 现实的
+praise: 赞美, 称赞
+pray: 祈祷, 恳求
+preach: 传道, 说教
+precaution: 预防, 预先警告
+precious: 宝贵的, 珍贵的
+precise: 精确的, 严谨的
+predict: 预知, 预言
+preface: 序, 作序
+prefer: 宁可, 较喜欢
+pregnant: 怀孕的, 充满的
+prejudice: 偏见, 使存偏见
+preliminary: 初步做法, 初步的
+premier: 总理, 首位的
+prepare: 准备, 筹备
+preposition: 前置词, 介词
+prescribe: 规定, 指定
+present: 目前, 礼物, 展示
+preserve: 保护, 加工成的食品
+president: 总统, 总裁
+press: 按, 压, 新闻界
+pretend: 假装, 伪称
+pretty: 漂亮的, 相当
+prevail: 获胜, 流行
+prevent: 预防, 防止
+preview: 事先查看, 预览
+previous: 早先的, 前面的
+price: 价格, 代价
+pride: 骄傲, 以…自豪
+priest: 祭司, 牧师
+primary: 最主要者, 主要的
+prime: 最佳部分, 主要的, 加油启动
+primitive: 原始人, 原始的
+prince: 王子, 亲王
+princess: 公主, 王妃
+principal: 校长, 主要的
+principle: 原则, 原理
+print: 打印, 版
+prior: 更重要的, 小隐修院院长
+prison: 监狱, 监禁
+private: 私人的, 士兵
+privilege: 特权, 给与…特权
+prize: 奖赏, 得奖的, 珍视
+probable: 很可能的, 很有希望的候选人
+problem: 问题, 难题
+procedure: 程序, 过程
+proceed: 继续进行, 进行
+process: 过程, 加工, 处理
+procession: 队伍, 连续
+proclaim: 宣布, 公告
+produce: 生产, 产生, 农产品
+product: 产品, 结果
+profession: 职业, 表白
+professor: 教授
+proficient: 高手, 精通的
+profit: 利润, 有益
+profound: 极深的, 深厚的
+program: 节目, 规划
+programme: 节目, 规划
+progress: 进步, 发展
+prohibit: 禁止, 阻止
+project: 项目, 投射, 预计
+prominent: 卓越的, 显著的
+promise: 诺言, 允诺
+promote: 促进, 晋升
+prompt: 激励, 迅速的, 准时地
+pronoun: 代词
+pronounce: 发音, 宣告
+proof: 证据, 不能透入的, 检验
+proper: 适当的, 完全地
+property: 财产, 所有权
+proportion: 比例, 部分
+propose: 计划, 打算
+prose: 散文, 写散文, 散文的
+prospect: 景色, 勘探
+protect: 防卫, 保护
+protein: 蛋白质, 蛋白质的
+protest: 抗议, 反对
+prove: 证明, 查验
+proverb: 谚语, 使众所周知
+provide: 提供, 供应
+provided: 倘若, 以…为条件
+province: 省, 地方
+provoke: 激怒, 惹起
+psychology: 心理学, 心理状态
+pub: 酒馆, 客栈
+public: 公共的, 公开的, 公众
+publish: 出版, 发行
+pull: 拉, 拖
+pulse: 脉冲, 跳动
+pump: 抽水机, 用唧筒抽水
+punch: 打洞器, 以拳重击
+punctual: 准时的, 守时的
+punish: 处罚, 惩罚
+pupil: 学生, 门生
+purchase: 购买, 购买品
+pure: 纯的, 纯净的
+purple: 紫色, 紫色的
+purpose: 目的, 意欲
+purse: 钱包, 缩拢
+pursue: 追赶, 追踪
+push: 推, 推动
+put: 放, 放置, 表达
+puzzle: 难题, 使困惑
+quake: 颤抖, 地震
+qualify: 取得资格, 有资格
+quality: 品质, 优质的
+quantify: 定量, 用数量表示
+quantity: 量, 数量
+quarrel: 吵架, 反目
+quarter: 四分之一, 四等分
+queen: 王后, 立为女王
+question: 问题, 询问
+queue: 队列, 排队
+quick: 快的, 迅速的
+quiet: 安静, 安静的, 平静下来
+quit: 离开, 辞职
+quite: 相当, 完全
+quiz: 小测验, 提问
+quota: 配额, 限额
+quote: 引用, 引述
+rabbit: 兔子, 猎兔
+race: 赛跑, 种族
+rack: 架子, 使受折磨
+radar: 雷达, 无线电探测器
+radical: 激进分子, 激进的
+radio: 收音机, 无线电, 广播
+rag: 碎布, 责骂
+rage: 愤怒, 大怒
+raid: 袭击, 奇袭
+rail: 横杆, 以横木围栏
+railway: 铁路, 轨道
+railroad: 铁路, 铺设铁路
+rain: 雨, 下雨
+rainbow: 彩虹, 五彩缤纷的
+raincoat: 雨衣
+raise: 上升, 升起
+rally: 重振旗鼓, 重整旗鼓
+range: 排, 排列
+rank: 等级, 茂密丛生的, 排列
+rapid: 迅速的, 急流
+rare: 稀罕的, 非常
+rat: 鼠, 捕鼠
+rate: 比率, 估价
+rather: 相当, 宁愿
+ratio: 比, 比率
+rational: 理性的, 有理数
+raw: 擦伤处, 生的, 擦伤
+ray: 光线, 射出光线
+reach: 到达, 达到, 伸手
+react: 起反应, 起作用
+read: 读, 阅读
+ready: 预备好的状态, 准备好的, 预先, 使准备好
+real: 真的, 实数, 真正地
+realistic: 现实的, 逼真的
+realize: 了解, 实现
+realise: 实现, 认识到
+realm: 王国, 领土
+reap: 收割, 收获
+rear: 后面, 后面的, 养育
+reason: 原因, 理由, 推理
+rebel: 叛徒, 造反, 造反的
+recall: 回忆, 回想
+receive: 收到, 接到
+recent: 最近的, 近代的
+reception: 接待, 接受
+recession: 后退, 凹处
+recite: 背诵, 朗读
+reckon: 计算, 总计
+recognize: 认出, 认可
+recognise: 认识, 辩认
+recommend: 推荐, 介绍
+record: 记录, 纪录, 录制
+recover: 重新获得, 恢复
+recreation: 娱乐, 消遣
+recruit: 新兵, 恢复
+recycle: 使再循环, 再循环
+red: 红的, 红色
+reduce: 减少, 分解
+refer: 提交, 归诸于
+refine: 精炼, 净化
+reflect: 反射, 反映
+reform: 改革, 改正
+refrain: 重复的话, 节制
+refresh: 使清新, 使恢复
+refreshment: 点心, 起提神作用的事物
+refrigerator: 电冰箱, 冷藏库
+fridge: 电冰箱
+refuse: 拒绝, 废物, 扔掉的
+regard: 关心, 视为
+regarding: 关于
+regardless: 不管, 不注意
+region: 区域, 地带
+register: 寄存器, 记录
+regret: 遗憾, 为…感到遗憾
+regular: 定期的, 有规律的, 常客
+regulate: 管理, 控制
+reinforce: 加强, 加固材料
+reject: 被拒之人, 拒绝
+relate: 讲, 叙述
+relative: 亲戚, 相对的
+relax: 放松, 松懈
+relay: 驿马, 分程传递
+release: 释放, 发布
+relevant: 有关联的, 有关系的
+relieve: 减轻, 救济
+religion: 宗教, 信仰
+reluctant: 不情愿的, 勉强的
+rely: 信赖, 依赖
+remain: 仍然是, 剩下, 保持
+remark: 评论, 注意
+remedy: 药物, 治疗
+remember: 记得, 回忆起
+remind: 提醒, 使想起
+remote: 遥远的, 偏僻的
+remove: 移除, 去掉
+render: 回报, 交纳
+renew: 使更新, 使恢复
+renovate: 更新, 革新
+rent: 租金, 租用, 分裂的
+repair: 修理, 补救
+repay: 偿还, 报答
+repeat: 重复, 重做
+replace: 代替, 替换
+reply: 答复, 回答
+report: 报告, 报道
+represent: 表现, 表示
+reproduce: 繁殖, 再生
+republic: 共和国, 共和政体
+reputation: 名誉, 名声
+request: 请求, 需要
+require: 需要, 要求
+rescue: 援救, 解救
+research: 研究, 调查
+resemble: 相似, 类似
+resent: 愤恨, 憎恶
+reserve: 储备品, 保留
+reside: 住, 居留
+resign: 辞职, 放弃
+resist: 抵抗, 防染材料
+resolve: 决定, 决定之事
+resort: 度假胜地, 求助, 采取
+resource: 资源, 财力
+respect: 尊敬, 尊重
+respective: 分别的, 各自的
+respond: 以…回答, 回答
+responsible: 有责任的, 负责的
+rest: 休息, 剩余部分
+restaurant: 餐馆, 饭店
+restore: 回复, 恢复
+restrain: 抑制, 阻止
+restrict: 限制, 限定
+result: 结果, 产生
+resume: 重新开始, 恢复
+résumé: 简历
+retail: 零售, 零售的
+retain: 保持, 保有
+retell: 再讲, 重复
+retire: 隐居, 引退
+retreat: 休息寓所, 撤退
+return: 回来, 返回的, 返回
+reunite: 重聚, 使团聚
+reveal: 露出, 窗侧
+revenue: 收入, 岁入
+reverse: 相反, 反面的, 使颠倒
+review: 检讨, 温习
+revise: 校订, 修正
+revolution: 革命, 大变革
+revolve: 反复考虑, 循环出现
+reward: 报酬, 奖赏
+rhythm: 旋律, 节奏
+rib: 肋骨
+ribbon: 丝带, 缎带
+rice: 米, 米饭
+rich: 富裕的, 富饶的
+rid: 免除, 以…清除
+riddle: 谜, 解谜
+ride: 骑马, 骑
+ridicule: 嘲笑, 愚弄
+rifle: 来复枪, 用步枪射击
+right: 正确的, 右边, 权利
+ring: 环, 包围
+riot: 暴动, 发动
+rip: 裂痕, 被拉开
+ripe: 成熟的, 熟练的
+rise: 上升, 升起
+risk: 风险, 危险, 冒险
+rival: 对手, 竞争的
+river: 河, 江
+road: 路, 道路
+roar: 吼, 咆哮
+roast: 烤肉, 烘烤的, 烤
+rob: 抢夺, 抢掠
+robot: 机械人, 自动机械
+rock: 岩石, 摇摆
+rocket: 火箭, 急升
+rod: 竿, 笞鞭
+role: 角色, 职责
+roll: 卷, 滚
+romance: 冒险故事, 写传奇
+roof: 屋顶, 给…盖屋顶
+room: 房间, 住宿
+root: 根, 使扎根
+rope: 绳, 捆
+rose: 玫瑰, 玫瑰色
+rough: 粗糙的东西, 粗糙的, 使粗糙, 粗糙地
+round: 圆, 圆的, 围着, 围绕着
+rouse: 觉醒, 唤醒
+route: 路径, 确定路线
+routine: 常规, 日常的
+row: 排, 划船, 争吵
+royal: 王室, 王室的
+rub: 摩擦, 擦
+rubber: 橡皮, 用橡胶制造
+rubbish: 废物, 垃圾
+rude: 粗鲁无礼的, 粗陋的
+rug: 小块地毯, 揭露某人
+ruin: 毁灭, 推翻
+rule: 规则, 规定
+rumor: 谣言, 谣传
+rumour: 谣言, 谣传
+run: 跑, 运行, 经营
+runway: 跑道, 河床
+rural: 乡下的, 田园的
+rush: 匆促, 冲, 紧急的
+sack: 大袋子, 解雇
+sacrifice: 牺牲, 供奉
+sad: 忧愁的, 悲哀的
+safe: 保险箱, 安全的
+sail: 帆, 航行
+saint: 圣徒, 神圣的
+sake: 目的, 缘故
+salad: 色拉
+salary: 薪水, 工资
+sale: 出售, 卖
+salesman: 售货员, 推销员
+salt: 盐, 含盐的, 加盐于
+same: 相同的, 同样地
+sample: 样品, 抽样
+sand: 沙, 撒沙
+sandwich: 三明治, 插入
+satellite: 人造卫星
+satisfy: 使满意, 满足
+Saturday: 星期六
+sauce: 调味汁, 酱汁
+sausage: 香肠, 腊肠
+save: 拯救, 节省, 保存, 储蓄
+say: 说, 表示
+scale: 刻度, 依比例决定
+scan: 审视, 细看
+scandal: 丑闻, 中伤
+scar: 疤痕, 结疤
+scarce: 难得的, 稀罕的
+scare: 惊吓, 恐慌
+scatter: 消散, 散布
+scene: 场, 情景
+scent: 气味, 闻出
+schedule: 时间表, 预定
+scheme: 方案, 计划
+scholar: 学者, 奖学金获得者
+school: 学校, 教育
+science: 科学, 学科
+scissors: 剪刀
+scold: 责骂, 批评
+scope: 范围, 机会
+score: 分数, 得分
+scout: 守候, 侦察
+scratch: 抓痕, 搔, 碰巧的
+scream: 尖叫声, 尖叫
+screen: 幕, 掩蔽
+screw: 螺旋, 调节
+script: 手迹, 改编为演出本
+sea: 海, 海洋
+seal: 印章, 封闭
+search: 搜寻, 查究
+season: 季节, 给…调味
+seat: 座, 使坐下
+second: 第二, 秒
+secondary: 中级的, 中等的
+second-hand: 用过的, 旧货的
+secret: 秘密, 秘密的
+secretary: 秘书, 书记
+section: 区段, 把…分段
+sector: 部门, 行业, 扇形
+secure: 无虑的, 固定
+see: 看见, 理解, 拜访
+seed: 种子, 在…播种
+seek: 寻求, 寻找
+seem: 似乎, 好像
+segment: 片段, 分割
+seize: 抓住, 逮捕
+seldom: 不常的, 很少
+select: 挑选出来的, 选择, 被挑选者
+self: 自己, 使近亲繁殖, 同一的
+sell: 卖, 出售, 销售
+semester: 学期
+seminar: 研究班, 专题讨论会
+senate: 参议院, 立法机构
+send: 发送, 寄, 派遣
+senior: 年长者, 年长的
+sense: 感觉, 意识, 意义
+sensitive: 敏感的, 易感的
+sentence: 句子, 宣判
+separate: 独立件, 分开的, 分开
+September: 九月
+sequence: 序列, 按顺序排好
+series: 串联, 序列
+serious: 严肃的, 认真的
+servant: 仆人, 服务人员
+serve: 服务, 提供, 担任
+session: 期间, 开庭期
+set: 设置, 放置, 一套, 集合
+setback: 挫折, 退步
+setting: 环境, 背景
+settle: 有背长椅, 决定
+seven: 七, 七个
+seventeen: 十七, 十七个
+seventy: 七十, 七十个
+several: 几个的, 几个
+severe: 严格的, 尖锐的
+sew: 缝纫, 缝合
+sex: 性别
+shade: 荫, 渐变
+shadow: 阴影, 遮蔽
+shake: 摇动, 震动
+shall: 将
+shallow: 水浅的地方, 浅的
+shame: 羞耻, 使羞愧
+shape: 形状, 定形
+share: 分享, 份额, 股份
+sharp: 半升音调, 锋利的, 锐利地
+shave: 修面, 刮胡子
+she: 她
+shed: 车棚, 使流出
+sheep: 羊, 胆小者
+sheer: 绝对的, 偏转, 完全, 偏航
+sheet: 床单, 盖上被单, 片状的
+shelf: 架子, 搁板
+shell: 贝壳, 去壳
+shelter: 庇护所, 庇护
+shift: 变化, 替换
+shine: 光泽, 使发光
+ship: 船, 以船运送
+shirt: 衬衫, 内衣
+shit: 粪便的粗俗说法, 表达恼怒的粗话
+shiver: 颤抖, 战栗
+shock: 震动, 使震动, 蓬乱浓密的
+shoe: 鞋
+shoot: 射击, 狩猎
+shop: 商店, 购物
+shore: 岸, 海岸
+short: 短的, 简短地, 扼要, 故意少给
+shortcoming: 缺点, 短处
+shortly: 不久, 简短
+shot: 发射, 装弹, 杂色的
+should: 应该, 将要
+shoulder: 肩, 肩负
+shout: 呼喊, 喊声
+show: 展示, 表明, 演出
+shower: 阵雨, 淋浴
+shrimp: 虾, 捕小虾
+shrink: 收缩, 萎缩
+shrug: 耸肩
+shut: 关闭, 关上
+shuttle: 穿梭, 往返运送
+shy: 惊跳, 胆怯的, 惊退
+sick: 病人, 不舒服, 呕吐
+side: 侧面, 一方
+sideways: 向旁边, 旁边的
+siege: 包围, 围攻
+sigh: 叹息, 渴望
+sight: 景观, 看见, 即席的
+sightseeing: 观光, 观光的
+sign: 符号, 签名
+signal: 信号, 向…作信号, 作为信号的
+significant: 重要的, 有效的
+silent: 沉默的, 安静的
+silicon: 硅
+silk: 丝, 丝的
+silver: 银, 银的, 镀银
+similar: 相似的, 相似的东西
+simple: 简单的, 出身低微者
+sin: 罪, 犯
+since: 自…以后, 自那时以后, 既然
+sincere: 诚实的, 正直的
+sing: 唱, 嗖嗖声
+single: 单身的, 一个, 选出
+singular: 单数, 异常的
+sink: 藏垢的场所, 下沉
+sip: 啜饮, 小口喝
+sir: 先生, 阁下
+sister: 姐妹
+sit: 坐, 就座
+site: 地点, 场所, 网站
+situation: 情形, 境遇
+situate: 使位于, 使处于
+six: 六, 六个
+sixteen: 十六, 十六个
+sixty: 六十, 六十个
+size: 大小, 上浆, 一定大小的
+skate: 溜冰, 滑冰
+skeleton: 骨骼, 骨骼的
+sketch: 素描, 描绘略图
+ski: 滑雪橇, 滑雪
+skill: 技术, 技巧
+skin: 皮肤, 剥皮
+skip: 跳跃, 跳越
+skirt: 裙子
+sky: 天空, 击向空中
+skyline: 天涯, 地平线
+skyscraper: 摩天楼, 三角形天帆
+slap: 掴, 拍击, 正面地
+slave: 奴隶, 拼命工作
+sleep: 睡眠, 睡觉
+sleeve: 袖子, 缝上袖子
+slender: 苗条的, 纤弱的
+slice: 薄的切片, 切成薄片
+slide: 滑, 使滑动
+slight: 轻蔑, 轻微的, 轻视
+slim: 瘦的, 变苗条
+slip: 滑, 滑动, 滑动的
+slogan: 呐喊声, 标语
+slope: 倾斜, 使倾斜
+slow: 慢的, 慢地
+small: 小的, 少量的
+smart: 聪明的, 智能的
+smartphone: 智能手机
+smash: 打碎, 非常轰动的, 轰隆一声
+smell: 味道, 闻
+smile: 微笑, 喜色
+smog: 烟雾
+smoke: 烟, 吸烟
+smooth: 平滑的, 使光滑, 一块平地
+snack: 小吃, 吃零食
+snake: 蛇, 曲折行进
+snow: 雪, 下雪
+so: 如此, 所以, 这样
+soak: 浸, 使上下湿透
+soap: 肥皂, 以肥皂洗
+soar: 高扬, 往上飞舞
+so-called: 所谓的, 号称的
+soccer: 英式足球
+society: 社会, 社交界
+socialism: 社会主义, 社会主义运动
+sociology: 社会学
+sock: 短袜, 重击, 正着地, 非常成功的
+soda: 苏打, 碳酸水
+sofa: 沙发
+soft: 软的, 柔软的东西, 柔软地
+software: 软件
+soil: 土壤, 弄脏
+solar: 太阳的, 日光的
+soldier: 士兵, 军人
+sole: 脚掌, 唯一的, 上鞋底
+solemn: 严肃的, 郑重的
+solid: 固体, 坚硬的
+solve: 解决, 付给
+some: 一些, 某些
+somebody: 某人, 有人
+somehow: 不知何故
+someone: 有人, 某人
+something: 某事, 某物
+sometime: 以前的, 改天
+sometimes: 有时, 时常
+somewhat: 某物, 多少
+somewhere: 到某处, 在某处
+son: 儿子
+song: 歌, 曲
+soon: 不久, 早
+sophisticated: 复杂的, 久经世故的
+sore: 悲伤的, 痛处
+sorrow: 悲伤, 哀惜
+sorry: 抱歉的, 难过的, 遗憾的
+sort: 种类, 分类
+soul: 灵魂, 心灵
+sound: 声音, 听起来, 健全的
+soup: 汤, 加速
+sour: 酸的, 变酸, 酸味
+source: 来源, 水源
+south: 南方, 南的, 在南方, 转向南方
+southeast: 东南, 东南的, 往东南
+southwest: 西南, 西南的, 往西南
+souvenir: 纪念品
+sow: 母猪, 播种
+space: 空间, 太空, 空白
+spaceship: 宇宙飞船
+spacecraft: 航天飞船
+spade: 铲子, 以锄掘
+span: 指距, 以手指测量
+spare: 剩余, 多余的, 节约
+spark: 火花, 闪光
+sparkle: 闪耀, 火花
+speak: 说, 说话
+special: 特别的, 特殊的
+species: 种, 类
+specific: 特效药, 特殊的
+specify: 详列, 指定
+specimen: 样品, 标本
+speculate: 深思, 推测
+speech: 演讲, 说话
+speed: 速率, 加速
+spell: 拼写, 一段时间, 咒语
+spend: 花费, 度过
+sphere: 球体, 范围, 领域
+spill: 溢出, 使溢出
+spin: 旋转, 纺织
+spirit: 精神, 诱拐
+spit: 唾液, 唾吐
+spite: 恶意, 故意刁难
+splash: 飞溅, 溅湿
+splendid: 极好的, 壮丽的
+split: 劈开, 劈开的, 分离
+spoil: 战利品, 损坏
+spokesman: 发言人, 代言者
+spokeswoman: 女发言人, 女代言人
+sponsor: 保证人, 发起
+spontaneous: 自然的, 自发的
+spoon: 匙, 以匙舀起
+sport: 运动, 运动的, 游戏
+sportsman: 运动员, 冒险家
+sportswoman: 女运动员
+spot: 污点, 当场的, 点缀
+spouse: 配偶
+spray: 水沫, 喷雾
+spread: 传播, 双唇展开的, 展开
+spring: 春天, 春天的, 跳
+spur: 马刺, 刺激
+spy: 间谍, 侦察
+square: 正方形, 正方形的, 成直角地, 一致
+squeeze: 紧握, 挤
+stable: 马房, 稳定的, 赶入马房
+stack: 堆叠, 堆积
+stadium: 露天大型运动场
+staff: 全体人员, 职员的, 为…配备人员
+stage: 阶段, 舞台
+stain: 污染, 沾染
+stair: 梯级, 楼梯
+staircase: 楼梯, 梯子
+stake: 桩, 打桩
+stale: 不新鲜的, 陈旧的
+stamp: 邮票, 印章, 跺脚
+stand: 站立, 忍受, 立场
+standard: 标准, 标准的
+standpoint: 立场, 观点
+staple: 主要的, 主食, 订书钉
+star: 星星, 明星, 主演
+stare: 注视, 凝视
+start: 开始, 启动, 出发
+startle: 惊愕, 吃惊
+starve: 挨饿, 饿死
+state: 状态, 州, 国家, 陈述
+statesman: 政治家
+station: 车站, 安置
+statistic: 统计量, 统计的
+statue: 雕像, 塑像
+status: 状态, 情形
+stay: 停留, 保持
+steady: 稳定的, 使稳定
+steak: 牛排, 鱼排
+steal: 剽窃, 偷偷地做
+steam: 蒸汽, 蒸汽的, 蒸发
+steel: 钢, 钢的, 使坚强
+steep: 浸渍, 险峻的, 浸
+steer: 引导, 驾驶指示
+stem: 茎, 起源于, 阻止
+step: 步骤, 踏
+stick: 棍子, 粘贴, 坚持
+stiff: 坚硬的, 死尸, 不肯付…小费
+still: 仍然, 静止的
+stimulate: 刺激, 激励
+sting: 叮, 刺痛
+stir: 骚动, 移动
+stock: 股票, 库存
+stocking: 长袜
+stomach: 胃, 吃下
+stone: 石头, 投扔石子, 石的
+stool: 凳子, 长新枝
+stop: 停止, 车站
+store: 商店, 储存
+storm: 暴风雨, 起风
+story: 故事, 楼层
+storey: 楼, 楼层
+stove: 火炉, 用火炉烤
+straight: 直线, 直的, 直接地
+straightforward: 笔直的, 率直的
+strain: 压力, 拉伤, 菌株
+strange: 奇怪的, 陌生的
+strap: 带, 皮带
+strategy: 战略, 策略
+straw: 稻草, 稻草的
+stream: 水流, 流出
+street: 街道, 街道的
+stress: 压力, 强调, 重音
+stretch: 伸展, 可伸缩的
+strict: 严厉的, 绝对的
+stride: 大步, 迈大步走
+strike: 罢工, 打
+string: 线, 串起
+strip: 长条, 脱衣
+stripe: 斑纹, 条纹
+strive: 努力, 奋斗
+stroke: 中风, 笔画, 轻抚
+strong: 强壮的, 有力的, 强烈的
+structure: 结构, 构成
+struggle: 斗争, 努力
+student: 学生
+studio: 工作室, 画室
+study: 学习, 研究
+stuff: 原料, 装填
+stupid: 愚蠢的
+style: 风格, 称呼
+subject: 主题, 学科, 使遭受
+subjective: 主观的, 个人的
+submit: 使服从, 使受到
+subsequent: 后来的, 接下去的
+substance: 物质, 实质
+substitute: 代理, 代替, 代替的
+subtract: 减去, 扣掉
+suburb: 市郊住宅区, 郊区
+subway: 地铁, 乘地铁
+succeed: 成功, 继承
+success: 成功, 成就
+such: 如此的, 这样的
+suck: 吸, 吮
+sudden: 突然, 突然的
+suffer: 遭受, 经历
+sufficient: 充分的, 足够的
+sugar: 糖, 加糖于
+suggest: 提议, 建议
+suit: 西服, 适合, 诉讼
+suitcase: 手提箱
+sum: 总数, 总计
+summary: 摘要, 摘要的
+summer: 夏季, 避暑
+summit: 顶点, 政府首脑的
+sun: 太阳, 晒
+Sunday: 星期日, 周日
+sunlight: 日光
+sunrise: 日出, 黎明
+sunset: 日落, 晚年
+sunshine: 阳光, 光明
+super: 跑龙套角色, 上等的, 非常
+superb: 极度的, 华丽的
+superficial: 表面, 表面的
+superior: 长者, 上级的
+supermarket: 超级市场
+supervise: 监督, 管理
+supper: 晚餐
+supplement: 补充物, 补充
+supply: 补给, 供给
+support: 支持, 支援
+suppose: 推想, 假设
+supreme: 至高, 至高的
+sure: 确信, 当然
+surf: 海浪, 作冲浪运动
+surface: 表面, 浮出水面
+surge: 巨涌, 汹涌
+surgery: 外科, 手术
+surname: 姓, 呼以姓氏
+surplus: 剩余, 过剩的
+surprise: 惊奇, 使惊奇
+surrender: 交出, 放弃
+surround: 包围, 围绕物
+survey: 纵览, 审视
+survive: 比…活得长, 生存
+suspect: 被怀疑者, 令人怀疑的, 怀疑
+suspend: 悬, 吊
+suspicion: 怀疑, 觉察
+sustain: 承受, 支持
+swallow: 吞咽, 燕子
+sway: 摇摆, 摇动
+swear: 发誓, 诅咒
+sweat: 汗, 出汗
+sweep: 扫除, 打扫
+sweet: 甜蜜, 甜的
+swell: 增大, 优秀的
+swift: 褐雨燕, 迅速的, 迅速地
+swim: 游泳, 漂浮
+swing: 摇摆, 旋转的
+swipe: 刷卡, 滑动, 猛击
+switch: 开关, 转变
+sword: 刀, 剑
+symbol: 符号, 象征
+sympathy: 同情, 赞同
+symptom: 症状, 征候
+system: 系统, 体系
+table: 桌子, 搁置
+tablet: 药片, 平板电脑
+tackle: 工具, 固定
+tag: 标签, 附以签条
+tail: 尾巴, 尾部, 跟踪
+tailor: 裁缝, 缝制
+take: 拿, 带走, 花费
+takeoff: 起飞
+tale: 故事, 谎言
+talent: 天才, 才能
+talk: 谈话, 讲话
+tall: 高的, 夸大地
+tame: 驯服的, 驯养
+tangible: 可触知的东西, 可触摸的
+tank: 槽, 储于箱中
+tap: 轻打, 水龙头
+tape: 带子, 以带子绑起
+target: 目标, 对准
+task: 任务, 工作
+taste: 味道, 尝
+tax: 税, 征税
+taxi: 出租车, 乘出租车
+tea: 茶, 茶叶
+teach: 教, 讲授
+team: 团队, 队
+tear: 眼泪, 撕开
+technical: 技术上的, 专门的
+technique: 技巧, 技术
+technology: 技术, 工业技术
+tech: 技术学院或学校
+tedious: 沉闷的, 冗长乏味的
+teen: 愤怒, 悲哀
+teenager: 青少年
+telecommunications: 电信, 通讯
+telephone: 电话, 打电话
+phone: 电话, 打电话给
+telescope: 望远镜, 叠缩
+television: 电视
+TV: 电视
+tell: 告诉, 讲述, 辨别
+teller: 叙述者, 讲故事者
+temper: 脾气, 使回火
+temperature: 温度, 发烧
+temple: 圣堂, 庙宇
+temporary: 暂时的, 临时工
+ten: 十, 十个
+tend: 走向, 有某种的倾向
+tender: 嫩的, 使变嫩, 照料
+tennis: 网球
+tense: 紧张的, 时态
+tent: 帐篷
+term: 学期, 术语, 期限
+terminal: 终端机, 终点的
+terrible: 可怕的, 令人恐惧的
+terrific: 非常好的, 极端的
+territory: 领土, 领地
+terror: 恐怖, 可怕的人
+test: 测试, 试验
+text: 文本, 正文
+textbook: 教科书
+textile: 纺织品, 织的
+than: 比
+thank: 感谢, 谢谢
+Thanksgiving: 感谢
+that: 那, 以致, 那么
+the: 定冠词, 表示特指
+theater: 戏院, 电影院
+theatre: 戏院, 电影院
+theft: 盗窃, 失窃
+their: 他们的, 她们的, 它们的
+theirs: 他们的
+them: 他们, 她们, 它们
+theme: 主题, 话题
+themselves: 他们自己, 她们自己
+then: 然后, 那时
+theory: 理论, 学说
+therapy: 治疗
+there: 那里, 在那里
+thereby: 因此
+therefore: 因此, 所以
+thermometer: 温度计, 体温计
+these: 这些
+thesis: 论题, 论文
+they: 他们, 她们, 它们
+thick: 厚的, 厚地, 最浓处
+thief: 小偷, 贼
+thin: 薄的, 瘦的, 稀薄的
+thing: 事物, 东西
+think: 认为, 思考, 想
+third: 第三, 三分之一
+thirst: 口渴, 渴望
+thirteen: 十三, 十三个
+thirty: 三十, 三十个
+this: 这, 这个
+thorough: 十分的, 彻底的
+those: 那些
+though: 然而, 虽然
+thought: 想法, 思想
+thousand: 千, 成千的, 许许多多
+thread: 线, 穿线于
+threat: 恐吓, 恶兆
+three: 三, 三个
+thrive: 繁荣, 兴旺
+throat: 咽喉, 用喉音说
+through: 通过, 穿过, 自始至终
+throughout: 到处, 遍及
+throw: 投, 投掷
+thrust: 插, 插入
+thumb: 拇指, 以拇指拨弄
+thunder: 雷, 打雷
+Thursday: 星期四
+thus: 如此, 因此
+tick: 滴答声, 滴答响
+ticket: 票, 罚单
+tide: 潮, 使随潮漂流
+tidy: 椅子的背罩, 整齐的, 弄整齐
+tie: 带子, 系
+tiger: 老虎, 虎
+tight: 紧的, 紧紧地
+till: 直到, 直到…为止, 耕种, 放钱的抽屉
+timber: 木材, 用木材建造
+time: 时间, 时候, 次数
+tin: 锡, 在…镀锡于, 锡制的
+tiny: 很少的, 微小的
+tip: 顶, 装顶端
+tire: 轮胎, 使疲倦
+tissue: 薄的织物, 薄纱
+title: 头衔, 授予头衔
+to: 到, 向, 对
+toast: 吐司, 敬酒
+tobacco: 烟草, 香烟
+today: 今天, 当今
+toe: 足趾, 以趾踏触
+together: 一起, 共同
+toilet: 厕所, 梳妆
+token: 表征, 象征的
+tolerate: 宽容, 容许
+toll: 通行费, 征收
+tomato: 番茄, 西红柿
+tomorrow: 明天, 未来
+ton: 吨
+tone: 语气, 音调, 色调
+tongue: 舌, 舔
+tonight: 今晚, 今夜
+too: 也, 太
+tool: 工具, 用工具加工
+tooth: 牙齿, 装以齿
+top: 顶部, 最高的, 盖
+topic: 主题, 论题
+torch: 火把, 启发之物
+torture: 拷问, 苦闷
+toss: 投掷, 抛
+total: 总数, 总计, 总的
+touch: 触觉, 接触
+tough: 恶棍, 强硬的
+tour: 旅游, 旅行
+toward: 向, 即将来临的
+towards: 向, 对于
+towel: 手巾, 擦干身子
+tower: 塔, 高耸
+town: 城镇, 市
+toy: 玩具, 供玩耍的, 玩弄
+trace: 痕迹, 追踪
+track: 轨迹, 循路而行
+tractor: 牵引器, 拖拉机
+trade: 贸易, 进行交易
+trademark: 商标
+tradition: 传说, 传统
+traffic: 交通, 交易
+tragedy: 悲剧, 惨案
+trail: 踪迹, 拖
+train: 火车, 训练
+tram: 电车轨道, 用煤车运载
+transaction: 交易, 办理
+transcript: 抄本, 副本
+transfer: 迁移, 使转移
+transform: 使转换, 改变
+transit: 经过, 运送
+translate: 翻译, 解释
+transmit: 传输, 传染
+transparent: 透明的, 显然的
+transplant: 使移居, 移居者
+transport: 运输, 传送
+trap: 圈套, 设圈套
+trash: 垃圾, 丢弃
+travel: 旅行, 游历
+tray: 托盘, 公文盘
+treasure: 宝物, 珍爱
+treat: 对待, 治疗, 请客
+treaty: 条约, 谈判
+tree: 树, 树木
+tremble: 战栗, 颤抖
+tremendous: 巨大的, 非常的
+trend: 趋势, 倾向
+trial: 试验, 审判, 试用
+triangle: 三角形, 三个一组
+trick: 诡计, 愚弄, 有决窍的
+trifle: 琐事, 浪费
+trigger: 触发器, 触发
+trip: 旅行, 使跌倒
+triple: 三倍数, 三倍的, 使增至三倍
+triumph: 凯旋, 得胜
+trolley: 电车, 用手推车运
+troop: 军队, 群集
+trouble: 烦恼, 困扰
+trousers: 裤子, 长裤
+truck: 卡车, 货车
+true: 真实的, 真实, 真实地
+trunk: 树干, 象鼻, 后备箱
+trust: 信任, 信托的, 信赖
+truth: 事实, 实情
+try: 尝试, 试
+tube: 管子, 软管, 地铁
+Tuesday: 星期二
+tuition: 学费, 讲授
+tumor: 肿大, 肿块
+tumour: 瘤, 肿块
+tune: 歌曲, 为…调音
+tunnel: 隧道, 挖隧道
+turkey: 火鸡
+turn: 转动, 转弯, 轮到
+tutor: 家庭教师, 当…的教师
+twelve: 十二, 十二个
+twenty: 二十, 二十个
+twice: 两次, 两倍
+twin: 双胞胎中一人, 双胞胎的, 生双胞胎
+twist: 一扭, 拧
+two: 二, 两个
+type: 类型, 打字
+typewriter: 打字机
+typical: 典型的, 象征性的
+tyre: 轮胎
+ugly: 丑陋的, 邪恶的
+ultimate: 终极, 终极的
+umbrella: 伞, 伞的, 用伞遮掩
+uncertain: 不确定的, 无常的
+uncle: 叔父, 伯父
+uncover: 揭露, 揭开
+under: 在…之下, 下面的, 在下面
+underdeveloped: 开发不充分的, 不发达的
+underestimate: 低估, 看轻
+undergo: 遭受, 经历
+undergraduate: 大学本科生, 大学生的
+underground: 地下, 地下的, 在地下
+underline: 在…下面划线, 下划线
+undermine: 在…下面挖, 渐渐破坏
+underneath: 在下面, 在…的下面
+understand: 理解, 了解
+undertake: 试图, 从事
+underwear: 内衣
+undo: 解开, 取消
+undoubtedly: 无疑, 必定
+uneasy: 心神不安的, 不自在的
+unemployed: 失业的, 未被利用的
+uniform: 制服, 统一的
+union: 联盟, 联合
+unique: 独一无二的, 独特的
+unit: 单位, 单位的
+unite: 联合, 接合
+universe: 宇宙, 星系
+university: 大学
+unless: 除非, 除…之外
+until: 直到, 直到…时
+up: 向上, 起来, 增加
+update: 更新, 使现代化
+upgrade: 上坡, 往上, 使升级
+upload: 上传
+upon: 在…之上, 迫近
+upper: 上面的, 鞋帮
+upright: 正直的, 诚实的
+upset: 弄翻的, 弄翻
+upstairs: 楼上的, 在楼上, 楼层
+up-to-date: 最新的, 与时俱进的
+upward: 向上的, 以上
+urban: 都市的, 住在都市的
+urge: 冲动, 驱策
+urgent: 紧急的, 急迫的
+us: 我们
+usage: 用法, 使用
+use: 使用, 利用, 用途
+used: 使用过的, 二手的
+usual: 平常的, 通常的
+utility: 功用, 实用的
+utilize: 利用
+utilise: 利用, 运用
+utmost: 极限, 极度的
+utter: 说出, 完全的
+vacant: 空的, 空白的
+vacation: 假期, 休假
+vacuum: 真空, 真空的, 用吸尘器打扫
+vague: 含糊的, 不清楚的
+vain: 无价值的, 徒然的
+valid: 有确实根据的, 有法律效力的
+valley: 山谷, 溪谷
+value: 价值, 评价
+van: 货车, 用货车搬运
+vanish: 消失, 不见
+vapor: 汽, 蒸发
+vapour: 汽, 蒸发
+various: 不同的, 各种的
+vary: 改变, 使多样化
+vast: 巨大的, 广大的
+vegetable: 蔬菜, 蔬菜的
+vehicle: 交通工具, 车辆
+veil: 面纱, 戴面纱
+vendor: 小贩, 卖主
+venture: 冒险, 敢于
+verb: 动词
+verify: 证明, 查证
+version: 一种描述, 版本
+versus: 对…
+vertical: 垂直的, 直立的
+very: 非常, 很, 正是
+vessel: 船, 容器
+veteran: 老手, 老兵的
+veto: 否决权, 否决
+via: 经由, 经过
+victim: 受害人, 牺牲者
+victory: 胜利, 战胜
+video: 影像, 图像的
+view: 观点, 视野, 看待
+viewpoint: 观点
+vigor: 精力, 活力
+village: 村庄, 乡村的
+vinegar: 醋, 加醋于
+violate: 违犯, 亵渎
+violent: 暴力的, 猛烈的
+violin: 小提琴
+virtual: 实际上起作用的, 虚的
+virtue: 德行, 美德
+virus: 病毒
+visa: 签证, 签发
+visible: 看得见的, 可见物
+vision: 视觉, 梦见
+visit: 拜访, 访问
+visual: 视觉的
+vital: 生命的, 重要的
+vitamin: 维生素
+vivid: 生动的, 鲜明的
+vocabulary: 词汇, 词汇量, 词汇表
+vocation: 职业, 天命
+voice: 声音, 表达
+volcano: 火山
+volleyball: 排球
+volt: 伏特
+volume: 册, 成团卷起, 大量的
+volunteer: 志愿者, 志愿的, 自愿
+vote: 投票, 选举
+voyage: 航行, 航海
+vulnerable: 易受伤害的, 有弱点的
+wage: 工资, 开展
+wagon: 四轮马车, 货车
+waggon: 运货车, 四轮运货马车
+waist: 腰部, 腰
+wait: 等待, 等候
+wake: 叫醒, 守侯
+walk: 走, 走路
+wall: 墙, 墙壁
+wallet: 皮夹
+wander: 游荡, 漫步
+want: 想要, 需要
+war: 战争
+ward: 病房, 使入病房
+ware: 物品, 留心, 知道的
+warehouse: 仓库, 储入仓库
+warfare: 战争, 战斗
+warm: 暖和的, 使温暖, 暖
+warn: 警告, 提醒
+warrior: 战士, 勇士
+wary: 谨慎的, 小心的
+wash: 洗, 洗涤
+waste: 浪费, 废弃的
+watch: 观看, 注意, 手表
+water: 水, 浇水
+waterproof: 防水材料, 不透水的, 使防水
+watertight: 不透水的, 不漏水的
+wave: 波, 波动
+wax: 蜡, 变大
+way: 方式, 道路, 方法
+we: 我们
+weak: 不牢固的, 弱的
+wealth: 财富, 资源
+weapon: 武器, 武装
+wear: 穿着, 戴
+weather: 天气, 迎风的, 使受风吹雨打
+weave: 编法, 编织
+web: 网, 结网
+webcast: 网路广播, 网络广播
+website: 网站
+wed: 与…结婚, 使结合
+Wednesday: 星期三
+weed: 杂草, 除草
+week: 星期, 周
+weekday: 工作日, 周一至周五
+weekend: 周末, 周末休假
+weep: 哭, 哭泣
+weigh: 称…重量, 过秤
+weird: 怪异的, 命运
+welcome: 欢迎, 受欢迎的
+welfare: 福利, 福利的
+well: 好地, 健康的, 井
+well-being: 幸福, 福祉, 健康
+well-known: 众所周知的, 有名的
+well-off: 境遇好的, 手头宽裕的
+west: 西方, 西方的, 向西
+wet: 湿气, 湿的, 变湿
+whale: 鲸, 捕鲸
+what: 什么
+wheat: 小麦
+wheel: 轮子, 使旋转
+when: 何时, 当…时
+where: 在哪里, 哪里, 地点
+whereas: 然而, 鉴于
+whether: 是否
+which: 哪一个, 那一个
+while: 一会儿, 当…的时候, 消磨
+whilst: 当…的时候, 和…同时
+whip: 鞭子, 鞭打
+whisky: 威士忌酒, 轻便马车
+whisper: 耳语, 密谈
+whistle: 口哨, 吹口哨
+white: 白色, 白色的
+who: 谁
+whole: 全部, 所有的
+whom: 谁
+whose: 谁的
+why: 为什么, 原因
+wide: 宽的, 广泛的
+widespread: 充分伸展的, 广布的
+widow: 寡妇
+wife: 妻子, 太太
+wild: 荒野, 野性的, 狂暴地
+wilderness: 荒野, 荒地
+wildlife: 野生动植物
+will: 将, 愿意, 意志
+willpower: 毅力, 意志力
+win: 赢得, 胜利
+wind: 风, 缠绕
+window: 窗户, 给…开窗
+wine: 葡萄酒, 果酒
+wing: 翅膀, 给…装上翼
+winter: 冬季, 冬天的, 使度过冬天
+wipe: 擦拭, 擦
+wire: 电线, 用金属丝捆扎
+wise: 明智的, 知道, 方法
+wish: 希望, 愿
+wit: 机智, 智力
+with: 和…一起, 用, 具有
+withdraw: 撤回, 取回
+within: 内部, 在内部, 在…之内
+without: 没有, 缺少
+withstand: 抵住, 顶住
+witness: 证人, 目击
+wolf: 狼, 狼吞虎咽
+woman: 女人, 女性
+wonder: 奇迹, 惊奇
+wood: 木材, 树林
+wool: 羊毛, 毛织物
+word: 单词, 词, 消息
+work: 工作, 作品, 起作用
+workforce: 劳动力, 工人总数
+workout: 试验, 试用
+workshop: 工场, 车间
+world: 世界
+worldwide: 全世界的
+worm: 虫, 蠕行
+worry: 担心, 使烦恼
+worse: 更坏的事, 更坏的, 更坏地
+worship: 崇拜, 参加礼拜
+worst: 最坏, 最坏的
+worth: 价值, 值…的
+worthwhile: 值得花时间的, 值得做的
+worthy: 杰出人物, 有价值的
+would: 将, 愿意
+wound: 创伤, 伤害
+wrap: 外套, 包装
+wreck: 失事, 使失事
+wrinkle: 皱纹, 起皱
+wrist: 手腕, 腕关节
+write: 写, 书写, 写作
+wrong: 错误的, 错误地
+x-ray: X射线, X光检查
+yard: 码, 庭院
+year: 年, 年度
+yell: 叫喊, 叫声
+yellow: 黄色, 黄色的
+yes: 是, 同意
+yesterday: 昨天
+yet: 还, 尚未, 然而
+yield: 产量, 收益, 产生, 让步
+yoga: 瑜珈
+yoghurt: 酸乳, 酸奶
+you: 你, 你们
+young: 年轻的, 年幼的
+youngster: 小孩, 年轻人
+your: 你的, 你们的
+yours: 你的, 你们的
+yourself: 你自己
+youth: 年轻, 青年时代
+zero: 零, 零的, 调零
+zone: 地带, 环绕
+zoo: 动物园
+zoology: 动物学, 动物区系

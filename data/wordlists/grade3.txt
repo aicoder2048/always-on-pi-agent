@@ -1,21 +1,249 @@
-# 三年级 · 在学校和家里
-apple: 苹果
-library: 图书馆
-walk: 走, 步行, 散步
-book: 书
-desk: 书桌, 课桌
-teacher: 老师, 教师
-pencil: 铅笔
+# 人教版英语 · 三年级（三年级起点） · 上下册练习词目，整理说明见 data/SOURCES.md
+
+# 上册
+
+# 问候与朋友
+name: 名字, 姓名
+nice: 令人愉快的, 友好的
+ear: 耳朵
 hand: 手
-red: 红色, 红色的
-blue: 蓝色, 蓝色的
-water: 水, 浇水
-milk: 牛奶
-ice cream: 冰淇淋, 冰激凌
-cat: 猫
-dog: 狗
-bird: 鸟
-fish: 鱼
+eye: 眼睛
+mouth: 嘴巴
+arm: 手臂
+can: 能, 会
+share: 分享
+smile: 微笑
+listen: 听
+help: 帮助
+say: 说
 friend: 朋友
-family: 家, 家人, 家庭
-happy: 开心的, 快乐的
+good: 好的
+
+# 家庭成员
+mum: 妈妈
+dad: 爸爸
+grandma: 奶奶, 外婆
+grandpa: 爷爷, 外公
+grandfather: 祖父, 外祖父
+grandmother: 祖母, 外祖母
+mother: 母亲
+father: 父亲
+me: 我（宾格）
+sister: 姐姐, 妹妹
+family: 家庭, 家人
+have: 有
+big: 大的
+cousin: 堂兄弟姐妹, 表兄弟姐妹
+brother: 哥哥, 弟弟
+baby: 婴儿
+uncle: 叔叔, 舅舅, 伯伯
+aunt: 姑姑, 阿姨, 婶婶
+small: 小的
+
+# 我喜欢的动物
+like: 喜欢, 像
+dog: 狗
+pet: 宠物
+cat: 猫
+fish: 鱼
+bird: 鸟
+rabbit: 兔子
+go: 去
+zoo: 动物园
+fox: 狐狸
+Miss: 女士（用于姓氏前）
+panda: 大熊猫
+cute: 可爱的
+monkey: 猴子
+tiger: 老虎
+elephant: 大象
+lion: 狮子
+animal: 动物
+giraffe: 长颈鹿
+tall: 高的
+fast: 快的
+
+# 水果与植物
+apple: 苹果
+banana: 香蕉
+farm: 农场
+air: 空气
+orange: 橙子, 橙色
+grape: 葡萄
+school: 学校
+garden: 花园
+need: 需要
+water: 水, 浇水
+flower: 花
+grass: 草
+plant: 植物, 种植
+new: 新的
+tree: 树
+sun: 太阳
+give: 给
+them: 他们（宾格）, 它们（宾格）
+
+# 颜色
+colour: 颜色
+green: 绿色
+red: 红色
+blue: 蓝色
+make: 制作, 使得
+purple: 紫色
+brown: 棕色
+bear: 熊
+yellow: 黄色
+duck: 鸭子
+sea: 大海
+some: 一些
+pink: 粉红色
+draw: 画画
+white: 白色
+black: 黑色
+
+# 年龄与生日
+old: 老的, 岁的
+five: 五
+year: 年
+one: 一
+two: 二
+three: 三
+four: 四
+ten: 十
+six: 六
+seven: 七
+eight: 八
+nine: 九
+o'clock: ……点钟
+cut: 切
+eat: 吃
+cake: 蛋糕
+
+# 下册
+
+# 同学与邻居
+where: 哪里
+from: 来自, 从
+about: 关于, 大约
+today: 今天
+teacher: 老师
+student: 学生
+after: 在……之后
+who: 谁
+girl: 女孩
+neighbour: 邻居
+boy: 男孩
+woman: 成年女子
+man: 成年男子
+Mr: 先生（用于姓氏前）
+classmate: 同班同学
+he: 他
+English: 英语, 英国的
+she: 她
+very: 很, 非常
+UK: 英国
+China: 中国
+Canada: 加拿大
+USA: 美国
+
+# 外形与身体
+has: 有（have 的第三人称单数）
+long: 长的
+body: 身体
+short: 短的, 矮的
+leg: 腿
+right: 对的, 右边
+fat: 胖的
+thin: 瘦的, 薄的
+slow: 慢的
+love: 爱
+tail: 尾巴
+her: 她的, 她（宾格）
+
+# 礼物与活动
+gift: 礼物
+picture: 图片, 画
+card: 卡片
+sing: 唱歌
+dance: 跳舞
+face: 脸
+all: 全部, 都
+so: 这么, 所以
+talk: 交谈
+song: 歌曲
+or: 或者, 还是
+much: 许多, 非常
+
+# 学习与感官
+eraser: 橡皮
+find: 找到
+ruler: 尺子
+pen: 钢笔
+pencil: 铅笔
+book: 书
+bag: 包, 袋子
+paper: 纸
+these: 这些
+see: 看见
+smell: 闻, 气味
+taste: 品尝, 味道
+hear: 听见
+touch: 触摸
+learn: 学习
+nose: 鼻子
+tongue: 舌头
+class: 班级, 课
+
+# 饮食与健康
+computer: 电脑
+breakfast: 早餐
+time: 时间
+bread: 面包
+egg: 鸡蛋
+milk: 牛奶
+noodle: 面条
+juice: 果汁
+rice: 米饭, 大米
+meat: 肉
+vegetable: 蔬菜
+healthy: 健康的
+plate: 盘子
+soup: 汤
+fruit: 水果
+colourful: 色彩丰富的
+candy: 糖果
+yummy: 好吃的
+
+# 玩具与位置
+at: 在（某时或某地）
+boat: 小船
+cool: 酷的, 凉爽的
+keep: 保持, 留着
+home: 家
+ball: 球
+doll: 玩偶
+car: 小汽车
+on: 在……上面
+shelf: 架子
+in: 在……里面
+box: 盒子
+cap: 帽子
+map: 地图
+under: 在……下面
+still: 仍然
+put: 放
+
+# 数字与购物
+fifteen: 十五
+twelve: 十二
+fourteen: 十四
+thirteen: 十三
+eleven: 十一
+twenty: 二十
+seventeen: 十七
+sixteen: 十六
+eighteen: 十八
+nineteen: 十九
+piggy bank: 小猪储蓄罐
+pay: 付款
+back: 回来, 背部

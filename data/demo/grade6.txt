@@ -1,0 +1,25 @@
+# 人教版英语 · 六年级 · 课堂演示
+
+# 上册
+science: 科学
+Italian: 意大利的, 意大利语, 意大利人
+plane: 飞机
+attention: 注意, 注意力
+see a film: 看电影
+lesson: 课, 教训
+pen pal: 笔友
+businessman: 商人
+use: 使用
+count: 数数
+
+# 下册
+younger: 更年轻的
+smaller: 更小的
+kilogram: 千克, 公斤
+washed: 洗了
+yesterday: 昨天
+fixed: 修理了
+fish: 钓鱼, 鱼
+fell: 跌倒了, 落下了
+basket: 篮子
+ice-skate: 滑冰

@@ -1,0 +1,31 @@
+# 生物医药 · 课堂演示
+
+# 生命科学
+cell: 细胞
+nucleus: 细胞核
+protein: 蛋白质
+metabolism: 新陈代谢, 代谢
+
+# 人体与生理
+anatomy: 解剖学
+liver: 肝脏
+muscle: 肌肉
+artery: 动脉
+
+# 临床与照护
+patient: 患者, 病人
+medical history: 病史
+screening: 筛查
+acute illness: 急性病
+
+# 药学与剂型
+pharmacy: 药房, 药学
+generic drug: 仿制药
+tablet: 片剂
+expiration date: 有效期截止日期
+
+# 医学研究与公共卫生
+clinical trial: 临床试验
+placebo: 安慰剂
+efficacy: 疗效, 有效性
+epidemiology: 流行病学

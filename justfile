@@ -21,7 +21,7 @@ always-on-agent *args:
 list:
     @just --unsorted --list-heading '' --list-prefix '  just ' --list
 
-# 选择词表。运行 just words 查看年级
+# 选择词表。运行 just words 查看年级、考试和专题
 mod words 'just/words.just'
 
 # 查看最近一次交给教练的提示词

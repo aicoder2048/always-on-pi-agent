@@ -1,0 +1,21 @@
+# 初二 · 演示选词（20 词）
+ancient: 古代的
+landscape: 风景, 地貌
+fantastic: 极好的, 奇妙的
+rainbow: 彩虹
+treasure: 宝藏, 珍宝
+compare: 比较
+solve: 解决
+friendship: 友谊
+bamboo: 竹子
+protect: 保护
+ingredient: 食材, 成分
+achieve: 实现, 达到
+technology: 技术, 科技
+challenge: 挑战
+communication: 沟通, 交流
+calligraphy: 书法
+volunteer: 志愿者, 自愿做
+rescue: 救援, 营救
+tradition: 传统
+adventure: 冒险, 奇遇

@@ -1,0 +1,111 @@
+# 生物医药 · 专题精选
+
+# 生命科学
+cell: 细胞
+tissue: 组织
+organ: 器官
+organism: 生物体
+cell membrane: 细胞膜
+nucleus: 细胞核
+chromosome: 染色体
+gene: 基因
+genome: 基因组
+heredity: 遗传
+protein: 蛋白质
+amino acid: 氨基酸
+enzyme: 酶
+carbohydrate: 碳水化合物
+lipid: 脂质
+metabolism: 新陈代谢, 代谢
+hormone: 激素
+receptor: 受体
+antibody: 抗体
+immune system: 免疫系统
+
+# 人体与生理
+anatomy: 解剖学
+physiology: 生理学
+brain: 大脑, 脑
+heart: 心脏
+lung: 肺
+liver: 肝脏
+kidney: 肾脏
+stomach: 胃
+intestine: 肠
+bone: 骨, 骨头
+muscle: 肌肉
+joint: 关节
+skin: 皮肤
+nerve: 神经
+blood vessel: 血管
+artery: 动脉
+vein: 静脉
+blood pressure: 血压
+heart rate: 心率
+respiration: 呼吸
+
+# 临床与照护
+patient: 患者, 病人
+physician: 医师, 内科医生
+pharmacist: 药师
+outpatient: 门诊患者
+inpatient: 住院患者
+medical history: 病史
+symptom: 症状
+sign: 体征
+diagnosis: 诊断
+prognosis: 预后
+screening: 筛查
+physical examination: 体格检查
+medical imaging: 医学影像
+ultrasound: 超声, 超声检查
+chronic disease: 慢性病
+acute illness: 急性病
+treatment: 治疗
+surgery: 外科手术, 外科学
+rehabilitation: 康复
+follow-up: 随访, 复诊
+
+# 药学与剂型
+pharmacy: 药房, 药学
+pharmacology: 药理学
+medication: 药物, 用药
+prescription: 处方
+over-the-counter drug: 非处方药
+generic drug: 仿制药
+brand name: 商品名
+active ingredient: 活性成分, 有效成分
+excipient: 辅料
+dosage form: 剂型
+tablet: 片剂
+capsule: 胶囊剂, 胶囊
+ointment: 软膏剂, 软膏
+syrup: 糖浆剂, 糖浆
+package insert: 药品说明书
+expiration date: 有效期截止日期
+adverse reaction: 不良反应
+contraindication: 禁忌证
+drug interaction: 药物相互作用
+drug safety: 药品安全, 用药安全性
+
+# 医学研究与公共卫生
+clinical trial: 临床试验
+participant: 参与者, 受试者
+informed consent: 知情同意
+ethics committee: 伦理委员会
+control group: 对照组
+placebo: 安慰剂
+randomization: 随机分组, 随机化
+double-blind study: 双盲研究
+sample size: 样本量
+primary endpoint: 主要终点
+efficacy: 疗效, 有效性
+quality of life: 生活质量
+peer review: 同行评审
+systematic review: 系统评价, 系统综述
+public health: 公共卫生
+epidemiology: 流行病学
+incidence: 发病率
+prevalence: 患病率
+prevention: 预防
+health insurance: 医疗保险

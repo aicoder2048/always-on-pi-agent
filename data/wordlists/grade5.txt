@@ -1,0 +1,288 @@
+# 人教版英语 · 五年级 · 上下册练习词目
+
+# 上册
+old: 年老的, 旧的
+young: 年轻的
+funny: 滑稽的, 有趣的
+kind: 和蔼的, 种类
+strict: 严格的
+polite: 有礼貌的
+hard-working: 勤奋的
+helpful: 乐于助人的, 有帮助的
+clever: 聪明的
+shy: 害羞的
+know: 知道, 认识
+our: 我们的
+Ms: 女士
+will: 将要
+sometimes: 有时
+robot: 机器人
+him: 他
+speak: 说话, 讲某种语言
+finish: 完成
+Monday: 星期一
+Tuesday: 星期二
+Wednesday: 星期三
+Thursday: 星期四
+Friday: 星期五
+Saturday: 星期六
+Sunday: 星期日
+weekend: 周末
+wash: 洗
+wash my clothes: 洗我的衣服
+watch: 观看, 手表
+watch TV: 看电视
+do: 做
+do homework: 做家庭作业
+read: 读, 阅读
+read books: 读书
+play: 玩, 参加球类运动, 演奏
+play football: 踢足球
+cooking: 烹饪
+often: 经常
+park: 公园
+tired: 疲倦的
+sport: 体育运动
+play sports: 做运动
+should: 应该
+every: 每一个
+day: 一天, 白天
+schedule: 日程表, 时间表
+sandwich: 三明治
+salad: 沙拉
+hamburger: 汉堡包
+ice cream: 冰淇淋
+tea: 茶
+fresh: 新鲜的
+healthy: 健康的
+delicious: 美味的
+hot: 辣的, 热的
+sweet: 甜的
+drink: 喝, 饮料
+thirsty: 口渴的
+favourite: 最喜欢的
+food: 食物
+Dear: 亲爱的
+onion: 洋葱
+sing: 唱歌
+song: 歌曲
+sing English songs: 唱英文歌
+play the pipa: 弹琵琶
+kung fu: 功夫
+do kung fu: 练功夫
+dance: 跳舞, 舞蹈
+draw: 画
+cartoon: 漫画, 动画片
+draw cartoons: 画漫画
+cook: 做饭, 厨师
+swim: 游泳
+play basketball: 打篮球
+ping-pong: 乒乓球
+play ping-pong: 打乒乓球
+speak English: 说英语
+we'll: 我们将会
+we will: 我们将会
+party: 聚会, 派对
+next: 下一个的
+wonderful: 精彩的, 极好的
+learn: 学习
+any: 任何, 一些
+problem: 问题, 困难
+no problem: 没问题
+want: 想要
+send: 发送, 寄
+email: 电子邮件
+at: 在某处, 在某时刻
+clock: 钟
+plant: 植物, 种植
+bottle: 瓶子
+water bottle: 水瓶
+bike: 自行车
+photo: 照片
+front: 前面
+in front of: 在……前面
+between: 在……之间
+above: 在……上方
+beside: 在……旁边
+behind: 在……后面
+there: 那里
+grandparent: 祖父或祖母, 外祖父或外祖母
+their: 他们的, 她们的, 它们的
+house: 房子
+lot: 大量, 许多
+lots of: 许多
+flower: 花
+move: 移动, 搬家
+dirty: 脏的
+everywhere: 到处
+mouse: 老鼠, 鼠标
+live: 居住, 生活
+nature: 大自然
+forest: 森林
+river: 河流
+lake: 湖
+mountain: 山, 高山
+hill: 小山
+tree: 树
+bridge: 桥
+building: 建筑物, 楼房
+village: 村庄
+boating: 划船
+go boating: 去划船
+aren't: 不是
+are not: 不是
+rabbit: 兔子
+high: 高的
+
+# 下册
+eat breakfast: 吃早餐
+have ... class: 上……课
+exercise: 锻炼, 练习
+do morning exercises: 做早操
+eat dinner: 吃晚饭
+clean my room: 打扫我的房间
+go for a walk: 去散步
+go shopping: 去购物
+take: 参加, 拿, 乘坐
+dancing: 跳舞
+take a dancing class: 上舞蹈课
+when: 什么时候, 当……时
+after: 在……之后
+start: 开始
+usually: 通常
+Spain: 西班牙
+late: 晚的, 迟的
+a.m.: 上午
+p.m.: 下午
+why: 为什么
+shop: 购物, 商店
+work: 工作
+last: 上一个的, 最后的
+sound: 听起来, 声音
+also: 也
+busy: 忙碌的
+need: 需要
+letter: 信, 字母
+island: 岛屿
+always: 总是
+cave: 洞穴
+go swimming: 去游泳
+win: 获胜, 赢得
+spring: 春天
+summer: 夏天
+autumn: 秋天
+winter: 冬天
+season: 季节
+picnic: 野餐
+go on a picnic: 去野餐
+pick: 采摘, 挑选
+pick apples: 摘苹果
+snowman: 雪人
+make a snowman: 堆雪人
+which: 哪一个
+best: 最, 最好的
+snow: 雪, 下雪
+good job: 干得好
+because: 因为
+vacation: 假期
+all: 全部, 所有的
+pink: 粉红色
+lovely: 可爱的
+leaf: 叶子
+fall: 落下, 秋天
+paint: 用颜料画, 颜料
+January: 一月
+February: 二月
+March: 三月
+April: 四月
+May: 五月
+June: 六月
+July: 七月
+August: 八月
+September: 九月
+October: 十月
+November: 十一月
+December: 十二月
+few: 很少, 几乎没有
+a few: 几个, 一些
+thing: 事情, 东西
+meet: 遇见, 运动会
+sports meet: 运动会
+Easter: 复活节
+trip: 旅行
+year: 年
+contest: 比赛
+the Great Wall: 长城
+national: 国家的
+National Day: 国庆节
+American: 美国的, 美国人
+Thanksgiving: 感恩节
+Christmas: 圣诞节
+holiday: 假日, 假期
+game: 游戏, 比赛
+roll: 滚动
+look for: 寻找
+chocolate: 巧克力
+bunny: 小兔子
+RSVP: 请回复邀请
+by: 在……之前, 不迟于
+first: 第一
+second: 第二
+third: 第三
+fourth: 第四
+fifth: 第五
+twelfth: 第十二
+twentieth: 第二十
+twenty-first: 第二十一
+twenty-third: 第二十三
+thirtieth: 第三十
+special: 特别的
+fool: 傻瓜, 愚弄
+kitten: 小猫
+diary: 日记
+still: 仍然
+noise: 噪声
+fur: 动物的软毛, 皮毛
+open: 打开, 睁开
+walk: 走路, 散步
+mine: 我的
+yours: 你的, 你们的
+his: 他的
+hers: 她的
+theirs: 他们的, 她们的, 它们的
+ours: 我们的
+climbing: 正在攀爬
+eating: 正在吃
+playing: 正在玩
+jumping: 正在跳
+drinking: 正在喝
+sleeping: 正在睡觉
+each: 每个
+other: 其他的, 另外的
+each other: 互相, 彼此
+excited: 兴奋的
+like: 像, 喜欢
+doing morning exercises: 正在做早操
+having ... class: 正在上……课
+eating lunch: 正在吃午饭
+reading a book: 正在读书
+listening to music: 正在听音乐
+keep: 保持
+keep to the right: 靠右行
+keep your desk clean: 保持桌面整洁
+talk quietly: 小声说话
+turn: 轮次, 转动
+take turns: 轮流
+bamboo: 竹子
+its: 它的
+show: 展示, 给……看
+anything: 任何事物
+else: 其他的, 别的
+exhibition: 展览
+say: 说
+have a look: 看一看
+sushi: 寿司
+teach: 教, 教授
+sure: 当然, 确信的
+Canadian: 加拿大的, 加拿大人
+Spanish: 西班牙语, 西班牙的

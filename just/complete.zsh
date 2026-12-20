@@ -23,6 +23,9 @@ _aoa_just() {
       choices+=("${line%% *}:${line#*\# }")
     done
     _describe '选择词表' choices
+  elif (( CURRENT == 4 )) && [[ $words[2] == words && -f "data/demo/${words[3]}.txt" ]]; then
+    choices=('demo:选择 20 词演示版（默认正式词库）')
+    _describe '词表版本' choices
   elif (( CURRENT == 3 )) && [[ $words[2] == aoa || $words[2] == always-on-agent ]]; then
     choices=('demo:按分钟演示（默认按天复习）')
     _describe '启动模式' choices

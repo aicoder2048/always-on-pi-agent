@@ -1,0 +1,21 @@
+# 高一 · 必修 1–3 · 体验版
+exchange: 交换, 交易
+campus: 校园
+goal: 目标, 进球
+challenge: 挑战
+solution: 解决方案, 溶液
+destination: 目的地
+athlete: 运动员
+disaster: 灾祸
+heritage: 遗产
+habitat: 栖息地
+network: 网络
+evidence: 证据
+performance: 表演, 表现
+gratitude: 感激之情
+scholarship: 奖学金, 学问
+diversity: 多样性, 差异
+satellite: 卫星, 人造卫星
+launch: 发射, 发起
+patience: 耐性
+permission: 许可

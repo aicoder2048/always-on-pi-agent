@@ -1,0 +1,111 @@
+# 科技 · 专题精选
+
+# 芯片与硬件
+semiconductor: 半导体
+integrated circuit: 集成电路
+chip: 芯片
+wafer: 晶圆
+transistor: 晶体管
+processor: 处理器
+graphics processing unit: 图形处理器
+memory: 内存, 存储器
+cache: 高速缓存
+storage: 存储
+solid-state drive: 固态硬盘
+motherboard: 主板
+sensor: 传感器
+display: 显示屏
+resolution: 分辨率
+power consumption: 功耗
+clock frequency: 时钟频率
+circuit board: 电路板
+bandwidth: 带宽
+foundry: 晶圆代工厂
+
+# 软件开发
+source code: 源代码
+programming language: 编程语言
+compiler: 编译器
+operating system: 操作系统
+application: 应用程序
+interface: 接口, 界面
+database: 数据库
+query: 查询
+algorithm: 算法
+data structure: 数据结构
+variable: 变量
+function: 函数
+library: 程序库
+framework: 框架
+version control: 版本控制
+repository: 代码仓库
+debugging: 调试
+unit test: 单元测试
+deployment: 部署
+open source: 开源
+
+# 网络与云服务
+server: 服务器
+client: 客户端
+network: 网络
+router: 路由器
+protocol: 协议
+domain name: 域名
+data center: 数据中心
+cloud computing: 云计算
+virtual machine: 虚拟机
+container: 容器
+cluster: 集群
+distributed system: 分布式系统
+latency: 延迟
+throughput: 吞吐量
+load balancing: 负载均衡
+scalability: 可扩展性
+availability: 可用性
+backup: 备份
+access control: 访问控制
+privacy: 隐私
+
+# 人工智能
+artificial intelligence: 人工智能
+machine learning: 机器学习
+deep learning: 深度学习
+neural network: 神经网络
+large language model: 大语言模型
+training data: 训练数据
+dataset: 数据集
+label: 标签
+parameter: 参数
+inference: 推理
+prediction: 预测
+classification: 分类
+accuracy: 准确率
+overfitting: 过拟合
+natural language processing: 自然语言处理
+computer vision: 计算机视觉
+speech recognition: 语音识别
+prompt: 提示词
+context window: 上下文窗口
+intelligent agent: 智能体
+
+# 工业与能源
+automation: 自动化
+robotics: 机器人学, 机器人技术
+autonomous driving: 自动驾驶
+drone: 无人机
+satellite: 卫星
+navigation: 导航
+optical fiber: 光纤
+laser: 激光
+virtual reality: 虚拟现实
+augmented reality: 增强现实
+digital twin: 数字孪生
+prototype: 原型
+manufacturing: 制造业, 制造
+electric vehicle: 电动汽车
+battery: 电池
+charging station: 充电站
+renewable energy: 可再生能源
+solar panel: 太阳能板
+wind turbine: 风力涡轮机, 风力发电机组
+energy storage: 储能

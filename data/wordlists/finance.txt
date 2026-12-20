@@ -1,0 +1,111 @@
+# 金融 · 专题精选
+
+# 市场与交易
+stock: 股票
+bond: 债券
+securities: 证券
+stock exchange: 证券交易所
+shareholder: 股东
+broker: 经纪人
+issuer: 发行人
+listing: 上市
+initial public offering: 首次公开发行
+market capitalization: 市值
+trading volume: 成交量
+opening price: 开盘价
+closing price: 收盘价
+bid price: 买入报价
+ask price: 卖出报价
+limit order: 限价单
+market order: 市价单
+settlement: 交收, 结算
+bull market: 牛市
+bear market: 熊市
+
+# 公司财务
+asset: 资产
+liability: 负债
+shareholders' equity: 股东权益
+balance sheet: 资产负债表
+income statement: 利润表, 损益表
+cash flow statement: 现金流量表
+revenue: 营业收入, 收入
+expense: 费用
+gross profit: 毛利润
+net income: 净利润
+profit margin: 利润率
+cash flow: 现金流
+inventory: 存货
+accounts receivable: 应收账款
+accounts payable: 应付账款
+depreciation: 折旧
+amortization: 摊销
+capital expenditure: 资本性支出
+earnings per share: 每股收益
+dividend: 股息, 红利
+
+# 银行与债券
+deposit: 存款
+loan: 贷款
+mortgage: 抵押贷款
+principal: 本金
+interest rate: 利率
+compound interest: 复利
+borrower: 借款人
+lender: 贷款人
+collateral: 抵押品, 担保物
+credit rating: 信用评级
+default: 违约
+maturity date: 到期日
+face value: 面值
+coupon rate: 票面利率
+yield to maturity: 到期收益率
+government bond: 政府债券, 国债
+corporate bond: 公司债券
+yield curve: 收益率曲线
+credit spread: 信用利差
+liquidity: 流动性
+
+# 投资与风险
+investment: 投资
+portfolio: 投资组合
+asset allocation: 资产配置
+diversification: 分散投资
+mutual fund: 共同基金
+index fund: 指数基金
+exchange-traded fund: 交易所交易基金
+net asset value: 资产净值
+benchmark: 基准
+rate of return: 收益率
+capital gain: 资本利得
+volatility: 波动率
+maximum drawdown: 最大回撤
+leverage: 杠杆
+margin: 保证金
+hedging: 套期保值, 对冲
+futures contract: 期货合约
+option: 期权
+valuation: 估值
+price-to-earnings ratio: 市盈率
+
+# 宏观经济
+central bank: 中央银行
+monetary policy: 货币政策
+fiscal policy: 财政政策
+inflation: 通货膨胀
+deflation: 通货紧缩
+consumer price index: 消费者价格指数, 居民消费价格指数
+gross domestic product: 国内生产总值
+economic growth: 经济增长
+recession: 经济衰退
+unemployment rate: 失业率
+exchange rate: 汇率
+foreign exchange: 外汇
+currency: 货币
+purchasing power: 购买力
+money supply: 货币供应量
+budget deficit: 预算赤字
+public debt: 公共债务
+trade surplus: 贸易顺差
+trade deficit: 贸易逆差
+balance of payments: 国际收支

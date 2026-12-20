@@ -1,0 +1,25 @@
+# 人教版英语 · 四年级 · 课堂演示
+
+# 上册
+classroom: 教室
+fan: 风扇
+schoolbag: 书包
+key: 钥匙
+hair: 头发
+bedroom: 卧室
+sofa: 长沙发
+vegetable: 蔬菜
+help yourself: 请自便, 请随意吃
+doctor: 医生
+
+# 下册
+first floor: 一楼
+class: 课, 班级
+go home: 回家
+cold: 寒冷的
+be careful: 小心
+fly: 飞, 放飞
+these: 这些
+dress: 连衣裙
+mine: 我的
+nice: 好看的, 友好的

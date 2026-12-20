@@ -1,0 +1,21 @@
+# 高二 · 选择性必修 1–4 · 体验版
+evaluate: 评估
+property: 性质, 财产
+sensor: 传感器
+innovation: 创新, 革新
+prospect: 前景, 可能性
+glacier: 冰川
+gesture: 手势, 作手势
+assumption: 假定
+poverty: 贫穷
+microscope: 显微镜
+ambition: 抱负, 野心
+cuisine: 烹调风格
+ingredient: 成分
+scenery: 风景
+urgent: 紧急的
+exhibition: 展览, 展览会
+sustainable: 可持续的
+prejudice: 偏见, 使存偏见
+dignity: 尊严
+finance: 金融, 财政, 资助

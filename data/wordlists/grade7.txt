@@ -1,21 +1,789 @@
-# 初一 · 校园和日常生活
-apple: 苹果
-library: 图书馆
-walk: 走, 步行, 散步
+# 人教版英语 · 七年级 · 上下册练习词目，整理说明见 data/SOURCES.md
+
+# 上册
+
+# Starter U1
+unit: 单元
+starter: 入门部分, 初学者
+section: 部分, 节
+greet: 打招呼, 问候
+each: 每个
+other: 其他的, 另一个
+each other: 互相, 彼此
+oh: 哦, 啊
+everyone: 每个人
+start: 开始
+conversation: 交谈, 对话
+spell: 拼写
+bell: 铃, 钟
+PRC: 中华人民共和国
+PLA: 中国人民解放军
+VR: 虚拟现实
+WHO: 世界卫生组织
+UN: 联合国
+
+# Starter U2
+bottle: 瓶子
+eraser: 橡皮
+key: 钥匙, 关键
+thing: 东西, 事情
+need: 需要
+You're welcome.: 不客气
+
+# Starter U3
+fun: 乐趣, 有趣的
+yard: 院子
+carrot: 胡萝卜
+goose: 鹅
+count: 数数, 计数
+another: 另一个, 又一个
+else: 其他的, 另外
+circle: 圆圈, 圈出
+look at: 看, 注视
+
+# Unit 1
+make friends: 交朋友
+get to know: 逐渐了解, 认识
+full: 完整的, 满的
+full name: 全名
+grade: 年级, 成绩
+last name: 姓氏
 classmate: 同班同学
-dictionary: 词典, 字典
-exercise: 锻炼, 练习
-favorite: 最喜欢的, 最喜爱的人或物
-breakfast: 早餐, 早饭
-vegetable: 蔬菜
-healthy: 健康的
-usually: 通常, 经常
-arrive: 到达
-look after: 照顾, 照看
-borrow: 借入, 借用
-return: 返回, 归还
-practice: 练习, 实践
-interesting: 有趣的, 有意思的
-remember: 记住, 想起
+class teacher: 班主任
+first name: 名字（不含姓）
+mistake: 错误
+country: 国家, 乡村
+same: 相同的
+twin: 双胞胎之一
+both: 两者都
+band: 乐队
+pot: 锅, 壶
+a lot: 很, 非常, 许多
+tofu: 豆腐
+parrot: 鹦鹉
+guitar: 吉他
+tennis: 网球
+page: 页
+even: 甚至
+hey: 嘿
+play the guitar: 弹吉他
+would: 愿意, 将会
+would like to: 想要做, 愿意做
+information: 信息, 资料
+hobby: 业余爱好
+re: 关于（邮件主题）
+UK: 英国
+US: 美国
+hot pot: 火锅
+Sydney: 悉尼
+Australia: 澳大利亚
+Mapo tofu: 麻婆豆腐
+Beijing roast duck: 北京烤鸭
+Singapore: 新加坡
+the Great Wall: 长城
+London: 伦敦
+
+# Unit 2
+mean: 意思是, 意味着
+husband: 丈夫
+bat: 球拍, 蝙蝠
+ping-pong bat: 乒乓球拍
+play ping-pong: 打乒乓球
+together: 一起
+every day: 每天
+fishing rod: 钓鱼竿
+spend: 花费, 度过
+a lot of: 许多, 大量
+lots of: 许多, 大量
+really: 真正地, 确实
+member: 成员
+activity: 活动
+chess: 国际象棋
+Chinese chess: 中国象棋
+grandparent: 祖父母或外祖父母中的一位
+funny: 滑稽的, 有趣的
+laugh: 笑, 大笑
+different: 不同的
+violin: 小提琴
+have fun: 玩得开心
+hat: 帽子
+handsome: 英俊的
+knee: 膝盖
+at night: 在夜间
+in the middle: 在中间
+grandchild: 孙辈中的一人
+son: 儿子
+hike: 徒步旅行
+go hiking: 去远足
+next to: 紧挨着
+Ireland: 爱尔兰
+
+# Unit 3
+hall: 大厅, 礼堂
+dining hall: 食堂
+in front of: 在……前面
+building: 建筑物
+across: 横过, 在对面
+centre: 中心
+gym: 体育馆, 健身房
+field: 田地, 场地
+sports field: 运动场
+office: 办公室
+large: 大的, 宽敞的
+special: 特别的
+smart: 聪明的, 智能的
+whiteboard: 白板
+put up: 张贴, 搭建
+important: 重要的
+notice: 通知, 注意到
+locker: 储物柜
+drawer: 抽屉
+at the back of: 在……后部
+corner: 角落, 拐角
+bookcase: 书架, 书柜
+screen: 屏幕, 过滤, 筛查
+at school: 在学校
+different from: 与……不同
+modern: 现代的
+do exercises: 做操, 做练习
+amazing: 令人惊叹的
+raise: 举起, 升起
+flag: 旗帜
+most: 大多数, 最
+change: 改变, 变化
+seat: 座位
+delicious: 美味的
+How about ...?: ……怎么样
+yours: 你的, 你们的（名词性物主代词）
+send: 发送, 寄
+similar: 相似的
+similar to: 与……相似
+sound: 听起来, 声音
+bye for now: 暂时再见
+
+# Unit 4
+biology: 生物学
+IT: 信息技术
+geography: 地理
+history: 历史
+boring: 无聊的
+useful: 有用的
+exciting: 令人兴奋的
+past: 过去, 晚于
+good with: 善于应付, 与……相处得好
+number: 数字, 号码
+help somebody with: 帮助某人做某事
+reason: 理由, 原因
+listen to: 听
+good at: 擅长
+remember: 记住, 记得
+as: 作为, 像
+a.m.: 上午
+p.m.: 下午
+French: 法语, 法国的
+excellent: 优秀的
+instrument: 乐器, 仪器
+singer: 歌手
+future: 未来
+in the future: 将来
+term: 学期, 术语
+work out: 算出, 解决, 锻炼
+problem: 问题, 难题
+in class: 在课堂上
+magic: 魔法, 神奇的
+life: 生活, 生命
+scientist: 科学家
+Canada: 加拿大
+
+# Unit 5
+club: 社团, 俱乐部
+join: 加入
+choose: 选择
+drama: 戏剧
+play Chinese chess: 下中国象棋
+feeling: 感觉, 感受
+news: 新闻, 消息
+musical: 音乐的, 有音乐天赋的
+musical instrument: 乐器
+exactly: 确切地, 正是如此
+drum: 鼓
+ability: 能力
+paint: 绘画, 给……涂色
+climb: 攀爬
+more: 更多的, 更加
+act: 表演, 行动
+act out: 表演出来
+at home: 在家
+interested: 感兴趣的
+interested in: 对……感兴趣
+nature: 大自然, 本性
+beef: 牛肉
+soon: 不久
+than: 比
+more than: 超过, 多于
+mind: 头脑, 介意
+fall: 落下, 秋天
+fall in love with: 爱上
+take photos: 拍照
+collect: 收集
+insect: 昆虫
+discover: 发现
+wildlife: 野生动植物
+
+# Unit 6
+make use of: 利用
+quarter: 四分之一, 一刻钟
+shower: 淋浴, 阵雨
+take a shower: 洗淋浴
+get dressed: 穿好衣服
+brush: 刷子, 刷
+tooth: 牙齿
+duty: 职责, 值班
+on duty: 值日, 值班
+usually: 通常
+get up: 起床
+reporter: 记者
+around: 在……周围, 大约
+homework: 家庭作业
+go to bed: 上床睡觉
+saying: 谚语, 俗话
+rise: 升起, 起身
+stay: 停留, 保持
+routine: 常规, 惯例
+restaurant: 餐馆
+housework: 家务
+while: 当……时, 一段时间
 weekend: 周末
-take a walk: 散步
+at weekends: 在周末
+daily: 每天的, 每日
+daily routine: 日常作息
+only: 仅仅, 唯一的
+break: 休息, 打破
+Finnish: 芬兰的, 芬兰语
+finish: 完成, 结束
+hockey: 曲棍球
+ice hockey: 冰球
+already: 已经
+dark: 黑暗的, 深色的
+outside: 在外面
+part: 部分
+everyday: 日常的
+prepare: 准备
+prepare something for: 为……准备某物
+Helsinki: 赫尔辛基
+Finland: 芬兰
+home economics: 家政学
+
+# Unit 7
+celebrate: 庆祝
+surprise: 惊喜, 使惊讶
+something: 某事, 某物
+sale: 销售, 特价出售
+kilo: 千克
+yogurt: 酸奶
+total: 总数, 总计
+price: 价格
+balloon: 气球
+chocolate: 巧克力
+pizza: 比萨饼
+list: 清单, 列出
+own: 自己的, 拥有
+example: 例子
+for example: 例如
+language: 语言
+international: 国际的
+mark: 做标记, 纪念
+national: 国家的, 全国的
+found: 建立, 创立
+meaningful: 有意义的
+make a wish: 许愿
+celebration: 庆祝活动
+post: 邮寄, 发帖
+contact: 联系, 联系方式
+symbol: 象征, 符号
+take a photo: 拍一张照片
+village: 村庄
+grow: 生长, 种植
+blow: 吹
+blow out: 吹灭
+enjoy: 享受, 喜欢
+height: 高度, 身高
+later: 以后, 后来
+next time: 下次
+whom: 谁（宾格）
+William Shakespeare: 威廉·莎士比亚
+Florence Nightingale: 弗洛伦斯·南丁格尔
+National Day: 国庆节
+CPC Founding Day: 中国共产党成立纪念日
+PLA Day: 建军节
+
+# 下册
+
+# Unit 1
+fox: 狐狸
+giraffe: 长颈鹿
+eagle: 鹰
+wolf: 狼
+penguin: 企鹅
+care: 关心, 照顾
+take care of: 照料
+sandwich: 三明治
+snake: 蛇
+scary: 吓人的
+neck: 脖子
+guess: 猜测
+shark: 鲨鱼
+whale: 鲸
+huge: 巨大的
+dangerous: 危险的
+save: 拯救, 节省
+luck: 运气
+Thai: 泰国的, 泰语
+trunk: 象鼻, 树干
+pick: 挑选, 采摘
+pick up: 捡起, 接人
+carry: 搬运, 携带
+playful: 爱玩的, 顽皮的
+swimmer: 游泳者
+one another: 互相
+look after: 照顾
+culture: 文化
+however: 然而
+danger: 危险
+in danger: 处于危险中
+forest: 森林
+cut down: 砍倒, 削减
+too many: 太多（修饰可数名词）
+kill: 杀死
+ivory: 象牙
+made of: 由……制成
+friendly: 友好的
+quite: 相当, 十分
+quite a: 相当……的一个
+not ... at all: 一点也不
+fur: 毛皮
+blind: 失明的
+hearing: 听觉, 听力
+Antarctica: 南极洲
+Africa: 非洲
+Thailand: 泰国
+
+# Unit 2
+rule: 规则
+order: 顺序, 秩序, 命令
+follow: 遵守, 跟随
+late for: 做……迟到
+arrive: 到达
+on time: 准时
+hallway: 走廊
+uniform: 制服, 校服
+litter: 垃圾, 乱扔垃圾
+polite: 有礼貌的
+treat: 对待, 招待
+respect: 尊重
+if: 如果, 是否
+jacket: 夹克衫
+have to: 不得不
+everything: 每件事, 一切
+lend: 借出
+sweet: 甜的, 糖果
+snack: 小吃, 零食
+of course: 当然
+mobile: 可移动的
+mobile phone: 手机
+turn off: 关闭（电器）
+queue: 排队, 队伍
+jump the queue: 插队
+feed: 喂养
+leave: 离开, 留下
+absent: 缺席的
+absent from: 缺席……
+shh: 嘘
+quietly: 安静地
+put on: 穿上, 戴上
+belt: 腰带
+noise: 噪声
+unhappy: 不高兴的
+Dr: 医生, 博士
+make one's bed: 整理床铺
+either: 也（用于否定句）, 两者之一
+practise: 练习（动词）
+hang: 悬挂
+hang out: 闲逛
+weekday: 工作日
+awful: 糟糕的
+become: 变成
+better: 更好的, 更好地
+person: 人
+focus: 集中注意力, 焦点
+focus on: 专注于
+build: 建造, 培养
+spirit: 精神
+think about: 考虑
+relax: 放松
+advice: 建议
+understand: 理解
+untidy: 不整洁的
+
+# Unit 3
+fit: 健康的, 合身
+baseball: 棒球
+glove: 手套
+mat: 垫子
+rope: 绳子
+jump rope: 跳绳
+racket: 球拍
+hardly: 几乎不
+ever: 曾经
+hardly ever: 几乎从不
+once: 一次, 曾经
+twice: 两次
+mine: 我的（名词性物主代词）
+hers: 她的（名词性物主代词）
+maybe: 也许
+well-used: 经常使用的
+practice: 练习（名词）
+perfect: 完美的
+seldom: 很少
+badminton: 羽毛球
+double: 双倍的, 加倍
+sometime: 在某个时候
+volleyball: 排球
+theirs: 他们的（名词性物主代词）
+ours: 我们的（名词性物主代词）
+jog: 慢跑
+few: 几乎没有（修饰可数名词）
+a few: 几个, 少数
+excuse: 借口, 原谅
+excuse me: 打扰一下
+over there: 在那边
+just: 刚刚, 仅仅
+T-shirt: 短袖衫
+belong: 属于, 应在某处
+belong to: 属于……
+working: 工作的
+working day: 工作日
+full of: 充满
+energy: 精力, 能量
+group: 小组
+skateboard: 滑板
+encourage: 鼓励
+trick: 技巧, 花招
+succeed: 成功
+skateboarding: 滑板运动
+goal: 目标, 进球
+sit-up: 仰卧起坐
+app: 应用程序
+progress: 进步, 进展
+match: 比赛, 匹配
+team: 队伍
+lose: 输掉, 失去
+teenager: 青少年
+
+# Unit 4
+watermelon: 西瓜
+cabbage: 卷心菜
+mutton: 羊肉
+cookie: 曲奇饼
+onion: 洋葱
+dumpling: 饺子
+coffee: 咖啡
+bean: 豆子
+chip: 炸薯条, 薄片
+fish and chips: 炸鱼薯条
+salad: 沙拉
+porridge: 粥
+waiter: 男服务员
+What about ...?: ……怎么样
+taste: 尝起来, 味道
+anything: 任何事物
+dish: 一道菜, 盘子
+choice: 选择
+meal: 一餐
+pork: 猪肉
+strawberry: 草莓
+menu: 菜单
+customer: 顾客
+serve: 服务, 端上
+waitress: 女服务员
+sir: 先生
+bill: 账单
+go with: 与……搭配
+instead: 代替, 反而
+pear: 梨
+too much: 太多（修饰不可数名词）
+sugar: 糖
+newsletter: 简报, 通讯
+improve: 改善, 提高
+habit: 习惯
+fast food: 快餐
+salt: 盐
+fat: 脂肪, 肥胖的
+weight: 重量, 体重
+hamburger: 汉堡包
+cause: 导致, 原因
+heart: 心脏, 内心
+balanced: 均衡的
+too ... to: 太……而不能
+sleepy: 困倦的
+after all: 毕竟
+away: 离开, 在远处
+poor: 贫穷的, 差的
+result: 结果
+article: 文章
+common: 常见的, 共同的
+among: 在……之中
+soft: 柔软的
+soft drink: 软饮料
+enough: 足够的, 足够地
+thirsty: 口渴的
+Gongbao chicken: 宫保鸡丁
+America: 美国, 美洲
+Dongpo pork: 东坡肉
+
+# Unit 5
+right now: 现在, 立刻
+ride: 骑, 乘坐
+moment: 片刻, 时刻
+at the moment: 此刻
+work on: 从事, 致力于
+dragon: 龙
+festival: 节日
+hold: 举行, 握住
+hold on: 别挂电话, 等一下
+voice: 嗓音
+race: 赛跑, 比赛
+darling: 亲爱的
+somebody: 某人
+could: 能, 可以
+message: 消息, 口信
+take a message: 捎口信
+leave a message: 留言
+call back: 回电话
+kick: 踢
+wow: 哇
+online: 在线的, 在网上
+shuttlecock: 毽子, 羽毛球
+sight: 景象, 视力
+exam: 考试
+hope: 希望
+forward: 向前
+look forward to: 期待
+skate: 滑冰
+happen: 发生
+zone: 区域
+time zone: 时区
+around the world: 世界各地
+rush: 匆忙, 冲
+in a hurry: 匆忙地
+shine: 发光, 照耀
+brightly: 明亮地
+colourful: 色彩鲜艳的
+slowly: 缓慢地
+such: 这样的
+such as: 例如
+painting: 绘画, 画作
+market: 市场
+side: 侧面, 一边
+side by side: 并排, 肩并肩
+rush hour: 交通高峰期
+subway: 地铁
+bright: 明亮的, 聪明的
+drop: 落下, 下降
+drop off: 让……下车, 顺路送到
+passenger: 乘客
+central: 中心的
+explain: 解释
+take part in: 参加
+tour: 游览, 旅行
+sunshine: 阳光
+drive: 驾驶
+
+# Unit 6
+Dragon Boat Festival: 端午节
+Nairobi: 内罗毕
+New York: 纽约
+Kenya: 肯尼亚
+USA: 美国
+Central Park: 中央公园
+rain or shine: 风雨无阻
+affect: 影响
+dry: 干燥的, 弄干
+lightning: 闪电
+stormy: 有暴风雨的
+north: 北方
+west: 西方
+south: 南方
+east: 东方
+stay in: 待在室内
+lucky: 幸运的
+lucky you: 你真幸运
+sunbathe: 晒日光浴
+some day: 将来某一天
+temperature: 温度
+snowman: 雪人
+heavily: 大量地, 猛烈地
+snowy: 下雪的
+beach volleyball: 沙滩排球
+high: 高的, 在高处
+freezing: 极冷的, 冰冻的
+tourist: 游客
+mount: 山峰, 登上
+cloud: 云
+feel like: 想要, 感觉像
+magical: 神奇的
+rock: 岩石, 摇滚乐
+rest: 休息, 剩余部分
+area: 地区, 区域
+rest area: 休息区
+make progress: 取得进步
+although: 虽然, 尽管
+still: 仍然
+in high spirits: 兴致很高
+experience: 经历, 经验, 体验
+through: 穿过, 通过
+glad: 高兴的
+peak: 山峰, 顶点
+grey: 灰色, 灰色的
+because of: 因为, 由于
+fog: 雾
+ground: 地面
+wet: 湿的
+tiring: 令人疲倦的
+seem: 似乎
+sunlight: 阳光
+at the top: 在顶部
+description: 描述
+mountain: 山, 山脉
+
+# Unit 7
+at the start: 在开始时
+end: 结束, 末尾
+at the end: 在最后
+storm: 暴风雨
+pour: 倾倒, 下大雨
+wind: 风
+shout: 大喊
+run after: 追赶
+Stockholm: 斯德哥尔摩
+Mount Huangshan: 黄山
+Bright Peak: 光明顶
+meet up: 碰面
+museum: 博物馆
+exhibition: 展览
+direction: 方向
+trip: 旅行
+wastewater: 废水
+plant: 工厂, 植物, 种植
+into: 进入……里面
+remove: 去除, 移走
+piece: 块, 片
+waste: 废物, 浪费
+machine: 机器
+germ: 病菌
+step: 步骤, 脚步
+used to: 过去常常
+realize: 意识到, 实现
+inside: 在里面, 内部
+go on a trip: 去旅行
+process: 过程, 加工
+theatre: 剧院
+factory: 工厂
+terrible: 糟糕的, 可怕的
+actor: 演员
+gun: 枪
+try on: 试穿
+along: 沿着
+road: 道路
+create: 创造
+record: 记录, 纪录
+thought: 想法, 思考
+skill: 技能
+write down: 写下, 记下
+explore: 探索
+tent: 帐篷
+cucumber: 黄瓜
+from ... to ...: 从……到……
+straight: 直的, 笔直地
+fill: 装满, 填充
+basket: 篮子
+teach: 教, 教授
+branch: 树枝, 分支
+leaf: 叶子
+finally: 最后, 终于
+think of: 想起, 认为
+
+# Unit 8
+grain: 谷物, 颗粒
+fresh: 新鲜的
+certainly: 当然, 肯定
+diary: 日记
+entry: 条目, 日记中的一篇
+agree: 同意
+agree with: 同意……的看法
+upon: 在……上, 一……就
+once upon a time: 从前
+bite: 咬, 一口
+bite through: 咬穿
+net: 网
+hunter: 猎人
+promise: 承诺, 答应
+long ago: 很久以前
+war: 战争
+neighbour: 邻居
+wise: 明智的, 有智慧的
+emperor: 皇帝
+lie: 说谎, 谎言, 躺
+pretend: 假装
+official: 官员, 官方的
+silly: 愚蠢的
+decide: 决定
+praise: 赞扬
+afraid: 害怕的
+suddenly: 突然
+at first: 起初
+truth: 真相, 实话
+tell the truth: 说实话
+make money: 挣钱
+true: 真实的, 正确的
+hate: 讨厌, 憎恨
+get out: 出去, 逃出
+king: 国王
+artist: 艺术家
+quickly: 迅速地
+smile: 微笑
+all over: 到处, 遍及
+ugly: 丑陋的
+duckling: 小鸭子
+real: 真正的
+laugh at: 嘲笑
+go away: 离开, 走开
+search: 搜寻
+search for: 寻找
+hen: 母鸡
+hopefully: 但愿, 满怀希望地
+purr: 发出呼噜声
+lay: 产卵, 放置
+swan: 天鹅
+feather: 羽毛
+to one's surprise: 令某人惊讶的是
+size: 大小, 尺码
+believe: 相信, 认为
+only if: 只有当……时
+fisherman: 渔夫
+fishing: 钓鱼
+come out: 出来, 出版
+genie: 精灵
+die: 死亡
+make a promise: 许下诺言
+someone: 某人
+set: 设置, 放置
+set ... free: 释放……
+rich: 富有的
+powerful: 强大的
+anyone: 任何人
+instead of: 代替, 而非
+succeed in doing something: 成功做成某事
+himself: 他自己
+in the end: 最后, 终于
+Hans Christian Andersen: 汉斯·克里斯蒂安·安徒生

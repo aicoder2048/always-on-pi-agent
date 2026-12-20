@@ -108,7 +108,7 @@ export function renderHeader(d: Snapshot, theme: Palette, width: number, rows: n
         )
       : [
           "用户请求   →   前台接收，交给子 Agent 执行",
-          "定时检查   →   有到期词时自动出题",
+          "定时检查   →   先复习到期词，再补新词",
           "学生交卷   →   子 Agent 判题并更新进度",
         ].map((s) => paint(s, "muted"));
     lines.push(

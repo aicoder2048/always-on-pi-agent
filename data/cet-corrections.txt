@@ -1,0 +1,655 @@
+# 大学英语四、六级人工校订释义。重建时优先采用，详见 SOURCES.md。
+a: 一个, 一件
+abandon: 放弃, 抛弃, 遗弃
+abbreviation: 缩写, 缩略词
+abide: 遵守, 忍受
+able: 能够的, 有能力的
+abnormal: 异常的, 不正常的
+aboard: 在船上, 在飞机上, 上车
+abolish: 废除, 取消
+abort: 中止, 终止, 流产
+about: 关于, 大约
+above: 在…上方, 超过, 上述的
+abroad: 在国外, 到国外
+absent: 缺席的, 不在的
+absolute: 绝对的, 完全的
+abstract: 抽象的, 摘要
+access: 使用权, 通道, 访问
+accident: 事故, 意外
+accommodate: 容纳, 提供住宿, 适应
+accord: 一致, 协议, 给予
+account: 账户, 叙述, 解释
+ace: 王牌, 能手
+across: 穿过, 在…对面
+act: 行动, 行为, 表演
+activate: 激活, 使运作
+acupuncture: 针灸, 针刺疗法
+addict: 成瘾者, 使沉迷
+address: 地址, 演讲, 处理
+adhere: 坚持, 遵守, 黏附
+adjust: 调整, 适应
+advent: 到来, 出现
+adversary: 对手, 敌手
+affiliate: 附属机构, 使隶属
+affix: 词缀, 附上
+aftermath: 后果, 余波
+agony: 剧痛, 极度痛苦
+aids: 艾滋病
+air: 空气, 晾晒, 播出
+air-conditioning: 空调, 空气调节
+airline: 航空公司, 航线
+alien: 外星人, 外国的, 陌生的
+allot: 分配, 分派
+allow: 允许, 准许
+along: 沿着, 向前
+am: 是
+an: 一个, 一件
+animate: 使有活力, 制作动画
+annoy: 使恼怒, 打扰
+app: 应用程序
+apple: 苹果
+approach: 接近, 方法, 途径
+appropriate: 适当的, 挪用, 拨款
+apt.: 公寓
+arch: 拱门, 拱形
+arm: 手臂, 武装
+around: 在…周围, 大约
+as: 作为, 如同, 当…时
+ask: 问, 询问, 要求
+ass: 驴
+assess: 评估, 评价
+at: 在, 向
+automate: 使自动化
+away: 离开, 在远处
+axe: 斧头, 削减
+back: 背部, 后面, 回来, 支持
+bad: 坏的, 糟糕的
+bag: 包, 袋子
+ball: 球, 舞会
+balloon: 气球, 膨胀
+bank: 银行, 河岸
+bar: 酒吧, 条, 栏杆
+base: 基础, 基地, 以…为基础
+bat: 蝙蝠, 球棒
+battery: 电池, 电池组
+bay: 海湾
+bbq: 烧烤, 烧烤架
+be: 是, 存在
+bead: 珠子, 水珠
+beast: 野兽, 动物
+beat: 击败, 敲打, 节拍
+become: 成为, 变得
+bee: 蜜蜂
+begin: 开始
+behind: 在…后面, 落后于
+bias: 偏见, 偏向
+big: 大的, 重要的
+bill: 账单, 钞票, 法案
+bit: 一点, 少量, 比特
+black: 黑色, 黑色的
+blind: 失明的, 盲目的, 百叶窗
+blog: 博客
+blue: 蓝色, 蓝色的, 忧郁的
+body: 身体, 主体
+book: 书, 预订
+boot: 靴子, 启动
+border: 边界, 边境, 与…接壤
+bore: 使厌烦, 钻孔
+born: 出生的, 天生的
+both: 两者都, 双方
+bottom: 底部, 最下面的
+bound: 一定会, 前往…的, 界限
+bow: 鞠躬, 弓, 蝴蝶结
+bowl: 碗, 一碗
+box: 盒子, 箱子, 拳击
+brain: 大脑, 头脑
+break: 打破, 休息, 中断
+breast: 胸部, 乳房
+breed: 品种, 繁殖, 饲养
+bring: 带来, 带到
+bug: 虫子, 程序错误
+build: 建造, 建立
+burden: 负担, 重担, 使负担
+burger: 汉堡包
+but: 但是, 然而, 除了
+buy: 购买, 买
+by: 由, 被, 在…旁边
+call: 打电话, 称呼, 呼叫
+calorie: 卡路里
+campaign: 活动, 竞选, 战役
+can: 能够, 可以, 罐头
+canteen: 食堂, 水壶
+capital: 首都, 资本, 大写字母
+caption: 标题, 图片说明, 字幕
+care: 关心, 照顾, 小心
+carry: 携带, 搬运, 运送
+castle: 城堡
+cat: 猫
+category: 类别, 范畴
+cause: 引起, 原因, 事业
+center: 中心, 中央
+centre: 中心, 中央
+chair: 椅子, 主持
+chamber: 房间, 议院, 腔室
+charge: 收费, 指控, 充电
+check: 检查, 核对, 支票
+child: 孩子, 儿童
+circulate: 流通, 循环, 传播
+claim: 声称, 要求, 索赔
+class: 班级, 课程, 类别
+clear: 清楚的, 清除, 澄清
+cliché: 陈词滥调
+click: 点击, 咔哒声
+closet: 壁橱, 衣橱
+club: 俱乐部, 社团, 球杆
+cock: 公鸡
+cockpit: 驾驶舱
+come: 来, 到达
+company: 公司, 陪伴
+compound: 化合物, 复合的, 加剧
+condition: 条件, 状况
+conducive: 有助于…的
+content: 内容, 满意的
+contract: 合同, 收缩, 签约
+converse: 交谈, 相反的
+corn: 玉米, 谷物
+correlate: 相关, 使相互关联
+cosmopolitan: 世界性的, 国际化的
+count: 数数, 计数, 重要
+country: 国家, 乡村
+coup: 政变, 壮举
+coup d'état: 政变
+couple: 一对, 夫妇, 几个
+course: 课程, 路线, 过程
+court: 法庭, 球场, 庭院
+cover: 覆盖, 封面, 涉及
+cow: 奶牛, 母牛
+credit: 信用, 学分, 归功于
+cripple: 严重削弱, 使瘫痪
+crown: 王冠, 加冕
+cup: 杯子, 奖杯
+current: 当前的, 电流, 水流
+curtain: 窗帘, 幕布
+cut: 切, 削减, 伤口
+cyberspace: 网络空间
+damn: 诅咒, 表达恼怒的粗话
+date: 日期, 约会, 枣
+daughter: 女儿
+day: 天, 白天, 日子
+deal: 交易, 处理, 发牌
+decimal: 小数, 十进制的
+defect: 缺陷, 叛逃
+degrade: 降低, 降解, 贬低
+derail: 脱轨, 使偏离轨道
+deregulate: 解除管制
+desert: 沙漠, 抛弃
+deteriorate: 恶化, 变坏
+develop: 发展, 开发, 培养
+diabetes: 糖尿病
+die: 死, 死亡
+dime: 一角硬币
+diminish: 减少, 缩小
+disable: 使失去能力, 禁用
+disintegrate: 瓦解, 分解
+dismantle: 拆除, 拆开
+dog: 狗, 跟踪
+doll: 洋娃娃, 玩偶
+donkey: 驴
+dot: 点, 圆点
+down: 向下, 降低
+download: 下载
+draw: 画, 拉, 吸引
+drink: 喝, 饮料
+drive: 驾驶, 驱动
+drug: 药物, 毒品
+dull: 乏味的, 迟钝的, 钝的
+earth: 地球, 土壤
+eat: 吃, 进食
+effect: 效果, 影响
+either: 两者之一, 要么, 也不
+email: 电子邮件, 发送邮件
+emigrate: 移居国外
+end: 结束, 末尾
+energy: 能源, 能量, 精力
+engine: 发动机, 引擎
+entail: 意味着, 需要
+euro: 欧元
+even: 甚至, 即使, 偶数的, 平坦的
+event: 事件, 活动
+excuse: 借口, 原谅
+eye: 眼睛, 注视
+fair: 公平的, 集市, 晴朗的
+fall: 落下, 下降, 秋天
+family: 家庭, 家人
+fan: 风扇, 爱好者
+far: 远的, 遥远地
+fat: 脂肪, 胖的
+father: 父亲, 爸爸
+fear: 害怕, 恐惧
+feel: 感觉, 觉得
+feminine: 女性的, 阴性的
+field: 田地, 领域, 场地
+figure: 数字, 人物, 身材
+file: 文件, 档案, 提交
+film: 电影, 薄膜, 拍摄
+final: 最后的, 期末考试, 决赛
+finance: 金融, 财政, 资助
+find: 找到, 发现
+fine: 好的, 精细的, 罚款
+firm: 公司, 坚固的, 坚定的
+first: 第一, 首先
+flat: 平坦的, 公寓
+flavor: 风味, 特色, 给…调味
+flavour: 风味, 特色, 给…调味
+flesh: 肉, 肌肤
+flirt: 调情, 轻率对待
+flower: 花, 开花
+fly: 飞, 苍蝇
+fool: 愚弄, 受骗者
+foot: 脚, 英尺
+for: 为, 为了, 持续
+form: 形式, 表格, 形成
+former: 以前的, 前者
+foul: 犯规, 恶臭的, 弄脏
+fox: 狐狸
+free: 自由的, 免费的, 空闲的
+friend: 朋友
+fringe: 边缘, 刘海, 流苏
+from: 从, 来自
+fuck: 表达愤怒或惊讶的粗话
+full: 满的, 完整的, 充满的
+game: 游戏, 比赛
+gate: 大门, 登机口
+gay: 同性恋的, 快乐的
+general: 一般的, 普遍的, 将军
+get: 得到, 到达, 变得
+give: 给, 给予, 提供
+given: 给定的, 考虑到
+glass: 玻璃, 玻璃杯
+globe: 地球, 地球仪, 球体
+glove: 手套
+go: 去, 走, 进行
+god: 神, 上帝
+good: 好的, 善良的, 好处
+goose: 鹅
+gown: 长袍, 礼服, 睡袍
+grade: 年级, 等级, 成绩, 评分
+grave: 坟墓, 严重的
+great: 伟大的, 很好的, 重大的
+grill: 烧烤, 烤架
+ground: 地面, 土地, 理由
+group: 组, 团体, 分组
+grow: 生长, 增长, 种植
+gut: 肠道, 直觉
+guy: 家伙, 男人
+gym: 体育馆, 健身房
+habit: 习惯
+hack: 砍, 非法侵入计算机
+hail: 冰雹, 欢呼, 招呼
+half: 一半, 半个
+handicap: 障碍, 不利条件
+hard: 难的, 坚硬的, 努力地
+harness: 利用, 马具, 安全带
+hat: 帽子
+have: 有, 拥有, 吃
+haven: 避风港, 安全之地
+he: 他
+head: 头, 负责人, 前往
+headline: 新闻标题, 头条
+heart: 心脏, 内心, 核心
+hello: 你好, 喂
+helmet: 头盔, 安全帽
+help: 帮助, 帮忙
+hi: 你好, 嗨
+high: 高的, 高度
+hill: 小山, 山丘
+hold: 拿着, 举行, 保持
+holy: 神圣的
+home: 家, 在家, 回家
+host: 主人, 主持人, 主办
+house: 房子, 住宅, 容纳
+huddle: 挤在一起, 围成一团
+humble: 谦虚的, 卑微的
+hybrid: 混合体, 混合的, 混合动力的
+ice-cream: 冰淇淋
+idea: 想法, 主意, 观念
+idiot: 对愚蠢者的贬称
+implement: 实施, 工具
+import: 进口, 导入, 进口商品
+impose: 强加, 征收, 施加
+impress: 给…留下深刻印象
+in: 在…里, 在…期间
+industry: 工业, 行业, 勤奋
+insane: 精神失常的, 荒唐的
+insect: 昆虫
+instance: 例子, 实例
+intellectual: 智力的, 知识分子
+interest: 兴趣, 利息, 利益
+intermediate: 中间的, 中级的
+international: 国际的, 国际间的
+internet: 互联网, 因特网
+into: 进入, 到…里面, 变成
+invalid: 无效的, 病人
+involve: 涉及, 包括, 使参与
+island: 岛, 岛屿
+isle: 小岛
+jacket: 夹克, 外套
+jam: 果酱, 堵塞, 卡住
+jar: 罐子, 震动
+jetlag: 时差反应
+jog: 慢跑, 轻推
+just: 刚刚, 仅仅, 公正的
+keep: 保持, 保留, 继续
+key: 钥匙, 关键, 关键的
+kid: 小孩, 开玩笑, 小山羊
+kind: 种类, 亲切的, 善良的
+king: 国王
+knob: 旋钮, 把手
+know: 知道, 认识, 了解
+lad: 小伙子, 少年
+laptop: 笔记本电脑
+last: 最后的, 上一个, 持续
+lead: 带领, 领先, 铅
+learn: 学习, 学会, 得知
+leave: 离开, 留下, 假期
+lecture: 讲座, 演讲, 讲课
+lens: 透镜, 镜头, 晶状体
+liberal: 开明的, 自由主义的
+lid: 盖子, 眼睑
+lie: 躺, 位于, 说谎
+life: 生命, 生活
+light: 光, 轻的, 点燃
+like: 喜欢, 像
+little: 小的, 很少的, 一点
+live: 居住, 活着, 现场直播的
+long: 长的, 渴望
+look: 看, 看起来, 外表
+loop: 环, 循环
+lump: 块, 肿块
+maid: 女佣
+maiden: 少女, 首次的
+make: 制作, 使得, 做
+man: 男人, 人类
+mankind: 人类
+march: 三月, 行军, 前进
+margin: 边缘, 页边空白, 利润率
+marine: 海洋的, 海军陆战队员
+martyr: 烈士, 殉道者
+may: 五月, 可以, 可能
+mean: 意味着, 平均值, 吝啬的
+mechanise: 使机械化
+mechanize: 使机械化
+medicine: 医学, 药物
+mental: 精神的, 心理的
+metabolism: 新陈代谢
+mine: 我的, 矿井, 地雷
+mingle: 混合, 交往
+minute: 分钟, 微小的
+miss: 错过, 想念, 小姐
+modern: 现代的, 近代的
+monkey: 猴子
+monster: 怪物
+mortal: 凡人, 致命的
+mother: 母亲, 妈妈
+mount: 登上, 安装, 山
+mouse: 老鼠, 鼠标
+much: 许多, 非常
+mug: 马克杯, 抢劫
+must: 必须, 一定
+nasty: 令人不快的, 恶劣的
+nerve: 神经, 勇气
+new: 新的, 新近的
+noodle: 面条
+novel: 小说, 新颖的
+now: 现在, 此刻
+object: 物体, 目标, 反对
+oblige: 迫使, 使有义务, 帮忙
+officer: 官员, 警官, 军官
+oil: 石油, 油
+old: 老的, 年老的, 旧的
+on: 在…上, 在…时, 开着的
+one: 一, 一个
+online: 在线的, 在网上
+only: 只, 仅仅, 唯一的
+open: 打开, 开放的
+orchestra: 管弦乐队
+order: 顺序, 订单, 命令, 点餐
+orient: 东方, 使适应, 确定方向
+orphan: 孤儿
+ought to: 应该
+out: 出去, 在外面
+outlaw: 宣布…非法, 逃犯
+over: 在…上方, 超过, 结束
+page: 页, 页面
+paper: 纸, 论文, 试卷
+park: 公园, 停车
+party: 聚会, 政党, 一方
+pass: 通过, 经过, 传递
+patient: 病人, 耐心的
+peace: 和平, 安宁
+penguin: 企鹅
+people: 人们, 人民
+person: 人, 个人
+pint: 品脱
+plant: 植物, 工厂, 种植
+play: 玩, 演奏, 扮演, 比赛
+point: 点, 指向, 观点, 得分
+poll: 民意调查, 投票
+position: 位置, 职位, 立场
+post: 邮寄, 职位, 柱子
+pound: 磅, 英镑, 猛击
+power: 力量, 权力, 电力
+preoccupy: 使全神贯注, 占据心思
+present: 目前, 礼物, 展示
+press: 按, 压, 新闻界
+price: 价格, 代价
+problem: 问题, 难题
+process: 过程, 加工, 处理
+produce: 生产, 产生, 农产品
+project: 项目, 投射, 预计
+proportion: 比例, 部分
+public: 公共的, 公开的, 公众
+put: 放, 放置, 表达
+queue: 队列, 排队
+quick: 快的, 迅速的
+quiz: 小测验, 提问
+race: 赛跑, 种族
+rack: 架子, 使受折磨
+radio: 收音机, 无线电, 广播
+rape: 强奸, 油菜
+rather: 相当, 宁愿
+reach: 到达, 达到, 伸手
+read: 读, 阅读
+reason: 原因, 理由, 推理
+reassure: 使安心, 打消疑虑
+record: 记录, 纪录, 录制
+regular: 定期的, 有规律的, 常客
+relative: 亲戚, 相对的
+release: 释放, 发布
+remain: 仍然是, 剩下, 保持
+remove: 移除, 去掉
+renown: 声誉, 名望
+require: 需要, 要求
+resort: 度假胜地, 求助, 采取
+rest: 休息, 剩余部分
+resume: 重新开始, 恢复
+retarded: 延迟的, 发展受阻的
+reunite: 重聚, 使团聚
+rib: 肋骨
+ribbon: 丝带, 缎带
+rice: 米, 米饭
+right: 正确的, 右边, 权利
+risk: 风险, 危险, 冒险
+rose: 玫瑰, 玫瑰色
+row: 排, 划船, 争吵
+run: 跑, 运行, 经营
+résumé: 简历
+sack: 大袋子, 解雇
+salary: 薪水, 工资
+sanctuary: 避难所, 保护区
+sauce: 调味汁, 酱汁
+savage: 凶猛的, 残暴的
+save: 拯救, 节省, 保存, 储蓄
+say: 说, 表示
+school: 学校, 教育
+scold: 责骂, 批评
+score: 分数, 得分
+second: 第二, 秒
+sector: 部门, 行业, 扇形
+see: 看见, 理解, 拜访
+seem: 似乎, 好像
+sell: 卖, 出售, 销售
+send: 发送, 寄, 派遣
+sense: 感觉, 意识, 意义
+servant: 仆人, 服务人员
+serve: 服务, 提供, 担任
+set: 设置, 放置, 一套, 集合
+sex: 性别
+shaft: 轴, 杆, 竖井
+share: 分享, 份额, 股份
+shit: 粪便的粗俗说法, 表达恼怒的粗话
+shoe: 鞋
+shore: 岸, 海岸
+show: 展示, 表明, 演出
+side: 侧面, 一方
+sister: 姐妹
+site: 地点, 场所, 网站
+skirt: 裙子
+skull: 头骨, 颅骨
+small: 小的, 少量的
+smart: 聪明的, 智能的
+soldier: 士兵, 军人
+some: 一些, 某些
+somebody: 某人, 有人
+son: 儿子
+sorry: 抱歉的, 难过的, 遗憾的
+soul: 灵魂, 心灵
+sound: 声音, 听起来, 健全的
+space: 空间, 太空, 空白
+special: 特别的, 特殊的
+spell: 拼写, 一段时间, 咒语
+spend: 花费, 度过
+sphere: 球体, 范围, 领域
+splendid: 极好的, 壮丽的
+stage: 阶段, 舞台
+stagnate: 停滞, 不流动
+stale: 不新鲜的, 陈旧的
+stamp: 邮票, 印章, 跺脚
+stance: 立场, 姿势
+stand: 站立, 忍受, 立场
+staple: 主要的, 主食, 订书钉
+star: 星星, 明星, 主演
+start: 开始, 启动, 出发
+starve: 挨饿, 饿死
+state: 状态, 州, 国家, 陈述
+statue: 雕像, 塑像
+stay: 停留, 保持
+stem: 茎, 起源于, 阻止
+stick: 棍子, 粘贴, 坚持
+still: 仍然, 静止的
+stock: 股票, 库存
+store: 商店, 储存
+story: 故事, 楼层
+stout: 结实的, 粗壮的
+strain: 压力, 拉伤, 菌株
+streamline: 精简, 使成流线型
+stress: 压力, 强调, 重音
+stroke: 中风, 笔画, 轻抚
+strong: 强壮的, 有力的, 强烈的
+student: 学生
+study: 学习, 研究
+stupid: 愚蠢的
+subject: 主题, 学科, 使遭受
+submarine: 潜水艇, 水下的
+suit: 西服, 适合, 诉讼
+sunday: 星期日, 周日
+surface: 表面, 浮出水面
+swallow: 吞咽, 燕子
+swipe: 刷卡, 滑动, 猛击
+tablet: 药片, 平板电脑
+tail: 尾巴, 尾部, 跟踪
+take: 拿, 带走, 花费
+task: 任务, 工作
+tax: 税, 征税
+team: 团队, 队
+tear: 眼泪, 撕开
+teenager: 青少年
+tell: 告诉, 讲述, 辨别
+tense: 紧张的, 时态
+tent: 帐篷
+term: 学期, 术语, 期限
+terrace: 露台, 梯田
+than: 比
+thank: 感谢, 谢谢
+the: 定冠词, 表示特指
+their: 他们的, 她们的, 它们的
+them: 他们, 她们, 它们
+there: 那里, 在那里
+they: 他们, 她们, 它们
+thin: 薄的, 瘦的, 稀薄的
+think: 认为, 思考, 想
+this: 这, 这个
+through: 通过, 穿过, 自始至终
+ticket: 票, 罚单
+time: 时间, 时候, 次数
+to: 到, 向, 对
+tone: 语气, 音调, 色调
+too: 也, 太
+total: 总数, 总计, 总的
+treat: 对待, 治疗, 请客
+tree: 树, 树木
+trial: 试验, 审判, 试用
+trophy: 奖杯, 战利品
+truck: 卡车, 货车
+trunk: 树干, 象鼻, 后备箱
+tube: 管子, 软管, 地铁
+turkey: 火鸡
+turn: 转动, 转弯, 轮到
+turnover: 营业额, 人员流动率
+two: 二, 两个
+tyre: 轮胎
+up: 向上, 起来, 增加
+up-to-date: 最新的, 与时俱进的
+upload: 上传
+use: 使用, 利用, 用途
+utter: 说出, 完全的
+vein: 静脉, 叶脉
+very: 非常, 很, 正是
+vest: 背心, 马甲, 授予
+view: 观点, 视野, 看待
+virus: 病毒
+vocabulary: 词汇, 词汇量, 词汇表
+wait: 等待, 等候
+wall: 墙, 墙壁
+want: 想要, 需要
+war: 战争
+watch: 观看, 注意, 手表
+water: 水, 浇水
+watt: 瓦特
+way: 方式, 道路, 方法
+website: 网站
+weekday: 工作日, 周一至周五
+well: 好地, 健康的, 井
+well-being: 幸福, 福祉, 健康
+what: 什么
+when: 何时, 当…时
+whether: 是否
+wide: 宽的, 广泛的
+widow: 寡妇
+will: 将, 愿意, 意志
+wind: 风, 缠绕
+with: 和…一起, 用, 具有
+without: 没有, 缺少
+woman: 女人, 女性
+wood: 木材, 树林
+word: 单词, 词, 消息
+work: 工作, 作品, 起作用
+world: 世界
+write: 写, 书写, 写作
+x-ray: X射线, X光检查
+yet: 还, 尚未, 然而
+yield: 产量, 收益, 产生, 让步
+young: 年轻的, 年幼的
+yours: 你的, 你们的
+zigzag: 之字形, 曲折前进
+zip: 拉链, 拉上拉链, 压缩文件

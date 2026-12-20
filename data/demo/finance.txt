@@ -1,0 +1,31 @@
+# 金融 · 课堂演示
+
+# 市场与交易
+stock: 股票
+broker: 经纪人
+trading volume: 成交量
+limit order: 限价单
+
+# 公司财务
+asset: 资产
+cash flow statement: 现金流量表
+profit margin: 利润率
+depreciation: 折旧
+
+# 银行与债券
+deposit: 存款
+compound interest: 复利
+default: 违约
+government bond: 政府债券, 国债
+
+# 投资与风险
+investment: 投资
+index fund: 指数基金
+capital gain: 资本利得
+hedging: 套期保值, 对冲
+
+# 宏观经济
+central bank: 中央银行
+consumer price index: 消费者价格指数, 居民消费价格指数
+exchange rate: 汇率
+budget deficit: 预算赤字

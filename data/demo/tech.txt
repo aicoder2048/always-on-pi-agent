@@ -1,0 +1,31 @@
+# 科技 · 课堂演示
+
+# 芯片与硬件
+semiconductor: 半导体
+processor: 处理器
+solid-state drive: 固态硬盘
+power consumption: 功耗
+
+# 软件开发
+source code: 源代码
+interface: 接口, 界面
+variable: 变量
+repository: 代码仓库
+
+# 网络与云服务
+server: 服务器
+domain name: 域名
+cluster: 集群
+scalability: 可扩展性
+
+# 人工智能
+artificial intelligence: 人工智能
+training data: 训练数据
+prediction: 预测
+computer vision: 计算机视觉
+
+# 工业与能源
+automation: 自动化
+navigation: 导航
+digital twin: 数字孪生
+charging station: 充电站

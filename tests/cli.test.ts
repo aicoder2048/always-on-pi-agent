@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -8,7 +8,7 @@ import { test, type TestContext } from "node:test";
 function classroom(t: TestContext) {
   const cwd = mkdtempSync(join(tmpdir(), "aoa-just-"));
   t.after(() => rmSync(cwd, { recursive: true }));
-  for (const path of ["justfile", "just", "data/wordlists", "models", "prompts", "tools", "extensions"]) {
+  for (const path of ["justfile", "just", "data", "models", "prompts", "tools", "extensions"]) {
     cpSync(path, join(cwd, path), { recursive: true });
   }
   mkdirSync(join(cwd, "context"));
@@ -36,13 +36,16 @@ test("just list 和 just words 列出可执行命令，选词表仍需确认", (
   assert.match(list, /just aoa demo/);
   assert.doesNotMatch(list, /^\s*just (?:demo|json-demo)\b/m);
   const choices = just(["words"]);
-  for (const level of ["grade3", "grade7", "cet4", "cet6"]) {
-    assert.ok(choices.includes("just words " + level));
+  assert.match(choices, /just words cet4 demo/);
+  for (const file of readdirSync("data/wordlists")) {
+    assert.ok(choices.includes("just words " + file.replace(/\.txt$/, "") + " [demo]"));
   }
-  just(["words", "grade3"], "n\n");
+  assert.match(just(["words", "grade3"], "n\n"), /grade3.*完整版.*\d+ 个词[\s\S]*替换/);
   assert.equal(readFileSync(words, "utf8"), "hello: 你好");
   just(["words", "cet6"], "y\n");
   assert.equal(readFileSync(words, "utf8"), readFileSync("data/wordlists/cet6.txt", "utf8"));
+  assert.match(just(["words", "cet6", "demo"], "y\n"), /cet6.*演示版.*20 个词[\s\S]*替换/);
+  assert.equal(readFileSync(words, "utf8"), readFileSync("data/demo/cet6.txt", "utf8"));
 });
 
 test("默认按天，demo 按分钟，只有后续参数传给 Pi", (t) => {
