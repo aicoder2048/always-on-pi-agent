@@ -67,10 +67,28 @@ test("手打空格也会打开下一层，Esc 可以关闭", async () => {
   assert.deepEqual(await type(" "), ["model", "prompt", "context", "tools"]);
 });
 
-test("/timer chat 补齐后只提示闲聊的两个操作", async () => {
-  const { type } = setup();
+test("/timer chat 连续补齐策略、频率和间隔", async () => {
+  const { type, editor } = setup();
+  editor.setAutocompleteMaxVisible(8);
   await type("/tim");
   assert.deepEqual(await type("\t"), ["pause", "resume", "chat"]);
   await type("c");
-  assert.deepEqual(await type("\t"), ["pause", "resume"]);
+  assert.deepEqual(await type("\t"), ["pause", "resume", "relaxed", "strict", "every", "now"]);
+  await type("e");
+  assert.deepEqual(await type("\t"), ["1m", "5m", "30m", "2h", "default"]);
+  await type("5");
+  assert.deepEqual(await type("\t"), []);
+  assert.equal(editor.getText(), "/timer chat every 5m");
+});
+
+test("手打完整的闲聊命令后回车直接执行", async () => {
+  const { type, editor } = setup();
+  const commands = ["/timer chat", "/timer chat now", "/timer chat every 5m"];
+  const submitted: string[] = [];
+  editor.onSubmit = (text) => submitted.push(text);
+  for (const command of commands) {
+    assert.deepEqual(await type(command), []);
+    await type("\r");
+  }
+  assert.deepEqual(submitted, commands);
 });

@@ -16,7 +16,7 @@ just aoa
 
 两个模型默认都用 `openai-codex/gpt-6.3-astra:medium`。如果列表里没有这个模型，先改 `models/` 里的两个文件。Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需联网并使用订阅额度。名字、学习特点、相关词汇和答案会发给所选模型，课堂上用昵称和虚构例子。
 
-| 终端命令 | 何时检查到期词 | 复习间隔 | 主动闲聊 |
+| 终端命令 | 何时检查到期词 | 复习间隔 | 主动闲聊的默认频率 |
 | --- | --- | --- | --- |
 | `just aoa` 或 `just always-on-agent` | 每天当地时间 19:00 | 天 | 每 2 小时 |
 | `just aoa demo` 或 `just always-on-agent demo` | 每分钟 | 分钟 | 首次 30 秒后，之后每 2 分钟 |
@@ -29,11 +29,15 @@ just aoa
 
 ## 试试青鸟主动闲聊
 
-启动 `just aoa demo` 后先留空输入框。首次进入演示模式约 30 秒后，Timer 向 Inbox 提交一条 `smalltalk` 任务。子 Agent 生成一句话，经 Outbox 自动显示在对话里。直接打字就能接着聊。用 `/status` 查看任务记录，`/timer` 查看下次时间。重启会保留尚未到期的安排，错过的闲聊不补发。
+在 Pi 里输入 `/timer chat` 查看当前规则、下次时间和暂时不能闲聊的原因。想马上试试，输入 `/timer chat now`，然后留空输入框。这会把下一次闲聊提前到现在，之后重新计时。条件满足时，Timer 向 Inbox 提交一条 `smalltalk` 任务。子 Agent 生成一句话，经 Outbox 自动显示在对话里。直接打字就能接着聊。
 
-闲聊默认开启，每次生成会使用模型额度。只给子 Agent 当前时间、昵称、`/remember likes` 保存的兴趣和最近三条闲聊，禁用所有工具。前台显示卡片时不会再次调用模型。输入、答题、审批、任务排队或有未读输出时跳过本次闲聊，复习出题优先。生成失败只在 `/status` 记录原因。
+**Outbox 里还有练习题，也想听青鸟说话？** 先输入 `/timer chat relaxed`，再输入 `/timer chat now`。练习题仍保留为未读，随时可用 `/outbox` 打开。`/timer chat strict` 恢复默认规则，任何未读输出都会挡住闲聊。
 
-`/timer chat pause` 单独暂停闲聊，取消尚未展示的闲聊，`/timer chat resume` 恢复并从头计一个完整间隔。输入 `/timer c` 按 Tab，再按 Tab 选操作。`/timer pause` 和 `/timer resume` 只控制复习。
+用 `/timer chat every 5m` 改成每 5 分钟一次，或用 `/timer chat every 2h` 改成每 2 小时一次。间隔用整数分钟或小时，范围为 1 分钟到 24 小时。`/timer chat every default` 恢复默认频率。日常和演示模式分别保存规则和频率，重启后仍然生效。输入 `/timer chat ` 可逐级按 Tab 补全。
+
+你在输入或答题时，青鸟会跳过本轮闲聊。如果有任务排队、执行或等待审批，或者有其他未读输出，也会跳过。复习出题优先，错过的闲聊不补发。`/timer chat pause` 暂停闲聊并取消尚未展示的闲聊，`/timer chat resume` 恢复并从头计时。两种模式共用暂停状态。`/timer pause` 和 `/timer resume` 只控制复习。
+
+闲聊默认开启，每次生成会使用模型额度。子 Agent 只收到当前时间、昵称、`/remember likes` 保存的兴趣和最近三条闲聊，所有工具均禁用。前台展示卡片不会再次调用模型。用 `/status` 查看任务记录和生成失败的原因。
 
 ## 先试三道题
 
@@ -158,6 +162,9 @@ always-on-agent/
 | `/outbox list` | 只看未读输出的类型和时间，保留未读状态 |
 | `/quiz`、`/outbox`、`/done` | 请求一组题或重看题卡、查看最早一项新输出、退出答题 |
 | `/timer`、`/timer pause`、`/timer resume` | 查看两项定时安排、暂停或恢复复习 |
+| `/timer chat`、`/timer chat now` | 查看闲聊设置、立即尝试一次闲聊 |
+| `/timer chat relaxed`、`/timer chat strict` | 有未读练习时也允许闲聊、恢复严格模式 |
+| `/timer chat every 5m`、`/timer chat every default` | 每 5 分钟尝试一次、恢复当前模式的默认频率 |
 | `/timer chat pause`、`/timer chat resume` | 暂停或恢复主动闲聊 |
 | `/permissions` | 查看主 Agent 的工具和子 Agent 的放行、待批准、禁用规则 |
 | `/approvals`、`/approve 5`、`/deny 5` | 查看动作、批准或拒绝编号为 5 的任务 |

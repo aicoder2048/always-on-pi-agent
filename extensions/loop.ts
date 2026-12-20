@@ -2,6 +2,7 @@ import type { DatabaseSync as DB } from "node:sqlite";
 import { claim, enqueue, expireSmalltalk, mail, transaction, type Job } from "./db.ts";
 import { dueWords, type Review, type Unit } from "./memory.ts";
 import { buildPrompt, type Task, type QuizSource } from "./prompts.ts";
+import { chatBlocker, chatSettings, type ChatActivity } from "./smalltalk.ts";
 import { runWorker } from "./worker-runner.ts";
 
 function nextCheck(unit: Unit, now: number, previous = now) {
@@ -14,7 +15,10 @@ function nextCheck(unit: Unit, now: number, previous = now) {
 
 export function initialize(db: DB, unit: Unit) {
   const now = Date.now();
-  const interval = unit === "minute" ? 120_000 : 7_200_000;
+  db.prepare("INSERT OR IGNORE INTO chat_settings(unit) VALUES (?)").run(unit);
+  const { interval, firstDelay } = chatSettings(db, unit);
+  const reviewInterval = unit === "minute" ? 60_000 : 86_400_000;
+  const switched = db.prepare("SELECT 1 FROM timers WHERE id='review' AND every_ms!=?").get(reviewInterval);
   expireSmalltalk(db);
   db.prepare("UPDATE inbox SET status='pending', updated=? WHERE status='running'").run(now);
   db.prepare(
@@ -23,15 +27,9 @@ export function initialize(db: DB, unit: Unit) {
       ('review', 'quiz', ?, ?),
       ('smalltalk', 'smalltalk', ?, ?)
     ON CONFLICT(id) DO UPDATE SET due=excluded.due, every_ms=excluded.every_ms
-    WHERE timers.every_ms != excluded.every_ms OR (timers.id='smalltalk' AND timers.due<=?)
+    WHERE timers.every_ms != excluded.every_ms OR (timers.id='smalltalk' AND (timers.due<=? OR ?))
   `,
-  ).run(
-    nextCheck(unit, now),
-    unit === "minute" ? 60_000 : 86_400_000,
-    now + (unit === "minute" ? 30_000 : interval),
-    interval,
-    now,
-  );
+  ).run(nextCheck(unit, now), reviewInterval, now + firstDelay, interval, now, Number(!!switched));
 }
 
 export function queueQuiz(db: DB, source: QuizSource = "command") {
@@ -48,30 +46,21 @@ export function queueQuiz(db: DB, source: QuizSource = "command") {
   if (words.length) return enqueue(db, { kind: "quiz", words, source });
 }
 
-type TickOptions = { answering?: boolean; busy?: boolean; chatSignal?: AbortSignal; timeoutMs?: number };
+type TickOptions = ChatActivity & { chatSignal?: AbortSignal; timeoutMs?: number };
 
-function checkTimers(db: DB, unit: Unit, { answering, busy }: TickOptions) {
+function checkTimers(db: DB, unit: Unit, activity: ChatActivity) {
   const now = Date.now();
   const timers = db.prepare("SELECT id, due FROM timers WHERE paused=0 AND due<=?").all(now);
   if (!timers.length) return;
   transaction(db, () => {
     const review = timers.find((timer) => timer.id === "review");
     if (review) {
-      if (!answering) queueQuiz(db, "timer");
+      if (!activity.answering) queueQuiz(db, "timer");
       db.prepare("UPDATE timers SET due=? WHERE id='review'").run(nextCheck(unit, now, Number(review.due)));
     }
     if (!timers.some((timer) => timer.id === "smalltalk")) return;
     db.prepare("UPDATE timers SET due=?+every_ms WHERE id='smalltalk'").run(now);
-    if (answering || busy) return;
-    const occupied = db
-      .prepare(
-        `
-      SELECT 1 FROM inbox WHERE status IN ('pending','running','waiting')
-      UNION ALL SELECT 1 FROM outbox WHERE status='unread'
-    `,
-      )
-      .get();
-    if (!occupied) enqueue(db, { kind: "smalltalk", source: "timer" });
+    if (!chatBlocker(db, unit, activity)) enqueue(db, { kind: "smalltalk", source: "timer" });
   });
 }
 

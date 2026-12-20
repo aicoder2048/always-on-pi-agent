@@ -43,3 +43,57 @@ test("Pi 用 Tab 补全 /timer chat 和暂停、恢复子命令", async (t) => {
   assert.equal(await apply("/timer chat r"), "/timer chat resume");
   assert.equal(await apply("/timer r"), "/timer resume");
 });
+
+test("模式分别保存闲聊规则和间隔，暂停时改频率不会恢复或移动复习时间", (t) => {
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  initialize(db, "minute");
+  const timer = (id: string) => db.prepare("SELECT * FROM timers WHERE id=?").get(id)!;
+  const review = timer("review");
+  const command = (args: string) => timerCard(db, "minute", "chat " + args);
+  command("pause");
+  command("every 5m");
+  const paused = timer("smalltalk");
+  assert.equal(paused.every_ms, 300_000);
+  assert.equal(paused.paused, 1);
+  command("relaxed");
+  assert.deepEqual(timer("smalltalk"), paused);
+  assert.match(String(command("now")), /暂停/);
+  command("resume");
+  const resumed = timer("smalltalk");
+  assert.ok(Number(resumed.due) > Date.now() + 299_000);
+  initialize(db, "minute");
+  assert.deepEqual(timer("smalltalk"), resumed);
+  assert.deepEqual(timer("review"), review);
+
+  initialize(db, "day");
+  assert.equal(timer("smalltalk").every_ms, 7_200_000);
+  const card = timerCard(db, "day", "chat");
+  assert.ok(typeof card === "object" && card.rows.some((row) => row.text.includes("严格")));
+  timerCard(db, "day", "chat every 24h");
+  assert.equal(timer("smalltalk").every_ms, 86_400_000);
+  initialize(db, "minute");
+  assert.equal(timer("smalltalk").every_ms, 300_000);
+  const restored = command("");
+  assert.ok(typeof restored === "object" && restored.rows.some((row) => row.text.includes("宽松")));
+  command("every default");
+  assert.equal(timer("smalltalk").every_ms, 120_000);
+  initialize(db, "day");
+  assert.equal(timer("smalltalk").every_ms, 86_400_000);
+});
+
+test("闲聊间隔只接受 1 分钟到 24 小时的整数，输入有误不改变原计划", (t) => {
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  initialize(db, "day");
+  const chat = () => db.prepare("SELECT * FROM timers WHERE id='smalltalk'").get()!;
+  timerCard(db, "day", "chat every 1m");
+  const before = chat();
+  assert.equal(before.every_ms, 60_000);
+  for (const value of ["", "-1m", "0m", "5", "30s", "1.5h", "25h", "1441m", "2h extra", "default 1m"]) {
+    assert.match(String(timerCard(db, "day", "chat every " + value)), /1 分钟到 24 小时/);
+    assert.deepEqual(chat(), before);
+  }
+  initialize(db, "day");
+  assert.deepEqual(chat(), before);
+});

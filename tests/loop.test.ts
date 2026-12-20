@@ -3,9 +3,10 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test, type TestContext } from "node:test";
-import { claim, decide, enqueue, openDb, takeMail } from "../extensions/db.ts";
+import { claim, decide, enqueue, mail, openDb, takeMail } from "../extensions/db.ts";
 import { initialize, queueQuiz, tick } from "../extensions/loop.ts";
 import { reviews } from "../extensions/memory.ts";
+import { chatBlocker } from "../extensions/smalltalk.ts";
 import { timerCard } from "../extensions/timers.ts";
 import { readWords } from "../extensions/words.ts";
 
@@ -298,4 +299,55 @@ test("生成中暂停闲聊再恢复，不投递旧结果，未展示闲聊也�
   timerCard(db, "minute", "chat pause");
   assert.equal(takeMail(db)?.kind, "quiz");
   assert.equal(takeMail(db), undefined);
+});
+
+test("宽松闲聊允许未读练习，试聊走定时器，自动展示时仍检查策略，不挤掉练习", async (t) => {
+  const { db, run, status } = setup(t);
+  queueQuiz(db);
+  await run();
+  const chat = (action: string) => timerCard(db, "minute", "chat " + action);
+  const due = () => Number(db.prepare("SELECT due FROM timers WHERE id='smalltalk'").get()?.due);
+  const original = due();
+  assert.match(String(chat("now")), /未读练习/);
+  assert.equal(due(), original);
+  chat("relaxed");
+  const scheduled = chat("now");
+  assert.ok(typeof scheduled === "object" && scheduled.rows.some((row) => row.text.includes("留空输入框")));
+  assert.ok(due() <= Date.now());
+  await run("smalltalk");
+  assert.equal(status(2).kind, "smalltalk");
+  assert.equal(status(2).status, "done");
+  assert.ok(due() > Date.now());
+  assert.match(String(chat("now")), /未读输出/);
+  db.exec("UPDATE timers SET due=0 WHERE id='smalltalk'");
+  await run("smalltalk");
+  assert.equal(status(3), undefined);
+  const id = Number(db.prepare("SELECT id FROM outbox WHERE kind='smalltalk'").get()?.id);
+  assert.equal(chatBlocker(db, "minute", {}, id), undefined);
+  chat("strict");
+  assert.match(String(chatBlocker(db, "minute", {}, id)), /未读练习/);
+  assert.equal(takeMail(db)?.kind, "quiz");
+  assert.equal(takeMail(db)?.kind, "smalltalk");
+});
+
+test("宽松闲聊仍避开前台输入、答题、待审批、其他未读输出和复习任务", async (t) => {
+  const { db, run, status } = setup(t);
+  timerCard(db, "minute", "chat relaxed");
+  const now = (activity = {}) => String(timerCard(db, "minute", "chat now", activity));
+  assert.match(now({ busy: true }), /前台/);
+  assert.match(now({ answering: true }), /答题/);
+  for (const kind of ["approval", "info", "feedback"] as const) {
+    mail(db, 1, kind, "不可覆盖");
+    assert.match(now(), /未读输出/);
+    assert.equal(takeMail(db)?.kind, kind);
+  }
+  const id = queueQuiz(db)!;
+  assert.match(now(), /排队/);
+  db.prepare("UPDATE inbox SET status='waiting' WHERE id=?").run(id);
+  assert.match(now(), /审批/);
+  db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(id);
+  db.exec("UPDATE timers SET due=0");
+  await run();
+  assert.equal(takeMail(db)?.kind, "quiz");
+  assert.equal(status(3), undefined);
 });

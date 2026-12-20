@@ -10,6 +10,7 @@ import { memoryCard } from "./memory-card.ts";
 import { outboxCard, permissionCard } from "./inspection.ts";
 import { agentCard, completeAgent, inspectCommand } from "./agent.ts";
 import { clean, renderCard, type Card } from "./cards.ts";
+import { chatBlocker } from "./smalltalk.ts";
 import { completeTimer, timerCard } from "./timers.ts";
 import { notebook, quizCard, feedbackCard, pageSize } from "./learning.ts";
 import {
@@ -124,8 +125,11 @@ export default function main(pi: ExtensionAPI) {
       invalidate() {},
     }));
   }
-  function busy() {
-    return ctx.mode !== "tui" || !ctx.isIdle() || !!ctx.ui.getEditorText().trim();
+  function activity() {
+    return {
+      answering: !!round,
+      busy: ctx.mode !== "tui" || !ctx.isIdle() || !!ctx.ui.getEditorText().trim(),
+    };
   }
   function deliver() {
     const request = db
@@ -135,22 +139,12 @@ export default function main(pi: ExtensionAPI) {
       lastApproval = Number(request?.id);
       ctx.ui.notify("✋ 等你批准，输入 /approvals 查看。", "warning");
     }
-    if (!round && !busy()) {
-      const chat = db
-        .prepare(
-          `
-        SELECT id, body FROM outbox WHERE kind='smalltalk' AND status='unread'
-        AND EXISTS (SELECT 1 FROM timers WHERE id='smalltalk' AND paused=0)
-        AND NOT EXISTS (SELECT 1 FROM inbox WHERE status IN ('pending','running','waiting'))
-        AND NOT EXISTS (SELECT 1 FROM outbox WHERE status='unread' AND kind!='smalltalk')
-        LIMIT 1
-      `,
-        )
-        .get();
-      if (chat) {
-        say(String(chat.body));
-        db.prepare("UPDATE outbox SET status='read' WHERE id=?").run(chat.id);
-      }
+    const chat = db
+      .prepare("SELECT id, body FROM outbox WHERE kind='smalltalk' AND status='unread' LIMIT 1")
+      .get();
+    if (chat && !chatBlocker(db, unit, activity(), Number(chat.id))) {
+      say(String(chat.body));
+      db.prepare("UPDATE outbox SET status='read' WHERE id=?").run(chat.id);
     }
     if (!round?.gradeId) return;
     const feedback = db
@@ -183,7 +177,7 @@ export default function main(pi: ExtensionAPI) {
           (name) => {
             tool = name;
           },
-          { answering: !!round, busy: busy(), chatSignal: chatStop.signal },
+          { ...activity(), chatSignal: chatStop.signal },
         )
           .catch(report)
           .finally(() => {
@@ -434,9 +428,12 @@ export default function main(pi: ExtensionAPI) {
     "timer",
     "查看定时安排 · pause / resume 控制复习，chat 控制主动闲聊",
     (args) =>
-      timerCard(db, unit, args, () => {
-        chatStop.abort();
-        chatStop = new AbortController();
+      timerCard(db, unit, args, {
+        ...activity(),
+        cancelChat() {
+          chatStop.abort();
+          chatStop = new AbortController();
+        },
       }),
     completeTimer,
   );

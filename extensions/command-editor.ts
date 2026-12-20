@@ -8,6 +8,7 @@ export class CommandEditor extends CustomEditor {
 
     const text = this.getText();
     if (text === before || this.getCursor().col !== text.length) return;
-    if (/^\/(?:agent|timer) (?:\S+ )?$/.test(text)) this["tryTriggerAutocomplete"]();
+    if (/^\/(?:agent|timer) (?:\S+ )?$/.test(text) || text === "/timer chat every ")
+      this["tryTriggerAutocomplete"]();
   }
 }

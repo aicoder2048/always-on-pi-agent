@@ -36,6 +36,11 @@ export function openDb(path = "context/memory.db") {
       id TEXT PRIMARY KEY, kind TEXT NOT NULL, due INTEGER NOT NULL,
       every_ms INTEGER NOT NULL, paused INTEGER NOT NULL DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS chat_settings(
+      unit TEXT PRIMARY KEY CHECK(unit IN ('day','minute')),
+      policy TEXT NOT NULL DEFAULT 'strict' CHECK(policy IN ('strict','relaxed')),
+      interval_ms INTEGER
+    );
     CREATE TABLE IF NOT EXISTS outbox(
       id INTEGER PRIMARY KEY, job_id INTEGER, kind TEXT NOT NULL, body TEXT NOT NULL,
       status TEXT NOT NULL, created INTEGER NOT NULL
