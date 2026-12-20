@@ -195,11 +195,14 @@ export function renderDashboard(d: Snapshot, theme: Palette, width: number, rows
     w,
   );
   const [first, ...others] = d.hint.split(/ {2,}/);
-  const action = first.replace(/^\/[a-z]+/, (cmd) => paint(" " + cmd + " ", "ink", true, "mint"));
-  let hint = action;
+  function shortcut(cmd: string, primary = false) {
+    if (d.sheet && (cmd === "/skip" || cmd === "/done")) return paint(cmd, "muted");
+    return primary ? paint(" " + cmd + " ", "ink", true, "mint") : paint(cmd, "mint", true);
+  }
+  let hint = first.replace(/^\/[a-z]+/, (cmd) => shortcut(cmd, true));
   for (const part of others) {
     if (visibleWidth(hint + part) + 4 <= w)
-      hint += "    " + part.replace(/\/[a-z]+(?: \d+)?/, (cmd) => paint(cmd, "mint", true));
+      hint += "    " + part.replace(/\/[a-z]+(?: \d+)?/, (cmd) => shortcut(cmd));
   }
   const navigation = [
     ["/progress", "复习进度"],
@@ -283,6 +286,16 @@ export function renderDashboard(d: Snapshot, theme: Palette, width: number, rows
   if (rows >= 31) lines.push("");
   const footerHelp = visibleWidth(hint + help) < w ? help : paint("Tab 补全  /quit", "muted");
   lines.push(split(hint, footerHelp, w));
+  if (d.sheet) {
+    const { index, total, whole } = d.sheet;
+    const question = whole ? "请回答全部题目" : `请回答第 ${Math.min(index + 1, total)} 题`;
+    const submit = whole || index + 1 >= total ? "交卷" : "提交";
+    const badge = paint(" 答题中 ", "ink", true, "mint");
+    const room = w - visibleWidth(badge);
+    const prompt = `  ${question}    输入答案后按回车${submit}`;
+    const compact = ` ${question} 回车${submit}`;
+    lines.push(badge + paint(fit(visibleWidth(prompt) <= room ? prompt : compact, room), "text", true, "live"));
+  }
   return lines.map((line) => truncateToWidth("  " + line, width, "…"));
 }
 

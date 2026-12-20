@@ -277,6 +277,7 @@ export function dashboard(
     waiting,
     pending: pending.length,
     running: !!current,
+    sheet: phase === "answering" ? sheet : undefined,
     ...guidance(),
     unread: output.length,
     preview: preview?.text,

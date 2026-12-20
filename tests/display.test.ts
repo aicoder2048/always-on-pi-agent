@@ -205,3 +205,23 @@ test("同样是 100 词，从科技切至生物医药时首屏、常驻栏和单
   writeFileSync("context/words.txt", "# 每行写一个单词\napple: 苹果\n");
   assert.match(renderFooter(view(), theme, 100, "model").join(""), /单词本/);
 });
+
+test("答题提示紧贴输入框，跟随题号，交卷或退出后消失", (t) => {
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  initialize(db, "minute");
+  const now = Date.now();
+  db.prepare("INSERT INTO heartbeat VALUES ('main', 42, '', '', ?, 0, ?)").run(now, now);
+  const render = (index: number, width: number, phase: "answering" | "grading" | "idle" = "answering") =>
+    renderDashboard(dashboard(db, phase, "", "minute", now, undefined, { index, total: 10 }), theme, width);
+  const first = render(0, 100);
+  assert.match(first.at(-2)!, /\/skip.*\/back.*\/quiz.*\/done/);
+  assert.match(first.at(-1)!, /答题中.*请回答第 1 题.*输入答案后按回车提交/);
+  assert.match(render(1, 36).at(-1)!, /答题中.*请回答第 2 题.*回车提交/);
+  assert.match(render(9, 36).at(-1)!, /答题中.*请回答第 10 题.*回车交卷/);
+  const whole = dashboard(db, "answering", "", "minute", now, undefined, { index: 0, total: 1, whole: true });
+  assert.match(renderDashboard(whole, theme, 36).at(-1)!, /答题中.*请回答全部题目.*回车交卷/);
+  for (const phase of ["grading", "idle"] as const) {
+    assert.doesNotMatch(render(9, 100, phase).join("\n"), /请回答/);
+  }
+});

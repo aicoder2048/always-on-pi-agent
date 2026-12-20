@@ -79,7 +79,7 @@ export default function main(pi: ExtensionAPI) {
         display: true,
         details: {
           title: `${agentName} · 闲聊`,
-          badge: "Timer → Inbox → Worker → Outbox",
+          badge: "Timer → Inbox → Worker → Outbox → TUI",
           rows: [{ text: body }],
           hint: "直接输入就能接着聊    /timer chat pause 暂停闲聊",
         },
@@ -407,7 +407,10 @@ export default function main(pi: ExtensionAPI) {
         const task: Task = JSON.parse(String(job.payload));
         if (task.kind === "quiz") {
           round = { quiz: body, words: task.words, sheet: startSheet(body, task.words.length) };
-          return quizCard(body, task.words.length, round.sheet);
+          const overview = quizCard(body, task.words.length, round.sheet);
+          if (round.sheet.total <= 1) return overview;
+          show(overview);
+          return questionCard(body, round.sheet);
         }
       }
       if (kind === "smalltalk") return say(body);

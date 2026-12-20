@@ -20,7 +20,7 @@ export function nextReply(db: DB, activity: ChatActivity) {
 export function replyCard(body: string): Card {
   return {
     title: `${workerName} · 回复`,
-    badge: "Inbox → Worker → Outbox",
+    badge: "Inbox → Worker → Outbox → TUI",
     rows: [{ text: body }],
     hint: "直接输入就能接着问",
   };
