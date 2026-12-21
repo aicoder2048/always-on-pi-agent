@@ -69,7 +69,10 @@ async function setup(t: TestContext) {
 test("无授权或未启用时只保存。重复反馈及重启不再次规划，相同题位只用一次", async (t) => {
   const h = await setup(t);
   assert.match(await h.run(feedback), /已保存/);
+  assert.match(await h.run("G1"), /监护人提出.*未授权.*用户 · E1 反馈/s);
+  assert.equal(h.requests.length, 0);
   await h.run(grant);
+  assert.match(await h.run("G1"), /监护人授权 · Words.reduceHint 试用 0\/1/);
   assert.match(await h.run("plan E1", false), /未规划/);
   assert.equal(h.requests.length, 0);
   assert.match(await h.run(feedback), /G2.*E1.*检验例句/);
@@ -233,7 +236,7 @@ for (const action of ["accept", "reject"]) {
     assert.match(await h.run("G2"), /待采纳/);
     await assert.rejects(h.run("grant G2 2 2"));
     await h.run(action + " G2");
-    if (action === "accept") assert.match(await h.run("G2"), /未授权/);
+    if (action === "accept") assert.match(await h.run("G2"), /监护人 · 采纳，未授权/);
     else {
       await suggest("学习如何教学");
       await assert.rejects(h.run("G3"));

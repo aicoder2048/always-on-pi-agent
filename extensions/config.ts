@@ -49,7 +49,7 @@ export function mainPrompt(text: string, student?: string) {
   const prompt = wordsEnabled()
     ? [base, words].filter(Boolean).join("\n")
     : [
-        words ? base : "你叫「{智能体名字}」，是{学生名字}的常驻智能体，用中文聊天。",
+        words ? base : "你叫「{智能体名字}」，是常驻智能体，按本地身份文档中的约定用中文交流。",
         "Words 已停用。当前只可直接聊天，没有可调用的工具。收到单词练习或改词请求时，说明功能已停用。不要声称已派单。",
       ].join("\n");
   const system = fillTemplate(prompt, systemPlaceholder, values, "prompts/main-agent.system.md");

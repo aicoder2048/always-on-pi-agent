@@ -72,7 +72,7 @@ test("批准后重跑相同的动作才会删除单词", async (t) => {
   );
   assert.deepEqual(tools, ["delete_word", "delete_word"]);
   const history = callHistory(db, String(id));
-  assert.match(history, /待审批.*主人批准.*已返回/s);
+  assert.match(history, /待审批.*监护人批准.*已返回/s);
   assert.doesNotMatch(history, /apple|mark_word/);
   assert.throws(() => decide(db, id, true));
 });

@@ -149,7 +149,7 @@ export function decide(db: DB, id: number, approve: boolean) {
     db.prepare("UPDATE outbox SET status='read' WHERE job_id=? AND kind='approval'").run(id);
     db.prepare(
       "UPDATE model_calls SET events=events||? WHERE id=(SELECT max(id) FROM model_calls WHERE ref=?)",
-    ).run(approve ? " · 主人批准" : " · 主人拒绝", String(id));
+    ).run(approve ? " · 监护人批准" : " · 监护人拒绝", String(id));
     if (!approve) mail(db, id, "info", `任务 #${id} 已拒绝，没有执行这次操作。`);
   });
 }

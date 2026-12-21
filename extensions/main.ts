@@ -60,7 +60,7 @@ export function enqueueTool(dispatch: (callId: string, request: string, quiz: bo
   return defineTool({
     name: "enqueue_task",
     label: "交给单词教练",
-    description: "提交学生的原话。要求出题时设 quiz 为 true。",
+    description: "只提交与单词学习任务有关的原话。要求出题时设 quiz 为 true。",
     parameters: Type.Object({ request: Type.String({ minLength: 1 }), quiz: Type.Optional(Type.Boolean()) }),
     async execute(callId, { request, quiz }, signal) {
       signal?.throwIfAborted();
@@ -782,7 +782,7 @@ export default function main(pi: ExtensionAPI) {
     if (resolve && words) {
       const result = db
         .prepare(
-          "UPDATE inbox SET status='failed',error='主人已核对，不再重试',updated=? WHERE id=? AND kind='chat_task' AND status='unknown'",
+          "UPDATE inbox SET status='failed',error='监护人已核对，不再重试',updated=? WHERE id=? AND kind='chat_task' AND status='unknown'",
         )
         .run(Date.now(), resolve[1]);
       return result.changes ? "已核对，不再重试。" : "没有这项待核对的操作。";

@@ -464,13 +464,14 @@ test("停用 Words 保留未交题单与审批，普通聊天不收作答案，�
   assert.equal(JSON.parse(String(grade.payload)).quizId, 1);
 });
 
-test("主模型实际请求和查看器使用同一身份，修改原则不改变工具", async (t) => {
+test("主模型实际请求和查看器使用同一身份，修改关系和原则不改变工具", async (t) => {
   const c = await classroom(t);
   t.after(() => configureIdentity(undefined));
   c.responses(fauxAssistantMessage("收到"), fauxAssistantMessage("知道了"));
   c.host.thread("new 昆虫");
-  for (const version of ["先核对事实", "先问清目标"]) {
-    configureIdentity({ name: "小羽", version, agentId: "agent-42", document: version });
+  const family = "爸爸是我的监护人。平时叫爸，也可以叫 Dad。先问清目标。";
+  for (const [version, document] of [["v1", "先核对事实"], ["v2", family]]) {
+    configureIdentity({ name: "小羽", version, agentId: "agent-42", document });
     const host = await c.restart();
     host.input("讲讲蝴蝶");
     await c.idle();
@@ -482,6 +483,7 @@ test("主模型实际请求和查看器使用同一身份，修改原则不改�
     assert.deepEqual(card.rows.map((row) => row.text), prompt.split("\n").filter(Boolean));
   }
   assert.doesNotMatch(JSON.stringify(c.requests[0]), /先问清目标/);
+  assert.ok(getCurrentSystemPrompt(c.requests[1].messages).includes(family));
   assert.doesNotMatch(getCurrentSystemPrompt(c.requests[1].messages), /先核对事实/);
   process.env.AOA_WORDS = "off";
   t.after(() => {
@@ -492,5 +494,6 @@ test("主模型实际请求和查看器使用同一身份，修改原则不改�
   alone.input("出一道题");
   await c.idle();
   assert.equal(getCurrentTools(c.requests[2].messages).length, 0);
+  assert.ok(getCurrentSystemPrompt(c.requests[2].messages).includes(family));
   assert.doesNotMatch(getCurrentSystemPrompt(c.requests[2].messages), /enqueue_task|豆芽/);
 });

@@ -151,7 +151,7 @@ function addGoal(
       )
       .run(parent, objective, state, source?.id ?? null, reason).lastInsertRowid,
   );
-  log(db, id, source ? "智能体" : "主人", reason);
+  log(db, id, source ? "智能体" : "监护人", reason);
   return id;
 }
 
@@ -180,7 +180,7 @@ function decide(db: DB, g: Goal, action: string, args: string[]) {
       Date.now() + days * 86400000,
       calls,
     );
-    log(db, id, "主人", `授权 Words.reduceHint 一题，${days} 天，规划 ${calls} 次`);
+    log(db, id, "监护人", `授权 Words.reduceHint 一题，${days} 天，规划 ${calls} 次`);
     return;
   }
   if (action === "cancel" && args.join(" ") !== "confirm")
@@ -191,7 +191,7 @@ function decide(db: DB, g: Goal, action: string, args: string[]) {
       .prepare("UPDATE goal_grants SET revoked=? WHERE goal=? AND revoked IS NULL")
       .run(Date.now(), id);
     if (!changed.changes) throw new Error("没有可撤回的授权。");
-    log(db, id, "主人", "撤回授权，相关计划停止");
+    log(db, id, "监护人", "撤回授权，相关计划停止");
   } else {
     const transitions: Record<string, Partial<Record<Goal["state"], Goal["state"]>>> = {
       pause: { active: "paused" },
@@ -203,7 +203,7 @@ function decide(db: DB, g: Goal, action: string, args: string[]) {
     const next = transitions[action]?.[g.state];
     if (!next) throw new Error(`G${id} ${states[g.state]}，不能执行 ${action}。`);
     db.prepare("UPDATE goals SET state=? WHERE id=?").run(next, id);
-    log(db, id, "主人", action === "accept" ? "采纳，未授权" : states[next]);
+    log(db, id, "监护人", action === "accept" ? "采纳，未授权" : states[next]);
     if (next === "cancelled") {
       const children = db
         .prepare(
@@ -212,7 +212,7 @@ function decide(db: DB, g: Goal, action: string, args: string[]) {
       `,
         )
         .all(id);
-      for (const c of children) log(db, Number(c.id), "主人", `父目标 G${id} 取消`);
+      for (const c of children) log(db, Number(c.id), "监护人", `父目标 G${id} 取消`);
     }
   }
   if (["pause", "cancel", "revoke"].includes(action)) {
@@ -266,7 +266,7 @@ function save(db: DB, parent: number, grade: number, text: string, revision?: Fe
       )
       .run(parent, grade, item.word, body, digest, Date.now(), revision?.id ?? null).lastInsertRowid,
   );
-  log(db, parent, "主人", `E${id} 反馈 · 批改 #${grade}${revision ? " · 修订 E" + revision.id : ""}`);
+  log(db, parent, "用户", `E${id} 反馈 · 批改 #${grade}${revision ? " · 修订 E" + revision.id : ""}`);
   return id;
 }
 
@@ -278,7 +278,7 @@ function revise(db: DB, f: Feedback, correction?: string) {
   if (dependent?.state === "proposed") decide(db, dependent, "reject", []);
   if (dependent && ["active", "paused"].includes(dependent.state))
     decide(db, dependent, "cancel", ["confirm"]);
-  log(db, f.goal, "主人", `撤回 E${f.id} 的依据`);
+  log(db, f.goal, "用户", `撤回 E${f.id} 的依据`);
   return next
     ? `已撤回旧推断。新反馈 E${next} 已保存，/goals plan E${next} 申请规划。`
     : "已删除反馈原话，停止使用对应推断。";
@@ -342,7 +342,7 @@ function planningPrompt(db: DB, f: Feedback) {
 仅有提示存在或想再确认掌握程度，都不构成依据。
 试验中，保留题干和题型，仅去掉短提示。
 格式 {"objective":"要检验的问题","action":{"app":"words","kind":"reduceHint","word":"原词","sense":"原词义"},"expected":"预期观察","stopWhen":"停止条件"}。
-若确有必要，改为提议待主人采纳的长期目标 {"proposal":"目标","reason":"理由"}。
+若确有必要，改为提议待监护人采纳的长期目标 {"proposal":"目标","reason":"理由"}。
 ${JSON.stringify(input)}`;
 }
 
@@ -563,7 +563,7 @@ function resolve(db: DB, f: Feedback) {
       row.quiz,
     );
   }
-  log(db, f.goal, "主人", `E${f.id} 已核对，额度按已用计，不再重试`);
+  log(db, f.goal, "监护人", `E${f.id} 已核对，额度按已用计，不再重试`);
   return "已核对，额度按已用计，不再重试。";
 }
 
@@ -578,7 +578,7 @@ function brief(g: Goal) {
 }
 
 function details(db: DB, g: Goal, enabled: boolean) {
-  const lines = [brief(g), `${g.evidence ? "智能体" : "主人"}提出 · ${g.reason}`];
+  const lines = [brief(g), `${g.evidence ? "智能体" : "监护人"}提出 · ${g.reason}`];
   const grant = g.parent
     ? db
         .prepare(
@@ -590,7 +590,7 @@ function details(db: DB, g: Goal, enabled: boolean) {
         .get(g.evidence)
     : rights(db, g.id);
   if (grant) {
-    const status = grant.revoked ? "已撤回" : Number(grant.expires) <= Date.now() ? "已到期" : "主人授权";
+    const status = grant.revoked ? "已撤回" : Number(grant.expires) <= Date.now() ? "已到期" : "监护人授权";
     const count = g.parent ? "" : ` · 规划剩余 ${grant.remaining}/${grant.calls}`;
     lines.push(`${status} · Words.reduceHint 试用 ${grant.used}/1 · 截止 ${date(grant.expires)}${count}`);
   } else lines.push("未授权，不调用模型或执行试验。");

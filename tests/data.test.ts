@@ -241,7 +241,9 @@ test("两位智能体的名字只在 config.ts 定义，提示词和界面代码
   }
   const main = mainPrompt(readFileSync("prompts/main-agent.system.md", "utf8"), "小夏");
   const worker = workerPrompt(readFileSync("prompts/worker-subagent.system.md", "utf8"));
-  assert.match(main, new RegExp(`你叫「${agentName}」，是小夏的常驻智能体`));
+  assert.match(main, new RegExp(`你叫「${agentName}」`));
+  assert.match(main, /学生昵称.*小夏/);
+  assert.doesNotMatch(main, /爸爸|Daddy|主人/);
   assert.match(main, new RegExp(`搭档是单词教练${workerName}`));
   assert.match(worker, new RegExp(`你是单词教练${workerName}`));
   assert.match(main, new RegExp(`收到「${workerName}回复」时`));
