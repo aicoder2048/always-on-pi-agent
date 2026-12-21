@@ -1,0 +1,257 @@
+import { lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
+import { contentText, type Api, type Model } from "@earendil-works/pi-ai";
+import {
+  createAgentSession,
+  CURRENT_SESSION_VERSION,
+  DefaultResourceLoader,
+  getAgentDir,
+  SessionManager,
+  SettingsManager,
+  type FileEntry,
+  type ModelRuntime,
+  type ToolDefinition,
+} from "@earendil-works/pi-coding-agent";
+import type { Attempt, FileRef, History, Reply, Run, Runtime } from "./types.ts";
+
+export type PiOptions = {
+  cwd: string;
+  modelRuntime?: ModelRuntime;
+  configure(attempt: Attempt): {
+    model: Model<Api>;
+    thinkingLevel: ThinkingLevel;
+    systemPrompt: string;
+    tools: ToolDefinition[];
+  };
+};
+
+function directory(root: string) {
+  mkdirSync(root, { recursive: true, mode: 0o700 });
+  if (!lstatSync(root).isDirectory()) throw new Error("会话目录不能是符号链接。");
+  return realpathSync(root);
+}
+
+function sessionPath(dir: string, file: FileRef) {
+  if (!/^[a-zA-Z0-9_-]+\.jsonl$/.test(file.relativePath)) throw new Error("会话路径无效。");
+  const path = join(dir, file.relativePath);
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (stat && (!stat.isFile() || stat.nlink !== 1 || dirname(realpathSync(path)) !== dir))
+    throw new Error("会话文件不能是链接。");
+  return stat && path;
+}
+
+function attemptOf(data: unknown): Attempt {
+  const attempt = data as Attempt;
+  if (
+    !Number.isSafeInteger(attempt.sessionId) ||
+    !Number.isSafeInteger(attempt.eventId) ||
+    typeof attempt.runId !== "string" ||
+    !attempt.runId
+  )
+    throw new Error("会话运行标记无效。");
+  return attempt;
+}
+
+// Pi 的宽松读取会跳过坏行。恢复前逐行核对原始条目，压缩过的上下文也要去重。
+function history(path: string, cwd: string, file: FileRef, sessionId?: number): History {
+  const raw = readFileSync(path, "utf8");
+  if (!raw.endsWith("\n")) throw new Error("会话文件不完整。");
+  const [header, ...entries]: FileEntry[] = raw
+    .slice(0, -1)
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  if (
+    header.type !== "session" ||
+    header.version !== CURRENT_SESSION_VERSION ||
+    header.id !== file.piId ||
+    header.cwd !== cwd ||
+    !entries.length
+  )
+    throw new Error("会话文件头与登记信息不符。");
+
+  const result: History = { applied: [], completed: [], preview: [] };
+  const ids = new Set<string>();
+  let current: Attempt | undefined;
+  let answer: Reply | undefined;
+  for (const entry of entries) {
+    if (
+      entry.type === "session" ||
+      typeof entry.id !== "string" ||
+      !entry.id ||
+      ids.has(entry.id) ||
+      (entry.parentId !== null && !ids.has(entry.parentId))
+    )
+      throw new Error("会话记录链不完整。");
+    ids.add(entry.id);
+    if (entry.type === "custom_message" && entry.customType === "sm_context") {
+      const { eventId } = entry.details as { eventId: number };
+      if (!Number.isSafeInteger(eventId)) throw new Error("上下文标记无效。");
+      result.applied.push(eventId);
+      result.preview.push({ eventId, role: "context", text: contentText(entry.content) });
+    } else if (entry.type === "custom" && entry.customType === "sm_start") {
+      current = attemptOf(entry.data);
+      sessionId ??= current.sessionId;
+      if (current.sessionId !== sessionId) throw new Error("运行标记不属于当前会话。");
+      answer = undefined;
+    } else if (entry.type === "message" && current) {
+      const message = entry.message;
+      if (message.role !== "user" && message.role !== "assistant") continue;
+      const text = contentText(message.content);
+      if (text) result.preview.push({ eventId: current.eventId, role: message.role, text });
+      if (message.role === "assistant" && message.stopReason === "stop") answer = { entryId: entry.id, text };
+    } else if (entry.type === "custom" && entry.customType === "sm_complete") {
+      const marker = attemptOf(entry.data);
+      if (
+        !current ||
+        marker.eventId !== current.eventId ||
+        marker.sessionId !== current.sessionId ||
+        marker.runId !== current.runId ||
+        !answer ||
+        answer.entryId !== (entry.data as Reply).entryId
+      )
+        throw new Error("会话完成标记与回复不符。");
+      result.completed.push({ ...current, ...answer });
+      current = undefined;
+    }
+  }
+  return result;
+}
+
+function interrupted(message: string, cause?: unknown) {
+  const error = new Error(message, { cause });
+  error.name = "InterruptedError";
+  return error;
+}
+
+export function createPiRuntime(options: PiOptions): Runtime {
+  const cwd = resolve(options.cwd);
+
+  function inspect(root: string, file: FileRef, sessionId?: number) {
+    const path = sessionPath(directory(root), file);
+    return path ? history(path, cwd, file, sessionId) : undefined;
+  }
+
+  async function run(req: Run) {
+    const { sessionId, eventId, runId, signal } = req;
+    const attempt = { sessionId, eventId, runId };
+    signal.throwIfAborted();
+    const { model, thinkingLevel, systemPrompt, tools } = options.configure(attempt);
+    const settingsManager = SettingsManager.inMemory();
+    const resourceLoader = new DefaultResourceLoader({
+      cwd,
+      agentDir: getAgentDir(),
+      settingsManager,
+      noExtensions: true,
+      disabledBuiltinExtensions: ["mcp"],
+      noSkills: true,
+      noPromptTemplates: true,
+      noContextFiles: true,
+      noThemes: true,
+      systemPrompt: "",
+      systemPromptOverride: () => systemPrompt,
+      appendSystemPrompt: [],
+    });
+    await resourceLoader.reload();
+    signal.throwIfAborted();
+
+    const dir = directory(req.root);
+    const previous = req.file && inspect(dir, req.file, sessionId);
+    if (req.file && !previous) throw new Error("已登记的会话文件不存在。");
+    const sessionManager = req.file
+      ? SessionManager.open(join(dir, req.file.relativePath), dir)
+      : SessionManager.create(cwd, dir);
+    const path = sessionManager.getSessionFile();
+    if (!path || dirname(path) !== dir) throw new Error("Pi 会话路径无效。");
+    const file = { piId: sessionManager.getSessionId(), relativePath: basename(path) };
+    if (req.file) {
+      if (file.piId !== req.file.piId) throw new Error("Pi 会话编号不符。");
+    } else {
+      if (sessionPath(dir, file)) throw new Error("Pi 会话文件已存在。");
+      req.reserve(file);
+    }
+    const names = tools.map((tool) => tool.name);
+    const { session } = await createAgentSession({
+      cwd,
+      model,
+      modelRuntime: options.modelRuntime,
+      thinkingLevel,
+      settingsManager,
+      sessionManager,
+      resourceLoader,
+      tools: names,
+      customTools: tools,
+    });
+    let stopping: Promise<void> | undefined;
+    const abort = () => {
+      stopping = session.abort();
+    };
+    signal.addEventListener("abort", abort, { once: true });
+    let usedTool = false;
+    const unsubscribe = session.subscribe((event) => {
+      if (event.type === "tool_execution_start") usedTool = true;
+      if (
+        !signal.aborted &&
+        event.type === "message_update" &&
+        event.assistantMessageEvent.type === "text_delta"
+      )
+        req.delta(event.assistantMessageEvent.delta);
+    });
+    try {
+      signal.throwIfAborted();
+      const active = session.getActiveToolNames();
+      if (active.length !== names.length || active.some((name) => !names.includes(name)))
+        throw new Error("Pi 实际工具与会话授权不符。");
+      const applied = new Set(previous?.applied);
+      for (const { eventId, text } of req.context) {
+        if (applied.has(eventId)) continue;
+        await session.sendCustomMessage(
+          { customType: "sm_context", content: text, details: { eventId }, display: false },
+          { triggerTurn: false },
+        );
+        applied.add(eventId);
+      }
+      signal.throwIfAborted();
+      sessionManager.appendCustomEntry("sm_start", attempt);
+      const start = sessionManager.getEntryCount();
+      try {
+        await session.prompt(req.text, { expandPromptTemplates: false });
+      } catch (error) {
+        if (sessionManager.getEntryCount() > start)
+          throw interrupted("回复过程中断，请检查已保存的消息。", error);
+        throw error;
+      }
+      signal.throwIfAborted();
+      const last = sessionManager
+        .getEntries()
+        .slice(start)
+        .findLast((entry) => entry.type === "message" && entry.message.role === "assistant");
+      if (last?.type !== "message" || last.message.role !== "assistant")
+        throw interrupted("未找到本次回复。");
+      const message = last.message;
+      if (message.stopReason === "aborted") throw interrupted("本次回复已取消。");
+      if (message.stopReason !== "stop")
+        throw new Error(message.errorMessage || `回复未完成（${message.stopReason}）。`);
+      const text = contentText(message.content);
+      if (!text.trim()) throw new Error("模型未返回可显示的回复。");
+      try {
+        sessionManager.appendCustomEntry("sm_complete", { ...attempt, entryId: last.id });
+      } catch (error) {
+        throw interrupted("无法保存完成标记。", error);
+      }
+      return { entryId: last.id, text };
+    } catch (error) {
+      if (usedTool) throw interrupted("已调用工具，请先检查运行结果。", error);
+      throw error;
+    } finally {
+      signal.removeEventListener("abort", abort);
+      unsubscribe();
+      try {
+        await stopping;
+      } finally {
+        session.dispose();
+      }
+    }
+  }
+  return { inspect, run };
+}

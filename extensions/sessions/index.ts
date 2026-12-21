@@ -1,0 +1,208 @@
+import { openStore, unavailable, type Input } from "./store.ts";
+import type { Attempt, FileRef, History, Notice, Options, Preview, Runtime, Snapshot } from "./types.ts";
+
+export * from "./types.ts";
+export { pendingSessions } from "./store.ts";
+
+export async function createPiRuntime(options: import("./pi-runtime.ts").PiOptions): Promise<Runtime> {
+  return (await import("./pi-runtime.ts")).createPiRuntime(options);
+}
+
+export function openSessionManager({ db, root, runtime }: Options) {
+  const store = openStore(db);
+  const listeners = new Set<(notice: Notice) => void>();
+  let active: { attempt: Attempt; controller: AbortController } | undefined;
+  let draining: Promise<void> | undefined;
+  let closing: Promise<void> | undefined;
+  let requested = false;
+
+  function write<T>(body: () => T) {
+    if (closing) throw new Error("会话管理器已关闭。");
+    return store.atomic(body);
+  }
+
+  function inspect(id: number): { file?: FileRef; history?: History } {
+    const row = store.session(id);
+    if (row.storage_state === "draft") return {};
+    const file = { piId: row.pi_id!, relativePath: row.pi_file! };
+    let history: History;
+    try {
+      const found = runtime.inspect(root, file, id);
+      if (!found) {
+        if (row.storage_state === "reserved") return {};
+        throw unavailable(id);
+      }
+      history = found;
+      store.verify(id, history);
+    } catch {
+      store.atomic(() => store.storage(id, "unavailable"));
+      throw unavailable(id);
+    }
+    if (row.storage_state !== "ready") store.atomic(() => store.storage(id, "ready"));
+    return { file, history };
+  }
+
+  function preview(id: number) {
+    const { history } = inspect(id);
+    const { last_seen_event_id: seen } = store.session(id);
+    const records: Preview[] = [...(history?.preview ?? [])];
+    const applied = new Set(history?.applied);
+    for (const item of store.pending(id)) {
+      if (!applied.has(item.eventId)) records.push({ ...item, role: "context" });
+    }
+    const paused = store.interrupted(id);
+    if (paused && !records.some((m) => m.eventId === paused.eventId && m.role === "user")) {
+      records.push({ ...paused, role: "user" });
+    }
+    records.sort((a, b) => a.eventId - b.eventId);
+    const last = records.findLast((m) => m.role !== "context")?.eventId;
+    return records.filter((m) => m.eventId === last || m.eventId > seen);
+  }
+
+  function notify(notice: Notice) {
+    for (const fn of listeners) {
+      try {
+        fn(notice);
+      } catch (error) {
+        // 界面失败不改变已提交的事件。未确认的回复仍能从 preview 读取。
+        console.error(error);
+      }
+    }
+  }
+
+  function settle(attempt: Attempt, status: "interrupted" | "failed", error: string) {
+    let history: History | undefined;
+    try {
+      history = inspect(attempt.sessionId).history;
+    } catch (cause) {
+      status = "interrupted";
+      error = String(cause);
+    }
+    // 只有文件中的完成标记能确认这次尝试。异常也可能发生在写完标记之后。
+    return store.atomic(() => store.finish(attempt, history, status, error));
+  }
+
+  async function execute(attempt: Attempt, text: string) {
+    const { sessionId, eventId } = attempt;
+    const controller = new AbortController();
+    const { signal } = controller;
+    active = { attempt, controller };
+    const valid = () => !signal.aborted && active?.attempt === attempt;
+    let status: "interrupted" | "failed" = "interrupted";
+    let error = "运行未写入完成标记，请检查会话。";
+    try {
+      const { file } = inspect(sessionId);
+      const context = store.pending(sessionId, eventId);
+      notify({ ...attempt, type: "start", text });
+      signal.throwIfAborted();
+      await runtime.run({
+        ...attempt,
+        text,
+        context,
+        file,
+        signal,
+        root,
+        reserve(location) {
+          if (!valid()) throw new Error("运行已结束。");
+          store.atomic(() => store.reserve(sessionId, location));
+        },
+        delta(chunk) {
+          if (valid()) notify({ ...attempt, type: "delta", text: chunk });
+        },
+      });
+    } catch (cause) {
+      if (!signal.aborted && !(cause instanceof Error && cause.name === "InterruptedError"))
+        status = "failed";
+      error = signal.aborted ? "运行已取消。" : String(cause);
+    } finally {
+      active = undefined;
+    }
+    try {
+      notify({ ...attempt, ...settle(attempt, status, error) });
+    } catch (cause) {
+      // 确认失败时保留 running，重启核对标记，不能重试工具。
+      notify({ ...attempt, type: "interrupted", text: `保存失败，请重启。 ${cause}` });
+    }
+  }
+
+  async function drain() {
+    while (!closing) {
+      if (db.isTransaction) {
+        await new Promise((done) => setTimeout(done, 10));
+        continue;
+      }
+      requested = false;
+      const next = store.atomic(store.claim);
+      if (!next) return;
+      const { text, ...attempt } = next;
+      await execute(attempt, text);
+    }
+  }
+
+  function wake() {
+    // 调用方可能还在事务中。只在事务结束后从库里重新领取。
+    requested = true;
+    if (draining || closing) return;
+    draining = Promise.resolve()
+      .then(drain)
+      .catch((error) => console.error(error))
+      .finally(() => {
+        draining = undefined;
+        if (requested) wake();
+      });
+  }
+
+  for (const { id, storage } of store.snapshot().sessions) {
+    if (storage === "draft") continue;
+    try {
+      inspect(id);
+    } catch {
+      // 单个损坏的历史不阻止其他会话恢复。
+    }
+  }
+  for (const attempt of store.running()) settle(attempt, "interrupted", "上次运行意外结束。");
+  wake();
+
+  return {
+    ensure: (ref: string, title: string, kind?: string) => write(() => store.ensure(ref, title, kind)),
+    lookup: store.lookup,
+    bind: (ref: string, id: number) => write(() => store.bind(ref, id)),
+    select(id: number) {
+      inspect(id);
+      write(() => store.select(id));
+    },
+    snapshot(): Snapshot {
+      const snapshot = store.snapshot();
+      if (active) snapshot.running = { ...active.attempt };
+      return snapshot;
+    },
+    accept(input: Input) {
+      const eventId = write(() => store.accept(input));
+      if (input.kind === "input") wake();
+      return eventId;
+    },
+    preview,
+    seen: (id: number, eventId: number) => write(() => store.seen(id, eventId)),
+    resolve(eventId: number) {
+      write(() => store.resolve(eventId));
+      wake();
+    },
+    subscribe(fn: (notice: Notice) => void) {
+      if (closing) throw new Error("会话管理器已关闭。");
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+    cancel(runId: string) {
+      if (active?.attempt.runId === runId) active.controller.abort();
+    },
+    close() {
+      if (!closing) {
+        closing = Promise.resolve(draining).finally(() => listeners.clear());
+        active?.controller.abort();
+      }
+      return closing;
+    },
+  };
+}

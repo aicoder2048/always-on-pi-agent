@@ -4,3 +4,4 @@ context/last-prompt.md
 context/*.tmp
 .DS_Store
 context/.audio/
+context/sessions/
