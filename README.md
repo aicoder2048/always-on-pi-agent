@@ -307,4 +307,4 @@ always-on-agent/
 
 `just check` 做类型检查。`just test` 用 Node 的测试器和模拟 Pi 子进程验证流程，不调用真实模型。Pi 1.10.0 支持本仓库使用的全部启动参数，包括 `--no-mcp`。运行时数据和最近一次提示词已加入 Git 忽略列表，`context/words.txt` 会随 Git 提交。分享课堂材料前检查词表是否含有个人信息。
 
-多会话的[设计规格](docs/archtecture/session-manager.md)列出了模块边界和验收场景。运行 `node --test tests/session-*.test.ts` 可单独检查会话管理器、Pi SDK 和课程适配器。测试使用临时目录和本地模拟模型。移除功能时，先按上文停用，再移除 `justfile` 和 `extensions/main.ts` 里的接入代码、`extensions/session-host.ts` 和 `extensions/sessions/`。保留本地数据库和历史文件，避免丢失会话。
+多会话的[设计规格](docs/architecture/session-manager.md)列出了模块边界和验收场景。运行 `node --test tests/session-*.test.ts` 可单独检查会话管理器、Pi SDK 和课程适配器。测试使用临时目录和本地模拟模型。移除功能时，先按上文停用，再移除 `justfile` 和 `extensions/main.ts` 里的接入代码、`extensions/session-host.ts` 和 `extensions/sessions/`。保留本地数据库和历史文件，避免丢失会话。

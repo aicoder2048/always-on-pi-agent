@@ -23,7 +23,7 @@
 | 当时双方是怎么一步步谈到这里的 | [架构对话阅读版](qingniao-dialogue.md)，保留九轮相关发言、图示、表格和当时的不同主张 |
 | 只读最关键的转折 | [「不着力」](qingniao-dialogue.md#tui) → [鸡和蛋、Identity](qingniao-dialogue.md#identity) → [News、泛化与 Shapes](qingniao-dialogue.md#transfer) → [为什么要留下这段话](qingniao-dialogue.md#record) |
 | 引用原话，或核对某一句有没有改过 | [按时间排列的完整文字原文](qingniao-transcript.txt)，含中间的发布、提交、安装问答与文字进度 |
-| 查看这场讨论之前已经写下的工程计划 | [第一版路线与交接](../archtecture/roadmap-handoff.md)和[多会话设计](../archtecture/session-manager.md) |
+| 查看这场讨论之前已经写下的工程计划 | [第一版路线与交接](roadmap-handoff.md)和[多会话设计](session-manager.md) |
 
 引文保留原有措辞。其余文字是根据对话所作的整理。文末把进一步推演的实验与当时达成的共识分开，便于以后回看时分辨哪些话说过，哪些事做过，哪些还要验证。
 
@@ -65,7 +65,7 @@
 
 [第二轮](qingniao-dialogue.md#web)问，换成 HTML 或 Electron 会不会更好？Web 确实有长处。文章适合阅读、检索和朗读，学习曲线适合画出来，答题和向青鸟提问也可以各有一个输入框。桌面端还可以提供菜单栏入口和系统通知。
 
-于是我们顺着技术问题，得出了一个相当完整的工程方案。常驻服务独立运行，浏览器通过接口连接，先把 Words 搬过去，再迁入 News，最后做一个可实时观察任务的 Agent Inspector。方案写成了[交接文档](../archtecture/roadmap-handoff.md)。
+于是我们顺着技术问题，得出了一个相当完整的工程方案。常驻服务独立运行，浏览器通过接口连接，先把 Words 搬过去，再迁入 News，最后做一个可实时观察任务的 Agent Inspector。方案写成了[交接文档](roadmap-handoff.md)。
 
 在[解释独立 Runtime](qingniao-dialogue.md#runtime)时，我甚至给出了一条很具体的验收标准。关掉所有终端和浏览器，过一会儿重新打开，心跳持续更新，Outbox 里已有练习题。
 
@@ -389,7 +389,7 @@ V1 已经给了用户观察青鸟的几个入口。模型、提示词、上下�
 | 工程 | 让多个应用共享合适的常驻能力，避免互相抢占和污染 | 何时抽出独立进程，怎样调度，是否需要服务接口 |
 | 学习 | 以 News 的主动探索、选题和写作反馈为具体案例，追求泛化 | 反馈怎样解释、何时改变策略、如何证明换场景仍有效 |
 
-[第一次交接](../archtecture/roadmap-handoff.md)把独立 Runtime 和 Web UI 放在 V2.0。[后来的对话](qingniao-dialogue.md#identity)提出过另一条按能力演进的路线。两份记录都值得保留。对项目目标的认同不等于已批准新的版本表。此处没有撤销原计划，也没有给后面的研究和交易场景排期。
+[第一次交接](roadmap-handoff.md)把独立 Runtime 和 Web UI 放在 V2.0。[后来的对话](qingniao-dialogue.md#identity)提出过另一条按能力演进的路线。两份记录都值得保留。对项目目标的认同不等于已批准新的版本表。此处没有撤销原计划，也没有给后面的研究和交易场景排期。
 
 ### 下次继续时，可以先做一次怎样的演示
 

@@ -4,7 +4,7 @@
 
 **V2.0 已实现持续身份、长期目标和授权内的自主规划。** 运行 `just verify-v2` 做离线检查，按[验收指南](../v2-quickstart.md)验证重启、停用 Words 和主模型的实际判断。第 2、3 节保留基于 `66b35d7` 的设计阶段记录。后续开发从第 4 节开始。
 
-[青鸟 V2.0 本体架构设计](../architecture/v2-identity.md)详述状态归属、授权边界与验收示例。本文维护开发顺序和进度。[对话阅读版](../architecture/qingniao-dialogue.md#identity)和[整理稿](../architecture/README.md#priorities)保留当时的讨论。需要查最初的 Runtime 与 Web UI 方案时，请看[第一版交接原文](https://github.com/aicoder2048/always-on-pi-agent/blob/04f737d6d441567a38661c1b530f52fffe521208/docs/archtecture/roadmap-handoff.md)。
+[青鸟 V2.0 本体架构设计](v2-identity.md)详述状态归属、授权边界与验收示例。本文维护开发顺序和进度。[对话阅读版](qingniao-dialogue.md#identity)和[整理稿](README.md#priorities)保留当时的讨论。需要查最初的 Runtime 与 Web UI 方案时，请看[第一版交接原文](https://github.com/aicoder2048/always-on-pi-agent/blob/04f737d6d441567a38661c1b530f52fffe521208/docs/archtecture/roadmap-handoff.md)。
 
 ## 1. 每个版本要证明什么
 
@@ -56,7 +56,7 @@ just aoa
 
 ## 3. V2.0 实施顺序（原始计划）
 
-以下六步对应[本体设计第 8 节](../architecture/v2-identity.md)。步骤 05 在 02 之后可以独立开展。步骤 06 等 04 和 05 都通过再开始。新命令均为设计目标。
+以下六步对应[本体设计第 8 节](v2-identity.md)。步骤 05 在 02 之后可以独立开展。步骤 06 等 04 和 05 都通过再开始。新命令均为设计目标。
 
 | 进度 | 交付内容 | 通过条件 |
 |---|---|---|
@@ -109,13 +109,13 @@ just aoa
 
 ### V2.3 用新情境验证迁移
 
-按[整理稿中的实验](../architecture/README.md#experiment)固定模型、权限和题型，对照原配置、仅加入兴趣偏好、再加入从 News 提炼的方法三组。用未参与总结的新题观察青鸟如何解释模糊反馈，记录独立回忆、错误归因和多余追问。若判断分支全由工程师写入 Words，只能证明程序复用了规则。
+按[整理稿中的实验](README.md#experiment)固定模型、权限和题型，对照原配置、仅加入兴趣偏好、再加入从 News 提炼的方法三组。用未参与总结的新题观察青鸟如何解释模糊反馈，记录独立回忆、错误归因和多余追问。若判断分支全由工程师写入 Words，只能证明程序复用了规则。
 
 ## 5. 修订记录
 
 | 洛杉矶时间 | 变化 |
 |---|---|
-| `20261221-142703` | 补充[爸爸与青鸟的相处约定](../architecture/v2-identity.md#24-爸爸与青鸟如何相处)，区分日常称呼和监护人的授权职责。 |
+| `20261221-142703` | 补充[爸爸与青鸟的相处约定](v2-identity.md#24-爸爸与青鸟如何相处)，区分日常称呼和监护人的授权职责。 |
 | `20261221-134338` | 发布 `V2.0`。用 `just verify-v2` 检查身份、目标与授权流程。20 道开发题和 10 道留出题均通过离线演练。真实主模型的判断须单独验收。 |
 | `20261221-120554` | V2.0 从先建后台服务和 Web UI 调整为先验证持续身份与授权内的自主性。补入 V2.1 探索、V2.2 学习和 V2.3 泛化的验收。 |
 | `20261221-003500` | 首版交接提交 `04f737d`，记录当时的独立 Runtime、Web UI 和 News 迁移方案。 |
