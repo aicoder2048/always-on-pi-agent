@@ -12,11 +12,18 @@ always-on-agent *args:
         *) export AOA_UNIT="${AOA_UNIT:-day}" ;;
     esac
     model="$(node just/preflight.ts)"
-    exec caffeinate -i pi -e extensions/main.ts \
-        --models "" --system-prompt prompts/main-agent.system.md \
-        --no-session --no-extensions --no-skills --no-context-files \
-        --no-prompt-templates --no-mcp --offline --no-approve \
-        --model "$model" --tools enqueue_task "$@"
+    if [ "${AOA_SESSIONS:-}" = on ]; then
+        set -- --no-tools "$@"
+    else
+        if [ -f context/memory.db ]; then node extensions/session-host.ts; fi
+        set -- --tools enqueue_task "$@"
+    fi
+    set -- --no-session --no-extensions --no-skills --no-context-files \
+        --no-prompt-templates --no-mcp --offline --no-approve --model "$model" "$@"
+    if [ "${AOA_SESSIONS:-}" != on ]; then
+        set -- --system-prompt prompts/main-agent.system.md "$@"
+    fi
+    exec caffeinate -i pi -e extensions/main.ts --models "" "$@"
 
 # 列出常用命令
 list:

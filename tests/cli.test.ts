@@ -8,7 +8,16 @@ import { test, type TestContext } from "node:test";
 function classroom(t: TestContext) {
   const cwd = mkdtempSync(join(tmpdir(), "aoa-just-"));
   t.after(() => rmSync(cwd, { recursive: true }));
-  for (const path of ["justfile", "just", "data", "models", "prompts", "tools", "extensions", "package.json"]) {
+  for (const path of [
+    "justfile",
+    "just",
+    "data",
+    "models",
+    "prompts",
+    "tools",
+    "extensions",
+    "package.json",
+  ]) {
     cpSync(path, join(cwd, path), { recursive: true });
   }
   mkdirSync(join(cwd, "context"));
@@ -18,12 +27,12 @@ function classroom(t: TestContext) {
   const piVersion = (version: string) =>
     writeFileSync(join(cwd, "pi"), `#!/bin/sh\necho ${version}\n`, { mode: 0o700 });
   piVersion("1.10.0");
-  function run(args: string[], input = "", unit = "") {
+  function run(args: string[], input = "", unit = "", sessions = "") {
     return spawnSync("just", args, {
       cwd,
       input,
       encoding: "utf8",
-      env: { ...process.env, PATH: cwd + ":" + process.env.PATH, AOA_UNIT: unit },
+      env: { ...process.env, PATH: cwd + ":" + process.env.PATH, AOA_UNIT: unit, AOA_SESSIONS: sessions },
     });
   }
   function just(args: string[], input = "", unit = "") {
@@ -57,7 +66,8 @@ test("just list 和 just words 列出可执行命令，选词表仍需确认", (
 test("默认按天，demo 按分钟，只有后续参数传给 Pi", (t) => {
   const { just } = classroom(t);
   for (const command of ["always-on-agent", "aoa"]) {
-    const start = "-i\npi\n-e\nextensions/main.ts\n--models\n\n--system-prompt\nprompts/main-agent.system.md\n";
+    const start =
+      "-i\npi\n-e\nextensions/main.ts\n--models\n\n--system-prompt\nprompts/main-agent.system.md\n";
     assert.ok(just([command]).startsWith("day\n" + start));
     const demo = just([command, "demo"], "", "day");
     assert.ok(demo.startsWith("minute\n" + start));
@@ -79,4 +89,24 @@ test("全局 pi 版本和 package.json 不一致时拒绝启动", (t) => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /全局 pi 是 1\.9\.0，本课需要 1\.10\.0/);
   assert.equal(result.stdout, "");
+});
+
+test("多会话保留常驻 Pi，只由 SDK 接管工具和系统提示词", (t) => {
+  const { run } = classroom(t);
+  for (const args of [[], ["demo"]]) {
+    const result = run(["aoa", ...args, "--model", "有 空格"], "", "", "on");
+    assert.equal(result.status, 0, result.stderr);
+    const flags = result.stdout.trimEnd().split("\n");
+    assert.deepEqual(flags.slice(0, 5), [
+      args.length ? "minute" : "day",
+      "-i",
+      "pi",
+      "-e",
+      "extensions/main.ts",
+    ]);
+    assert.deepEqual(flags.slice(-2), ["--model", "有 空格"]);
+    for (const flag of ["--no-tools", "--no-session", "--no-mcp", "--no-extensions"])
+      assert.ok(flags.includes(flag), flag);
+    for (const flag of ["--tools", "enqueue_task", "--system-prompt"]) assert.ok(!flags.includes(flag), flag);
+  }
 });

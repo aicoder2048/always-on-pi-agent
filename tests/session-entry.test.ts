@@ -1,0 +1,146 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { test, type TestContext } from "node:test";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import main from "../extensions/main.ts";
+
+function workspace(t: TestContext) {
+  const previous = process.cwd();
+  const dir = mkdtempSync(join(tmpdir(), "session-entry-"));
+  const flag = process.env.AOA_SESSIONS;
+  process.chdir(dir);
+  mkdirSync("context");
+  writeFileSync("context/words.txt", "hello: 你好");
+  t.after(() => {
+    if (flag === undefined) delete process.env.AOA_SESSIONS;
+    else process.env.AOA_SESSIONS = flag;
+    process.chdir(previous);
+    rmSync(dir, { recursive: true, force: true });
+  });
+}
+
+async function boot(t: TestContext, enabled: boolean) {
+  process.env.AOA_SESSIONS = enabled ? "on" : "";
+  const tools: string[] = [];
+  const log: string[] = [];
+  const handlers = new Map<string, (event: unknown, ctx?: unknown) => unknown>();
+  const commands = new Map<string, { handler(args: string): Promise<void> }>();
+  let editor = "";
+  let stopped = false;
+  const pi = {
+    on(name: string, listener: (event: unknown) => unknown) {
+      assert.equal(handlers.has(name), false, name);
+      handlers.set(name, listener);
+    },
+    registerCommand(name: string, cmd: { handler(args: string): Promise<void> }) {
+      commands.set(name, cmd);
+    },
+    registerTool(tool: { name: string }) {
+      tools.push(tool.name);
+    },
+    registerEntryRenderer() {},
+    registerMessageRenderer() {},
+    appendEntry(_: string, value: unknown) {
+      log.push(JSON.stringify(value));
+    },
+    getThinkingLevel: () => "off",
+  };
+  main(pi as unknown as ExtensionAPI);
+  const ctx = {
+    mode: "print",
+    model: { provider: "local", id: "test" },
+    shutdown() {
+      stopped = true;
+    },
+    ui: {
+      setWidget() {},
+      setEditorText(text: string) {
+        editor = text;
+      },
+      notify(text: string) {
+        log.push(text);
+      },
+    },
+  };
+  const close = async () => {
+    await handlers.get("session_shutdown")!({ reason: "quit" });
+  };
+  t.after(close);
+  await handlers.get("session_start")!({ reason: "startup" }, ctx);
+  return {
+    tools,
+    log,
+    commands,
+    stopped,
+    close,
+    handlers,
+    editor: () => editor,
+    input: (text: string) => handlers.get("input")!({ text }),
+    command: (name: string, args = "") => commands.get(name)!.handler(args),
+  };
+}
+
+test("启用、停用、再启用只装配一个输入处理器，旧模式保留选中项和学习记录", async (t) => {
+  workspace(t);
+  const first = await boot(t, true);
+  assert.deepEqual(first.tools, []);
+  assert.equal(first.handlers.has("before_agent_start"), false);
+  await first.command("thread", "new 昆虫");
+  await first.command("agent", "main context");
+  assert.match(first.log.at(-1)!, /1 · 昆虫.*local\/test:off/);
+  for (const hook of ["session_before_switch", "session_before_fork", "session_before_tree"])
+    assert.deepEqual(first.handlers.get(hook)!({}), { cancel: true });
+  assert.deepEqual(first.input("/unknown"), { action: "handled" });
+  await first.close();
+  const old = await boot(t, false);
+  assert.deepEqual(old.tools, ["enqueue_task"]);
+  assert.equal(old.commands.has("thread"), false);
+  assert.deepEqual(old.input("legacy"), { action: "continue" });
+  await old.command("remember", "likes 蜜蜂");
+  await old.close();
+  const next = await boot(t, true);
+  assert.match(next.log.join(""), /1 · 昆虫/);
+  const db = new DatabaseSync("context/memory.db");
+  t.after(() => db.close());
+  assert.equal(db.prepare("SELECT value FROM notes WHERE key='likes'").get()?.value, "蜜蜂");
+  db.exec("CREATE TRIGGER fail BEFORE INSERT ON sm_events BEGIN SELECT RAISE(ABORT,'no room'); END");
+  assert.deepEqual(next.input("保留草稿"), { action: "handled" });
+  assert.equal(next.editor(), "保留草稿");
+  assert.equal(db.prepare("SELECT count(*) n FROM sm_events").get()?.n, 0);
+  await next.close();
+});
+
+test("多会话初始化失败时拦截输入，禁止宿主接手", async (t) => {
+  workspace(t);
+  const db = new DatabaseSync("context/memory.db");
+  db.exec("CREATE TABLE sm_schema(version INTEGER); INSERT INTO sm_schema VALUES(999)");
+  db.close();
+  const instance = await boot(t, true);
+  assert.equal(instance.stopped, true);
+  assert.deepEqual(instance.input("不要泄露"), { action: "handled" });
+  assert.match(instance.log.join(""), /版本/);
+});
+
+test("停用检查按会话和任务号提示，旧模式不会领取多会话的待办", async (t) => {
+  const guard = join(process.cwd(), "extensions/session-host.ts");
+  workspace(t);
+  const instance = await boot(t, true);
+  await instance.command("thread", "new 话题");
+  const db = new DatabaseSync("context/memory.db");
+  t.after(() => db.close());
+  db.exec(`INSERT INTO inbox(kind,payload,status,created,updated) VALUES ('chat_task','{}','waiting',1,1)`);
+  await instance.close();
+  const run = () => spawnSync(process.execPath, [guard], { encoding: "utf8" });
+  const blocked = run();
+  assert.equal(blocked.status, 1);
+  assert.match(blocked.stderr, /AOA_SESSIONS=on.*\n任务 #1/);
+  assert.equal((await boot(t, false)).stopped, true);
+  assert.equal(db.prepare("SELECT status FROM inbox").get()?.status, "waiting");
+  db.exec("UPDATE inbox SET status='denied'");
+  const clean = run();
+  assert.equal(clean.status, 0, clean.stderr);
+});

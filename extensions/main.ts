@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { Text } from "@earendil-works/pi-tui";
+import { defineTool, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { Text, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { agentName, mainPrompt, readModel } from "./config.ts";
 import { bookBrowser } from "./book-browser.ts";
@@ -42,7 +42,27 @@ function complete(options: string[], prefix: string) {
   return matches.length ? matches.map((value) => ({ value, label: value })) : null;
 }
 
+export function enqueueTool(dispatch: (callId: string, request: string, quiz: boolean) => string) {
+  return defineTool({
+    name: "enqueue_task",
+    label: "交给单词教练",
+    description: "提交学生的原话。要求出题时设 quiz 为 true。",
+    parameters: Type.Object({ request: Type.String({ minLength: 1 }), quiz: Type.Optional(Type.Boolean()) }),
+    async execute(callId, { request, quiz }, signal) {
+      signal?.throwIfAborted();
+      return { content: [{ type: "text", text: dispatch(callId, request, !!quiz) }], details: {} };
+    },
+  });
+}
+
+type Host = Awaited<ReturnType<typeof import("./session-host.ts").openSessionHost>>;
+
 export default function main(pi: ExtensionAPI) {
+  const sessions = process.env.AOA_SESSIONS === "on";
+  let host: Host | typeof legacy;
+  let ready = false;
+  let detach: (() => void) | undefined;
+  let target = "";
   const unit = process.env.AOA_UNIT === "minute" ? "minute" : "day";
   let db: DatabaseSync;
   let ctx: ExtensionContext;
@@ -97,12 +117,14 @@ export default function main(pi: ExtensionAPI) {
   function show(content: Display) {
     pi.appendEntry("coach", content);
   }
-  function mainModel() {
+  function legacyModel() {
     return ctx.model
       ? `${ctx.model.provider}/${ctx.model.id}:${pi.getThinkingLevel()}`
       : readModel("main-agent");
   }
   function paint() {
+    const round = host.round();
+    target = host.status();
     const phase = round?.gradeId ? "grading" : round ? "answering" : "idle";
     const previous = view?.plan.bookTitle;
     view = dashboard(db, phase, tool, unit, Date.now(), round?.words, round?.sheet);
@@ -127,22 +149,26 @@ export default function main(pi: ExtensionAPI) {
     ctx.ui.setWidget("coach", (tui, theme) => {
       redraw = () => tui.requestRender();
       return {
-        render: (width) => renderDashboard(view, theme, width, tui.terminal.rows),
+        render: (width) => {
+          const lines = renderDashboard(view, theme, width, tui.terminal.rows);
+          if (target) {
+            for (const line of wrapTextWithAnsi(clean(target), Math.max(1, width - 4)))
+              lines.push("  " + theme.fg("accent", theme.bold(line)));
+          }
+          return lines;
+        },
         invalidate() {},
       };
     });
     ctx.ui.setFooter((_tui, theme) => ({
-      render: (width) => renderFooter(view, theme, width, mainModel()),
+      render: (width) => renderFooter(view, theme, width, host.model()),
       invalidate() {},
     }));
   }
-  function activity() {
-    return {
-      answering: !!round,
-      busy: ctx.mode !== "tui" || !ctx.isIdle() || !!ctx.ui.getEditorText().trim(),
-    };
+  function busy() {
+    return ctx.mode !== "tui" || !ctx.isIdle() || !!ctx.ui.getEditorText().trim();
   }
-  function deliver() {
+  function notifyApproval() {
     const request = db
       .prepare("SELECT max(id) AS id FROM outbox WHERE kind='approval' AND status='unread'")
       .get();
@@ -150,7 +176,9 @@ export default function main(pi: ExtensionAPI) {
       lastApproval = Number(request?.id);
       ctx.ui.notify("✋ 等你批准，输入 /approvals 查看。", "warning");
     }
-    const answer = nextReply(db, activity());
+  }
+  function legacyDeliver() {
+    const answer = nextReply(db, host.activity());
     if (answer) {
       reply(answer.body);
       db.prepare("UPDATE outbox SET status='read' WHERE id=?").run(answer.id);
@@ -159,7 +187,7 @@ export default function main(pi: ExtensionAPI) {
     const chat = db
       .prepare("SELECT id, body FROM outbox WHERE kind='smalltalk' AND status='unread' LIMIT 1")
       .get();
-    if (chat && !chatBlocker(db, unit, activity(), Number(chat.id))) {
+    if (chat && !chatBlocker(db, unit, host.activity(), Number(chat.id))) {
       say(String(chat.body));
       db.prepare("UPDATE outbox SET status='read' WHERE id=?").run(chat.id);
     }
@@ -194,7 +222,7 @@ export default function main(pi: ExtensionAPI) {
           (name) => {
             tool = name;
           },
-          { ...activity(), chatSignal: chatStop.signal },
+          { ...host.activity(), chatSignal: chatStop.signal },
         )
           .catch(report)
           .finally(() => {
@@ -202,17 +230,43 @@ export default function main(pi: ExtensionAPI) {
             tool = "";
           });
       }
-      deliver();
+      notifyApproval();
+      host.deliver();
       paint();
     } catch (error) {
       report(error);
     }
   }
 
-  pi.on("session_start", (_, context) => {
+  pi.on("session_start", async (_, context) => {
     ctx = context;
     db = openDb();
-    initialize(db, unit);
+    try {
+      if (!sessions && db.prepare("SELECT 1 FROM sqlite_master WHERE name='coach_schema'").get())
+        (await import("./session-host.ts")).assertCanDisable(db);
+      initialize(db, unit);
+      if (sessions) {
+        const { openSessionHost } = await import("./session-host.ts");
+        host = await openSessionHost({
+          db,
+          unit,
+          ctx,
+          pi,
+          show,
+          paint,
+          busy,
+          quizUnavailable,
+          submitted,
+          approvals,
+          enqueueTool,
+        });
+      } else host = legacy;
+    } catch (error) {
+      db.close();
+      ctx.ui.notify(String(error), "error");
+      ctx.shutdown();
+      return;
+    }
     const name = notes(db).name;
     if (name && !pi.getSessionName()) pi.setSessionName(name);
     const now = Date.now();
@@ -229,49 +283,81 @@ export default function main(pi: ExtensionAPI) {
         report(error);
       }
     }, heartbeatMs);
+    ready = true;
+    paint();
+    if (ctx.mode === "tui") {
+      mountDashboard();
+      if ("cancel" in host) {
+        const stopRun = host.cancel;
+        detach = ctx.ui.onTerminalInput((data) => {
+          if (data === "\x1b" && stopRun()) return { consume: true };
+        });
+      }
+    }
     refresh = setInterval(poll, 1000);
+    host.start();
     poll();
-    if (ctx.mode === "tui") mountDashboard();
   });
   pi.on("session_shutdown", async () => {
+    if (!ready) return;
+    ready = false;
+    detach?.();
     clearInterval(refresh);
     clearInterval(pulse);
     redraw = undefined;
     stop.abort();
-    await running;
-    db.prepare("UPDATE heartbeat SET pid=NULL, state='已退出' WHERE name='main'").run();
-    db.close();
-    round = undefined;
+    try {
+      const [shutdown] = await Promise.allSettled([host.close(), running]);
+      if (shutdown.status === "rejected") throw shutdown.reason;
+    } finally {
+      db.prepare("UPDATE heartbeat SET pid=NULL, state='已退出' WHERE name='main'").run();
+      db.close();
+      round = undefined;
+    }
   });
   pi.on("session_info_changed", (event) => {
-    if (event.name && notes(db).name !== event.name) remember(db, "name", event.name);
+    if (ready && event.name && notes(db).name !== event.name) remember(db, "name", event.name);
   });
-  pi.on("before_agent_start", (event) => ({
-    systemPrompt: mainPrompt(event.systemPrompt, notes(db).name),
-  }));
+  if (sessions) {
+    function keepHost() {
+      ctx.ui.notify("请用 /thread new 或 /thread open 编号 切换会话。", "warning");
+      return { cancel: true };
+    }
+    pi.on("session_before_switch", keepHost);
+    pi.on("session_before_fork", keepHost);
+    pi.on("session_before_tree", keepHost);
+    command(
+      "thread",
+      "列出会话 · new 新建 · open 切换 · stop 停止 · resolve 确认中断",
+      (args) => {
+        if ("thread" in host) return host.thread(args);
+      },
+      (prefix) => (ready && "completeThread" in host ? host.completeThread(prefix) : null),
+    );
+  } else {
+    pi.on("before_agent_start", (event) => ({
+      systemPrompt: mainPrompt(event.systemPrompt, notes(db).name),
+    }));
+    pi.registerTool(
+      enqueueTool((_, request, isQuiz) =>
+        isQuiz ? quiz("chat") : `请求 #${enqueue(db, { kind: "chat_task", request })} 已进入 Inbox。`,
+      ),
+    );
+  }
 
   function quiz(source: "command" | "chat") {
     if (round) return "请先完成本轮，或用 /done 退出。";
     const id = queueQuiz(db, source);
     if (id) return `出题任务 #${id} 已进入 Inbox。子 Agent 出题后，用 /outbox 查看。`;
+    return quizUnavailable();
+  }
+  function quizUnavailable() {
     if (view.oldQuiz)
       return "还有旧词表的题。先用 /outbox 打开，答完或用 /done 跳过，再用 /quiz 练当前词表。";
     const { due, available, used, limit } = studyPlan(db);
     if (due || available) return "上一组还在处理中或等你查看。用 /status 看进度，/outbox 看输出。";
     return `暂无到期词。今日全库已学新词 ${used}/${limit}，本册今天没有可加的新词。用 /memory 查看今日记录。`;
   }
-  pi.registerTool({
-    name: "enqueue_task",
-    label: "交给单词教练",
-    description: "提交学生的原话。要求出题时设 quiz 为 true。",
-    parameters: Type.Object({ request: Type.String({ minLength: 1 }), quiz: Type.Optional(Type.Boolean()) }),
-    async execute(_, { request, quiz: isQuiz }) {
-      const text = isQuiz
-        ? quiz("chat")
-        : `请求 #${enqueue(db, { kind: "chat_task", request })} 已进入 Inbox。`;
-      return { content: [{ type: "text", text }], details: {} };
-    },
-  });
 
   // 逐题作答：每次输入记下一题。答完最后一题自动交卷，没答完就显示下一题。
   function answer(text: string) {
@@ -294,30 +380,40 @@ export default function main(pi: ExtensionAPI) {
     if (!round) return;
     const text = answerText(round.sheet);
     round.gradeId = enqueue(db, { kind: "grade", quiz: round.quiz, words: round.words, answer: text });
-    show({
+    show(submitted(text, round.gradeId));
+    paint();
+  }
+  function submitted(text: string, id: number): Card {
+    return {
       title: "已交卷",
-      badge: `Inbox  #${round.gradeId} · grade`,
+      badge: `Inbox  #${id} · grade`,
       rows: [
         ...text.split("\n").map((line, i) => ({ label: i ? " " : "你的答案", text: line })),
         { label: "判题", text: "学生交卷 → Inbox → 子 Agent 判题 → Outbox", tone: "muted" as const },
       ],
       hint: "结果会自动显示，无需再次提交。",
-    });
-    paint();
+    };
   }
   function answering() {
     if (!round) return "现在没有在答题。用 /outbox 打开练习题。";
     if (round.gradeId) return "已交卷，等教练批改完。";
   }
+  function input(text: string) {
+    if (!ready) return true;
+    try {
+      return host.input(text);
+    } catch (error) {
+      ctx.ui.setEditorText(text);
+      ctx.ui.notify(String(error), "error");
+      return true;
+    }
+  }
   pi.on("input", (event) => {
-    if (!round || event.text.trimStart().startsWith("/")) return { action: "continue" };
-    answer(event.text);
-    return { action: "handled" };
+    return { action: input(event.text) ? "handled" : "continue" };
   });
   pi.on("user_bash", (event) => {
-    if (!round) return;
-    answer((event.excludeFromContext ? "!!" : "!") + event.command);
-    return { result: { output: "已作为答案处理", exitCode: 0, cancelled: false, truncated: false } };
+    if (!input((event.excludeFromContext ? "!!" : "!") + event.command)) return;
+    return { result: { output: "已作为输入处理", exitCode: 0, cancelled: false, truncated: false } };
   });
 
   function command(
@@ -332,6 +428,7 @@ export default function main(pi: ExtensionAPI) {
       description,
       getArgumentCompletions,
       async handler(args) {
+        if (!ready) return;
         try {
           const result = run(args.trim());
           if (result !== undefined) show(result);
@@ -387,14 +484,31 @@ export default function main(pi: ExtensionAPI) {
     remember(db, match[1], match[2]);
     return `记住了，${match[1]} = ${match[2]}`;
   });
-  command("quiz", "先复习到期词，再学新词 · 答题时重看题目", () => {
-    if (round && !round.gradeId) return quizCard(round.quiz, round.words.length, round.sheet);
-    return quiz("command");
-  });
-  command(
-    "outbox",
-    "打开下一项输出 · list 只看未读清单",
-    (args) => {
+  const legacy = {
+    round: () => round,
+    status: () => "",
+    model: legacyModel,
+    activity: () => ({ answering: !!round, busy: busy() }),
+    deliver: legacyDeliver,
+    denied(id: number) {
+      // 旧模式已在命令回执显示拒绝结果。
+      db.prepare(
+        "UPDATE outbox SET status='read' WHERE id=(SELECT max(id) FROM outbox WHERE job_id=? AND kind='info')",
+      ).run(id);
+      return `已拒绝任务 #${id}。`;
+    },
+    input(text: string) {
+      if (!round || text.trimStart().startsWith("/")) return false;
+      answer(text);
+      return true;
+    },
+    start() {},
+    async close() {},
+    quiz() {
+      if (round && !round.gradeId) return quizCard(round.quiz, round.words.length, round.sheet);
+      return quiz("command");
+    },
+    outbox(args: string) {
       if (args === "list") return outboxCard(db, reviews(db));
       if (args) return "用 /outbox list 预览未读清单，用 /outbox 打开下一项。";
       if (round?.gradeId) return "子 Agent 正在批改，结果会自动显示。";
@@ -418,34 +532,44 @@ export default function main(pi: ExtensionAPI) {
       if (kind === "approval") return approvals();
       return reply(body);
     },
-    (prefix) => complete(["list"], prefix),
+    completeOutbox: (prefix: string) => complete(["list"], prefix),
+    skip() {
+      const blocked = answering();
+      if (blocked || !round) return blocked;
+      round.sheet = skip(round.sheet);
+      next(`第 ${round.sheet.index} 题 · 跳过`);
+    },
+    back() {
+      const blocked = answering();
+      if (blocked || !round) return blocked;
+      const previous = back(round.sheet);
+      if (typeof previous === "string") return previous;
+      round.sheet = previous;
+      paint();
+      return questionCard(round.quiz, round.sheet);
+    },
+    done() {
+      const grading = round?.gradeId;
+      round = undefined;
+      return grading
+        ? "已退出。批改完成后，用 /outbox 查看结果。"
+        : "已退出答题模式。输入 /quiz 练习当前词表。";
+    },
+  };
+  command("quiz", "先复习到期词，再学新词 · 答题时重看题目", () => host.quiz());
+  command(
+    "outbox",
+    "打开下一项输出 · list 只看未读清单",
+    (args) => host.outbox(args),
+    (prefix) => (ready ? host.completeOutbox(prefix) : null),
   );
-  command("skip", "答题时跳过当前这题", () => {
-    const blocked = answering();
-    if (blocked || !round) return blocked;
-    round.sheet = skip(round.sheet);
-    next(`第 ${round.sheet.index} 题 · 跳过`);
-  });
-  command("back", "答题时回到上一题重答", () => {
-    const blocked = answering();
-    if (blocked || !round) return blocked;
-    const previous = back(round.sheet);
-    if (typeof previous === "string") return previous;
-    round.sheet = previous;
-    paint();
-    return questionCard(round.quiz, round.sheet);
-  });
-  command("done", "退出答题模式", () => {
-    const grading = round?.gradeId;
-    round = undefined;
-    return grading
-      ? "已退出。批改完成后，用 /outbox 查看结果。"
-      : "已退出答题模式。输入 /quiz 练习当前词表。";
-  });
+  command("skip", "答题时跳过当前这题", () => host.skip());
+  command("back", "答题时回到上一题重答", () => host.back());
+  command("done", "退出答题模式", () => host.done());
   function waiting() {
     return db.prepare("SELECT id, pending_action FROM inbox WHERE status='waiting' ORDER BY id").all();
   }
-  function approvals(): Display {
+  function approvals(): Card | string {
     const jobs = waiting();
     if (!jobs.length) return "没有待批准的任务。";
     return {
@@ -472,11 +596,7 @@ export default function main(pi: ExtensionAPI) {
         if (!/^\d+$/.test(args)) return `用法 /${name} 任务号，请先用 /approvals 查编号。`;
         decide(db, Number(args), name === "approve");
         if (name === "approve") return `已批准，任务 #${args} 重新排队。`;
-        // decide() 会往 Outbox 写一条「已拒绝」，这里已经告诉学生了，标记已读，免得再自动弹一次
-        db.prepare(
-          "UPDATE outbox SET status='read' WHERE id=(SELECT max(id) FROM outbox WHERE job_id=? AND kind='info')",
-        ).run(Number(args));
-        return `已拒绝任务 #${args}。`;
+        return host.denied(Number(args));
       },
       (prefix) =>
         complete(
@@ -490,7 +610,7 @@ export default function main(pi: ExtensionAPI) {
     "查看定时安排 · pause / resume 控制复习，chat 控制主动闲聊",
     (args) =>
       timerCard(db, unit, args, {
-        ...activity(),
+        ...host.activity(),
         cancelChat() {
           chatStop.abort();
           chatStop = new AbortController();
@@ -501,7 +621,12 @@ export default function main(pi: ExtensionAPI) {
   command(
     inspectCommand,
     "智能体 · 选择 main 或 worker 查看四大基石",
-    (args) => agentCard(db, mainModel(), args),
+    (args) => {
+      const card = agentCard(db, host.model(), args);
+      if (target && /^main\s+context$/i.test(args))
+        card.rows.unshift({ label: "会话", text: target }, { label: "模型", text: host.model() });
+      return card;
+    },
     completeAgent,
   );
   command("status", "查看 Inbox 最近 8 个任务的来源与状态", () => {

@@ -1,0 +1,410 @@
+import assert from "node:assert/strict";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import {
+  fauxAssistantMessage,
+  fauxProvider,
+  fauxToolCall,
+  InMemoryCredentialStore,
+  type TranscriptContext,
+} from "@earendil-works/pi-ai";
+import { ModelRuntime, type ExtensionContext, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { enqueueTool } from "../extensions/main.ts";
+import { decide, enqueue, mail, openDb } from "../extensions/db.ts";
+import { reviews } from "../extensions/memory.ts";
+import { initialize } from "../extensions/loop.ts";
+import { assertCanDisable, openSessionHost, type HostOptions } from "../extensions/session-host.ts";
+
+async function classroom(t: TestContext) {
+  const cwd = process.cwd();
+  const dir = mkdtempSync(join(tmpdir(), "aoa-host-"));
+  mkdirSync(join(dir, "context"));
+  cpSync("prompts", join(dir, "prompts"), { recursive: true });
+  process.chdir(dir);
+  writeFileSync("context/words.txt", "apple: 苹果\nwalk: 步行");
+  let host: Awaited<ReturnType<typeof openSessionHost>>;
+  const db = openDb();
+  t.after(async () => {
+    await host?.close();
+    db.close();
+    process.chdir(cwd);
+    rmSync(dir, { recursive: true });
+  });
+  const schema = () =>
+    db
+      .prepare(
+        "SELECT sql FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sm_%' AND name NOT LIKE 'coach_%' AND name!='sqlite_sequence' ORDER BY name",
+      )
+      .all();
+  const original = schema();
+  assertCanDisable(db);
+  const modelRuntime = await ModelRuntime.create({
+    credentials: new InMemoryCredentialStore(),
+    modelsPath: null,
+    refreshOnCreate: false,
+  });
+  const faux = fauxProvider({ tokenSize: { min: 1, max: 1 } });
+  modelRuntime.registerNativeProvider(faux.provider);
+  const display: string[] = [];
+  const notifications: string[] = [];
+  const widgets: string[] = [];
+  const onWidget = { render(_text: string) {} };
+  const requests: TranscriptContext[] = [];
+  const busy = { typing: false, failRender: false };
+  const options: HostOptions = {
+    db,
+    unit: "day",
+    modelRuntime,
+    ctx: {
+      model: faux.getModel(),
+      ui: {
+        notify(message: string) {
+          notifications.push(message);
+        },
+        setWidget(_: string, lines?: string[]) {
+          widgets.push(lines?.join("") ?? "");
+          onWidget.render(widgets.at(-1)!);
+        },
+      },
+    } as ExtensionContext,
+    pi: { getThinkingLevel: () => "off" } as ExtensionAPI,
+    show(item) {
+      if (busy.failRender) throw new Error("render failed");
+      display.push(JSON.stringify(item));
+    },
+    paint() {},
+    busy: () => busy.typing,
+    quizUnavailable: () => "无题",
+    submitted: (text) => ({ title: "已提交", rows: [{ text }] }),
+    approvals: () => "等待授权",
+    enqueueTool(dispatch) {
+      return enqueueTool((id, request, quiz) => {
+        const result = dispatch(id, request, quiz);
+        dispatch(id, request, quiz);
+        return result;
+      });
+    },
+  };
+  async function restart() {
+    await host?.close();
+    initialize(db, "day");
+    host = await openSessionHost(options);
+    host.start();
+    assert.deepEqual(schema(), original);
+    return host;
+  }
+  function responses(...replies: ReturnType<typeof fauxAssistantMessage>[]) {
+    faux.setResponses(
+      replies.map((reply) => (ctx) => {
+        requests.push(ctx);
+        return reply;
+      }),
+    );
+  }
+  function finish(id: number, kind: Parameters<typeof mail>[2], body: string) {
+    db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(id);
+    mail(db, id, kind, body);
+  }
+  async function idle() {
+    for (let limit = 0; limit < 500 && host.activity().busy; limit++) await delay(10);
+    assert.equal(host.activity().busy, false, display.join("\n"));
+  }
+  return {
+    db,
+    busy,
+    display,
+    widgets,
+    onWidget,
+    notifications,
+    responses,
+    requests,
+    finish,
+    idle,
+    restart,
+    host: await restart(),
+  };
+}
+
+test("练习跨会话恢复原题和词表，交卷去重，追问包含原题、答案和批改", async (t) => {
+  const c = await classroom(t);
+  const { db, finish, display } = c;
+  let host = c.host;
+  host.thread("new 故事");
+  db.exec(
+    "CREATE TRIGGER fail BEFORE INSERT ON coach_dispatches BEGIN SELECT RAISE(ABORT, 'test rollback'); END",
+  );
+  assert.throws(() => host.quiz(), /test rollback/);
+  assert.equal(db.prepare("SELECT count(*) n FROM inbox").get()?.n, 0);
+  assert.match(host.status(), /1 · 故事/);
+  db.exec("DROP TRIGGER fail");
+  host.quiz();
+  assert.match(host.status(), /2 · 单词练习/);
+  const quiz = "1 | 翻译 | 苹果 | a\n2 | 翻译 | 步行 | w";
+  finish(1, "quiz", quiz);
+  host.outbox("");
+  assert.match(display.at(-1)!, /第 1 \/ 2 题/);
+  host.input("apple");
+  host.thread("open 1");
+  assert.equal(host.round(), undefined);
+  assert.equal(host.activity().answering, true);
+  assert.match(String(host.quiz()), /会话 2/);
+  await host.close();
+  assert.throws(() => assertCanDisable(db), /会话 2/);
+  writeFileSync("context/words.txt", "run: 跑步");
+  host = await c.restart();
+  host.thread("open 2");
+  assert.equal(host.round()?.sheet.index, 1);
+  assert.match(JSON.stringify(host.back()), /原答案 · apple/);
+  host.input("apple");
+  host.skip();
+  host.input("不可重复提交");
+  const grades = db.prepare("SELECT payload FROM inbox WHERE kind='grade'").all();
+  assert.equal(grades.length, 1);
+  const grade = JSON.parse(String(grades[0].payload));
+  assert.equal(grade.quiz, quiz);
+  assert.equal(grade.words[1].word, "walk");
+  assert.match(grade.answer, /1. apple\n2. （跳过）/);
+  host.thread("open 1");
+  finish(2, "feedback", "第二题忘记答");
+  host.deliver();
+  assert.equal(host.activity().answering, false);
+  assert.match(JSON.stringify(host.outbox("list")), /会话 2/);
+  host.outbox("open 2");
+  host.thread("open 2");
+  c.responses(fauxAssistantMessage("解释"));
+  host.input("为什么？");
+  await c.idle();
+  assert.equal(c.requests.length, 1);
+  const request = JSON.stringify(c.requests[0]);
+  assert.match(request, /翻译.*apple.*跳过.*第二题忘记答/);
+  assert.equal(request.match(/第二题忘记答/g)?.length, 1);
+  await host.close();
+  assertCanDisable(db);
+});
+
+test("派单后切换会话，在别处审批不会串话，同一工具调用只进一次 Inbox", async (t) => {
+  const c = await classroom(t);
+  const { host, db, busy, requests, display, widgets } = c;
+  host.thread("new A");
+  c.responses(
+    fauxAssistantMessage(fauxToolCall("enqueue_task", { request: "删除单词" }, { id: "delete" }), {
+      stopReason: "toolUse",
+    }),
+    fauxAssistantMessage("已收到A请求"),
+    fauxAssistantMessage("回复B"),
+    fauxAssistantMessage("回复A"),
+  );
+  host.input("删除单词");
+  host.thread("new B");
+  host.input("讲故事");
+  await c.idle();
+  assert.equal(db.prepare("SELECT count(*) n FROM inbox").get()?.n, 1);
+  assert.doesNotMatch(JSON.stringify(requests[2]), /删除单词/);
+  assert.doesNotMatch(display.join("") + widgets.join(""), /已收到A请求/);
+  const action = { tool: "delete_word", input: { word: "apple" } };
+  db.prepare("UPDATE inbox SET status='waiting', pending_action=? WHERE id=1").run(JSON.stringify(action));
+  mail(db, 1, "approval", "需要授权");
+  host.outbox("open 1");
+  assert.match(host.status(), /2 · B/);
+  decide(db, 1, true);
+  assert.throws(() => decide(db, 1, true));
+  assert.deepEqual(JSON.parse(String(db.prepare("SELECT grants FROM inbox").get()!.grants)), [action]);
+  busy.typing = true;
+  c.finish(1, "info", "删除完成");
+  host.deliver();
+  busy.typing = false;
+  host.deliver();
+  assert.doesNotMatch(display.join(""), /删除完成/);
+  assert.match(JSON.stringify(host.thread("")), /2 项未读/);
+  host.thread("open 1");
+  assert.match(display.join(""), /已收到A请求/);
+  host.deliver();
+  assert.match(display.at(-1)!, /删除完成/);
+  host.input("确认？");
+  await c.idle();
+  assert.match(JSON.stringify(requests[3]), /删除完成/);
+  assert.doesNotMatch(JSON.stringify(requests[3]), /讲故事/);
+});
+
+test("闲聊只接管一次输入，取消目标后仍可找回，重启时未落盘的正文只注入一次", async (t) => {
+  const c = await classroom(t);
+  let host = c.host;
+  const chat = (body: string) =>
+    c.finish(enqueue(c.db, { kind: "smalltalk", source: "timer" }), "smalltalk", body);
+  chat("第一张");
+  host.deliver();
+  assert.match(host.status(), /下一条回复给 1/);
+  host.thread("new 原话题");
+  c.busy.typing = true;
+  chat("第二张");
+  host.deliver();
+  assert.match(host.status(), /2 · 原话题/);
+  c.busy.typing = false;
+  host.deliver();
+  assert.match(host.status(), /下一条回复给 3.*open 2/);
+  chat("第三张");
+  host.deliver();
+  assert.match(host.status(), /下一条回复给 3/);
+  assert.throws(() => host.thread("open 999"));
+  assert.match(host.status(), /下一条回复给 3/);
+  c.responses(fauxAssistantMessage("直接回复"), fauxAssistantMessage("继续"));
+  host.input("好");
+  await c.idle();
+  assert.equal(host.status(), "3 · 闲聊");
+  assert.match(JSON.stringify(c.requests[0]), /第二张/);
+  assert.doesNotMatch(JSON.stringify(c.requests[0]), /第一张|第三张/);
+  host.deliver();
+  assert.match(host.status(), /下一条回复给 4/);
+  host = await c.restart();
+  assert.equal(host.status(), "3 · 闲聊");
+  host.thread("open 4");
+  host.input("好的");
+  await c.idle();
+  assert.equal(JSON.stringify(c.requests[1]).match(/第三张/g)?.length, 1);
+});
+
+test("派单后模型异常，重启保留任务，确认后才能继续且不能自动重派", async (t) => {
+  const c = await classroom(t);
+  c.responses(
+    fauxAssistantMessage(fauxToolCall("enqueue_task", { request: "出题", quiz: true }, { id: "quiz" }), {
+      stopReason: "toolUse",
+    }),
+    fauxAssistantMessage("", { stopReason: "error", errorMessage: "bad request" }),
+    fauxAssistantMessage("当前进度"),
+  );
+  c.host.thread("new A");
+  c.host.input("请出题");
+  await c.idle();
+  const host = await c.restart();
+  assert.match(c.display.at(-1)!, /已创建任务 #1.*resolve 1/);
+  host.thread("new B");
+  assert.match(String(host.thread("resolve 1")), /先打开/);
+  host.thread("open 1");
+  host.thread("resolve 1");
+  host.input("怎么样？");
+  await c.idle();
+  assert.equal(c.requests.length, 3);
+  assert.equal(c.db.prepare("SELECT count(*) n FROM inbox").get()?.n, 1);
+  c.finish(1, "quiz", "1 | 翻译 | 苹果 | a\n2 | 翻译 | 步行 | w");
+  host.outbox("");
+  assert.equal(host.status(), "1 · A");
+  host.done();
+  assert.equal(host.activity().answering, false);
+});
+
+test("旧模式只拦截属于会话的待办，定时练习交付才建会话，不抢焦点", async (t) => {
+  const { host, db, restart, finish } = await classroom(t);
+  host.thread("new 原话题");
+  const job = enqueue(db, { kind: "quiz", source: "timer", words: reviews(db) });
+  assert.doesNotMatch(JSON.stringify(host.thread("")), /定时复习/);
+  assert.throws(() => assertCanDisable(db), /任务 #1/);
+  await host.close();
+  assert.throws(() => assertCanDisable(db), /任务 #1/);
+  const next = await restart();
+  finish(job, "quiz", "整组作答");
+  next.deliver();
+  assert.equal(next.status(), "1 · 原话题");
+  assert.match(JSON.stringify(next.thread("")), /定时复习/);
+  next.outbox("");
+  assert.ok(next.round()?.sheet.whole);
+  next.done();
+  await next.close();
+  enqueue(db, { kind: "chat_task", request: "旧模式任务" });
+  assertCanDisable(db);
+});
+
+test("前一会话的未读输出不会挡住当前会话，重画失败也不丢已投递的内容", async (t) => {
+  const c = await classroom(t);
+  for (const label of ["A", "B"])
+    c.finish(enqueue(c.db, { kind: "chat_task", request: label }), "info", label + "的结果");
+  c.host.outbox("list");
+  c.host.thread("open 2");
+  c.host.deliver();
+  assert.match(c.display.at(-1)!, /B的结果/);
+  assert.doesNotMatch(c.display.join(""), /A的结果/);
+  c.host.thread("open 1");
+  c.busy.failRender = true;
+  assert.throws(() => c.host.deliver(), /render failed/);
+  c.busy.failRender = false;
+  c.host.thread("open 1");
+  assert.match(c.display.at(-1)!, /A的结果/);
+  c.responses(fauxAssistantMessage("同意"));
+  c.host.input("好的");
+  await c.idle();
+  assert.equal(JSON.stringify(c.requests[0]).match(/A的结果/g)?.length, 1);
+  assert.doesNotMatch(JSON.stringify(c.requests[0]), /B的结果/);
+});
+
+test("流式回复第一段后切换，后续增量不显示在新会话，切回只重画", async (t) => {
+  const c = await classroom(t);
+  c.responses(fauxAssistantMessage("ABCD-private"), fauxAssistantMessage("B-answer"));
+  c.host.thread("new A");
+  c.onWidget.render = (text) => {
+    if (!text.endsWith("ABCD")) return;
+    c.host.thread("new B");
+    c.host.input("B-question");
+  };
+  c.host.input("A-question");
+  await c.idle();
+  assert.equal(c.host.status(), "2 · B", JSON.stringify(c.widgets));
+  assert.ok(c.widgets.some((s) => s.endsWith("ABCD")));
+  assert.doesNotMatch(c.widgets.join("") + c.display.join(""), /ABCD-/);
+  assert.doesNotMatch(JSON.stringify(c.requests[1]), /A-question|ABCD-private/);
+  assert.match(c.display.at(-1)!, /B-answer/);
+  c.host.thread("open 1");
+  assert.match(c.display.at(-1)!, /ABCD-private/);
+  await c.idle();
+  assert.equal(c.requests.length, 2);
+});
+
+test("批改任务提交失败可在原题重试，/done 只退出显示，批改完成可手动打开", async (t) => {
+  const { db, host, finish, display } = await classroom(t);
+  host.quiz();
+  finish(1, "quiz", "整组作答");
+  host.outbox("");
+  db.exec(
+    "CREATE TRIGGER abort_grade BEFORE UPDATE OF grade_id ON coach_rounds BEGIN SELECT RAISE(ABORT,'grade rollback'); END",
+  );
+  assert.throws(() => host.input("第一次"), /grade rollback/);
+  assert.equal(host.round()?.sheet.index, 0);
+  assert.equal(db.prepare("SELECT count(*) n FROM inbox").get()?.n, 1);
+  db.exec("DROP TRIGGER abort_grade");
+  host.input("第二次");
+  host.done();
+  assert.equal(host.round(), undefined);
+  assert.equal(host.activity().answering, true);
+  finish(2, "feedback", "评分完毕");
+  host.deliver();
+  assert.equal(host.activity().answering, false);
+  assert.doesNotMatch(display.join(""), /评分完毕/);
+  host.outbox("");
+  assert.match(display.at(-1)!, /评分完毕/);
+});
+
+test("在另一会话拒绝任务只留下原会话的回执", async (t) => {
+  const c = await classroom(t);
+  const { host, db } = c;
+  const id = enqueue(db, { kind: "chat_task", request: "删词" });
+  const action = { tool: "delete_word", input: { word: "apple" } };
+  db.prepare("UPDATE inbox SET status='waiting',pending_action=? WHERE id=?").run(JSON.stringify(action), id);
+  mail(db, id, "approval", "删词请求");
+  host.deliver();
+  host.thread("new 故事");
+  decide(db, id, false);
+  assert.match(String(host.denied(id)), /已拒绝/);
+  host.deliver();
+  assert.match(host.status(), /2 · 故事/);
+  assert.doesNotMatch(c.display.join(""), /没有执行/);
+  assert.match(JSON.stringify(host.outbox("list")), /会话 1/);
+  host.thread("open 1");
+  host.deliver();
+  assert.match(c.display.at(-1)!, /没有执行/);
+  assert.throws(() => decide(db, id, true));
+  c.responses(fauxAssistantMessage("没有"));
+  host.input("执行了吗？");
+  await c.idle();
+  assert.equal(JSON.stringify(c.requests[0]).match(/没有执行/g)?.length, 1);
+});
