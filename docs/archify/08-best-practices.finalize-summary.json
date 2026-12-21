@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/best-practices.tree.json",
-    "sha256": "698d2fd935dbd81ae84be40de8a3045edfdc119ad46d5246b9af033533777e21",
-    "bytes": 6225
+    "sha256": "261f34116dd0bbc182bfd63b8dc2088c8e9335b739aaa7d114494ade806e3ebe",
+    "bytes": 6948
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/08-best-practices.html",
-    "sha256": "786ad716840f151abc96be89f39ef4ae68b4ab707d5c3a480af41557e6c9c931",
-    "bytes": 1251160
+    "sha256": "e5a69372ec3757e4f49eed097bb3b54b1507095f27a81b67d1b72c1111deba04",
+    "bytes": 1256109
   },
   "gates": {
     "validate": "pass",
@@ -48,7 +48,7 @@
     "noticeText": null
   },
   "visualReview": "not-requested",
-  "durationMs": 1635,
+  "durationMs": 1616,
   "browserCheck": {
     "requested": true,
     "ran": true

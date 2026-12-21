@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/five-primitives.architecture.json",
-    "sha256": "822102b65f68dcb3223e2225afafa9de52048ef0c64339585a32184880edd29f",
-    "bytes": 5235
+    "sha256": "4895c8fa34fcf190a6997c8d8be41d4ee2b4cb316774d17608997b53525aa223",
+    "bytes": 5437
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/04-five-primitives.html",
-    "sha256": "b9d2b7d4e7318cd81ab0122a4442ee36a1590ad05984144ae30ae8ab2d9ec1c6",
-    "bytes": 1229334
+    "sha256": "9087fd81021c17635d70b4809b4462afb48b4387576d2d694abf65310ca7f397",
+    "bytes": 1229578
   },
   "gates": {
     "validate": "pass",
@@ -70,7 +70,7 @@
     "noticeText": null
   },
   "visualReview": "not-requested",
-  "durationMs": 2138,
+  "durationMs": 2160,
   "browserCheck": {
     "requested": true,
     "ran": true

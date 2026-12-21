@@ -1,0 +1,357 @@
+{
+ "schema_version": 1,
+ "diagram_type": "sequence",
+ "meta": {
+  "title": "多会话演示 · 答到第 2 题，听个故事，再回来",
+  "locale": "zh-CN",
+  "output": "docs/archify/09-sessions.html",
+  "parentHref": "01-overview.html",
+  "quality_profile": "showcase",
+  "repository": {
+   "url": "https://github.com/aicoder2048/always-on-pi-agent",
+   "revision": "d5ed428f6f58af9b28395860b6d347ccca4c054b"
+  }
+ },
+ "participants": [
+  {
+   "id": "student",
+   "type": "external",
+   "label": "学生",
+   "sublabel": "Pi 输入框",
+   "sources": [
+    {
+     "path": "extensions/main.ts",
+     "line": 401,
+     "end_line": 408
+    }
+   ]
+  },
+  {
+   "id": "host",
+   "type": "frontend",
+   "label": "课程适配器",
+   "sublabel": "session-host.ts",
+   "sources": [
+    {
+     "path": "extensions/session-host.ts",
+     "line": 269,
+     "end_line": 292
+    }
+   ]
+  },
+  {
+   "id": "store",
+   "type": "database",
+   "label": "SQLite",
+   "sublabel": "答题卡 · 选择 · 事件",
+   "sources": [
+    {
+     "path": "extensions/session-host.ts",
+     "line": 241,
+     "end_line": 252
+    }
+   ]
+  },
+  {
+   "id": "manager",
+   "type": "backend",
+   "label": "会话管理器",
+   "sublabel": "选择 · 排队 · 恢复",
+   "sources": [
+    {
+     "path": "extensions/sessions/index.ts",
+     "line": 167,
+     "end_line": 187
+    }
+   ]
+  },
+  {
+   "id": "pi",
+   "type": "backend",
+   "label": "青鸟 · Pi SDK",
+   "sublabel": "按话题打开 JSONL",
+   "sources": [
+    {
+     "path": "extensions/sessions/pi-runtime.ts",
+     "line": 160,
+     "end_line": 184
+    }
+   ]
+  }
+ ],
+ "segments": [
+  {
+   "from": 150,
+   "to": 309,
+   "label": "① 已打开多题练习 · 先答一题"
+  },
+  {
+   "from": 320,
+   "to": 610,
+   "label": "② 主动切换 · 聊天与练习分开"
+  },
+  {
+   "from": 620,
+   "to": 790,
+   "label": "③ 返回原话题 · 继续第 2 题"
+  }
+ ],
+ "messages": [
+  {
+   "id": "m1",
+   "y": 187,
+   "label": "提交第 1 题答案",
+   "citations": [
+    {
+     "path": "extensions/session-host.ts",
+     "line": 269,
+     "end_line": 280
+    }
+   ],
+   "to": "host",
+   "from": "student"
+  },
+  {
+   "id": "m2",
+   "y": 220,
+   "label": "保存答题卡",
+   "citations": [
+    {
+     "path": "extensions/session-host.ts",
+     "line": 236,
+     "end_line": 247
+    }
+   ],
+   "to": "store",
+   "from": "host"
+  },
+  {
+   "id": "m3",
+   "y": 253,
+   "label": "显示第 2 题",
+   "citations": [
+    {
+     "path": "extensions/session-host.ts",
+     "line": 254,
+     "end_line": 258
+    }
+   ],
+   "to": "student",
+   "from": "host",
+   "variant": "return"
+  },
+  {
+   "id": "m4",
+   "y": 286,
+   "label": "/thread 查到练习号 12",
+   "citations": [
+    {
+     "path": "extensions/session-host.ts",
+     "line": 443,
+     "end_line": 469
+    }
+   ],
+   "to": "host",
+   "from": "student",
+   "detail": "示例编号。▶ 标出当前会话，列表还显示最近活动、未读数和练习进度。查看列表不会切换话题。"
+  },
+  {
+   "id": "m5",
+   "y": 355,
+   "label": "/thread new 昆虫故事",
+   "citations": [
+    {
+     "path": "extensions/session-host.ts",
+     "line": 531,
+     "end_line": 537
+    }
+   ],
+   "to": "host",
+   "from": "student"
+  },
+  {
+   "id": "m6",
+   "y": 389,
+   "label": "创建并选中故事话题",
+   "citations": [
+    {
+     "path": "extensions/session-host.ts",
+     "line": 516,
+     "end_line": 523
+    }
+   ],
+   "to": "manager",
+   "from": "host"
+  },
+  {
+   "id": "m7",
+   "y": 423,
+   "label": "保存当前选择",
+   "citations": [
+    {
+     "path": "extensions/sessions/index.ts",
+     "line": 170,
+     "end_line": 173
+    }
+   ],
+   "to": "store",
+   "from": "manager"
+  },
+  {
+   "id": "m8",
+   "y": 457,
+   "label": "讲个蜜蜂的故事",
+   "citations": [
+    {
+     "path": "extensions/session-host.ts",
+     "line": 269,
+     "end_line": 285
+    }
+   ],
+   "to": "host",
+   "from": "student"
+  },
+  {
+   "id": "m9",
+   "y": 491,
+   "label": "输入绑定故事话题，加入队列",
+   "citations": [
+    {
+     "path": "extensions/session-host.ts",
+     "line": 279,
+     "end_line": 284
+    }
+   ],
+   "to": "manager",
+   "from": "host"
+  },
+  {
+   "id": "m10",
+   "y": 525,
+   "label": "加载故事历史，运行青鸟",
+   "citations": [
+    {
+     "path": "extensions/sessions/index.ts",
+     "line": 93,
+     "end_line": 105
+    }
+   ],
+   "to": "pi",
+   "from": "manager",
+   "detail": "SDK 创建或打开对应的 Pi 会话。青鸟同一时间只处理一条输入。"
+  },
+  {
+   "id": "m11",
+   "y": 559,
+   "label": "返回故事",
+   "citations": [
+    {
+     "path": "extensions/sessions/index.ts",
+     "line": 98,
+     "end_line": 112
+    }
+   ],
+   "to": "manager",
+   "from": "pi",
+   "variant": "return"
+  },
+  {
+   "id": "m12",
+   "y": 593,
+   "label": "仍在故事话题时，界面显示回复",
+   "citations": [
+    {
+     "path": "extensions/session-host.ts",
+     "line": 565,
+     "end_line": 574
+    }
+   ],
+   "to": "student",
+   "from": "manager",
+   "variant": "return",
+   "detail": "若已切走，只提示原会话有新回复。"
+  },
+  {
+   "id": "m13",
+   "y": 655,
+   "label": "/thread open 12",
+   "citations": [
+    {
+     "path": "extensions/session-host.ts",
+     "line": 538,
+     "end_line": 539
+    }
+   ],
+   "to": "host",
+   "from": "student"
+  },
+  {
+   "id": "m14",
+   "y": 690,
+   "label": "检查历史，再切回练习",
+   "citations": [
+    {
+     "path": "extensions/session-host.ts",
+     "line": 516,
+     "end_line": 520
+    }
+   ],
+   "to": "manager",
+   "from": "host"
+  },
+  {
+   "id": "m15",
+   "y": 725,
+   "label": "读取未交卷的答题卡",
+   "citations": [
+    {
+     "path": "extensions/session-host.ts",
+     "line": 166,
+     "end_line": 183
+    }
+   ],
+   "to": "store",
+   "from": "host"
+  },
+  {
+   "id": "m16",
+   "y": 760,
+   "label": "从第 2 题继续",
+   "citations": [
+    {
+     "path": "extensions/session-host.ts",
+     "line": 521,
+     "end_line": 523
+    }
+   ],
+   "to": "student",
+   "from": "host",
+   "variant": "return"
+  }
+ ],
+ "cards": [
+  {
+   "dot": "cyan",
+   "title": "平时直接聊",
+   "items": [
+    "用 AOA_SESSIONS=on just aoa demo 启动。没有选中话题时，第一条消息自动建话题。",
+    "青鸟只按输入目标接话。答题时直接说「讲个故事」会被记成答案。"
+   ]
+  },
+  {
+   "dot": "emerald",
+   "title": "怎样证明保留了进度？",
+   "items": [
+    "用 /thread 确认练习仍停在第 2 题。返回后用 /back 看第 1 题的答案。",
+    "昵称和单词进度在话题间共享。切换不会停止定时器或豆芽。"
+   ]
+  },
+  {
+   "dot": "amber",
+   "title": "如果打不开历史",
+   "items": [
+    "打开前先检查记录，失败时保留原选择。先恢复备份，或用 /thread new 新开话题。"
+   ]
+  }
+ ]
+}

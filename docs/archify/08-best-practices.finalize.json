@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "tree",
   "quality": "showcase",
-  "startedAt": "2026-12-20T23:25:52.836Z",
+  "startedAt": "2026-12-21T04:19:30.021Z",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/best-practices.tree.json",
-    "sha256": "698d2fd935dbd81ae84be40de8a3045edfdc119ad46d5246b9af033533777e21",
-    "bytes": 6225
+    "sha256": "261f34116dd0bbc182bfd63b8dc2088c8e9335b739aaa7d114494ade806e3ebe",
+    "bytes": 6948
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/08-best-practices.html",
-    "sha256": "786ad716840f151abc96be89f39ef4ae68b4ab707d5c3a480af41557e6c9c931",
-    "bytes": 1251160
+    "sha256": "e5a69372ec3757e4f49eed097bb3b54b1507095f27a81b67d1b72c1111deba04",
+    "bytes": 1256109
   },
   "stages": {
     "validate": {
@@ -40,8 +40,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "698d2fd935dbd81ae84be40de8a3045edfdc119ad46d5246b9af033533777e21",
-          "bytes": 6225
+          "sha256": "261f34116dd0bbc182bfd63b8dc2088c8e9335b739aaa7d114494ade806e3ebe",
+          "bytes": 6948
         },
         "validation": {
           "checksPassed": 9,
@@ -72,19 +72,19 @@
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "7c083f44-8603-4294-bee1-dfc8c60d861b",
+        "receiptId": "8da4aae2-4a2d-43b2-b67e-200970ca9df7",
         "ok": true,
         "command": "deliver",
         "type": "tree",
         "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/best-practices.tree.json",
         "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/08-best-practices.html",
         "specification": {
-          "sha256": "698d2fd935dbd81ae84be40de8a3045edfdc119ad46d5246b9af033533777e21",
-          "bytes": 6225
+          "sha256": "261f34116dd0bbc182bfd63b8dc2088c8e9335b739aaa7d114494ade806e3ebe",
+          "bytes": 6948
         },
         "artifact": {
-          "sha256": "786ad716840f151abc96be89f39ef4ae68b4ab707d5c3a480af41557e6c9c931",
-          "bytes": 1251160
+          "sha256": "e5a69372ec3757e4f49eed097bb3b54b1507095f27a81b67d1b72c1111deba04",
+          "bytes": 1256109
         },
         "validation": {
           "checksPassed": 9,
@@ -110,7 +110,7 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 82,
+      "durationMs": 85,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -122,8 +122,8 @@
         "ok": true,
         "file": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/08-best-practices.html",
         "artifact": {
-          "sha256": "786ad716840f151abc96be89f39ef4ae68b4ab707d5c3a480af41557e6c9c931",
-          "bytes": 1251160
+          "sha256": "e5a69372ec3757e4f49eed097bb3b54b1507095f27a81b67d1b72c1111deba04",
+          "bytes": 1256109
         },
         "checks": [
           {
@@ -237,18 +237,18 @@
             },
             "minimumSourceTextPx": 11,
             "minimumProjectedTextPx": 11,
-            "semanticTextCount": 56
+            "semanticTextCount": 60
           },
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "7c083f44-8603-4294-bee1-dfc8c60d861b"
+        "deliveryReceiptId": "8da4aae2-4a2d-43b2-b67e-200970ca9df7"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1257,
+      "durationMs": 1224,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -266,11 +266,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "7c083f44-8603-4294-bee1-dfc8c60d861b",
+        "deliveryReceiptId": "8da4aae2-4a2d-43b2-b67e-200970ca9df7",
         "artifact": {
           "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/08-best-practices.html",
-          "sha256": "786ad716840f151abc96be89f39ef4ae68b4ab707d5c3a480af41557e6c9c931",
-          "bytes": 1251160
+          "sha256": "e5a69372ec3757e4f49eed097bb3b54b1507095f27a81b67d1b72c1111deba04",
+          "bytes": 1256109
         },
         "state": {
           "detail": "read",
@@ -292,7 +292,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 2164,
+              "scrollHeight": 2317,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -311,9 +311,9 @@
                 "bodyPaddingPx": 12,
                 "headerPx": 68,
                 "diagramChromePx": 78,
-                "svgPx": 2006,
+                "svgPx": 2158,
                 "cardsPx": 0,
-                "viewBoxHeight": 2206
+                "viewBoxHeight": 2374
               },
               "viewBoxWidth": 716,
               "minimumProjectedNodeTextPx": 10.001396648044693,
@@ -346,7 +346,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 2230,
+              "scrollHeight": 2383,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -365,9 +365,9 @@
                 "bodyPaddingPx": 64,
                 "headerPx": 76,
                 "diagramChromePx": 84,
-                "svgPx": 2006,
+                "svgPx": 2158,
                 "cardsPx": 0,
-                "viewBoxHeight": 2206
+                "viewBoxHeight": 2374
               },
               "viewBoxWidth": 716,
               "minimumProjectedNodeTextPx": 10.001396648044693,
@@ -400,7 +400,7 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 2230,
+              "scrollHeight": 2383,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -419,9 +419,9 @@
                 "bodyPaddingPx": 64,
                 "headerPx": 76,
                 "diagramChromePx": 84,
-                "svgPx": 2006,
+                "svgPx": 2158,
                 "cardsPx": 0,
-                "viewBoxHeight": 2206
+                "viewBoxHeight": 2374
               },
               "viewBoxWidth": 716,
               "minimumProjectedNodeTextPx": 10.001396648044693,
@@ -454,7 +454,7 @@
               "innerWidth": 2048,
               "innerHeight": 1320,
               "scrollWidth": 2048,
-              "scrollHeight": 2248,
+              "scrollHeight": 2401,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -473,9 +473,9 @@
                 "bodyPaddingPx": 64,
                 "headerPx": 84,
                 "diagramChromePx": 94,
-                "svgPx": 2006,
+                "svgPx": 2158,
                 "cardsPx": 0,
-                "viewBoxHeight": 2206
+                "viewBoxHeight": 2374
               },
               "viewBoxWidth": 716,
               "minimumProjectedNodeTextPx": 10.001396648044693,
@@ -561,7 +561,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 2164,
+              "scrollHeight": 2317,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -580,9 +580,9 @@
                 "bodyPaddingPx": 12,
                 "headerPx": 68,
                 "diagramChromePx": 78,
-                "svgPx": 2006,
+                "svgPx": 2158,
                 "cardsPx": 0,
-                "viewBoxHeight": 2206
+                "viewBoxHeight": 2374
               },
               "viewBoxWidth": 716,
               "minimumProjectedNodeTextPx": 10.001396648044693,
@@ -615,7 +615,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 2230,
+              "scrollHeight": 2383,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -634,9 +634,9 @@
                 "bodyPaddingPx": 64,
                 "headerPx": 76,
                 "diagramChromePx": 84,
-                "svgPx": 2006,
+                "svgPx": 2158,
                 "cardsPx": 0,
-                "viewBoxHeight": 2206
+                "viewBoxHeight": 2374
               },
               "viewBoxWidth": 716,
               "minimumProjectedNodeTextPx": 10.001396648044693,
@@ -669,7 +669,7 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 2230,
+              "scrollHeight": 2383,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -688,9 +688,9 @@
                 "bodyPaddingPx": 64,
                 "headerPx": 76,
                 "diagramChromePx": 84,
-                "svgPx": 2006,
+                "svgPx": 2158,
                 "cardsPx": 0,
-                "viewBoxHeight": 2206
+                "viewBoxHeight": 2374
               },
               "viewBoxWidth": 716,
               "minimumProjectedNodeTextPx": 10.001396648044693,
@@ -723,7 +723,7 @@
               "innerWidth": 2048,
               "innerHeight": 1320,
               "scrollWidth": 2048,
-              "scrollHeight": 2248,
+              "scrollHeight": 2401,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -742,9 +742,9 @@
                 "bodyPaddingPx": 64,
                 "headerPx": 84,
                 "diagramChromePx": 94,
-                "svgPx": 2006,
+                "svgPx": 2158,
                 "cardsPx": 0,
-                "viewBoxHeight": 2206
+                "viewBoxHeight": 2374
               },
               "viewBoxWidth": 716,
               "minimumProjectedNodeTextPx": 10.001396648044693,
@@ -782,7 +782,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 2164,
+              "scrollHeight": 2317,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -801,9 +801,9 @@
                 "bodyPaddingPx": 12,
                 "headerPx": 68,
                 "diagramChromePx": 78,
-                "svgPx": 2006,
+                "svgPx": 2158,
                 "cardsPx": 0,
-                "viewBoxHeight": 2206
+                "viewBoxHeight": 2374
               },
               "viewBoxWidth": 716,
               "minimumProjectedNodeTextPx": 10.001396648044693,
@@ -836,7 +836,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 2230,
+              "scrollHeight": 2383,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -855,9 +855,9 @@
                 "bodyPaddingPx": 64,
                 "headerPx": 76,
                 "diagramChromePx": 84,
-                "svgPx": 2006,
+                "svgPx": 2158,
                 "cardsPx": 0,
-                "viewBoxHeight": 2206
+                "viewBoxHeight": 2374
               },
               "viewBoxWidth": 716,
               "minimumProjectedNodeTextPx": 10.001396648044693,
@@ -890,7 +890,7 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 2230,
+              "scrollHeight": 2383,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -909,9 +909,9 @@
                 "bodyPaddingPx": 64,
                 "headerPx": 76,
                 "diagramChromePx": 84,
-                "svgPx": 2006,
+                "svgPx": 2158,
                 "cardsPx": 0,
-                "viewBoxHeight": 2206
+                "viewBoxHeight": 2374
               },
               "viewBoxWidth": 716,
               "minimumProjectedNodeTextPx": 10.001396648044693,
@@ -944,7 +944,7 @@
               "innerWidth": 2048,
               "innerHeight": 1320,
               "scrollWidth": 2048,
-              "scrollHeight": 2248,
+              "scrollHeight": 2401,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -963,9 +963,9 @@
                 "bodyPaddingPx": 64,
                 "headerPx": 84,
                 "diagramChromePx": 94,
-                "svgPx": 2006,
+                "svgPx": 2158,
                 "cardsPx": 0,
-                "viewBoxHeight": 2206
+                "viewBoxHeight": 2374
               },
               "viewBoxWidth": 716,
               "minimumProjectedNodeTextPx": 10.001396648044693,
@@ -1021,8 +1021,8 @@
     "count": 0,
     "guidance": "For a repository diagram, pin meta.repository and cite the source ranges on its primary elements, then rerun finalize."
   },
-  "finishedAt": "2026-12-20T23:25:54.472Z",
-  "durationMs": 1635,
+  "finishedAt": "2026-12-21T04:19:31.638Z",
+  "durationMs": 1616,
   "update": {
     "status": "current",
     "installedVersion": "3.4.0",

@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "tree",
   "quality": "showcase",
-  "startedAt": "2026-12-20T23:25:50.956Z",
+  "startedAt": "2026-12-21T04:19:31.759Z",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/feature-map.tree.json",
-    "sha256": "c5697ea7a3518b07e27008812fa608eb176463f94769d0d772d42cb6ef8a2d5b",
-    "bytes": 5141
+    "sha256": "98db7d0af143784f68476ed1a5a2d8baa03faa68b703f6a21968d5d9d90804c1",
+    "bytes": 6475
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/07-feature-map.html",
-    "sha256": "6216ead624666e1389fedd1f966864a260c4a0234c5e9a9216b59881edab77d1",
-    "bytes": 1258202
+    "sha256": "d4564038dc4073e4962e84b2acb0cfef94947bb4df27b3616cc4643dd93968cc",
+    "bytes": 1273503
   },
   "stages": {
     "validate": {
@@ -40,8 +40,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "c5697ea7a3518b07e27008812fa608eb176463f94769d0d772d42cb6ef8a2d5b",
-          "bytes": 5141
+          "sha256": "98db7d0af143784f68476ed1a5a2d8baa03faa68b703f6a21968d5d9d90804c1",
+          "bytes": 6475
         },
         "validation": {
           "checksPassed": 9,
@@ -56,7 +56,7 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 142,
+      "durationMs": 139,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -72,19 +72,19 @@
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "2f5c5be4-93d5-40b5-ab54-467abe40b055",
+        "receiptId": "788b2331-fed7-4b95-8b0b-ac074a15e680",
         "ok": true,
         "command": "deliver",
         "type": "tree",
         "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/feature-map.tree.json",
         "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/07-feature-map.html",
         "specification": {
-          "sha256": "c5697ea7a3518b07e27008812fa608eb176463f94769d0d772d42cb6ef8a2d5b",
-          "bytes": 5141
+          "sha256": "98db7d0af143784f68476ed1a5a2d8baa03faa68b703f6a21968d5d9d90804c1",
+          "bytes": 6475
         },
         "artifact": {
-          "sha256": "6216ead624666e1389fedd1f966864a260c4a0234c5e9a9216b59881edab77d1",
-          "bytes": 1258202
+          "sha256": "d4564038dc4073e4962e84b2acb0cfef94947bb4df27b3616cc4643dd93968cc",
+          "bytes": 1273503
         },
         "validation": {
           "checksPassed": 9,
@@ -110,7 +110,7 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 85,
+      "durationMs": 84,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -122,8 +122,8 @@
         "ok": true,
         "file": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/07-feature-map.html",
         "artifact": {
-          "sha256": "6216ead624666e1389fedd1f966864a260c4a0234c5e9a9216b59881edab77d1",
-          "bytes": 1258202
+          "sha256": "d4564038dc4073e4962e84b2acb0cfef94947bb4df27b3616cc4643dd93968cc",
+          "bytes": 1273503
         },
         "checks": [
           {
@@ -195,7 +195,7 @@
             "minLabelRouteClearance": null,
             "desktopReadabilityIssues": 0,
             "viewportHeightIssues": 0,
-            "minProjectedNodeTextPx": 8.332020258863253,
+            "minProjectedNodeTextPx": 7.1769268056228785,
             "maxBends": 0,
             "routesOverSuggestedBends": 0,
             "maxStretch": null,
@@ -227,7 +227,7 @@
             "availableDiagramWidth": 1346,
             "actualBudgetPx": 1346,
             "actualReaderWidth": 1376,
-            "desiredReaderWidth": 1645.4545454545455,
+            "desiredReaderWidth": 1905.4545454545455,
             "viewportCap": 1376,
             "limit": "viewport-cap",
             "requestedTargetPx": 10,
@@ -239,19 +239,19 @@
               "id": "root"
             },
             "minimumSourceTextPx": 11,
-            "minimumProjectedTextPx": 8.332020258863253,
-            "semanticTextCount": 74
+            "minimumProjectedTextPx": 7.1769268056228785,
+            "semanticTextCount": 90
           },
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "2f5c5be4-93d5-40b5-ab54-467abe40b055"
+        "deliveryReceiptId": "788b2331-fed7-4b95-8b0b-ac074a15e680"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1350,
+      "durationMs": 1266,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -269,11 +269,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "2f5c5be4-93d5-40b5-ab54-467abe40b055",
+        "deliveryReceiptId": "788b2331-fed7-4b95-8b0b-ac074a15e680",
         "artifact": {
           "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/07-feature-map.html",
-          "sha256": "6216ead624666e1389fedd1f966864a260c4a0234c5e9a9216b59881edab77d1",
-          "bytes": 1258202
+          "sha256": "d4564038dc4073e4962e84b2acb0cfef94947bb4df27b3616cc4643dd93968cc",
+          "bytes": 1273503
         },
         "state": {
           "detail": "read",
@@ -314,13 +314,13 @@
                 "bodyPaddingPx": 12,
                 "headerPx": 52,
                 "diagramChromePx": 78,
-                "svgPx": 689,
+                "svgPx": 551,
                 "cardsPx": 0,
-                "viewBoxHeight": 909
+                "viewBoxHeight": 844
               },
-              "viewBoxWidth": 1777,
-              "minimumProjectedNodeTextPx": 8.332020258863253,
-              "minimumProjectedNonEdgeTextPx": 8.332020258863253,
+              "viewBoxWidth": 2063,
+              "minimumProjectedNodeTextPx": 7.1769268056228785,
+              "minimumProjectedNonEdgeTextPx": 7.1769268056228785,
               "minimumProjectedEdgeTextPx": null,
               "minimumProjectedNodeText": "常驻单词教练 · Pi TUI",
               "minimumProjectedNodeTextDetail": "context",
@@ -368,13 +368,13 @@
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
                 "diagramChromePx": 84,
-                "svgPx": 770,
+                "svgPx": 616,
                 "cardsPx": 0,
-                "viewBoxHeight": 909
+                "viewBoxHeight": 844
               },
-              "viewBoxWidth": 1777,
-              "minimumProjectedNodeTextPx": 9.32245357343838,
-              "minimumProjectedNonEdgeTextPx": 9.32245357343838,
+              "viewBoxWidth": 2063,
+              "minimumProjectedNodeTextPx": 8.030053320407175,
+              "minimumProjectedNonEdgeTextPx": 8.030053320407175,
               "minimumProjectedEdgeTextPx": null,
               "minimumProjectedNodeText": "常驻单词教练 · Pi TUI",
               "minimumProjectedNodeTextDetail": "context",
@@ -416,19 +416,19 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 1711,
-              "diagramWidth": 1681,
+              "readerWidth": 1856,
+              "diagramWidth": 1826,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
                 "diagramChromePx": 84,
-                "svgPx": 860,
+                "svgPx": 747,
                 "cardsPx": 0,
-                "viewBoxHeight": 909
+                "viewBoxHeight": 844
               },
-              "viewBoxWidth": 1777,
-              "minimumProjectedNodeTextPx": 10.405740011254924,
-              "minimumProjectedNonEdgeTextPx": 10.405740011254924,
+              "viewBoxWidth": 2063,
+              "minimumProjectedNodeTextPx": 9.736306349975763,
+              "minimumProjectedNonEdgeTextPx": 9.736306349975763,
               "minimumProjectedEdgeTextPx": null,
               "minimumProjectedNodeText": "常驻单词教练 · Pi TUI",
               "minimumProjectedNodeTextDetail": "context",
@@ -476,13 +476,13 @@
                 "bodyPaddingPx": 64,
                 "headerPx": 68,
                 "diagramChromePx": 94,
-                "svgPx": 957,
+                "svgPx": 765,
                 "cardsPx": 0,
-                "viewBoxHeight": 909
+                "viewBoxHeight": 844
               },
-              "viewBoxWidth": 1777,
-              "minimumProjectedNodeTextPx": 11,
-              "minimumProjectedNonEdgeTextPx": 11,
+              "viewBoxWidth": 2063,
+              "minimumProjectedNodeTextPx": 9.970916141541444,
+              "minimumProjectedNonEdgeTextPx": 9.970916141541444,
               "minimumProjectedEdgeTextPx": null,
               "minimumProjectedNodeText": "常驻单词教练 · Pi TUI",
               "minimumProjectedNodeTextDetail": "context",
@@ -583,13 +583,13 @@
                 "bodyPaddingPx": 12,
                 "headerPx": 52,
                 "diagramChromePx": 78,
-                "svgPx": 689,
+                "svgPx": 551,
                 "cardsPx": 0,
-                "viewBoxHeight": 909
+                "viewBoxHeight": 844
               },
-              "viewBoxWidth": 1777,
-              "minimumProjectedNodeTextPx": 8.332020258863253,
-              "minimumProjectedNonEdgeTextPx": 8.332020258863253,
+              "viewBoxWidth": 2063,
+              "minimumProjectedNodeTextPx": 7.1769268056228785,
+              "minimumProjectedNonEdgeTextPx": 7.1769268056228785,
               "minimumProjectedEdgeTextPx": null,
               "minimumProjectedNodeText": "常驻单词教练 · Pi TUI",
               "minimumProjectedNodeTextDetail": "context",
@@ -637,13 +637,13 @@
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
                 "diagramChromePx": 84,
-                "svgPx": 770,
+                "svgPx": 616,
                 "cardsPx": 0,
-                "viewBoxHeight": 909
+                "viewBoxHeight": 844
               },
-              "viewBoxWidth": 1777,
-              "minimumProjectedNodeTextPx": 9.32245357343838,
-              "minimumProjectedNonEdgeTextPx": 9.32245357343838,
+              "viewBoxWidth": 2063,
+              "minimumProjectedNodeTextPx": 8.030053320407175,
+              "minimumProjectedNonEdgeTextPx": 8.030053320407175,
               "minimumProjectedEdgeTextPx": null,
               "minimumProjectedNodeText": "常驻单词教练 · Pi TUI",
               "minimumProjectedNodeTextDetail": "context",
@@ -685,19 +685,19 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 1711,
-              "diagramWidth": 1681,
+              "readerWidth": 1856,
+              "diagramWidth": 1826,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
                 "diagramChromePx": 84,
-                "svgPx": 860,
+                "svgPx": 747,
                 "cardsPx": 0,
-                "viewBoxHeight": 909
+                "viewBoxHeight": 844
               },
-              "viewBoxWidth": 1777,
-              "minimumProjectedNodeTextPx": 10.405740011254924,
-              "minimumProjectedNonEdgeTextPx": 10.405740011254924,
+              "viewBoxWidth": 2063,
+              "minimumProjectedNodeTextPx": 9.736306349975763,
+              "minimumProjectedNonEdgeTextPx": 9.736306349975763,
               "minimumProjectedEdgeTextPx": null,
               "minimumProjectedNodeText": "常驻单词教练 · Pi TUI",
               "minimumProjectedNodeTextDetail": "context",
@@ -745,13 +745,13 @@
                 "bodyPaddingPx": 64,
                 "headerPx": 68,
                 "diagramChromePx": 94,
-                "svgPx": 957,
+                "svgPx": 765,
                 "cardsPx": 0,
-                "viewBoxHeight": 909
+                "viewBoxHeight": 844
               },
-              "viewBoxWidth": 1777,
-              "minimumProjectedNodeTextPx": 11,
-              "minimumProjectedNonEdgeTextPx": 11,
+              "viewBoxWidth": 2063,
+              "minimumProjectedNodeTextPx": 9.970916141541444,
+              "minimumProjectedNonEdgeTextPx": 9.970916141541444,
               "minimumProjectedEdgeTextPx": null,
               "minimumProjectedNodeText": "常驻单词教练 · Pi TUI",
               "minimumProjectedNodeTextDetail": "context",
@@ -804,13 +804,13 @@
                 "bodyPaddingPx": 12,
                 "headerPx": 52,
                 "diagramChromePx": 78,
-                "svgPx": 689,
+                "svgPx": 551,
                 "cardsPx": 0,
-                "viewBoxHeight": 909
+                "viewBoxHeight": 844
               },
-              "viewBoxWidth": 1777,
-              "minimumProjectedNodeTextPx": 8.332020258863253,
-              "minimumProjectedNonEdgeTextPx": 8.332020258863253,
+              "viewBoxWidth": 2063,
+              "minimumProjectedNodeTextPx": 7.1769268056228785,
+              "minimumProjectedNonEdgeTextPx": 7.1769268056228785,
               "minimumProjectedEdgeTextPx": null,
               "minimumProjectedNodeText": "常驻单词教练 · Pi TUI",
               "minimumProjectedNodeTextDetail": "context",
@@ -858,13 +858,13 @@
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
                 "diagramChromePx": 84,
-                "svgPx": 770,
+                "svgPx": 616,
                 "cardsPx": 0,
-                "viewBoxHeight": 909
+                "viewBoxHeight": 844
               },
-              "viewBoxWidth": 1777,
-              "minimumProjectedNodeTextPx": 9.32245357343838,
-              "minimumProjectedNonEdgeTextPx": 9.32245357343838,
+              "viewBoxWidth": 2063,
+              "minimumProjectedNodeTextPx": 8.030053320407175,
+              "minimumProjectedNonEdgeTextPx": 8.030053320407175,
               "minimumProjectedEdgeTextPx": null,
               "minimumProjectedNodeText": "常驻单词教练 · Pi TUI",
               "minimumProjectedNodeTextDetail": "context",
@@ -906,19 +906,19 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 1711,
-              "diagramWidth": 1681,
+              "readerWidth": 1856,
+              "diagramWidth": 1826,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
                 "diagramChromePx": 84,
-                "svgPx": 860,
+                "svgPx": 747,
                 "cardsPx": 0,
-                "viewBoxHeight": 909
+                "viewBoxHeight": 844
               },
-              "viewBoxWidth": 1777,
-              "minimumProjectedNodeTextPx": 10.405740011254924,
-              "minimumProjectedNonEdgeTextPx": 10.405740011254924,
+              "viewBoxWidth": 2063,
+              "minimumProjectedNodeTextPx": 9.736306349975763,
+              "minimumProjectedNonEdgeTextPx": 9.736306349975763,
               "minimumProjectedEdgeTextPx": null,
               "minimumProjectedNodeText": "常驻单词教练 · Pi TUI",
               "minimumProjectedNodeTextDetail": "context",
@@ -966,13 +966,13 @@
                 "bodyPaddingPx": 64,
                 "headerPx": 68,
                 "diagramChromePx": 94,
-                "svgPx": 957,
+                "svgPx": 765,
                 "cardsPx": 0,
-                "viewBoxHeight": 909
+                "viewBoxHeight": 844
               },
-              "viewBoxWidth": 1777,
-              "minimumProjectedNodeTextPx": 11,
-              "minimumProjectedNonEdgeTextPx": 11,
+              "viewBoxWidth": 2063,
+              "minimumProjectedNodeTextPx": 9.970916141541444,
+              "minimumProjectedNonEdgeTextPx": 9.970916141541444,
               "minimumProjectedEdgeTextPx": null,
               "minimumProjectedNodeText": "常驻单词教练 · Pi TUI",
               "minimumProjectedNodeTextDetail": "context",
@@ -1024,8 +1024,8 @@
     "count": 0,
     "guidance": "For a repository diagram, pin meta.repository and cite the source ranges on its primary elements, then rerun finalize."
   },
-  "finishedAt": "2026-12-20T23:25:52.689Z",
-  "durationMs": 1733,
+  "finishedAt": "2026-12-21T04:19:33.431Z",
+  "durationMs": 1671,
   "update": {
     "status": "current",
     "installedVersion": "3.4.0",

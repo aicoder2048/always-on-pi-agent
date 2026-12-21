@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/four-pillars.dataflow.json",
-    "sha256": "6820ccc49ce5d90f184e3671915f1956fa3577d7d0d353e73f89a94f5706fa90",
-    "bytes": 6797
+    "sha256": "e1a9b8f5ba53971e1a2d2a3d149b25211a312a71a632d7f800d33fca4854aff8",
+    "bytes": 6828
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/03-four-pillars.html",
-    "sha256": "96edfbe21bb0cb1b0acad5973741a328cb90a8728f51c1ff61984c15302b411d",
-    "bytes": 1226265
+    "sha256": "5a0a1f17ce254ac4482761a6a96e5289a4153e352b36201b4f90b0cfd0cc5812",
+    "bytes": 1226190
   },
   "gates": {
     "validate": "pass",
@@ -48,7 +48,7 @@
     "noticeText": null
   },
   "visualReview": "not-requested",
-  "durationMs": 1789,
+  "durationMs": 1878,
   "browserCheck": {
     "requested": true,
     "ran": true
@@ -74,13 +74,13 @@
             "id": "f15",
             "from": "prompts",
             "to": "args",
-            "label": "子系统提示词路径",
+            "label": "子系统提示词正文",
             "collectionIndex": 12,
             "artifactIndex": 13
           },
           "point": [
             422.5,
-            261.53846153846155
+            262
           ]
         }
       ],

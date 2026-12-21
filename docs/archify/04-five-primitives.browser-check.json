@@ -6,11 +6,11 @@
   "status": "pass",
   "visualReview": "not-requested",
   "provenance": "current",
-  "deliveryReceiptId": "2c4de21c-c15a-4f7b-adea-4f9be840d748",
+  "deliveryReceiptId": "d4bff120-85ca-4984-9a90-ee94908caed4",
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/04-five-primitives.html",
-    "sha256": "b9d2b7d4e7318cd81ab0122a4442ee36a1590ad05984144ae30ae8ab2d9ec1c6",
-    "bytes": 1229334
+    "sha256": "9087fd81021c17635d70b4809b4462afb48b4387576d2d694abf65310ca7f397",
+    "bytes": 1229578
   },
   "state": {
     "detail": "read",
@@ -45,20 +45,20 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1328,
-        "diagramWidth": 1298,
+        "readerWidth": 1356,
+        "diagramWidth": 1326,
         "pageComposition": {
           "bodyPaddingPx": 12,
           "headerPx": 103,
           "diagramChromePx": 78,
           "svgPx": 695,
           "cardsPx": 0,
-          "viewBoxHeight": 758
+          "viewBoxHeight": 742
         },
         "viewBoxWidth": 1416,
-        "minimumProjectedNodeTextPx": 10.083333333333332,
-        "minimumProjectedNonEdgeTextPx": 10.083333333333332,
-        "minimumProjectedEdgeTextPx": 10.083333333333332,
+        "minimumProjectedNodeTextPx": 10.300847457627118,
+        "minimumProjectedNonEdgeTextPx": 10.300847457627118,
+        "minimumProjectedEdgeTextPx": 10.300847457627118,
         "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
@@ -99,20 +99,20 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1391,
-        "diagramWidth": 1361,
+        "readerWidth": 1421,
+        "diagramWidth": 1391,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 111,
           "diagramChromePx": 84,
           "svgPx": 729,
           "cardsPx": 0,
-          "viewBoxHeight": 758
+          "viewBoxHeight": 742
         },
         "viewBoxWidth": 1416,
-        "minimumProjectedNodeTextPx": 10.57274011299435,
-        "minimumProjectedNonEdgeTextPx": 10.57274011299435,
-        "minimumProjectedEdgeTextPx": 10.57274011299435,
+        "minimumProjectedNodeTextPx": 10.805790960451978,
+        "minimumProjectedNonEdgeTextPx": 10.805790960451978,
+        "minimumProjectedEdgeTextPx": 10.805790960451978,
         "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
@@ -153,15 +153,15 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1541,
-        "diagramWidth": 1511,
+        "readerWidth": 1574,
+        "diagramWidth": 1544,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 111,
           "diagramChromePx": 84,
           "svgPx": 809,
           "cardsPx": 0,
-          "viewBoxHeight": 758
+          "viewBoxHeight": 742
         },
         "viewBoxWidth": 1416,
         "minimumProjectedNodeTextPx": 11,
@@ -213,9 +213,9 @@
           "bodyPaddingPx": 64,
           "headerPx": 119,
           "diagramChromePx": 94,
-          "svgPx": 1001,
+          "svgPx": 980,
           "cardsPx": 0,
-          "viewBoxHeight": 758
+          "viewBoxHeight": 742
         },
         "viewBoxWidth": 1416,
         "minimumProjectedNodeTextPx": 11,
@@ -314,20 +314,20 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1328,
-        "diagramWidth": 1298,
+        "readerWidth": 1356,
+        "diagramWidth": 1326,
         "pageComposition": {
           "bodyPaddingPx": 12,
           "headerPx": 103,
           "diagramChromePx": 78,
           "svgPx": 695,
           "cardsPx": 0,
-          "viewBoxHeight": 758
+          "viewBoxHeight": 742
         },
         "viewBoxWidth": 1416,
-        "minimumProjectedNodeTextPx": 10.083333333333332,
-        "minimumProjectedNonEdgeTextPx": 10.083333333333332,
-        "minimumProjectedEdgeTextPx": 10.083333333333332,
+        "minimumProjectedNodeTextPx": 10.300847457627118,
+        "minimumProjectedNonEdgeTextPx": 10.300847457627118,
+        "minimumProjectedEdgeTextPx": 10.300847457627118,
         "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
@@ -368,20 +368,20 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1391,
-        "diagramWidth": 1361,
+        "readerWidth": 1421,
+        "diagramWidth": 1391,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 111,
           "diagramChromePx": 84,
           "svgPx": 729,
           "cardsPx": 0,
-          "viewBoxHeight": 758
+          "viewBoxHeight": 742
         },
         "viewBoxWidth": 1416,
-        "minimumProjectedNodeTextPx": 10.57274011299435,
-        "minimumProjectedNonEdgeTextPx": 10.57274011299435,
-        "minimumProjectedEdgeTextPx": 10.57274011299435,
+        "minimumProjectedNodeTextPx": 10.805790960451978,
+        "minimumProjectedNonEdgeTextPx": 10.805790960451978,
+        "minimumProjectedEdgeTextPx": 10.805790960451978,
         "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
@@ -422,15 +422,15 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1541,
-        "diagramWidth": 1511,
+        "readerWidth": 1574,
+        "diagramWidth": 1544,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 111,
           "diagramChromePx": 84,
           "svgPx": 809,
           "cardsPx": 0,
-          "viewBoxHeight": 758
+          "viewBoxHeight": 742
         },
         "viewBoxWidth": 1416,
         "minimumProjectedNodeTextPx": 11,
@@ -482,9 +482,9 @@
           "bodyPaddingPx": 64,
           "headerPx": 119,
           "diagramChromePx": 94,
-          "svgPx": 1001,
+          "svgPx": 980,
           "cardsPx": 0,
-          "viewBoxHeight": 758
+          "viewBoxHeight": 742
         },
         "viewBoxWidth": 1416,
         "minimumProjectedNodeTextPx": 11,
@@ -535,20 +535,20 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1328,
-        "diagramWidth": 1298,
+        "readerWidth": 1356,
+        "diagramWidth": 1326,
         "pageComposition": {
           "bodyPaddingPx": 12,
           "headerPx": 103,
           "diagramChromePx": 78,
           "svgPx": 695,
           "cardsPx": 0,
-          "viewBoxHeight": 758
+          "viewBoxHeight": 742
         },
         "viewBoxWidth": 1416,
-        "minimumProjectedNodeTextPx": 10.083333333333332,
-        "minimumProjectedNonEdgeTextPx": 10.083333333333332,
-        "minimumProjectedEdgeTextPx": 10.083333333333332,
+        "minimumProjectedNodeTextPx": 10.300847457627118,
+        "minimumProjectedNonEdgeTextPx": 10.300847457627118,
+        "minimumProjectedEdgeTextPx": 10.300847457627118,
         "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
@@ -589,20 +589,20 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1391,
-        "diagramWidth": 1361,
+        "readerWidth": 1421,
+        "diagramWidth": 1391,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 111,
           "diagramChromePx": 84,
           "svgPx": 729,
           "cardsPx": 0,
-          "viewBoxHeight": 758
+          "viewBoxHeight": 742
         },
         "viewBoxWidth": 1416,
-        "minimumProjectedNodeTextPx": 10.57274011299435,
-        "minimumProjectedNonEdgeTextPx": 10.57274011299435,
-        "minimumProjectedEdgeTextPx": 10.57274011299435,
+        "minimumProjectedNodeTextPx": 10.805790960451978,
+        "minimumProjectedNonEdgeTextPx": 10.805790960451978,
+        "minimumProjectedEdgeTextPx": 10.805790960451978,
         "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
@@ -643,15 +643,15 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1541,
-        "diagramWidth": 1511,
+        "readerWidth": 1574,
+        "diagramWidth": 1544,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 111,
           "diagramChromePx": 84,
           "svgPx": 809,
           "cardsPx": 0,
-          "viewBoxHeight": 758
+          "viewBoxHeight": 742
         },
         "viewBoxWidth": 1416,
         "minimumProjectedNodeTextPx": 11,
@@ -703,9 +703,9 @@
           "bodyPaddingPx": 64,
           "headerPx": 119,
           "diagramChromePx": 94,
-          "svgPx": 1001,
+          "svgPx": 980,
           "cardsPx": 0,
-          "viewBoxHeight": 758
+          "viewBoxHeight": 742
         },
         "viewBoxWidth": 1416,
         "minimumProjectedNodeTextPx": 11,

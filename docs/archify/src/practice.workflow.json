@@ -52,8 +52,9 @@
    "lane": "you",
    "type": "external",
    "label": "/quiz · 聊天 · Timer 到点",
-   "sublabel": "三种来源同一选题逻辑",
-   "icon": "start"
+   "sublabel": "共用选词逻辑，话题归属不同",
+   "icon": "start",
+   "detail": "开启多会话后，/quiz 成功派发新题才新建并选中练习话题。聊天派题留在原话题，Timer 排队不会切走当前聊天。"
   },
   {
    "id": "select",
@@ -83,7 +84,8 @@
    "lane": "you",
    "type": "frontend",
    "label": "/outbox 打开题卡",
-   "sublabel": "进入答题模式，▶ 标出第 1 题"
+   "sublabel": "进入答题，▶ 标出当前题",
+   "detail": "/outbox list 先看未读。多会话时可用 /outbox open 输出号 打开指定题卡并切到所属话题。"
   },
   {
    "id": "answer",
@@ -91,14 +93,14 @@
    "type": "frontend",
    "label": "一题一题作答",
    "sublabel": "回车提交本题 · /skip · /back",
-   "detail": "answer-sheet.ts：每题回车记一条答案，下一题以小卡片出现；/skip 记为「（跳过）」，/back 回上一题重答，/quiz 看全部题目和已答内容。答完最后一题自动交卷。题目行数和本轮词数对不上时退回整组作答，一次输入全部答案。"
+   "detail": "answer-sheet.ts：每题回车记一条答案，下一题以小卡片出现；/skip 记为「（跳过）」，/back 回上一题重答，/quiz 看全部题目和已答内容。答完最后一题自动交卷。题目行数和本轮词数对不上时退回整组作答，一次输入全部答案。 多会话每题存入 coach_rounds。输入普通文字算作答案，想聊天请先切换话题。"
   },
   {
    "id": "gjob",
    "lane": "host",
    "type": "messagebus",
    "label": "Inbox: grade",
-   "sublabel": "按题号逐行的答案，主模型不参与"
+   "sublabel": "原题、词表快照、按题号排列的答案"
   },
   {
    "id": "grade",
@@ -119,9 +121,10 @@
    "id": "feedback",
    "lane": "you",
    "type": "frontend",
-   "label": "订正卡自动显示",
-   "sublabel": "答对 x/5 + 下一轮时间",
-   "icon": "success"
+   "label": "查看订正卡",
+   "sublabel": "当前等待时显示，后台保留未读",
+   "icon": "success",
+   "detail": "多会话下可用 /outbox open 输出号 打开订正，回到原话题追问。"
   },
   {
    "id": "skip",
@@ -129,7 +132,7 @@
    "type": "backend",
    "icon": "neutral",
    "label": "不建新题",
-   "sublabel": "已有任务 / 未读练习 / 无可选词"
+   "sublabel": "已有练习或无可选词，保留当前话题"
   },
   {
    "id": "missed",
@@ -256,6 +259,14 @@
    "title": "模型判断，代码记账",
    "items": [
     "豆芽负责判对错和解释；总分、轮次和下次复习时间由代码按 marks 记录计算。"
+   ]
+  },
+  {
+   "dot": "violet",
+   "title": "答到一半想听故事？",
+   "items": [
+    "开启多会话后，用 /thread 查练习号，再用 /thread new 昆虫故事。回来时输入 /thread open 练习号。",
+    "全局同时只能练一组。/done 会放弃未交的答案，交卷后退出等待仍会批改。"
    ]
   }
  ]

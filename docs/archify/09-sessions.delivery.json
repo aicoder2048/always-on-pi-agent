@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "6c641e8e-dcc7-426c-bbfa-66ab8dd56d5d",
+  "status": "current",
+  "command": "deliver",
+  "type": "sequence",
+  "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/sessions.sequence.json",
+  "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/09-sessions.html",
+  "specification": {
+    "sha256": "d89b57ed4396569f3bbeb37f34e38cfb7d1829eddf2a639162f355b245cdf22d",
+    "bytes": 6838
+  },
+  "artifact": {
+    "sha256": "5895c617efb3b22034e6b7f05ae2751f7c770ddd04cb674c65e5509f4ea822ae",
+    "bytes": 1215469
+  }
+}

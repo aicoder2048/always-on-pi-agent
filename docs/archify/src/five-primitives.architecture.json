@@ -75,22 +75,22 @@
    "sublabel": "progress · marks · notes",
    "icon": "brain",
    "emphasis": true,
-   "detail": "progress 按小写拼写跨词库共享轮次、到期、最近错误；marks 以 (job_id, word) 去重；notes 存昵称与兴趣。间隔 1/2/4/7/15 单位，5 轮掌握。查看：/memory、/progress。"
+   "detail": "progress 按小写拼写跨词库共享轮次、到期、最近错误；marks 以 (job_id, word) 去重；notes 存昵称与兴趣。间隔 1/2/4/7/15 单位，5 轮掌握。查看：/memory、/progress。 多会话按话题隔离聊天记录，同一学生的昵称和学习进度仍然共享。"
   },
   {
    "id": "outbox",
    "type": "messagebus",
    "label": "⑤ Outbox",
-   "sublabel": "quiz / feedback / info / approval / smalltalk",
+   "sublabel": "题卡 · 订正 · 回复 · 审批 · 闲聊",
    "icon": "mail",
    "emphasis": true,
-   "detail": "outbox 表 unread/read/dismissed。feedback 在等待批改时自动展示；info（教练回复）在学生没在答题、青鸟没在回复、输入框为空时自动展示并写进青鸟上下文；smalltalk 满足条件自动展示。都用 triggerTurn=false，不再调用模型。查看：/outbox list、/outbox。"
+   "detail": "/outbox list 查看未读，不改变选择。多会话时用 /outbox open 输出号 打开指定输出，有归属的普通输出会切换到原话题。审批使用任务号。"
   },
   {
    "id": "tui",
    "type": "frontend",
    "label": "Pi TUI 面板",
-   "sublabel": "题卡 · 订正卡 · 五项状态栏",
+   "sublabel": "输入目标 · 卡片 · 状态栏",
    "icon": "frontend"
   }
  ],
@@ -201,6 +201,13 @@
    "title": "复习优先于闲聊",
    "items": [
     "同一轮先处理 review；有任务排队、答题中、待审批或未读输出时跳过闲聊，错过不补发。"
+   ]
+  },
+  {
+   "dot": "violet",
+   "title": "会话怎样连接五个原语？",
+   "items": [
+    "发起任务时记住所属话题，交付时再查归属。切换话题不会停止 Timer 或豆芽，也不会把后台的订正塞进当前聊天。"
    ]
   }
  ]

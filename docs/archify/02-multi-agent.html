@@ -7565,11 +7565,11 @@ Licensed under the SIL Open Font License, Version 1.1 (full text above).
         <title id="archify-diagram-title">多 Agent 协作：青鸟派活 → 豆芽执行 → 审批 → 交付</title>
         <desc id="archify-diagram-description">由 Archify 生成的时序图。
 main · 青鸟 主 Agent — prompts/main-agent.system.md：要出题、加删词、看进度时调用一次 enqueue_task；不能自己读写文件或记忆。
-m2 · main → db · enqueue_task → chat_task — main.ts registerTool enqueue_task：quiz=true 走统一选题，否则 enqueue chat_task{request: 学生原话}。
+m2 · main → db · enqueue_task → chat_task — 默认由 main.ts 注册工具。多会话由 session-host.ts 的 dispatch 将任务号绑定到发起话题，切走后任务照常执行。
 m5 · loop → db · claim：pending → running — db.ts claim：UPDATE inbox SET status=&#39;running&#39;, attempts=attempts+1 … RETURNING；主进程同一时间只跑一个子 Agent。
 m7 · worker → loop · aoa_blocked {delete_word, apple} — worker.ts tool_call 钩子：delete_word 规则为 ask，当前任务 grants 中没有完全相同的 {tool,input}，写出 aoa_blocked 并 ctx.abort()。
 m11 · tui → db · grants += 动作，回到 pending — db.ts decide：approve → status pending 且 grants 追加 pending_action；deny → denied 并写 info。
-m16 · tui → student · 空闲时自动显示「豆芽 · 回复」 — replies.ts nextReply：不在答题、青鸟空闲、输入框为空时取最早一条未读 info；main.ts 用 sendMessage(customType=reply, triggerTurn=false) 显示并写进青鸟上下文，再标记已读。也可用 /outbox 手动打开。</desc>
+m16 · tui → student · 原话题空闲时显示教练回复 — 多会话模式下，后台话题的回复保留未读。用 /outbox list 查看归属，/outbox open 输出号 打开。交付本身不触发新一轮推理。</desc>
         <!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerUnits="userSpaceOnUse" viewBox="0 0 10 7" markerWidth="13" markerHeight="9.1" refX="9" refY="3.5" orient="auto">
@@ -7635,7 +7635,7 @@ m16 · tui → student · 空闲时自动显示「豆芽 · 回复」 — replie
           <path data-composition-edge-from="student" data-composition-edge-to="main" data-composition-edge-id="m1" data-composition-points="114,180;221.33333333333331,180" d="M 114 180 L 221.33333333333331 180" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.4" stroke-linecap="round" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
 
-        <g data-edge-from="main" data-edge-to="db" data-edge-label="enqueue_task → chat_task" data-edge-key="1" data-edge-detail="main.ts registerTool enqueue_task：quiz=true 走统一选题，否则 enqueue chat_task{request: 学生原话}。" data-edge-id="m2">
+        <g data-edge-from="main" data-edge-to="db" data-edge-label="enqueue_task → chat_task" data-edge-key="1" data-edge-detail="默认由 main.ts 注册工具。多会话由 session-host.ts 的 dispatch 将任务号绑定到发起话题，切走后任务照常执行。" data-edge-id="m2">
         <g data-detail="context">
           <rect x="264.46666666666664" y="190" width="170.39999999999998" height="14" rx="3" class="c-mask"/>
           <text x="349.66666666666663" y="200" class="t-edge-emphasis" font-size="11" text-anchor="middle">enqueue_task → chat_task</text>
@@ -7748,10 +7748,10 @@ m16 · tui → student · 空闲时自动显示「豆芽 · 回复」 — replie
           <path data-composition-edge-from="loop" data-composition-edge-to="db" data-composition-edge-id="m15" data-composition-points="585.3333333333333,650;478,650" d="M 585.3333333333333 650 L 478 650" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.4" stroke-linecap="round" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
 
-        <g data-edge-from="tui" data-edge-to="student" data-edge-label="空闲时自动显示「豆芽 · 回复」" data-edge-key="15" data-edge-detail="replies.ts nextReply：不在答题、青鸟空闲、输入框为空时取最早一条未读 info；main.ts 用 sendMessage(customType=reply, triggerTurn=false) 显示并写进青鸟上下文，再标记已读。也可用 /outbox 手动打开。" data-edge-id="m16">
+        <g data-edge-from="tui" data-edge-to="student" data-edge-label="原话题空闲时显示教练回复" data-edge-key="15" data-edge-detail="多会话模式下，后台话题的回复保留未读。用 /outbox list 查看归属，/outbox open 输出号 打开。交付本身不触发新一轮推理。" data-edge-id="m16">
         <g data-detail="context">
-          <rect x="126.63333333333333" y="658" width="203.39999999999998" height="14" rx="3" class="c-mask"/>
-          <text x="228.33333333333331" y="668" class="t-muted" font-size="11" text-anchor="middle">空闲时自动显示「豆芽 · 回复」</text>
+          <rect x="143.13333333333333" y="658" width="170.39999999999998" height="14" rx="3" class="c-mask"/>
+          <text x="228.33333333333331" y="668" class="t-muted" font-size="11" text-anchor="middle">原话题空闲时显示教练回复</text>
         </g>
           <path data-composition-edge-from="tui" data-composition-edge-to="student" data-composition-edge-id="m16" data-composition-points="342.66666666666663,678;114,678" d="M 342.66666666666663 678 L 114 678" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="4,4" marker-end="url(#arrowhead)"/>
         </g>
@@ -7794,8 +7794,8 @@ m16 · tui → student · 空闲时自动显示「豆芽 · 回复」 — replie
           <text data-detail="context" x="228.33333333333331" y="116.75" class="t-muted" font-size="8" text-anchor="middle">只有 enqueue_task</text>
         </g>
 
-        <g id="node-tui" data-node-id="tui" data-node-label="main.ts 扩展" tabindex="0" role="button" aria-label="聚焦main.ts 扩展，命令 / 卡片 / 审批, 时序参与者" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="命令 / 卡片 / 审批" data-node-context="时序参与者" data-node-card="">
-          <title>main.ts 扩展 · 命令 / 卡片 / 审批 · 时序参与者</title>
+        <g id="node-tui" data-node-id="tui" data-node-label="Pi 扩展" tabindex="0" role="button" aria-label="聚焦Pi 扩展，界面与课程适配器, 时序参与者" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="界面与课程适配器" data-node-context="时序参与者" data-node-card="">
+          <title>Pi 扩展 · 界面与课程适配器 · 时序参与者</title>
           <rect x="304.66666666666663" y="72" width="90" height="60" rx="8" class="c-mask"/>
           <rect x="304.66666666666663" y="72" width="90" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:2" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(311.67 79) scale(0.5)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
@@ -7804,12 +7804,12 @@ m16 · tui → student · 空闲时自动显示「豆芽 · 回复」 — replie
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="349.66666666666663" y="101" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">main.ts 扩展</text>
-          <text data-detail="context" x="349.66666666666663" y="117" class="t-muted" font-size="7.5" text-anchor="middle">命令 / 卡片 / 审批</text>
+          <text data-node-label="" data-detail-anchor="" x="349.66666666666663" y="101" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Pi 扩展</text>
+          <text data-detail="context" x="349.66666666666663" y="117" class="t-muted" font-size="8.5" text-anchor="middle">界面与课程适配器</text>
         </g>
 
-        <g id="node-db" data-node-id="db" data-node-label="SQLite" tabindex="0" role="button" aria-label="聚焦SQLite，inbox / outbox 表, 时序参与者" aria-pressed="false" data-node-kind="database" data-node-sublabel="inbox / outbox 表" data-node-context="时序参与者" data-node-card="">
-          <title>SQLite · inbox / outbox 表 · 时序参与者</title>
+        <g id="node-db" data-node-id="db" data-node-label="SQLite" tabindex="0" role="button" aria-label="聚焦SQLite，任务 · 输出 · 归属, 时序参与者" aria-pressed="false" data-node-kind="database" data-node-sublabel="任务 · 输出 · 归属" data-node-context="时序参与者" data-node-card="">
+          <title>SQLite · 任务 · 输出 · 归属 · 时序参与者</title>
           <rect x="426" y="72" width="90" height="60" rx="8" class="c-mask"/>
           <rect x="426" y="72" width="90" height="60" rx="8" class="c-database" data-animate="node" style="--step:3" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(433 79) scale(0.5)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
@@ -7817,7 +7817,7 @@ m16 · tui → student · 空闲时自动显示「豆芽 · 回复」 — replie
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="471" y="101" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">SQLite</text>
-          <text data-detail="context" x="471" y="117" class="t-muted" font-size="8" text-anchor="middle">inbox / outbox 表</text>
+          <text data-detail="context" x="471" y="117" class="t-muted" font-size="7.5" text-anchor="middle">任务 · 输出 · 归属</text>
         </g>
 
         <g id="node-loop" data-node-id="loop" data-node-label="loop + runner" tabindex="0" role="button" aria-label="聚焦loop + runner，spawn + 读 JSONL, 时序参与者" aria-pressed="false" data-node-kind="backend" data-node-sublabel="spawn + 读 JSONL" data-node-context="时序参与者" data-node-card="">
@@ -8105,7 +8105,7 @@ m16 · tui → student · 空闲时自动显示「豆芽 · 回复」 — replie
           <h3>交卷不经过主 Agent</h3>
         </div>
         <ul>
-          <li>答题模式下 input 钩子一题一题收答案，答完最后一题自动写成 grade 任务，主模型看不到也不判分。</li>
+          <li>逐题回车，末题自动创建 grade 任务。豆芽判题。多会话下，打开订正后可在原话题追问原题、答案与批改。</li>
         </ul>
       </div>
 
@@ -8115,7 +8115,7 @@ m16 · tui → student · 空闲时自动显示「豆芽 · 回复」 — replie
           <h3>审批只对一模一样的动作有效</h3>
         </div>
         <ul>
-          <li>授权按 {tool,input} 的 JSON 精确匹配；参数一变就要重新审批。</li>
+          <li>/approve 用任务号。工具和参数必须完全匹配。即使在别的话题批准，结果仍归发起话题。</li>
         </ul>
       </div>
     </div>

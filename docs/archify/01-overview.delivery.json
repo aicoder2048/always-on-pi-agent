@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "82d5bec4-41e1-4054-8cb6-9d484a4b3b28",
+  "receiptId": "2abe0864-18c6-4b07-958b-4d90f123f2c4",
   "status": "current",
   "command": "deliver",
   "type": "architecture",
   "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/overview.architecture.json",
   "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/01-overview.html",
   "specification": {
-    "sha256": "9b7739114e095026d985b484c7e95f1657f7a45018707ab907d2eca69ab4f4a4",
-    "bytes": 8514
+    "sha256": "c76e5460d5e52a5d1f34b8b5937e6df42c90480e4c1a7fd59ba2593af550b7cb",
+    "bytes": 8745
   },
   "artifact": {
-    "sha256": "6fbb944a274f7fefbb65f3c5386cc71526762767370be991bbea205d6c123824",
-    "bytes": 1249474
+    "sha256": "7df387b3c2cdfb59fe33d931d37832a9756199b8054826b683b2df198a844b92",
+    "bytes": 1254651
   }
 }

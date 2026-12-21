@@ -99,15 +99,15 @@
    "id": "ce_2",
    "label": "记忆外置",
    "parent": "ce",
-   "sublabel": "--no-session，进度与笔记存 SQLite",
-   "detail": "extensions/db.ts；extensions/memory.ts"
+   "sublabel": "共享学习记录，分开保存话题历史",
+   "detail": "extensions/sessions/store.ts 管理 SQLite 索引。extensions/sessions/pi-runtime.ts 按话题打开 JSONL。"
   },
   {
    "id": "ce_3",
    "label": "快照防漂移",
    "parent": "ce",
    "sublabel": "grade 带原题与原词快照，换书标「旧题」",
-   "detail": "extensions/main.ts submit()；extensions/answer-sheet.ts；extensions/inspection.ts"
+   "detail": "extensions/answer-sheet.ts 与 extensions/session-host.ts 的 edit 保存题目、答案和原词快照，批改仍归原会话。"
   },
   {
    "id": "ce_4",
@@ -141,7 +141,7 @@
    "label": "最小权限",
    "parent": "he",
    "sublabel": "主 Agent 只有 enqueue_task",
-   "detail": "justfile --tools enqueue_task；extensions/main.ts"
+   "detail": "默认由 justfile 指定 --tools enqueue_task。多会话宿主 --no-tools，SDK 只注册 enqueue_task。"
   },
   {
    "id": "he_1",
@@ -203,8 +203,22 @@
    "id": "he_9",
    "label": "离线回归",
    "parent": "he",
-   "sublabel": "假 pi 子进程跑测试，不调真模型",
-   "detail": "tests/fixtures/pi.mjs；just test"
+   "sublabel": "模拟 Pi 进程和 SDK，离线验证",
+   "detail": "just test 包含 tests/session-*.test.ts 的切换、重启和交付测试。"
+  },
+  {
+   "id": "ce_7",
+   "parent": "ce",
+   "label": "输入先确定归属",
+   "sublabel": "切走后，生成的回复仍回原话题",
+   "detail": "extensions/session-host.ts 的 input 与 extensions/sessions/index.ts 的 accept。"
+  },
+  {
+   "id": "he_10",
+   "parent": "he",
+   "label": "中断先检查",
+   "sublabel": "确认已有任务后再解除暂停",
+   "detail": "extensions/session-host.ts 的 thread。/thread resolve 事件号 解锁后续输入，原请求不自动重试。"
   }
  ],
  "cards": [

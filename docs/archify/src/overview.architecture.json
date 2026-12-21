@@ -22,18 +22,18 @@
    "id": "justfile",
    "type": "frontend",
    "label": "justfile 启动层",
-   "sublabel": "just aoa [demo] · preflight",
+   "sublabel": "just aoa · 可选多会话",
    "icon": "terminal",
-   "detail": "justfile 的 always-on-agent（别名 aoa）选择 day/minute，运行 just/preflight.ts 校验配置、核对全局 pi 版本并读出主模型，再 exec caffeinate -i pi -e extensions/main.ts，带 --models \"\" --system-prompt prompts/main-agent.system.md --no-session --no-extensions --no-skills --no-context-files --no-prompt-templates --no-mcp --offline --no-approve --tools enqueue_task。",
+   "detail": "just/preflight.ts 检查配置和 Pi 版本。just aoa demo 缩短复习间隔。AOA_SESSIONS=on 单独开启多会话，两者可以组合。",
    "href": "05-launch.html"
   },
   {
    "id": "tui",
    "type": "frontend",
    "label": "Pi TUI + main.ts",
-   "sublabel": "命令、输入钩子、面板、心跳",
+   "sublabel": "斜杠命令 · 输入目标 · 面板",
    "icon": "frontend",
-   "detail": "extensions/main.ts（由全局 pi -e 加载）：session_start 打开 DB、初始化 Timer、每 3 秒写心跳、每 1 秒 poll；注册 /quiz /outbox /skip /back /timer /agent 等斜杠命令；input 钩子在答题模式把每题答案记进答题卡，答完最后一题自动交卷，写成 grade 任务。",
+   "detail": "extensions/main.ts 处理界面、心跳和轮询。多会话时由 session-host.ts 接管普通输入、练习和交付。答题期间，普通文字会记为当前题的答案。",
    "href": "07-feature-map.html"
   },
   {
@@ -43,7 +43,7 @@
    "sublabel": "聊天，只有 enqueue_task",
    "icon": "bot",
    "emphasis": true,
-   "detail": "主模型来自 models/main-agent.md；系统提示词 prompts/main-agent.system.md 在 before_agent_start 时替换 {智能体名字}/{教练名字}/{学生名字}，名字只在 config.ts 定义。唯一工具 enqueue_task 把学生原话写进 Inbox（chat_task 或 quiz）。豆芽的回复以 custom 消息写进它的上下文，学生追问时能接上。不读写文件、不判题。",
+   "detail": "默认由 Pi 直接聊天，开启多会话后由 SDK 打开目标话题的历史。两种方式都按昵称装配主提示词，青鸟只能用 enqueue_task 委托豆芽。",
    "href": "02-multi-agent.html"
   },
   {
@@ -87,16 +87,16 @@
    "id": "llm",
    "type": "cloud",
    "label": "模型服务",
-   "sublabel": "openai-codex 订阅 · gpt-6.3-astra",
+   "sublabel": "由 models/*.md 分别指定",
    "icon": "cloud"
   },
   {
    "id": "db",
    "type": "database",
    "label": "context/memory.db",
-   "sublabel": "SQLite WAL：inbox outbox progress notes timers marks heartbeat",
+   "sublabel": "共享学习进度 · 任务 · 会话索引",
    "icon": "database",
-   "detail": "extensions/db.ts 建表。主进程与有工具的子进程共用；inbox 记任务、outbox 记输出、progress/marks 记学习、notes 记昵称兴趣、timers/chat_settings 记调度、heartbeat 记心跳。"
+   "detail": "extensions/db.ts 管理任务、输出和学习记录。多会话另用 sm_* 保存选择、事件与归属，coach_rounds 保存答题卡。各话题共享昵称、兴趣和单词进度。"
   },
   {
    "id": "files",
@@ -112,6 +112,14 @@
    "label": "just status / freeze",
    "sublabel": "外部只读看心跳",
    "icon": "eye"
+  },
+  {
+   "id": "sessions",
+   "type": "backend",
+   "label": "会话管理器",
+   "sublabel": "AOA_SESSIONS=on · /thread",
+   "href": "09-sessions.html",
+   "detail": "session-host.ts 决定聊天、答题和输出归属。sessions/index.ts 调度输入，pi-runtime.ts 为当前运行打开 context/sessions/ 下对应的 JSONL。点击查看切走再返回的过程。"
   }
  ],
  "boundaries": [
@@ -123,7 +131,8 @@
     "main",
     "loop",
     "assembler",
-    "runner"
+    "runner",
+    "sessions"
    ]
   },
   {
@@ -158,7 +167,7 @@
    "id": "c-chat",
    "from": "tui",
    "to": "main",
-   "label": "普通聊天"
+   "label": "默认聊天"
   },
   {
    "id": "c-enqueue",
@@ -243,15 +252,33 @@
    "id": "c-outbox",
    "from": "db",
    "to": "tui",
-   "label": "poll 取 Outbox → 卡片/回复",
+   "label": "按归属交付",
    "variant": "emphasis",
-   "detail": "main.ts 每秒 poll()：tick() 之后 deliver() 从 outbox 表取未读，渲染成题卡、订正卡或闲聊卡；学生没在答题、青鸟没在回复、输入框为空时，教练回复（info）自动显示为「豆芽 · 回复」并写进青鸟上下文（triggerTurn=false）。"
+   "detail": "题卡用 /outbox 打开。多会话时，其他话题的教练回复留在原处。当前话题满足条件才自动展示，打开订正后可在原话题追问。"
   },
   {
    "id": "c-status",
    "from": "status",
    "to": "db",
    "label": "读 heartbeat"
+  },
+  {
+   "id": "c-tui-sessions",
+   "from": "tui",
+   "to": "sessions",
+   "label": "多会话输入"
+  },
+  {
+   "id": "c-sessions-main",
+   "from": "sessions",
+   "to": "main",
+   "label": "按话题加载历史"
+  },
+  {
+   "id": "c-sessions-db",
+   "from": "sessions",
+   "to": "db",
+   "label": "记录归属与进度"
   }
  ],
  "cards": [
@@ -260,7 +287,7 @@
    "title": "两个 Agent，分工明确",
    "items": [
     "青鸟只聊天并调用 enqueue_task；豆芽在独立子进程里出题、判题、加删词、闲聊。",
-    "跨任务的记忆不在会话里（--no-session），每次由主进程从文件和 SQLite 重新装配。"
+    "豆芽每次重新装配任务材料。多会话下，青鸟按话题保存对话，单词进度由所有话题共享。"
    ]
   },
   {
@@ -269,6 +296,14 @@
    "items": [
     "心跳 3 秒、轮询 1 秒都不调用模型；只有领取到任务时才 spawn 子 Agent。",
     "点击带角标的节点可钻取到子图。"
+   ]
+  },
+  {
+   "dot": "violet",
+   "title": "下一句话会去哪里？",
+   "items": [
+    "看输入框上方的目标。平时直接聊，/thread 只查看列表。答题中想听故事，先用 /thread new 昆虫故事。",
+    "点击「会话管理器」演示如何回到第 2 题。"
    ]
   }
  ]

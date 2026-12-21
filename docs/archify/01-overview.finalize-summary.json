@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/overview.architecture.json",
-    "sha256": "9b7739114e095026d985b484c7e95f1657f7a45018707ab907d2eca69ab4f4a4",
-    "bytes": 8514
+    "sha256": "c76e5460d5e52a5d1f34b8b5937e6df42c90480e4c1a7fd59ba2593af550b7cb",
+    "bytes": 8745
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/01-overview.html",
-    "sha256": "6fbb944a274f7fefbb65f3c5386cc71526762767370be991bbea205d6c123824",
-    "bytes": 1249474
+    "sha256": "7df387b3c2cdfb59fe33d931d37832a9756199b8054826b683b2df198a844b92",
+    "bytes": 1254651
   },
   "gates": {
     "validate": "pass",
@@ -70,7 +70,7 @@
     "noticeText": null
   },
   "visualReview": "not-requested",
-  "durationMs": 2708,
+  "durationMs": 2999,
   "browserCheck": {
     "requested": true,
     "ran": true
@@ -78,12 +78,34 @@
   "visualReviewRecommendation": {
     "action": "inspect-route-readability",
     "signals": {
-      "resolvedCrossovers": 2,
+      "resolvedCrossovers": 3,
       "routesOverSuggestedBends": 1
     },
     "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
     "affectedRoutes": {
       "crossings": [
+        {
+          "left": {
+            "id": "c-chat",
+            "from": "tui",
+            "to": "main",
+            "label": "默认聊天",
+            "collectionIndex": 3,
+            "artifactIndex": 4
+          },
+          "right": {
+            "id": "c-claim",
+            "from": "loop",
+            "to": "db",
+            "label": "Timer 检查 + 领取任务",
+            "collectionIndex": 6,
+            "artifactIndex": 7
+          },
+          "point": [
+            772,
+            416
+          ]
+        },
         {
           "left": {
             "id": "c-claim",
@@ -94,16 +116,16 @@
             "artifactIndex": 7
           },
           "right": {
-            "id": "c-main-llm",
-            "from": "main",
-            "to": "llm",
-            "label": "推理",
-            "collectionIndex": 12,
-            "artifactIndex": 13
+            "id": "c-tui-sessions",
+            "from": "tui",
+            "to": "sessions",
+            "label": "多会话输入",
+            "collectionIndex": 18,
+            "artifactIndex": 19
           },
           "point": [
-            982,
-            347
+            869,
+            416
           ]
         },
         {
@@ -124,31 +146,44 @@
             "artifactIndex": 14
           },
           "point": [
-            982,
-            589
+            1193,
+            825
           ]
         }
       ],
       "detours": [
         {
           "relationship": {
-            "id": "c-grade",
-            "from": "tui",
+            "id": "c-claim",
+            "from": "loop",
             "to": "db",
-            "label": "答完自动交卷 grade",
-            "collectionIndex": 5,
-            "artifactIndex": 6
+            "label": "Timer 检查 + 领取任务",
+            "collectionIndex": 6,
+            "artifactIndex": 7
           },
           "bends": 3,
-          "stretch": 1
+          "stretch": 1.171,
+          "directCorridorBlockers": [
+            {
+              "id": "sessions",
+              "label": "会话管理器",
+              "box": [
+                826,
+                461,
+                172,
+                72
+              ]
+            }
+          ]
         }
       ],
       "truncated": false
     },
     "hints": [
-      "loop → db crosses main → llm. If the arrows are hard to follow, try moving a branch or return to an open lane across the main path.",
-      "main → llm crosses worker → db. If the arrows are hard to follow, try moving a branch or return to an open lane across the main path.",
-      "tui → db needs 3 bends. If the detour is confusing, move node tui or db to align their centers on one row or column."
+      "db has 6 relationships facing its left side, which fits 5 ports: make that side at least 102px, or move some of those neighbours so they face another side of db.",
+      "tui → main crosses loop → db. If the arrows are hard to follow, try moving a branch or return to an open lane across the main path.",
+      "loop → db crosses tui → sessions. If the arrows are hard to follow, try moving a branch or return to an open lane across the main path.",
+      "main → llm crosses worker → db. If the arrows are hard to follow, try moving a branch or return to an open lane across the main path."
     ],
     "repair": "Trace each path to its arrowhead at desktop size. Keep clear paths and user-fixed geometry. Only if a path is hard to follow in an editable draft, try one placement repair from references/architecture-layout-repair.md and rerun finalize."
   }

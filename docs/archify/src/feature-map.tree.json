@@ -84,7 +84,7 @@
    "id": "learn_1",
    "label": "/outbox · /outbox list",
    "parent": "learn",
-   "sublabel": "打开或预览未读输出；回复会自动显示"
+   "sublabel": "打开下一项 · 只看未读列表"
   },
   {
    "id": "learn_2",
@@ -216,7 +216,7 @@
    "id": "me_0",
    "label": "/name 小明",
    "parent": "me",
-   "sublabel": "昵称写入 notes 并更新标题"
+   "sublabel": "所有话题共享昵称，话题标题独立"
   },
   {
    "id": "me_1",
@@ -235,6 +235,54 @@
    "label": "/quit",
    "parent": "me",
    "sublabel": "退出并停止防休眠"
+  },
+  {
+   "id": "main_context",
+   "parent": "agent",
+   "label": "/agent main context",
+   "sublabel": "查看青鸟的话题和模型"
+  },
+  {
+   "id": "threads",
+   "parent": "root",
+   "label": "多会话",
+   "sublabel": "AOA_SESSIONS=on just aoa"
+  },
+  {
+   "id": "th0",
+   "parent": "threads",
+   "label": "/thread",
+   "sublabel": "查看编号、未读和答题进度"
+  },
+  {
+   "id": "th1",
+   "parent": "threads",
+   "label": "/thread new [标题]",
+   "sublabel": "新建并切换到独立话题"
+  },
+  {
+   "id": "th2",
+   "parent": "threads",
+   "label": "/thread open 会话号",
+   "sublabel": "返回已有话题，恢复答题卡"
+  },
+  {
+   "id": "th3",
+   "parent": "threads",
+   "label": "/outbox open 输出号",
+   "sublabel": "打开指定未读，按归属切换"
+  },
+  {
+   "id": "th4",
+   "parent": "threads",
+   "label": "/thread stop [会话号]",
+   "sublabel": "停止生成，Esc 停当前回复"
+  },
+  {
+   "id": "th5",
+   "parent": "threads",
+   "label": "/thread resolve 事件号",
+   "sublabel": "检查中断结果后解除暂停，不重试"
   }
  ],
  "cards": [
@@ -243,6 +291,13 @@
    "title": "读图方式",
    "items": [
     "每个分支对应一类用户可见功能；叶子是实际命令。"
+   ]
+  },
+  {
+   "dot": "violet",
+   "title": "平时不用管理会话",
+   "items": [
+    "第一条消息可以自动建话题。看输入框上方的目标，老师演示或排查时再用 /thread 核对。Pi 的 /session 只统计宿主。"
    ]
   }
  ]

@@ -45,9 +45,9 @@
    "lane": "term",
    "type": "external",
    "label": "just aoa [demo]",
-   "sublabel": "选 AOA_UNIT · umask 077",
+   "sublabel": "间隔和会话模式分别设置",
    "icon": "terminal",
-   "detail": "首参数 demo|minute → minute；day → day；否则取环境变量 AOA_UNIT，未设为 day。"
+   "detail": "demo 或 minute 选择分钟，day 选择天。AOA_SESSIONS=on 才开启多会话。课堂可用 AOA_SESSIONS=on just aoa demo。"
   },
   {
    "id": "checkpid",
@@ -70,29 +70,30 @@
    "lane": "term",
    "type": "backend",
    "label": "caffeinate + 全局 pi",
-   "sublabel": "防休眠 · -e main.ts · 隔离参数",
-   "detail": "exec caffeinate -i pi -e extensions/main.ts --models \"\" --system-prompt prompts/main-agent.system.md --no-session --no-extensions --no-skills --no-context-files --no-prompt-templates --no-mcp --offline --no-approve --model $model --tools enqueue_task \"$@\""
+   "sublabel": "-e extensions/main.ts · --no-session",
+   "detail": "默认传主提示词路径和 --tools enqueue_task。多会话时宿主传 --no-tools，青鸟的工具由 SDK 单独注册。"
   },
   {
    "id": "pits",
    "lane": "proc",
    "type": "backend",
    "label": "Pi CLI main()",
-   "sublabel": "加载 -e main.ts，导入重定向到同一份 Pi"
+   "sublabel": "加载扩展，读取会话开关"
   },
   {
    "id": "session",
    "lane": "proc",
    "type": "backend",
    "label": "session_start",
-   "sublabel": "DB · Timer · 心跳 · 轮询"
+   "sublabel": "打开 DB · 检查或恢复会话",
+   "detail": "多会话时恢复上次选择，标出中断的运行。关闭多会话前要先处理未读、未完成练习等待办，否则启动会提示需处理的编号。"
   },
   {
    "id": "ready",
    "lane": "proc",
    "type": "frontend",
    "label": "青鸟就绪",
-   "sublabel": "页头 · 面板 · 页脚"
+   "sublabel": "查看输入目标，直接说话"
   },
   {
    "id": "dup",
@@ -172,9 +173,10 @@
  "cards": [
   {
    "dot": "emerald",
-   "title": "启动命令核心",
+   "title": "两种启动方式",
    "items": [
-    "exec caffeinate -i pi -e extensions/main.ts --models \"\" --system-prompt prompts/main-agent.system.md --no-session --no-extensions --no-skills --no-context-files --no-prompt-templates --no-mcp --offline --no-approve --model \"$model\" --tools enqueue_task \"$@\""
+    "just aoa demo 只缩短复习间隔。默认由 Pi 处理聊天。",
+    "AOA_SESSIONS=on just aoa demo 开启多会话。宿主仍用 --no-session，青鸟另用 SDK 按话题保存 JSONL。"
    ]
   },
   {
@@ -193,7 +195,7 @@
    "title": "配置文件（无独立 config 文件）",
    "items": [
     "models/*.md 模型 · prompts/*.md 提示词 · tools/*.md 权限 · skills/*/SKILL.md 技能 · context/words.txt 词表",
-    "环境变量：AOA_UNIT、AOA_DAILY_NEW；package.json 记录 Pi 1.10.0，preflight 要求全局 pi 同版本"
+    "环境变量：AOA_SESSIONS、AOA_UNIT、AOA_DAILY_NEW；package.json 记录 Pi 1.10.0，preflight 要求全局 pi 同版本"
    ]
   }
  ]

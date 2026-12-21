@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "workflow",
   "quality": "showcase",
-  "startedAt": "2026-12-20T23:25:48.670Z",
+  "startedAt": "2026-12-21T04:19:46.633Z",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/practice.workflow.json",
-    "sha256": "dd46d19c892cdd5ab5bbb1371b011728d4f7ba602c3aa693ed97c0b0a50a508c",
-    "bytes": 5651
+    "sha256": "bc2ad682599ee898e225cb347bf40c42e86f6b16e526e34899c469c439c014c9",
+    "bytes": 6491
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/06-practice-flow.html",
-    "sha256": "40ff7901d7c0b70ed5006ff7e39c48845dcf148f5c166b0c491d808b7efc7ab9",
-    "bytes": 1229852
+    "sha256": "0cc6e2548bd009d0e365b5db73ac0fc45e8e333d7c2277c44de37893f6776556",
+    "bytes": 1231459
   },
   "stages": {
     "validate": {
@@ -40,8 +40,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "dd46d19c892cdd5ab5bbb1371b011728d4f7ba602c3aa693ed97c0b0a50a508c",
-          "bytes": 5651
+          "sha256": "bc2ad682599ee898e225cb347bf40c42e86f6b16e526e34899c469c439c014c9",
+          "bytes": 6491
         },
         "validation": {
           "checksPassed": 9,
@@ -56,7 +56,7 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 623,
+      "durationMs": 637,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -72,19 +72,19 @@
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "7967492c-c869-41f9-b969-d50fe7571021",
+        "receiptId": "f5c0b1f6-2ebb-46f5-b04e-97477487d64d",
         "ok": true,
         "command": "deliver",
         "type": "workflow",
         "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/practice.workflow.json",
         "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/06-practice-flow.html",
         "specification": {
-          "sha256": "dd46d19c892cdd5ab5bbb1371b011728d4f7ba602c3aa693ed97c0b0a50a508c",
-          "bytes": 5651
+          "sha256": "bc2ad682599ee898e225cb347bf40c42e86f6b16e526e34899c469c439c014c9",
+          "bytes": 6491
         },
         "artifact": {
-          "sha256": "40ff7901d7c0b70ed5006ff7e39c48845dcf148f5c166b0c491d808b7efc7ab9",
-          "bytes": 1229852
+          "sha256": "0cc6e2548bd009d0e365b5db73ac0fc45e8e333d7c2277c44de37893f6776556",
+          "bytes": 1231459
         },
         "validation": {
           "checksPassed": 9,
@@ -110,7 +110,7 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 87,
+      "durationMs": 86,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -122,8 +122,8 @@
         "ok": true,
         "file": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/06-practice-flow.html",
         "artifact": {
-          "sha256": "40ff7901d7c0b70ed5006ff7e39c48845dcf148f5c166b0c491d808b7efc7ab9",
-          "bytes": 1229852
+          "sha256": "0cc6e2548bd009d0e365b5db73ac0fc45e8e333d7c2277c44de37893f6776556",
+          "bytes": 1231459
         },
         "checks": [
           {
@@ -242,13 +242,13 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "7967492c-c869-41f9-b969-d50fe7571021"
+        "deliveryReceiptId": "f5c0b1f6-2ebb-46f5-b04e-97477487d64d"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1267,
+      "durationMs": 1264,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -266,11 +266,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "7967492c-c869-41f9-b969-d50fe7571021",
+        "deliveryReceiptId": "f5c0b1f6-2ebb-46f5-b04e-97477487d64d",
         "artifact": {
           "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/06-practice-flow.html",
-          "sha256": "40ff7901d7c0b70ed5006ff7e39c48845dcf148f5c166b0c491d808b7efc7ab9",
-          "bytes": 1229852
+          "sha256": "0cc6e2548bd009d0e365b5db73ac0fc45e8e333d7c2277c44de37893f6776556",
+          "bytes": 1231459
         },
         "state": {
           "detail": "read",
@@ -292,7 +292,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1006,
+              "scrollHeight": 1005,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -413,7 +413,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1072,
+              "scrollHeight": 1071,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -829,7 +829,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1006,
+              "scrollHeight": 1005,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -950,7 +950,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1072,
+              "scrollHeight": 1071,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -1318,7 +1318,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1006,
+              "scrollHeight": 1005,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -1439,7 +1439,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1072,
+              "scrollHeight": 1071,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -1825,8 +1825,8 @@
     "count": 0,
     "guidance": "For a repository diagram, pin meta.repository and cite the source ranges on its primary elements, then rerun finalize."
   },
-  "finishedAt": "2026-12-20T23:25:50.808Z",
-  "durationMs": 2138,
+  "finishedAt": "2026-12-21T04:19:48.792Z",
+  "durationMs": 2158,
   "update": {
     "status": "current",
     "installedVersion": "3.4.0",

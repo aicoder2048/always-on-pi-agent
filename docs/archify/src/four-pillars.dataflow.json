@@ -30,7 +30,7 @@
    "sublabel": "provider/model:思考级别",
    "stage": 0,
    "tag": "模型",
-   "detail": "models/main-agent.md 与 models/worker-subagent.md 各取第一条有效行，默认 openai-codex/gpt-6.3-astra:medium。"
+   "detail": "models/main-agent.md 和 models/worker-subagent.md 各取第一条有效行。当前两者都配置为 deepseek/deepseek-flash:high。"
   },
   {
    "id": "prompts",
@@ -39,12 +39,12 @@
    "sublabel": "main-agent / worker-subagent",
    "stage": 0,
    "tag": "Prompts",
-   "detail": "主提示词含 {智能体名字}/{教练名字}/{学生名字}，子提示词含 {教练名字}；名字只在 config.ts 定义，缺值即报错（和 render() 一样严格）。main-agent.system.md 以路径交给全局 pi --system-prompt；worker-subagent.system.md 由 workerPrompt() 替换后以正文传给子进程。"
+   "detail": "默认由 Pi 加载主提示词路径。多会话由 SDK 每次运行时装配主提示词。豆芽的系统提示词先替换教练名字，再把正文传给子进程。"
   },
   {
    "id": "wprompts",
    "type": "database",
-   "label": "用户模板 ×3",
+   "label": "用户模板 ×4",
    "sublabel": "4 个任务的 .user.md 模板",
    "stage": 0,
    "tag": "Prompts",
@@ -63,9 +63,10 @@
    "id": "context",
    "type": "database",
    "label": "Context · context/",
-   "sublabel": "words.txt + memory.db",
+   "sublabel": "词表 · SQLite · 可选 JSONL",
    "stage": 0,
-   "tag": "上下文"
+   "tag": "上下文",
+   "detail": "多会话时，context/sessions/ 按话题保存 Pi 历史。memory.db 保存选择、答题卡和跨话题共享的学习记录。"
   },
   {
    "id": "config",
@@ -86,9 +87,9 @@
    "id": "mainasm",
    "type": "backend",
    "label": "主 Agent 装配",
-   "sublabel": "pi -e main.ts + before_agent_start",
+   "sublabel": "默认 Pi · 多会话 SDK",
    "stage": 2,
-   "detail": "justfile 用全局 pi --system-prompt 传提示词文件；每轮 before_agent_start 用 mainPrompt() 把 {智能体名字}{教练名字}{学生名字} 替换为青鸟、豆芽与昵称。--tools enqueue_task 固定。昵称来自 notes 表（/name）。"
+   "detail": "默认 before_agent_start 替换昵称。开启多会话后，session-host.ts 接收输入，sessions/pi-runtime.ts 打开对应历史，创建一次运行所需的 AgentSession。两者只给青鸟 enqueue_task。"
   },
   {
    "id": "args",
@@ -215,7 +216,7 @@
    "id": "f15",
    "from": "prompts",
    "to": "args",
-   "label": "子系统提示词路径"
+   "label": "子系统提示词正文"
   },
   {
    "id": "f16",
@@ -247,8 +248,8 @@
    "dot": "amber",
    "title": "何时读取配置",
    "items": [
-    "主模型与主系统提示词在启动时固定，改了要重启 Pi。",
-    "子 Agent 的模型、系统提示词路径、工具名单和技能目录在每次 spawn 时重新读取，下一个任务就生效。"
+    "默认模式启动时载入主提示词。多会话每次运行重新装配主提示词与昵称，沿用该话题的历史。",
+    "启动子进程前重新读取模型、系统提示词、工具名单和技能目录。豆芽拿到的是替换名字后的提示词正文。"
    ]
   }
  ]

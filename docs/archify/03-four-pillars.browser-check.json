@@ -6,11 +6,11 @@
   "status": "pass",
   "visualReview": "not-requested",
   "provenance": "current",
-  "deliveryReceiptId": "1634256d-73a9-40be-8c17-9a20d1f2e081",
+  "deliveryReceiptId": "b77778fb-9e01-46b7-8a01-e8e9c681425d",
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/03-four-pillars.html",
-    "sha256": "96edfbe21bb0cb1b0acad5973741a328cb90a8728f51c1ff61984c15302b411d",
-    "bytes": 1226265
+    "sha256": "5a0a1f17ce254ac4482761a6a96e5289a4153e352b36201b4f90b0cfd0cc5812",
+    "bytes": 1226190
   },
   "state": {
     "detail": "read",
