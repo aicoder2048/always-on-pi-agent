@@ -7565,13 +7565,13 @@ Licensed under the SIL Open Font License, Version 1.1 (full text above).
         <title id="archify-diagram-title">Agent 四大基石：配置 → 解析 → 动态装配 → 运行</title>
         <desc id="archify-diagram-description">由 Archify 生成的数据流图。
 models · LLM · models/ — models/main-agent.md 与 models/worker-subagent.md 各取第一条有效行，默认 openai-codex/gpt-6.3-astra:medium。
-prompts · 系统提示词 ×2 — main-agent.system.md 以正文传给主 Pi；worker-subagent.system.md 以路径传给子进程 --system-prompt。
-wprompts · 用户模板 ×3 — 由 buildPrompt 用 {{变量}} 渲染；chat_task 没有模板，由代码拼装。
+prompts · 系统提示词 ×2 — 主提示词含 {智能体名字}/{教练名字}/{学生名字}，子提示词含 {教练名字}；名字只在 config.ts 定义，缺值即报错（和 render() 一样严格）。main-agent.system.md 以路径交给全局 pi --system-prompt；worker-subagent.system.md 由 workerPrompt() 替换后以正文传给子进程。
+wprompts · 用户模板 ×3 — 由 buildPrompt 在认领任务时用 {{变量}} 渲染，四种任务都有模板文件；缺值或拼错变量名抛带路径和行号的错误。
 tools · Tools/Skills — tools/builtin.md 8 个内置工具默认全 deny；tools/custom.md：add_word、mark_word allow，delete_word ask。skills/ 下每个含 SKILL.md 的目录都是一个技能。
 config · config.ts — 格式错误抛中文错误并带路径与行号；未列出的自定义工具按 deny。preflight 启动前全部跑一遍。
-mainasm · 主 Agent 装配 — just/pi.ts 传 --system-prompt 正文；每轮 before_agent_start 把 {智能体名字}{学生名字} 替换为青鸟与昵称。--tools enqueue_task 固定。 昵称来自 notes 表（/name）。
+mainasm · 主 Agent 装配 — justfile 用全局 pi --system-prompt 传提示词文件；每轮 before_agent_start 用 mainPrompt() 把 {智能体名字}{教练名字}{学生名字} 替换为青鸟、豆芽与昵称。--tools enqueue_task 固定。昵称来自 notes 表（/name）。
 args · worker-runner 参数 — 普通任务：工具名单 = 非 deny 工具，空则 --no-tools；每个技能目录一个 --skill。smalltalk：--no-tools，不加载扩展与技能。
-build · prompts.ts buildPrompt — quiz/grade/smalltalk 用模板，chat_task 由代码拼装；quiz 末尾追加技能正文；每次覆盖 context/last-prompt.md。
+build · prompts.ts buildPrompt — quiz/grade/smalltalk/chat_task 都用模板；quiz 末尾追加技能正文；grade 的答案按题号逐行、跳过的题写「（跳过）」；每次覆盖 context/last-prompt.md。
 f7 · models → mainasm · 主模型（preflight） — just/preflight.ts 调 config.ts readModel(main-agent) 输出主模型，justfile 以 --model 传给 Pi。</desc>
         <!-- Definitions -->
         <defs>
@@ -7624,15 +7624,15 @@ f7 · models → mainasm · 主模型（preflight） — just/preflight.ts 调 c
         <path data-edge-from="models" data-edge-to="config" data-edge-label="模型标识" data-edge-key="0" data-edge-id="f1" data-composition-points="156,280;195.5,280;195.5,376;235,376" d="M 156 280 L 183.5 280 Q 195.5 280 195.5 292 L 195.5 364 Q 195.5 376 207.5 376 L 235 376" class="a-emphasis" data-animate="edge" style="--step:0" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         <path data-edge-from="tools" data-edge-to="config" data-edge-label="权限 + 技能目录" data-edge-key="1" data-edge-id="f2" data-composition-points="167,376;201,376;201,394;235,394" d="M 167 376 L 192.36 376 Q 201 376 201 384.64 L 201 385.36 Q 201 394 209.64 394 L 235 394" class="a-security" data-animate="edge" style="--step:1" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
         <path data-edge-from="context" data-edge-to="memory" data-edge-label="笔记·进度·词条" data-edge-key="2" data-edge-id="f4" data-composition-points="156,613;252,613" d="M 156 613 L 252 613" class="a-emphasis" data-animate="edge" style="--step:2" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="prompts" data-edge-to="mainasm" data-edge-label="主系统提示词" data-edge-key="3" data-edge-id="f5" data-composition-points="163,148;471,148" d="M 163 148 L 471 148" class="a-default" data-animate="edge" style="--step:3" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="wprompts" data-edge-to="build" data-edge-label="用户消息模板" data-edge-key="4" data-edge-id="f6" data-composition-points="173.5,499;464.5,499" d="M 173.5 499 L 464.5 499" class="a-emphasis" data-animate="edge" style="--step:4" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="prompts" data-edge-to="mainasm" data-edge-label="主系统提示词" data-edge-key="3" data-edge-id="f5" data-composition-points="163,148;454.5,148" d="M 163 148 L 454.5 148" class="a-default" data-animate="edge" style="--step:3" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="wprompts" data-edge-to="build" data-edge-label="用户消息模板" data-edge-key="4" data-edge-id="f6" data-composition-points="156,499;464.5,499" d="M 156 499 L 464.5 499" class="a-emphasis" data-animate="edge" style="--step:4" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         <g data-graph-role="automatic-crossover" style="--step:5">
-          <path data-graph-role="automatic-crossover-underlay" d="M 156 262 L 435 262 Q 447 262 447 250 L 447 172 Q 447 166 453 166 L 471 166" fill="none" stroke="var(--mask)" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-        <path data-edge-from="models" data-edge-to="mainasm" data-edge-label="主模型（preflight）" data-edge-key="5" data-edge-detail="just/preflight.ts 调 config.ts readModel(main-agent) 输出主模型，justfile 以 --model 传给 Pi。" data-edge-id="f7" data-composition-points="156,262;447,262;447,166;471,166" data-composition-crossover="halo" d="M 156 262 L 435 262 Q 447 262 447 250 L 447 172 Q 447 166 453 166 L 471 166" class="a-default" data-animate="edge" style="--step:5" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 156 262 L 418.5 262 Q 430.5 262 430.5 250 L 430.5 172 Q 430.5 166 436.5 166 L 454.5 166" fill="none" stroke="var(--mask)" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+        <path data-edge-from="models" data-edge-to="mainasm" data-edge-label="主模型（preflight）" data-edge-key="5" data-edge-detail="just/preflight.ts 调 config.ts readModel(main-agent) 输出主模型，justfile 以 --model 传给 Pi。" data-edge-id="f7" data-composition-points="156,262;430.5,262;430.5,166;454.5,166" data-composition-crossover="halo" d="M 156 262 L 418.5 262 Q 430.5 262 430.5 250 L 430.5 172 Q 430.5 166 436.5 166 L 454.5 166" class="a-default" data-animate="edge" style="--step:5" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
         <path data-edge-from="config" data-edge-to="args" data-edge-label="模型+工具+技能" data-edge-key="6" data-edge-id="f8" data-composition-points="395,394;450,394" d="M 395 394 L 450 394" class="a-emphasis" data-animate="edge" style="--step:6" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         <path data-edge-from="memory" data-edge-to="build" data-edge-label="按任务选材料" data-edge-key="7" data-edge-id="f9" data-composition-points="378,613;421.25,613;421.25,514;464.5,514" d="M 378 613 L 409.25 613 Q 421.25 613 421.25 601 L 421.25 526 Q 421.25 514 433.25 514 L 464.5 514" class="a-emphasis" data-animate="edge" style="--step:7" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="mainasm" data-edge-to="main" data-edge-label="提示词+工具" data-edge-key="8" data-edge-id="f11" data-composition-points="589,157;688.5,157" d="M 589 157 L 688.5 157" class="a-default" data-animate="edge" style="--step:8" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="mainasm" data-edge-to="main" data-edge-label="提示词+工具" data-edge-key="8" data-edge-id="f11" data-composition-points="605.5,157;688.5,157" d="M 605.5 157 L 688.5 157" class="a-default" data-animate="edge" style="--step:8" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         <path data-edge-from="build" data-edge-to="worker" data-edge-label="用户提示词" data-edge-key="9" data-edge-id="f12" data-composition-points="595.5,490;642.25,490;642.25,394;689,394" d="M 595.5 490 L 630.25 490 Q 642.25 490 642.25 478 L 642.25 406 Q 642.25 394 654.25 394 L 689 394" class="a-emphasis" data-animate="edge" style="--step:9" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         <path data-edge-from="args" data-edge-to="worker" data-edge-label="CLI 参数+环境变量" data-edge-key="10" data-edge-id="f13" data-composition-points="610,376;689,376" d="M 610 376 L 689 376" class="a-emphasis" data-animate="edge" style="--step:10" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         <path data-edge-from="build" data-edge-to="last" data-edge-label="覆盖写入" data-edge-key="11" data-edge-id="f14" data-composition-points="595.5,508;689,508" d="M 595.5 508 L 689 508" class="a-dashed" data-animate="edge" style="--step:11" stroke-width="1.4" marker-start="url(#edge-port-dashed)" marker-end="url(#arrowhead-dashed)"/>
@@ -7656,7 +7656,7 @@ f7 · models → mainasm · 主模型（preflight） — just/preflight.ts 调 c
           <text data-detail="fine" x="50" y="289" class="t-database" font-size="7" text-anchor="start" data-card-width="100">模型</text>
         </g>
 
-        <g id="node-prompts" data-node-id="prompts" data-node-detail="main-agent.system.md 以正文传给主 Pi；worker-subagent.system.md 以路径传给子进程 --system-prompt。" data-node-label="系统提示词 ×2" tabindex="0" role="button" aria-label="聚焦系统提示词 ×2，main-agent / worker-subagent, 01 / 配置文件（学生可改）" aria-pressed="false" data-node-kind="database" data-node-sublabel="main-agent / worker-subagent" data-node-tag="Prompts" data-node-context="01 / 配置文件（学生可改）" data-node-card="">
+        <g id="node-prompts" data-node-id="prompts" data-node-detail="主提示词含 {智能体名字}/{教练名字}/{学生名字}，子提示词含 {教练名字}；名字只在 config.ts 定义，缺值即报错（和 render() 一样严格）。main-agent.system.md 以路径交给全局 pi --system-prompt；worker-subagent.system.md 由 workerPrompt() 替换后以正文传给子进程。" data-node-label="系统提示词 ×2" tabindex="0" role="button" aria-label="聚焦系统提示词 ×2，main-agent / worker-subagent, 01 / 配置文件（学生可改）" aria-pressed="false" data-node-kind="database" data-node-sublabel="main-agent / worker-subagent" data-node-tag="Prompts" data-node-context="01 / 配置文件（学生可改）" data-node-card="">
           <title>系统提示词 ×2 · main-agent / worker-subagent · 01 / 配置文件（学生可改） · Prompts</title>
           <rect x="37" y="128" width="126" height="58" rx="6" class="c-mask"/>
           <rect x="37" y="128" width="126" height="58" rx="6" class="c-database" data-animate="node" style="--step:3" stroke-width="1.5"/>
@@ -7669,17 +7669,17 @@ f7 · models → mainasm · 主模型（preflight） — just/preflight.ts 调 c
           <text data-detail="fine" x="43" y="175" class="t-database" font-size="7" text-anchor="start" data-card-width="114">Prompts</text>
         </g>
 
-        <g id="node-wprompts" data-node-id="wprompts" data-node-detail="由 buildPrompt 用 {{变量}} 渲染；chat_task 没有模板，由代码拼装。" data-node-label="用户模板 ×3" tabindex="0" role="button" aria-label="聚焦用户模板 ×3，quiz / grade / smalltalk .user.md, 01 / 配置文件（学生可改）" aria-pressed="false" data-node-kind="database" data-node-sublabel="quiz / grade / smalltalk .user.md" data-node-tag="Prompts" data-node-context="01 / 配置文件（学生可改）" data-node-card="">
-          <title>用户模板 ×3 · quiz / grade / smalltalk .user.md · 01 / 配置文件（学生可改） · Prompts</title>
-          <rect x="26.5" y="470" width="147" height="58" rx="6" class="c-mask"/>
-          <rect x="26.5" y="470" width="147" height="58" rx="6" class="c-database" data-animate="node" style="--step:4" stroke-width="1.5"/>
-          <g data-sigil-anchor="" data-detail-anchor="stack"><g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(35.5 477) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+        <g id="node-wprompts" data-node-id="wprompts" data-node-detail="由 buildPrompt 在认领任务时用 {{变量}} 渲染，四种任务都有模板文件；缺值或拼错变量名抛带路径和行号的错误。" data-node-label="用户模板 ×3" tabindex="0" role="button" aria-label="聚焦用户模板 ×3，4 个任务的 .user.md 模板, 01 / 配置文件（学生可改）" aria-pressed="false" data-node-kind="database" data-node-sublabel="4 个任务的 .user.md 模板" data-node-tag="Prompts" data-node-context="01 / 配置文件（学生可改）" data-node-card="">
+          <title>用户模板 ×3 · 4 个任务的 .user.md 模板 · 01 / 配置文件（学生可改） · Prompts</title>
+          <rect x="44" y="470" width="112" height="58" rx="6" class="c-mask"/>
+          <rect x="44" y="470" width="112" height="58" rx="6" class="c-database" data-animate="node" style="--step:4" stroke-width="1.5"/>
+          <g data-sigil-anchor="" data-detail-anchor="stack"><g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(53 477) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g></g>
-          <text data-node-label="" data-detail-anchor="stack" x="55.5" y="487" class="t-primary" font-size="11.5" font-weight="600" text-anchor="start" data-card-width="112">用户模板 ×3</text>
-          <text data-detail="context" data-detail-anchor="stack" x="32.5" y="503.5" class="t-muted" font-size="7" text-anchor="start" data-card-width="135" textLength="135" lengthAdjust="spacingAndGlyphs">quiz / grade / smalltalk .user.md</text>
-          <text data-detail="fine" x="32.5" y="517" class="t-database" font-size="7" text-anchor="start" data-card-width="135">Prompts</text>
+          <text data-node-label="" data-detail-anchor="stack" x="73" y="487" class="t-primary" font-size="11.5" font-weight="600" text-anchor="start" data-card-width="77">用户模板 ×3</text>
+          <text data-detail="context" data-detail-anchor="stack" x="50" y="503.5" class="t-muted" font-size="7.5" text-anchor="start" data-card-width="100">4 个任务的 .user.md 模板</text>
+          <text data-detail="fine" x="50" y="517" class="t-database" font-size="7" text-anchor="start" data-card-width="100">Prompts</text>
         </g>
 
         <g id="node-tools" data-node-id="tools" data-node-detail="tools/builtin.md 8 个内置工具默认全 deny；tools/custom.md：add_word、mark_word allow，delete_word ask。skills/ 下每个含 SKILL.md 的目录都是一个技能。" data-node-label="Tools/Skills" tabindex="0" role="button" aria-label="聚焦Tools/Skills，tools/*.md · skills/*/SKILL.md, 01 / 配置文件（学生可改）" aria-pressed="false" data-node-kind="database" data-node-sublabel="tools/*.md · skills/*/SKILL.md" data-node-tag="工具与技能" data-node-context="01 / 配置文件（学生可改）" data-node-card="">
@@ -7730,15 +7730,15 @@ f7 · models → mainasm · 主模型（preflight） — just/preflight.ts 调 c
           <text data-detail="context" x="258" y="625" class="t-muted" font-size="7" text-anchor="start" data-card-width="114" textLength="114" lengthAdjust="spacingAndGlyphs">notes / studyPlan / dueWords</text>
         </g>
 
-        <g id="node-mainasm" data-node-id="mainasm" data-node-detail="just/pi.ts 传 --system-prompt 正文；每轮 before_agent_start 把 {智能体名字}{学生名字} 替换为青鸟与昵称。--tools enqueue_task 固定。 昵称来自 notes 表（/name）。" data-node-label="主 Agent 装配" tabindex="0" role="button" aria-label="聚焦主 Agent 装配，pi.ts + before_agent_start, 03 / 按任务动态装配" aria-pressed="false" data-node-kind="backend" data-node-sublabel="pi.ts + before_agent_start" data-node-context="03 / 按任务动态装配" data-node-card="">
-          <title>主 Agent 装配 · pi.ts + before_agent_start · 03 / 按任务动态装配</title>
-          <rect x="471" y="128" width="118" height="58" rx="6" class="c-mask"/>
-          <rect x="471" y="128" width="118" height="58" rx="6" class="c-backend" data-animate="node" style="--step:4" stroke-width="1.5"/>
-          <g data-sigil-anchor="" data-detail-anchor=""><g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(480 142.5) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+        <g id="node-mainasm" data-node-id="mainasm" data-node-detail="justfile 用全局 pi --system-prompt 传提示词文件；每轮 before_agent_start 用 mainPrompt() 把 {智能体名字}{教练名字}{学生名字} 替换为青鸟、豆芽与昵称。--tools enqueue_task 固定。昵称来自 notes 表（/name）。" data-node-label="主 Agent 装配" tabindex="0" role="button" aria-label="聚焦主 Agent 装配，pi -e main.ts + before_agent_start, 03 / 按任务动态装配" aria-pressed="false" data-node-kind="backend" data-node-sublabel="pi -e main.ts + before_agent_start" data-node-context="03 / 按任务动态装配" data-node-card="">
+          <title>主 Agent 装配 · pi -e main.ts + before_agent_start · 03 / 按任务动态装配</title>
+          <rect x="454.5" y="128" width="151" height="58" rx="6" class="c-mask"/>
+          <rect x="454.5" y="128" width="151" height="58" rx="6" class="c-backend" data-animate="node" style="--step:4" stroke-width="1.5"/>
+          <g data-sigil-anchor="" data-detail-anchor=""><g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(463.5 142.5) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g></g>
-          <text data-node-label="" data-detail-anchor="" x="500" y="152.5" class="t-primary" font-size="11.4" font-weight="600" text-anchor="start" data-card-width="83">主 Agent 装配</text>
-          <text data-detail="context" x="477" y="169" class="t-muted" font-size="7" text-anchor="start" data-card-width="106" textLength="106" lengthAdjust="spacingAndGlyphs">pi.ts + before_agent_start</text>
+          <text data-node-label="" data-detail-anchor="" x="483.5" y="152.5" class="t-primary" font-size="12.5" font-weight="600" text-anchor="start" data-card-width="116">主 Agent 装配</text>
+          <text data-detail="context" x="460.5" y="169" class="t-muted" font-size="7" text-anchor="start" data-card-width="139" textLength="139" lengthAdjust="spacingAndGlyphs">pi -e main.ts + before_agent_start</text>
         </g>
 
         <g id="node-args" data-node-id="args" data-node-detail="普通任务：工具名单 = 非 deny 工具，空则 --no-tools；每个技能目录一个 --skill。smalltalk：--no-tools，不加载扩展与技能。" data-node-label="worker-runner 参数" tabindex="0" role="button" aria-label="聚焦worker-runner 参数，--model --tools --skill -e worker.ts, 03 / 按任务动态装配" aria-pressed="false" data-node-kind="backend" data-node-sublabel="--model --tools --skill -e worker.ts" data-node-context="03 / 按任务动态装配" data-node-card="">
@@ -7752,7 +7752,7 @@ f7 · models → mainasm · 主模型（preflight） — just/preflight.ts 调 c
           <text data-detail="context" x="456" y="397" class="t-muted" font-size="7" text-anchor="start" data-card-width="148" textLength="148" lengthAdjust="spacingAndGlyphs">--model --tools --skill -e worker.ts</text>
         </g>
 
-        <g id="node-build" data-node-id="build" data-node-detail="quiz/grade/smalltalk 用模板，chat_task 由代码拼装；quiz 末尾追加技能正文；每次覆盖 context/last-prompt.md。" data-node-label="prompts.ts buildPrompt" tabindex="0" role="button" aria-label="聚焦prompts.ts buildPrompt，{{变量}} 模板，缺值即报错, 03 / 按任务动态装配" aria-pressed="false" data-node-kind="backend" data-node-sublabel="{{变量}} 模板，缺值即报错" data-node-context="03 / 按任务动态装配" data-node-card="">
+        <g id="node-build" data-node-id="build" data-node-detail="quiz/grade/smalltalk/chat_task 都用模板；quiz 末尾追加技能正文；grade 的答案按题号逐行、跳过的题写「（跳过）」；每次覆盖 context/last-prompt.md。" data-node-label="prompts.ts buildPrompt" tabindex="0" role="button" aria-label="聚焦prompts.ts buildPrompt，{{变量}} 模板，缺值即报错, 03 / 按任务动态装配" aria-pressed="false" data-node-kind="backend" data-node-sublabel="{{变量}} 模板，缺值即报错" data-node-context="03 / 按任务动态装配" data-node-card="">
           <title>prompts.ts buildPrompt · {{变量}} 模板，缺值即报错 · 03 / 按任务动态装配</title>
           <rect x="464.5" y="468" width="131" height="62" rx="6" class="c-mask"/>
           <rect x="464.5" y="468" width="131" height="62" rx="6" class="c-backend" data-animate="node" style="--step:5" stroke-width="1.5"/>
@@ -7817,16 +7817,16 @@ f7 · models → mainasm · 主模型（preflight） — just/preflight.ts 调 c
           <text x="204" y="603" class="t-edge-emphasis" font-size="9.9" text-anchor="middle">笔记·进度·词条</text>
         </g>
         <g data-detail="context" data-edge-from="prompts" data-edge-to="mainasm" data-edge-label="主系统提示词" data-edge-key="3" data-edge-id="f5">
-          <rect x="281.6" y="127" width="70.8" height="16" rx="8" class="c-mask c-pill c-pill-default"/>
-          <text x="317" y="138" class="t-edge-default" font-size="10" text-anchor="middle">主系统提示词</text>
+          <rect x="273.35" y="127" width="70.8" height="16" rx="8" class="c-mask c-pill c-pill-default"/>
+          <text x="308.75" y="138" class="t-edge-default" font-size="10" text-anchor="middle">主系统提示词</text>
         </g>
         <g data-detail="context" data-edge-from="wprompts" data-edge-to="build" data-edge-label="用户消息模板" data-edge-key="4" data-edge-id="f6">
-          <rect x="283.6" y="509" width="70.8" height="16" rx="8" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="319" y="520" class="t-edge-emphasis" font-size="10" text-anchor="middle">用户消息模板</text>
+          <rect x="274.85" y="509" width="70.8" height="16" rx="8" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="310.25" y="520" class="t-edge-emphasis" font-size="10" text-anchor="middle">用户消息模板</text>
         </g>
         <g data-detail="context" data-edge-from="models" data-edge-to="mainasm" data-edge-label="主模型（preflight）" data-edge-key="5" data-edge-detail="just/preflight.ts 调 config.ts readModel(main-agent) 输出主模型，justfile 以 --model 传给 Pi。" data-edge-id="f7">
-          <rect x="248.95" y="242" width="105.1" height="16" rx="8" class="c-mask c-pill c-pill-default"/>
-          <text x="301.5" y="253" class="t-edge-default" font-size="9.1" text-anchor="middle">主模型（preflight）</text>
+          <rect x="240.7" y="242" width="105.1" height="16" rx="8" class="c-mask c-pill c-pill-default"/>
+          <text x="293.25" y="253" class="t-edge-default" font-size="9.1" text-anchor="middle">主模型（preflight）</text>
         </g>
         <g data-detail="context" data-edge-from="config" data-edge-to="args" data-edge-label="模型+工具+技能" data-edge-key="6" data-edge-id="f8">
           <rect x="382.2" y="422" width="80.6" height="16" rx="8" class="c-mask c-pill c-pill-emphasis"/>
@@ -7837,8 +7837,8 @@ f7 · models → mainasm · 主模型（preflight） — just/preflight.ts 调 c
           <text x="421.25" y="553.5" class="t-edge-emphasis" font-size="10" text-anchor="middle">按任务选材料</text>
         </g>
         <g data-detail="context" data-edge-from="mainasm" data-edge-to="main" data-edge-label="提示词+工具" data-edge-key="8" data-edge-id="f11">
-          <rect x="605.8" y="136" width="65.9" height="16" rx="8" class="c-mask c-pill c-pill-default"/>
-          <text x="638.75" y="147" class="t-edge-default" font-size="10" text-anchor="middle">提示词+工具</text>
+          <rect x="614.05" y="136" width="65.9" height="16" rx="8" class="c-mask c-pill c-pill-default"/>
+          <text x="647" y="147" class="t-edge-default" font-size="10" text-anchor="middle">提示词+工具</text>
         </g>
         <g data-detail="context" data-edge-from="build" data-edge-to="worker" data-edge-label="用户提示词" data-edge-key="9" data-edge-id="f12">
           <rect x="611.75" y="421" width="61" height="16" rx="8" class="c-mask c-pill c-pill-emphasis"/>
@@ -8106,7 +8106,7 @@ f7 · models → mainasm · 主模型（preflight） — just/preflight.ts 调 c
         </div>
         <ul>
           <li>quiz：本组 ≤5 词（释义/轮次/上次错误）+ 笔记 + 技能正文</li>
-          <li>grade：原题 + 学生原话 + 本轮词快照</li>
+          <li>grade：原题 + 按题号逐行的答案 + 本轮词快照</li>
           <li>chat_task：全册统计 + ≤40 条相关词 + 原话</li>
           <li>smalltalk：时间、昵称、兴趣、最近 3 条闲聊（各截 160 字）</li>
         </ul>

@@ -6,11 +6,11 @@
   "status": "pass",
   "visualReview": "not-requested",
   "provenance": "current",
-  "deliveryReceiptId": "0f5052ce-ba18-4df7-881a-b4fc47a7a78d",
+  "deliveryReceiptId": "2c4de21c-c15a-4f7b-adea-4f9be840d748",
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/04-five-primitives.html",
-    "sha256": "7778e9b028de7199f9648cec6b2ecedd3e2a6f38840a807bfc9c21cb6ae71c0a",
-    "bytes": 1229044
+    "sha256": "b9d2b7d4e7318cd81ab0122a4442ee36a1590ad05984144ae30ae8ab2d9ec1c6",
+    "bytes": 1229334
   },
   "state": {
     "detail": "read",
@@ -59,7 +59,7 @@
         "minimumProjectedNodeTextPx": 10.083333333333332,
         "minimumProjectedNonEdgeTextPx": 10.083333333333332,
         "minimumProjectedEdgeTextPx": 10.083333333333332,
-        "minimumProjectedNodeText": "聊天 / 命令 / 交卷",
+        "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
@@ -113,7 +113,7 @@
         "minimumProjectedNodeTextPx": 10.57274011299435,
         "minimumProjectedNonEdgeTextPx": 10.57274011299435,
         "minimumProjectedEdgeTextPx": 10.57274011299435,
-        "minimumProjectedNodeText": "聊天 / 命令 / 交卷",
+        "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
@@ -167,7 +167,7 @@
         "minimumProjectedNodeTextPx": 11,
         "minimumProjectedNonEdgeTextPx": 11,
         "minimumProjectedEdgeTextPx": 11,
-        "minimumProjectedNodeText": "聊天 / 命令 / 交卷",
+        "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
@@ -221,7 +221,7 @@
         "minimumProjectedNodeTextPx": 11,
         "minimumProjectedNonEdgeTextPx": 11,
         "minimumProjectedEdgeTextPx": 11,
-        "minimumProjectedNodeText": "聊天 / 命令 / 交卷",
+        "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
@@ -328,7 +328,7 @@
         "minimumProjectedNodeTextPx": 10.083333333333332,
         "minimumProjectedNonEdgeTextPx": 10.083333333333332,
         "minimumProjectedEdgeTextPx": 10.083333333333332,
-        "minimumProjectedNodeText": "聊天 / 命令 / 交卷",
+        "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
@@ -382,7 +382,7 @@
         "minimumProjectedNodeTextPx": 10.57274011299435,
         "minimumProjectedNonEdgeTextPx": 10.57274011299435,
         "minimumProjectedEdgeTextPx": 10.57274011299435,
-        "minimumProjectedNodeText": "聊天 / 命令 / 交卷",
+        "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
@@ -436,7 +436,7 @@
         "minimumProjectedNodeTextPx": 11,
         "minimumProjectedNonEdgeTextPx": 11,
         "minimumProjectedEdgeTextPx": 11,
-        "minimumProjectedNodeText": "聊天 / 命令 / 交卷",
+        "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
@@ -490,7 +490,7 @@
         "minimumProjectedNodeTextPx": 11,
         "minimumProjectedNonEdgeTextPx": 11,
         "minimumProjectedEdgeTextPx": 11,
-        "minimumProjectedNodeText": "聊天 / 命令 / 交卷",
+        "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
@@ -549,7 +549,7 @@
         "minimumProjectedNodeTextPx": 10.083333333333332,
         "minimumProjectedNonEdgeTextPx": 10.083333333333332,
         "minimumProjectedEdgeTextPx": 10.083333333333332,
-        "minimumProjectedNodeText": "聊天 / 命令 / 交卷",
+        "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
@@ -603,7 +603,7 @@
         "minimumProjectedNodeTextPx": 10.57274011299435,
         "minimumProjectedNonEdgeTextPx": 10.57274011299435,
         "minimumProjectedEdgeTextPx": 10.57274011299435,
-        "minimumProjectedNodeText": "聊天 / 命令 / 交卷",
+        "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
@@ -657,7 +657,7 @@
         "minimumProjectedNodeTextPx": 11,
         "minimumProjectedNonEdgeTextPx": 11,
         "minimumProjectedEdgeTextPx": 11,
-        "minimumProjectedNodeText": "聊天 / 命令 / 交卷",
+        "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
@@ -711,7 +711,7 @@
         "minimumProjectedNodeTextPx": 11,
         "minimumProjectedNonEdgeTextPx": 11,
         "minimumProjectedEdgeTextPx": 11,
-        "minimumProjectedNodeText": "聊天 / 命令 / 交卷",
+        "minimumProjectedNodeText": "聊天 / 命令 / 逐题作答",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",

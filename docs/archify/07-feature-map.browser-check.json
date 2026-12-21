@@ -6,11 +6,11 @@
   "status": "pass",
   "visualReview": "not-requested",
   "provenance": "current",
-  "deliveryReceiptId": "89346440-cd2d-4d61-b37f-484692894e04",
+  "deliveryReceiptId": "2f5c5be4-93d5-40b5-ab54-467abe40b055",
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/07-feature-map.html",
-    "sha256": "1e8a83362f4b14c63374f2e1aa8368d64b3690eea1f68ab7dc2532708f74c365",
-    "bytes": 1256174
+    "sha256": "6216ead624666e1389fedd1f966864a260c4a0234c5e9a9216b59881edab77d1",
+    "bytes": 1258202
   },
   "state": {
     "detail": "read",
@@ -51,9 +51,9 @@
           "bodyPaddingPx": 12,
           "headerPx": 52,
           "diagramChromePx": 78,
-          "svgPx": 639,
+          "svgPx": 689,
           "cardsPx": 0,
-          "viewBoxHeight": 844
+          "viewBoxHeight": 909
         },
         "viewBoxWidth": 1777,
         "minimumProjectedNodeTextPx": 8.332020258863253,
@@ -105,9 +105,9 @@
           "bodyPaddingPx": 64,
           "headerPx": 60,
           "diagramChromePx": 84,
-          "svgPx": 715,
+          "svgPx": 770,
           "cardsPx": 0,
-          "viewBoxHeight": 844
+          "viewBoxHeight": 909
         },
         "viewBoxWidth": 1777,
         "minimumProjectedNodeTextPx": 9.32245357343838,
@@ -153,19 +153,19 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1841,
-        "diagramWidth": 1811,
+        "readerWidth": 1711,
+        "diagramWidth": 1681,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 60,
           "diagramChromePx": 84,
           "svgPx": 860,
           "cardsPx": 0,
-          "viewBoxHeight": 844
+          "viewBoxHeight": 909
         },
         "viewBoxWidth": 1777,
-        "minimumProjectedNodeTextPx": 11,
-        "minimumProjectedNonEdgeTextPx": 11,
+        "minimumProjectedNodeTextPx": 10.405740011254924,
+        "minimumProjectedNonEdgeTextPx": 10.405740011254924,
         "minimumProjectedEdgeTextPx": null,
         "minimumProjectedNodeText": "常驻单词教练 · Pi TUI",
         "minimumProjectedNodeTextDetail": "context",
@@ -213,9 +213,9 @@
           "bodyPaddingPx": 64,
           "headerPx": 68,
           "diagramChromePx": 94,
-          "svgPx": 888,
+          "svgPx": 957,
           "cardsPx": 0,
-          "viewBoxHeight": 844
+          "viewBoxHeight": 909
         },
         "viewBoxWidth": 1777,
         "minimumProjectedNodeTextPx": 11,
@@ -320,9 +320,9 @@
           "bodyPaddingPx": 12,
           "headerPx": 52,
           "diagramChromePx": 78,
-          "svgPx": 639,
+          "svgPx": 689,
           "cardsPx": 0,
-          "viewBoxHeight": 844
+          "viewBoxHeight": 909
         },
         "viewBoxWidth": 1777,
         "minimumProjectedNodeTextPx": 8.332020258863253,
@@ -374,9 +374,9 @@
           "bodyPaddingPx": 64,
           "headerPx": 60,
           "diagramChromePx": 84,
-          "svgPx": 715,
+          "svgPx": 770,
           "cardsPx": 0,
-          "viewBoxHeight": 844
+          "viewBoxHeight": 909
         },
         "viewBoxWidth": 1777,
         "minimumProjectedNodeTextPx": 9.32245357343838,
@@ -422,19 +422,19 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1841,
-        "diagramWidth": 1811,
+        "readerWidth": 1711,
+        "diagramWidth": 1681,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 60,
           "diagramChromePx": 84,
           "svgPx": 860,
           "cardsPx": 0,
-          "viewBoxHeight": 844
+          "viewBoxHeight": 909
         },
         "viewBoxWidth": 1777,
-        "minimumProjectedNodeTextPx": 11,
-        "minimumProjectedNonEdgeTextPx": 11,
+        "minimumProjectedNodeTextPx": 10.405740011254924,
+        "minimumProjectedNonEdgeTextPx": 10.405740011254924,
         "minimumProjectedEdgeTextPx": null,
         "minimumProjectedNodeText": "常驻单词教练 · Pi TUI",
         "minimumProjectedNodeTextDetail": "context",
@@ -482,9 +482,9 @@
           "bodyPaddingPx": 64,
           "headerPx": 68,
           "diagramChromePx": 94,
-          "svgPx": 888,
+          "svgPx": 957,
           "cardsPx": 0,
-          "viewBoxHeight": 844
+          "viewBoxHeight": 909
         },
         "viewBoxWidth": 1777,
         "minimumProjectedNodeTextPx": 11,
@@ -541,9 +541,9 @@
           "bodyPaddingPx": 12,
           "headerPx": 52,
           "diagramChromePx": 78,
-          "svgPx": 639,
+          "svgPx": 689,
           "cardsPx": 0,
-          "viewBoxHeight": 844
+          "viewBoxHeight": 909
         },
         "viewBoxWidth": 1777,
         "minimumProjectedNodeTextPx": 8.332020258863253,
@@ -595,9 +595,9 @@
           "bodyPaddingPx": 64,
           "headerPx": 60,
           "diagramChromePx": 84,
-          "svgPx": 715,
+          "svgPx": 770,
           "cardsPx": 0,
-          "viewBoxHeight": 844
+          "viewBoxHeight": 909
         },
         "viewBoxWidth": 1777,
         "minimumProjectedNodeTextPx": 9.32245357343838,
@@ -643,19 +643,19 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1841,
-        "diagramWidth": 1811,
+        "readerWidth": 1711,
+        "diagramWidth": 1681,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 60,
           "diagramChromePx": 84,
           "svgPx": 860,
           "cardsPx": 0,
-          "viewBoxHeight": 844
+          "viewBoxHeight": 909
         },
         "viewBoxWidth": 1777,
-        "minimumProjectedNodeTextPx": 11,
-        "minimumProjectedNonEdgeTextPx": 11,
+        "minimumProjectedNodeTextPx": 10.405740011254924,
+        "minimumProjectedNonEdgeTextPx": 10.405740011254924,
         "minimumProjectedEdgeTextPx": null,
         "minimumProjectedNodeText": "常驻单词教练 · Pi TUI",
         "minimumProjectedNodeTextDetail": "context",
@@ -703,9 +703,9 @@
           "bodyPaddingPx": 64,
           "headerPx": 68,
           "diagramChromePx": 94,
-          "svgPx": 888,
+          "svgPx": 957,
           "cardsPx": 0,
-          "viewBoxHeight": 844
+          "viewBoxHeight": 909
         },
         "viewBoxWidth": 1777,
         "minimumProjectedNodeTextPx": 11,

@@ -39,16 +39,16 @@
    "sublabel": "main-agent / worker-subagent",
    "stage": 0,
    "tag": "Prompts",
-   "detail": "main-agent.system.md 以正文传给主 Pi；worker-subagent.system.md 以路径传给子进程 --system-prompt。"
+   "detail": "主提示词含 {智能体名字}/{教练名字}/{学生名字}，子提示词含 {教练名字}；名字只在 config.ts 定义，缺值即报错（和 render() 一样严格）。main-agent.system.md 以路径交给全局 pi --system-prompt；worker-subagent.system.md 由 workerPrompt() 替换后以正文传给子进程。"
   },
   {
    "id": "wprompts",
    "type": "database",
    "label": "用户模板 ×3",
-   "sublabel": "quiz / grade / smalltalk .user.md",
+   "sublabel": "4 个任务的 .user.md 模板",
    "stage": 0,
    "tag": "Prompts",
-   "detail": "由 buildPrompt 用 {{变量}} 渲染；chat_task 没有模板，由代码拼装。"
+   "detail": "由 buildPrompt 在认领任务时用 {{变量}} 渲染，四种任务都有模板文件；缺值或拼错变量名抛带路径和行号的错误。"
   },
   {
    "id": "tools",
@@ -86,9 +86,9 @@
    "id": "mainasm",
    "type": "backend",
    "label": "主 Agent 装配",
-   "sublabel": "pi.ts + before_agent_start",
+   "sublabel": "pi -e main.ts + before_agent_start",
    "stage": 2,
-   "detail": "just/pi.ts 传 --system-prompt 正文；每轮 before_agent_start 把 {智能体名字}{学生名字} 替换为青鸟与昵称。--tools enqueue_task 固定。 昵称来自 notes 表（/name）。"
+   "detail": "justfile 用全局 pi --system-prompt 传提示词文件；每轮 before_agent_start 用 mainPrompt() 把 {智能体名字}{教练名字}{学生名字} 替换为青鸟、豆芽与昵称。--tools enqueue_task 固定。昵称来自 notes 表（/name）。"
   },
   {
    "id": "args",
@@ -104,7 +104,7 @@
    "label": "prompts.ts buildPrompt",
    "sublabel": "{{变量}} 模板，缺值即报错",
    "stage": 2,
-   "detail": "quiz/grade/smalltalk 用模板，chat_task 由代码拼装；quiz 末尾追加技能正文；每次覆盖 context/last-prompt.md。"
+   "detail": "quiz/grade/smalltalk/chat_task 都用模板；quiz 末尾追加技能正文；grade 的答案按题号逐行、跳过的题写「（跳过）」；每次覆盖 context/last-prompt.md。"
   },
   {
    "id": "main",
@@ -230,7 +230,7 @@
    "title": "每类任务拿到的上下文不同",
    "items": [
     "quiz：本组 ≤5 词（释义/轮次/上次错误）+ 笔记 + 技能正文",
-    "grade：原题 + 学生原话 + 本轮词快照",
+    "grade：原题 + 按题号逐行的答案 + 本轮词快照",
     "chat_task：全册统计 + ≤40 条相关词 + 原话",
     "smalltalk：时间、昵称、兴趣、最近 3 条闲聊（各截 160 字）"
    ]

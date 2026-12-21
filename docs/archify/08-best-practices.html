@@ -7569,28 +7569,28 @@ Licensed under the SIL Open Font License, Version 1.1 (full text above).
         <title id="archify-diagram-title">提示词工程 · 上下文工程 · Harness 工程：项目里的最佳实践</title>
         <desc id="archify-diagram-description">由 Archify 生成的层级结构图。
 pe_0 · 角色·受众·语气写清 — prompts/worker-subagent.system.md 第 1–2 行
-pe_1 · 材料不是指令 — worker-subagent.system.md 第 3 行；smalltalk.user.md 第 3 行；main-agent.system.md 第 6 行
+pe_1 · 材料不是指令 — worker-subagent.system.md 第 3 行；smalltalk.user.md 第 3 行；main-agent.system.md 第 6–7 行
 pe_2 · 固定输出格式 — prompts/worker-subagent.quiz.user.md 第 8–11 行
 pe_3 · 负面约束防泄题 — worker-subagent.system.md 第 6–7 行
 pe_4 · 模型不做算术 — worker-subagent.system.md 第 13–14 行
 pe_5 · 诚实边界 — prompts/main-agent.system.md 第 4–5 行
 pe_6 · 技能即说明书 — skills/fun-examples/SKILL.md
-ce_0 · 按任务最小化 — extensions/prompts.ts buildPrompt 第 47–112 行
-ce_1 · 检索而非全塞 — extensions/prompts.ts relevantWords 第 34–45 行、第 91 行
+ce_0 · 按任务最小化 — extensions/prompts.ts buildPrompt 第 40–120 行
+ce_1 · 检索而非全塞 — extensions/prompts.ts relevantWords 第 27–38 行；chat_task.user.md 模板
 ce_2 · 记忆外置 — extensions/db.ts；extensions/memory.ts
-ce_3 · 快照防漂移 — extensions/main.ts answer()；extensions/inspection.ts
-ce_4 · 模板 fail-fast — extensions/prompts.ts render 第 15–24 行
-ce_5 · 屏蔽全局污染 — justfile；extensions/worker-runner.ts 第 25–46 行
-ce_6 · 上下文可观察 — extensions/prompts.ts 第 109–110 行
+ce_3 · 快照防漂移 — extensions/main.ts submit()；extensions/answer-sheet.ts；extensions/inspection.ts
+ce_4 · 模板 fail-fast — extensions/config.ts fillTemplate（第 10 行起），prompts.ts render 与 mainPrompt / workerPrompt 共用
+ce_5 · 屏蔽全局污染 — justfile；extensions/worker-runner.ts 第 25–48 行
+ce_6 · 上下文可观察 — extensions/prompts.ts 第 118 行
 he_0 · 最小权限 — justfile --tools enqueue_task；extensions/main.ts
 he_1 · 双层工具权限 — extensions/config.ts allowedTools；extensions/worker.ts 第 23–42 行
 he_2 · 人在回路 — extensions/worker.ts；extensions/db.ts decide
-he_3 · 进程隔离 + 超时 — extensions/worker-runner.ts 第 47–98 行
-he_4 · 结构化事件流 — extensions/worker-runner.ts consume 第 66–84 行
+he_3 · 进程隔离 + 超时 — extensions/worker-runner.ts runWorker 第 20–98 行
+he_4 · 结构化事件流 — extensions/worker-runner.ts consume 第 68–80 行
 he_5 · 原子领取 + 单并发 — extensions/db.ts claim；extensions/loop.ts tick
 he_6 · 重试退避 + 幂等 — extensions/loop.ts retry；extensions/worker.ts mark_word
 he_7 · 常驻可观测 — extensions/main.ts session_start；just/status.ts
-he_8 · 启动前预检 — just/preflight.ts
+he_8 · 启动前预检 — just/preflight.ts checkPiVersion 与配置试渲染
 he_9 · 离线回归 — tests/fixtures/pi.mjs；just test</desc>
         <!-- Definitions -->
         <defs>
@@ -7743,7 +7743,7 @@ he_9 · 离线回归 — tests/fixtures/pi.mjs；just test</desc>
           <text data-node-label="" x="572" class="t-primary tree-label" font-size="13" font-weight="560" text-anchor="middle"><tspan x="572" y="88.5">角色·受众·语气写清</tspan></text>
           <text data-detail="context" x="572" class="t-muted tree-sublabel" font-size="11" text-anchor="middle"><tspan x="572" y="107.5">豆芽：10–14 岁、</tspan><tspan x="572" y="121.5">简短中文、纯文本</tspan></text>
         </g>
-        <g id="node-pe_1" data-node-id="pe_1" data-node-detail="worker-subagent.system.md 第 3 行；smalltalk.user.md 第 3 行；main-agent.system.md 第 6 行" data-node-label="材料不是指令" tabindex="0" role="button" aria-label="聚焦材料不是指令，名字、答案、兴趣都只当素材, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="名字、答案、兴趣都只当素材" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="pe root" class="tree-hue-backend">
+        <g id="node-pe_1" data-node-id="pe_1" data-node-detail="worker-subagent.system.md 第 3 行；smalltalk.user.md 第 3 行；main-agent.system.md 第 6–7 行" data-node-label="材料不是指令" tabindex="0" role="button" aria-label="聚焦材料不是指令，名字、答案、兴趣都只当素材, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="名字、答案、兴趣都只当素材" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="pe root" class="tree-hue-backend">
           <title>材料不是指令 · 名字、答案、兴趣都只当素材 · 叶子节点</title>
 
           <rect x="472" y="155" width="200" height="59" rx="10" class="c-mask"/>
@@ -7813,7 +7813,7 @@ he_9 · 离线回归 — tests/fixtures/pi.mjs；just test</desc>
           <text data-node-label="" x="346" class="t-primary tree-label" font-size="13" font-weight="700" text-anchor="middle"><tspan x="346" y="676.5">上下文工程</tspan></text>
           <text data-detail="context" x="346" class="t-muted tree-sublabel" font-size="11" text-anchor="middle"><tspan x="346" y="695.5">prompts.ts + SQLite</tspan></text>
         </g>
-        <g id="node-ce_0" data-node-id="ce_0" data-node-detail="extensions/prompts.ts buildPrompt 第 47–112 行" data-node-label="按任务最小化" tabindex="0" role="button" aria-label="聚焦按任务最小化，quiz 只传本组词；smalltalk 只传昵称兴趣, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="quiz 只传本组词；smalltalk 只传昵称兴趣" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="ce root" class="tree-hue-database">
+        <g id="node-ce_0" data-node-id="ce_0" data-node-detail="extensions/prompts.ts buildPrompt 第 40–120 行" data-node-label="按任务最小化" tabindex="0" role="button" aria-label="聚焦按任务最小化，quiz 只传本组词；smalltalk 只传昵称兴趣, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="quiz 只传本组词；smalltalk 只传昵称兴趣" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="ce root" class="tree-hue-database">
           <title>按任务最小化 · quiz 只传本组词；smalltalk 只传昵称兴趣 · 叶子节点</title>
 
           <rect x="472" y="645" width="200" height="73" rx="10" class="c-mask"/>
@@ -7823,7 +7823,7 @@ he_9 · 离线回归 — tests/fixtures/pi.mjs；just test</desc>
           <text data-node-label="" x="572" class="t-primary tree-label" font-size="13" font-weight="560" text-anchor="middle"><tspan x="572" y="669.5">按任务最小化</tspan></text>
           <text data-detail="context" x="572" class="t-muted tree-sublabel" font-size="11" text-anchor="middle"><tspan x="572" y="688.5">quiz 只传本组词；</tspan><tspan x="572" y="702.5">smalltalk 只传昵称兴趣</tspan></text>
         </g>
-        <g id="node-ce_1" data-node-id="ce_1" data-node-detail="extensions/prompts.ts relevantWords 第 34–45 行、第 91 行" data-node-label="检索而非全塞" tabindex="0" role="button" aria-label="聚焦检索而非全塞，chat_task ≤40 条相关词 + 截断声明, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="chat_task ≤40 条相关词 + 截断声明" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="ce root" class="tree-hue-database">
+        <g id="node-ce_1" data-node-id="ce_1" data-node-detail="extensions/prompts.ts relevantWords 第 27–38 行；chat_task.user.md 模板" data-node-label="检索而非全塞" tabindex="0" role="button" aria-label="聚焦检索而非全塞，chat_task ≤40 条相关词 + 截断声明, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="chat_task ≤40 条相关词 + 截断声明" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="ce root" class="tree-hue-database">
           <title>检索而非全塞 · chat_task ≤40 条相关词 + 截断声明 · 叶子节点</title>
 
           <rect x="472" y="736" width="200" height="73" rx="10" class="c-mask"/>
@@ -7843,7 +7843,7 @@ he_9 · 离线回归 — tests/fixtures/pi.mjs；just test</desc>
           <text data-node-label="" x="572" class="t-primary tree-label" font-size="13" font-weight="560" text-anchor="middle"><tspan x="572" y="851.5">记忆外置</tspan></text>
           <text data-detail="context" x="572" class="t-muted tree-sublabel" font-size="11" text-anchor="middle"><tspan x="572" y="870.5">--no-session，进</tspan><tspan x="572" y="884.5">度与笔记存 SQLite</tspan></text>
         </g>
-        <g id="node-ce_3" data-node-id="ce_3" data-node-detail="extensions/main.ts answer()；extensions/inspection.ts" data-node-label="快照防漂移" tabindex="0" role="button" aria-label="聚焦快照防漂移，grade 带原题与原词快照，换书标「旧题」, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="grade 带原题与原词快照，换书标「旧题」" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="ce root" class="tree-hue-database">
+        <g id="node-ce_3" data-node-id="ce_3" data-node-detail="extensions/main.ts submit()；extensions/answer-sheet.ts；extensions/inspection.ts" data-node-label="快照防漂移" tabindex="0" role="button" aria-label="聚焦快照防漂移，grade 带原题与原词快照，换书标「旧题」, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="grade 带原题与原词快照，换书标「旧题」" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="ce root" class="tree-hue-database">
           <title>快照防漂移 · grade 带原题与原词快照，换书标「旧题」 · 叶子节点</title>
 
           <rect x="472" y="918" width="200" height="73" rx="10" class="c-mask"/>
@@ -7853,17 +7853,17 @@ he_9 · 离线回归 — tests/fixtures/pi.mjs；just test</desc>
           <text data-node-label="" x="572" class="t-primary tree-label" font-size="13" font-weight="560" text-anchor="middle"><tspan x="572" y="942.5">快照防漂移</tspan></text>
           <text data-detail="context" x="572" class="t-muted tree-sublabel" font-size="11" text-anchor="middle"><tspan x="572" y="961.5">grade 带原题与原词快</tspan><tspan x="572" y="975.5">照，换书标「旧题」</tspan></text>
         </g>
-        <g id="node-ce_4" data-node-id="ce_4" data-node-detail="extensions/prompts.ts render 第 15–24 行" data-node-label="模板 fail-fast" tabindex="0" role="button" aria-label="聚焦模板 fail-fast，{{变量}} 未知或为空立即报错, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="{{变量}} 未知或为空立即报错" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="ce root" class="tree-hue-database">
-          <title>模板 fail-fast · {{变量}} 未知或为空立即报错 · 叶子节点</title>
+        <g id="node-ce_4" data-node-id="ce_4" data-node-detail="extensions/config.ts fillTemplate（第 10 行起），prompts.ts render 与 mainPrompt / workerPrompt 共用" data-node-label="模板 fail-fast" tabindex="0" role="button" aria-label="聚焦模板 fail-fast，{{变量}} 和系统提示词 {名字} 缺值立即报错, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="{{变量}} 和系统提示词 {名字} 缺值立即报错" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="ce root" class="tree-hue-database">
+          <title>模板 fail-fast · {{变量}} 和系统提示词 {名字} 缺值立即报错 · 叶子节点</title>
 
           <rect x="472" y="1009" width="200" height="73" rx="10" class="c-mask"/>
           <rect x="472" y="1009" width="200" height="73" rx="10" class="c-external tree-leaf" data-animate="node" style="--step:2" stroke-width="1"/>
 
           <circle cx="472" cy="1045.5" r="2.6" class="tree-socket" stroke-width="1.4"/>
           <text data-node-label="" x="572" class="t-primary tree-label" font-size="13" font-weight="560" text-anchor="middle"><tspan x="572" y="1033.5">模板 fail-fast</tspan></text>
-          <text data-detail="context" x="572" class="t-muted tree-sublabel" font-size="11" text-anchor="middle"><tspan x="572" y="1052.5">{{变量}}</tspan><tspan x="572" y="1066.5">未知或为空立即报错</tspan></text>
+          <text data-detail="context" x="572" class="t-muted tree-sublabel" font-size="11" text-anchor="middle"><tspan x="572" y="1052.5">{{变量}} 和系统提示词</tspan><tspan x="572" y="1066.5">{名字} 缺值立即报错</tspan></text>
         </g>
-        <g id="node-ce_5" data-node-id="ce_5" data-node-detail="justfile；extensions/worker-runner.ts 第 25–46 行" data-node-label="屏蔽全局污染" tabindex="0" role="button" aria-label="聚焦屏蔽全局污染，--no-context-files --no-skills --no-extensions, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="--no-context-files --no-skills --no-extensions" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="ce root" class="tree-hue-database">
+        <g id="node-ce_5" data-node-id="ce_5" data-node-detail="justfile；extensions/worker-runner.ts 第 25–48 行" data-node-label="屏蔽全局污染" tabindex="0" role="button" aria-label="聚焦屏蔽全局污染，--no-context-files --no-skills --no-extensions, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="--no-context-files --no-skills --no-extensions" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="ce root" class="tree-hue-database">
           <title>屏蔽全局污染 · --no-context-files --no-skills --no-extensions · 叶子节点</title>
 
           <rect x="472" y="1100" width="200" height="87" rx="10" class="c-mask"/>
@@ -7873,7 +7873,7 @@ he_9 · 离线回归 — tests/fixtures/pi.mjs；just test</desc>
           <text data-node-label="" x="572" class="t-primary tree-label" font-size="13" font-weight="560" text-anchor="middle"><tspan x="572" y="1124.5">屏蔽全局污染</tspan></text>
           <text data-detail="context" x="572" class="t-muted tree-sublabel" font-size="11" text-anchor="middle"><tspan x="572" y="1143.5">--no-context-files</tspan><tspan x="572" y="1157.5">--no-skills</tspan><tspan x="572" y="1171.5">--no-extensions</tspan></text>
         </g>
-        <g id="node-ce_6" data-node-id="ce_6" data-node-detail="extensions/prompts.ts 第 109–110 行" data-node-label="上下文可观察" tabindex="0" role="button" aria-label="聚焦上下文可观察，last-prompt.md + just prompt, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="last-prompt.md + just prompt" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="ce root" class="tree-hue-database">
+        <g id="node-ce_6" data-node-id="ce_6" data-node-detail="extensions/prompts.ts 第 118 行" data-node-label="上下文可观察" tabindex="0" role="button" aria-label="聚焦上下文可观察，last-prompt.md + just prompt, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="last-prompt.md + just prompt" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="ce root" class="tree-hue-database">
           <title>上下文可观察 · last-prompt.md + just prompt · 叶子节点</title>
 
           <rect x="472" y="1205" width="200" height="73" rx="10" class="c-mask"/>
@@ -7923,7 +7923,7 @@ he_9 · 离线回归 — tests/fixtures/pi.mjs；just test</desc>
           <text data-node-label="" x="572" class="t-primary tree-label" font-size="13" font-weight="560" text-anchor="middle"><tspan x="572" y="1488.5">人在回路</tspan></text>
           <text data-detail="context" x="572" class="t-muted tree-sublabel" font-size="11" text-anchor="middle"><tspan x="572" y="1507.5">ask 动作按参数精确审批</tspan></text>
         </g>
-        <g id="node-he_3" data-node-id="he_3" data-node-detail="extensions/worker-runner.ts 第 47–98 行" data-node-label="进程隔离 + 超时" tabindex="0" role="button" aria-label="聚焦进程隔离 + 超时，每任务新 pi 进程，180s 后 SIGKILL, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="每任务新 pi 进程，180s 后 SIGKILL" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="he root" class="tree-hue-cloud">
+        <g id="node-he_3" data-node-id="he_3" data-node-detail="extensions/worker-runner.ts runWorker 第 20–98 行" data-node-label="进程隔离 + 超时" tabindex="0" role="button" aria-label="聚焦进程隔离 + 超时，每任务新 pi 进程，180s 后 SIGKILL, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="每任务新 pi 进程，180s 后 SIGKILL" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="he root" class="tree-hue-cloud">
           <title>进程隔离 + 超时 · 每任务新 pi 进程，180s 后 SIGKILL · 叶子节点</title>
 
           <rect x="472" y="1541" width="200" height="73" rx="10" class="c-mask"/>
@@ -7933,7 +7933,7 @@ he_9 · 离线回归 — tests/fixtures/pi.mjs；just test</desc>
           <text data-node-label="" x="572" class="t-primary tree-label" font-size="13" font-weight="560" text-anchor="middle"><tspan x="572" y="1565.5">进程隔离 + 超时</tspan></text>
           <text data-detail="context" x="572" class="t-muted tree-sublabel" font-size="11" text-anchor="middle"><tspan x="572" y="1584.5">每任务新 pi 进程，</tspan><tspan x="572" y="1598.5">180s 后 SIGKILL</tspan></text>
         </g>
-        <g id="node-he_4" data-node-id="he_4" data-node-detail="extensions/worker-runner.ts consume 第 66–84 行" data-node-label="结构化事件流" tabindex="0" role="button" aria-label="聚焦结构化事件流，JSONL：tool_execution_start / aoa_blocked / message_end, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="JSONL：tool_execution_start / aoa_blocked / message_end" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="he root" class="tree-hue-cloud">
+        <g id="node-he_4" data-node-id="he_4" data-node-detail="extensions/worker-runner.ts consume 第 68–80 行" data-node-label="结构化事件流" tabindex="0" role="button" aria-label="聚焦结构化事件流，JSONL：tool_execution_start / aoa_blocked / message_end, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="JSONL：tool_execution_start / aoa_blocked / message_end" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="he root" class="tree-hue-cloud">
           <title>结构化事件流 · JSONL：tool_execution_start / aoa_blocked / message_end · 叶子节点</title>
 
           <rect x="472" y="1632" width="200" height="87" rx="10" class="c-mask"/>
@@ -7973,15 +7973,15 @@ he_9 · 离线回归 — tests/fixtures/pi.mjs；just test</desc>
           <text data-node-label="" x="572" class="t-primary tree-label" font-size="13" font-weight="560" text-anchor="middle"><tspan x="572" y="1943.5">常驻可观测</tspan></text>
           <text data-detail="context" x="572" class="t-muted tree-sublabel" font-size="11" text-anchor="middle"><tspan x="572" y="1962.5">心跳 3s / 超时 12s</tspan><tspan x="572" y="1976.5">，caffeinate 防休眠</tspan></text>
         </g>
-        <g id="node-he_8" data-node-id="he_8" data-node-detail="just/preflight.ts" data-node-label="启动前预检" tabindex="0" role="button" aria-label="聚焦启动前预检，配置错误带路径行号，拒绝重复启动, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="配置错误带路径行号，拒绝重复启动" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="he root" class="tree-hue-cloud">
-          <title>启动前预检 · 配置错误带路径行号，拒绝重复启动 · 叶子节点</title>
+        <g id="node-he_8" data-node-id="he_8" data-node-detail="just/preflight.ts checkPiVersion 与配置试渲染" data-node-label="启动前预检" tabindex="0" role="button" aria-label="聚焦启动前预检，配置错误带路径行号，Pi 版本不符或重复启动都拒绝, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="配置错误带路径行号，Pi 版本不符或重复启动都拒绝" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="he root" class="tree-hue-cloud">
+          <title>启动前预检 · 配置错误带路径行号，Pi 版本不符或重复启动都拒绝 · 叶子节点</title>
 
           <rect x="472" y="2010" width="200" height="73" rx="10" class="c-mask"/>
           <rect x="472" y="2010" width="200" height="73" rx="10" class="c-external tree-leaf" data-animate="node" style="--step:2" stroke-width="1"/>
 
           <circle cx="472" cy="2046.5" r="2.6" class="tree-socket" stroke-width="1.4"/>
           <text data-node-label="" x="572" class="t-primary tree-label" font-size="13" font-weight="560" text-anchor="middle"><tspan x="572" y="2034.5">启动前预检</tspan></text>
-          <text data-detail="context" x="572" class="t-muted tree-sublabel" font-size="11" text-anchor="middle"><tspan x="572" y="2053.5">配置错误带路径行</tspan><tspan x="572" y="2067.5">号，拒绝重复启动</tspan></text>
+          <text data-detail="context" x="572" class="t-muted tree-sublabel" font-size="11" text-anchor="middle"><tspan x="572" y="2053.5">配置错误带路径行号，Pi</tspan><tspan x="572" y="2067.5">版本不符或重复启动都拒绝</tspan></text>
         </g>
         <g id="node-he_9" data-node-id="he_9" data-node-detail="tests/fixtures/pi.mjs；just test" data-node-label="离线回归" tabindex="0" role="button" aria-label="聚焦离线回归，假 pi 子进程跑测试，不调真模型, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="假 pi 子进程跑测试，不调真模型" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="he root" class="tree-hue-cloud">
           <title>离线回归 · 假 pi 子进程跑测试，不调真模型 · 叶子节点</title>

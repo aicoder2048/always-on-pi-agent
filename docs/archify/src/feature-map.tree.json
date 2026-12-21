@@ -75,10 +75,16 @@
    "sublabel": "出题、重看、退出答题"
   },
   {
+   "id": "learn_skip",
+   "label": "/skip · /back",
+   "parent": "learn",
+   "sublabel": "答题时跳过本题、回上一题"
+  },
+  {
    "id": "learn_1",
    "label": "/outbox · /outbox list",
    "parent": "learn",
-   "sublabel": "打开或预览未读输出"
+   "sublabel": "打开或预览未读输出；回复会自动显示"
   },
   {
    "id": "learn_2",

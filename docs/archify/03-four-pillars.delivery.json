@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "004f8c46-c268-4596-8946-b2e7dd259333",
+  "receiptId": "1634256d-73a9-40be-8c17-9a20d1f2e081",
   "status": "current",
   "command": "deliver",
   "type": "dataflow",
   "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/four-pillars.dataflow.json",
   "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/03-four-pillars.html",
   "specification": {
-    "sha256": "b9be0761c54c9e39f2fceb26282b26dd67d451768eae03e1308fd8a2b548bd22",
-    "bytes": 6391
+    "sha256": "6820ccc49ce5d90f184e3671915f1956fa3577d7d0d353e73f89a94f5706fa90",
+    "bytes": 6797
   },
   "artifact": {
-    "sha256": "36113008e53386ad6a6b5b0f072f87c42aee592166c46f9b98f5b683ab01e1a3",
-    "bytes": 1225462
+    "sha256": "96edfbe21bb0cb1b0acad5973741a328cb90a8728f51c1ff61984c15302b411d",
+    "bytes": 1226265
   }
 }

@@ -6,11 +6,11 @@
   "status": "pass",
   "visualReview": "not-requested",
   "provenance": "current",
-  "deliveryReceiptId": "fe9c1369-f8fa-4ba1-b7ed-16b29287955b",
+  "deliveryReceiptId": "1634256d-73a9-40be-8c17-9a20d1f2e081",
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/03-four-pillars.html",
-    "sha256": "b1219da63548ac35d943e6ec8e19be1c26ea8034265c851a52d3a7f3b48cdb97",
-    "bytes": 1221656
+    "sha256": "96edfbe21bb0cb1b0acad5973741a328cb90a8728f51c1ff61984c15302b411d",
+    "bytes": 1226265
   },
   "state": {
     "detail": "read",
@@ -45,8 +45,8 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1110,
-        "diagramWidth": 1080,
+        "readerWidth": 960,
+        "diagramWidth": 853,
         "pageComposition": {
           "bodyPaddingPx": 12,
           "headerPx": 103,
@@ -55,15 +55,15 @@
           "cardsPx": 0,
           "viewBoxHeight": 740
         },
-        "viewBoxWidth": 1080,
+        "viewBoxWidth": 853,
         "minimumProjectedNodeTextPx": 7,
         "minimumProjectedNonEdgeTextPx": 7,
-        "minimumProjectedEdgeTextPx": 9.5,
-        "minimumProjectedNodeText": "tools/*.md · skills/*/SKILL.md",
+        "minimumProjectedEdgeTextPx": 8.9,
+        "minimumProjectedNodeText": "main-agent / worker-subagent",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
-          "id": "tools"
+          "id": "prompts"
         },
         "minimumRequiredNodeTextPx": 6,
         "readabilityOk": true,
@@ -99,8 +99,8 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1110,
-        "diagramWidth": 1080,
+        "readerWidth": 960,
+        "diagramWidth": 853,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 111,
@@ -109,15 +109,15 @@
           "cardsPx": 0,
           "viewBoxHeight": 740
         },
-        "viewBoxWidth": 1080,
+        "viewBoxWidth": 853,
         "minimumProjectedNodeTextPx": 7,
         "minimumProjectedNonEdgeTextPx": 7,
-        "minimumProjectedEdgeTextPx": 9.5,
-        "minimumProjectedNodeText": "tools/*.md · skills/*/SKILL.md",
+        "minimumProjectedEdgeTextPx": 8.9,
+        "minimumProjectedNodeText": "main-agent / worker-subagent",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
-          "id": "tools"
+          "id": "prompts"
         },
         "minimumRequiredNodeTextPx": 6,
         "readabilityOk": true,
@@ -153,8 +153,8 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1210,
-        "diagramWidth": 1180,
+        "readerWidth": 962,
+        "diagramWidth": 932,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 111,
@@ -163,15 +163,15 @@
           "cardsPx": 0,
           "viewBoxHeight": 740
         },
-        "viewBoxWidth": 1080,
+        "viewBoxWidth": 853,
         "minimumProjectedNodeTextPx": 7,
         "minimumProjectedNonEdgeTextPx": 7,
-        "minimumProjectedEdgeTextPx": 9.5,
-        "minimumProjectedNodeText": "tools/*.md · skills/*/SKILL.md",
+        "minimumProjectedEdgeTextPx": 8.9,
+        "minimumProjectedNodeText": "main-agent / worker-subagent",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
-          "id": "tools"
+          "id": "prompts"
         },
         "minimumRequiredNodeTextPx": 6,
         "readabilityOk": true,
@@ -207,8 +207,8 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1554,
-        "diagramWidth": 1504,
+        "readerWidth": 1238,
+        "diagramWidth": 1188,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 119,
@@ -217,15 +217,15 @@
           "cardsPx": 0,
           "viewBoxHeight": 740
         },
-        "viewBoxWidth": 1080,
+        "viewBoxWidth": 853,
         "minimumProjectedNodeTextPx": 7,
         "minimumProjectedNonEdgeTextPx": 7,
-        "minimumProjectedEdgeTextPx": 9.5,
-        "minimumProjectedNodeText": "tools/*.md · skills/*/SKILL.md",
+        "minimumProjectedEdgeTextPx": 8.9,
+        "minimumProjectedNodeText": "main-agent / worker-subagent",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
-          "id": "tools"
+          "id": "prompts"
         },
         "minimumRequiredNodeTextPx": 6,
         "readabilityOk": true,
@@ -314,8 +314,8 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1110,
-        "diagramWidth": 1080,
+        "readerWidth": 960,
+        "diagramWidth": 853,
         "pageComposition": {
           "bodyPaddingPx": 12,
           "headerPx": 103,
@@ -324,15 +324,15 @@
           "cardsPx": 0,
           "viewBoxHeight": 740
         },
-        "viewBoxWidth": 1080,
+        "viewBoxWidth": 853,
         "minimumProjectedNodeTextPx": 7,
         "minimumProjectedNonEdgeTextPx": 7,
-        "minimumProjectedEdgeTextPx": 9.5,
-        "minimumProjectedNodeText": "tools/*.md · skills/*/SKILL.md",
+        "minimumProjectedEdgeTextPx": 8.9,
+        "minimumProjectedNodeText": "main-agent / worker-subagent",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
-          "id": "tools"
+          "id": "prompts"
         },
         "minimumRequiredNodeTextPx": 6,
         "readabilityOk": true,
@@ -368,8 +368,8 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1110,
-        "diagramWidth": 1080,
+        "readerWidth": 960,
+        "diagramWidth": 853,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 111,
@@ -378,15 +378,15 @@
           "cardsPx": 0,
           "viewBoxHeight": 740
         },
-        "viewBoxWidth": 1080,
+        "viewBoxWidth": 853,
         "minimumProjectedNodeTextPx": 7,
         "minimumProjectedNonEdgeTextPx": 7,
-        "minimumProjectedEdgeTextPx": 9.5,
-        "minimumProjectedNodeText": "tools/*.md · skills/*/SKILL.md",
+        "minimumProjectedEdgeTextPx": 8.9,
+        "minimumProjectedNodeText": "main-agent / worker-subagent",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
-          "id": "tools"
+          "id": "prompts"
         },
         "minimumRequiredNodeTextPx": 6,
         "readabilityOk": true,
@@ -422,8 +422,8 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1210,
-        "diagramWidth": 1180,
+        "readerWidth": 962,
+        "diagramWidth": 932,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 111,
@@ -432,15 +432,15 @@
           "cardsPx": 0,
           "viewBoxHeight": 740
         },
-        "viewBoxWidth": 1080,
+        "viewBoxWidth": 853,
         "minimumProjectedNodeTextPx": 7,
         "minimumProjectedNonEdgeTextPx": 7,
-        "minimumProjectedEdgeTextPx": 9.5,
-        "minimumProjectedNodeText": "tools/*.md · skills/*/SKILL.md",
+        "minimumProjectedEdgeTextPx": 8.9,
+        "minimumProjectedNodeText": "main-agent / worker-subagent",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
-          "id": "tools"
+          "id": "prompts"
         },
         "minimumRequiredNodeTextPx": 6,
         "readabilityOk": true,
@@ -476,8 +476,8 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1554,
-        "diagramWidth": 1504,
+        "readerWidth": 1238,
+        "diagramWidth": 1188,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 119,
@@ -486,15 +486,15 @@
           "cardsPx": 0,
           "viewBoxHeight": 740
         },
-        "viewBoxWidth": 1080,
+        "viewBoxWidth": 853,
         "minimumProjectedNodeTextPx": 7,
         "minimumProjectedNonEdgeTextPx": 7,
-        "minimumProjectedEdgeTextPx": 9.5,
-        "minimumProjectedNodeText": "tools/*.md · skills/*/SKILL.md",
+        "minimumProjectedEdgeTextPx": 8.9,
+        "minimumProjectedNodeText": "main-agent / worker-subagent",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
-          "id": "tools"
+          "id": "prompts"
         },
         "minimumRequiredNodeTextPx": 6,
         "readabilityOk": true,
@@ -535,8 +535,8 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1110,
-        "diagramWidth": 1080,
+        "readerWidth": 960,
+        "diagramWidth": 853,
         "pageComposition": {
           "bodyPaddingPx": 12,
           "headerPx": 103,
@@ -545,15 +545,15 @@
           "cardsPx": 0,
           "viewBoxHeight": 740
         },
-        "viewBoxWidth": 1080,
+        "viewBoxWidth": 853,
         "minimumProjectedNodeTextPx": 7,
         "minimumProjectedNonEdgeTextPx": 7,
-        "minimumProjectedEdgeTextPx": 9.5,
-        "minimumProjectedNodeText": "tools/*.md · skills/*/SKILL.md",
+        "minimumProjectedEdgeTextPx": 8.9,
+        "minimumProjectedNodeText": "main-agent / worker-subagent",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
-          "id": "tools"
+          "id": "prompts"
         },
         "minimumRequiredNodeTextPx": 6,
         "readabilityOk": true,
@@ -589,8 +589,8 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1110,
-        "diagramWidth": 1080,
+        "readerWidth": 960,
+        "diagramWidth": 853,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 111,
@@ -599,15 +599,15 @@
           "cardsPx": 0,
           "viewBoxHeight": 740
         },
-        "viewBoxWidth": 1080,
+        "viewBoxWidth": 853,
         "minimumProjectedNodeTextPx": 7,
         "minimumProjectedNonEdgeTextPx": 7,
-        "minimumProjectedEdgeTextPx": 9.5,
-        "minimumProjectedNodeText": "tools/*.md · skills/*/SKILL.md",
+        "minimumProjectedEdgeTextPx": 8.9,
+        "minimumProjectedNodeText": "main-agent / worker-subagent",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
-          "id": "tools"
+          "id": "prompts"
         },
         "minimumRequiredNodeTextPx": 6,
         "readabilityOk": true,
@@ -643,8 +643,8 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1210,
-        "diagramWidth": 1180,
+        "readerWidth": 962,
+        "diagramWidth": 932,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 111,
@@ -653,15 +653,15 @@
           "cardsPx": 0,
           "viewBoxHeight": 740
         },
-        "viewBoxWidth": 1080,
+        "viewBoxWidth": 853,
         "minimumProjectedNodeTextPx": 7,
         "minimumProjectedNonEdgeTextPx": 7,
-        "minimumProjectedEdgeTextPx": 9.5,
-        "minimumProjectedNodeText": "tools/*.md · skills/*/SKILL.md",
+        "minimumProjectedEdgeTextPx": 8.9,
+        "minimumProjectedNodeText": "main-agent / worker-subagent",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
-          "id": "tools"
+          "id": "prompts"
         },
         "minimumRequiredNodeTextPx": 6,
         "readabilityOk": true,
@@ -697,8 +697,8 @@
         "primaryLabelCollisions": [],
         "primaryLabelCheckStatus": "checked",
         "ok": true,
-        "readerWidth": 1554,
-        "diagramWidth": 1504,
+        "readerWidth": 1238,
+        "diagramWidth": 1188,
         "pageComposition": {
           "bodyPaddingPx": 64,
           "headerPx": 119,
@@ -707,15 +707,15 @@
           "cardsPx": 0,
           "viewBoxHeight": 740
         },
-        "viewBoxWidth": 1080,
+        "viewBoxWidth": 853,
         "minimumProjectedNodeTextPx": 7,
         "minimumProjectedNonEdgeTextPx": 7,
-        "minimumProjectedEdgeTextPx": 9.5,
-        "minimumProjectedNodeText": "tools/*.md · skills/*/SKILL.md",
+        "minimumProjectedEdgeTextPx": 8.9,
+        "minimumProjectedNodeText": "main-agent / worker-subagent",
         "minimumProjectedNodeTextDetail": "context",
         "minimumProjectedNodeTextOwner": {
           "kind": "node",
-          "id": "tools"
+          "id": "prompts"
         },
         "minimumRequiredNodeTextPx": 6,
         "readabilityOk": true,

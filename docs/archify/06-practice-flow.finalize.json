@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "workflow",
   "quality": "showcase",
-  "startedAt": "2026-12-20T03:58:34.884Z",
+  "startedAt": "2026-12-20T23:25:48.670Z",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/practice.workflow.json",
-    "sha256": "5a3425e233415433dd21f06339a43e3f79b6c768c6f96ff20e5ef167f307daf1",
-    "bytes": 4716
+    "sha256": "dd46d19c892cdd5ab5bbb1371b011728d4f7ba602c3aa693ed97c0b0a50a508c",
+    "bytes": 5651
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/06-practice-flow.html",
-    "sha256": "192243a835e74e9041573542485ac8c463e7445f5e43f9b1fa056152ea94b761",
-    "bytes": 1228871
+    "sha256": "40ff7901d7c0b70ed5006ff7e39c48845dcf148f5c166b0c491d808b7efc7ab9",
+    "bytes": 1229852
   },
   "stages": {
     "validate": {
@@ -31,6 +31,8 @@
         "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/06-practice-flow.html",
         "--quality",
         "showcase",
+        "--repo-root",
+        "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent",
         "--json"
       ],
       "receipt": {
@@ -38,8 +40,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "5a3425e233415433dd21f06339a43e3f79b6c768c6f96ff20e5ef167f307daf1",
-          "bytes": 4716
+          "sha256": "dd46d19c892cdd5ab5bbb1371b011728d4f7ba602c3aa693ed97c0b0a50a508c",
+          "bytes": 5651
         },
         "validation": {
           "checksPassed": 9,
@@ -54,7 +56,7 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 618,
+      "durationMs": 623,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -64,23 +66,25 @@
         "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/06-practice-flow.html",
         "--quality",
         "showcase",
+        "--repo-root",
+        "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent",
         "--json"
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "dd98abda-1155-41ef-8e85-9cc769423d6b",
+        "receiptId": "7967492c-c869-41f9-b969-d50fe7571021",
         "ok": true,
         "command": "deliver",
         "type": "workflow",
         "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/practice.workflow.json",
         "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/06-practice-flow.html",
         "specification": {
-          "sha256": "5a3425e233415433dd21f06339a43e3f79b6c768c6f96ff20e5ef167f307daf1",
-          "bytes": 4716
+          "sha256": "dd46d19c892cdd5ab5bbb1371b011728d4f7ba602c3aa693ed97c0b0a50a508c",
+          "bytes": 5651
         },
         "artifact": {
-          "sha256": "192243a835e74e9041573542485ac8c463e7445f5e43f9b1fa056152ea94b761",
-          "bytes": 1228871
+          "sha256": "40ff7901d7c0b70ed5006ff7e39c48845dcf148f5c166b0c491d808b7efc7ab9",
+          "bytes": 1229852
         },
         "validation": {
           "checksPassed": 9,
@@ -106,7 +110,7 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 83,
+      "durationMs": 87,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -118,8 +122,8 @@
         "ok": true,
         "file": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/06-practice-flow.html",
         "artifact": {
-          "sha256": "192243a835e74e9041573542485ac8c463e7445f5e43f9b1fa056152ea94b761",
-          "bytes": 1228871
+          "sha256": "40ff7901d7c0b70ed5006ff7e39c48845dcf148f5c166b0c491d808b7efc7ab9",
+          "bytes": 1229852
         },
         "checks": [
           {
@@ -189,7 +193,7 @@
             "minLabelRouteClearance": 11.2,
             "desktopReadabilityIssues": 0,
             "viewportHeightIssues": 0,
-            "minProjectedNodeTextPx": 6.469565217391304,
+            "minProjectedNodeTextPx": 6.2521008403361344,
             "maxBends": 0,
             "routesOverSuggestedBends": 0,
             "maxStretch": 1,
@@ -232,19 +236,19 @@
               "to": "select"
             },
             "minimumSourceTextPx": 8,
-            "minimumProjectedTextPx": 6.469565217391304,
+            "minimumProjectedTextPx": 6.2521008403361344,
             "semanticTextCount": 39
           },
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "dd98abda-1155-41ef-8e85-9cc769423d6b"
+        "deliveryReceiptId": "7967492c-c869-41f9-b969-d50fe7571021"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1270,
+      "durationMs": 1267,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -262,11 +266,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "dd98abda-1155-41ef-8e85-9cc769423d6b",
+        "deliveryReceiptId": "7967492c-c869-41f9-b969-d50fe7571021",
         "artifact": {
           "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/06-practice-flow.html",
-          "sha256": "192243a835e74e9041573542485ac8c463e7445f5e43f9b1fa056152ea94b761",
-          "bytes": 1228871
+          "sha256": "40ff7901d7c0b70ed5006ff7e39c48845dcf148f5c166b0c491d808b7efc7ab9",
+          "bytes": 1229852
         },
         "state": {
           "detail": "read",
@@ -301,8 +305,8 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "unavailable",
               "ok": true,
-              "readerWidth": 1180,
-              "diagramWidth": 1150,
+              "readerWidth": 1220,
+              "diagramWidth": 1190,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 103,
@@ -311,7 +315,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 812
               },
-              "viewBoxWidth": 1150,
+              "viewBoxWidth": 1190,
               "workflowLanes": [
                 {
                   "frameId": "lane-4",
@@ -422,8 +426,8 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "unavailable",
               "ok": true,
-              "readerWidth": 1180,
-              "diagramWidth": 1150,
+              "readerWidth": 1220,
+              "diagramWidth": 1190,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 111,
@@ -432,7 +436,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 812
               },
-              "viewBoxWidth": 1150,
+              "viewBoxWidth": 1190,
               "workflowLanes": [
                 {
                   "frameId": "lane-4",
@@ -543,8 +547,8 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "unavailable",
               "ok": true,
-              "readerWidth": 1180,
-              "diagramWidth": 1150,
+              "readerWidth": 1220,
+              "diagramWidth": 1190,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 111,
@@ -553,7 +557,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 812
               },
-              "viewBoxWidth": 1150,
+              "viewBoxWidth": 1190,
               "workflowLanes": [
                 {
                   "frameId": "lane-4",
@@ -664,8 +668,8 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "unavailable",
               "ok": true,
-              "readerWidth": 1510,
-              "diagramWidth": 1460,
+              "readerWidth": 1561,
+              "diagramWidth": 1511,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 119,
@@ -674,7 +678,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 812
               },
-              "viewBoxWidth": 1150,
+              "viewBoxWidth": 1190,
               "workflowLanes": [
                 {
                   "frameId": "lane-4",
@@ -838,8 +842,8 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "unavailable",
               "ok": true,
-              "readerWidth": 1180,
-              "diagramWidth": 1150,
+              "readerWidth": 1220,
+              "diagramWidth": 1190,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 103,
@@ -848,7 +852,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 812
               },
-              "viewBoxWidth": 1150,
+              "viewBoxWidth": 1190,
               "workflowLanes": [
                 {
                   "frameId": "lane-4",
@@ -959,8 +963,8 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "unavailable",
               "ok": true,
-              "readerWidth": 1180,
-              "diagramWidth": 1150,
+              "readerWidth": 1220,
+              "diagramWidth": 1190,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 111,
@@ -969,7 +973,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 812
               },
-              "viewBoxWidth": 1150,
+              "viewBoxWidth": 1190,
               "workflowLanes": [
                 {
                   "frameId": "lane-4",
@@ -1080,8 +1084,8 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "unavailable",
               "ok": true,
-              "readerWidth": 1180,
-              "diagramWidth": 1150,
+              "readerWidth": 1220,
+              "diagramWidth": 1190,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 111,
@@ -1090,7 +1094,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 812
               },
-              "viewBoxWidth": 1150,
+              "viewBoxWidth": 1190,
               "workflowLanes": [
                 {
                   "frameId": "lane-4",
@@ -1201,8 +1205,8 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "unavailable",
               "ok": true,
-              "readerWidth": 1510,
-              "diagramWidth": 1460,
+              "readerWidth": 1561,
+              "diagramWidth": 1511,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 119,
@@ -1211,7 +1215,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 812
               },
-              "viewBoxWidth": 1150,
+              "viewBoxWidth": 1190,
               "workflowLanes": [
                 {
                   "frameId": "lane-4",
@@ -1327,8 +1331,8 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "unavailable",
               "ok": true,
-              "readerWidth": 1180,
-              "diagramWidth": 1150,
+              "readerWidth": 1220,
+              "diagramWidth": 1190,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 103,
@@ -1337,7 +1341,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 812
               },
-              "viewBoxWidth": 1150,
+              "viewBoxWidth": 1190,
               "workflowLanes": [
                 {
                   "frameId": "lane-4",
@@ -1448,8 +1452,8 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "unavailable",
               "ok": true,
-              "readerWidth": 1180,
-              "diagramWidth": 1150,
+              "readerWidth": 1220,
+              "diagramWidth": 1190,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 111,
@@ -1458,7 +1462,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 812
               },
-              "viewBoxWidth": 1150,
+              "viewBoxWidth": 1190,
               "workflowLanes": [
                 {
                   "frameId": "lane-4",
@@ -1569,8 +1573,8 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "unavailable",
               "ok": true,
-              "readerWidth": 1180,
-              "diagramWidth": 1150,
+              "readerWidth": 1220,
+              "diagramWidth": 1190,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 111,
@@ -1579,7 +1583,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 812
               },
-              "viewBoxWidth": 1150,
+              "viewBoxWidth": 1190,
               "workflowLanes": [
                 {
                   "frameId": "lane-4",
@@ -1690,8 +1694,8 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "unavailable",
               "ok": true,
-              "readerWidth": 1510,
-              "diagramWidth": 1460,
+              "readerWidth": 1561,
+              "diagramWidth": 1511,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 119,
@@ -1700,7 +1704,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 812
               },
-              "viewBoxWidth": 1150,
+              "viewBoxWidth": 1190,
               "workflowLanes": [
                 {
                   "frameId": "lane-4",
@@ -1816,14 +1820,19 @@
     "browserCheckReceipt": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/06-practice-flow.browser-check.json"
   },
   "visualReview": "not-requested",
-  "finishedAt": "2026-12-20T03:58:37.009Z",
-  "durationMs": 2125,
+  "repositoryReferences": {
+    "status": "not-declared",
+    "count": 0,
+    "guidance": "For a repository diagram, pin meta.repository and cite the source ranges on its primary elements, then rerun finalize."
+  },
+  "finishedAt": "2026-12-20T23:25:50.808Z",
+  "durationMs": 2138,
   "update": {
     "status": "current",
     "installedVersion": "3.4.0",
     "availableVersion": "3.4.0",
     "releaseNotes": null,
-    "checkedAt": "2026-12-19T07:24:52.793Z",
+    "checkedAt": "2026-12-20T23:23:31.352Z",
     "source": "cache",
     "noticeRequired": false,
     "noticeText": null

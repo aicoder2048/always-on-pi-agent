@@ -7568,7 +7568,7 @@ timer · ② Timer — timers 表两行：review（day 每天 19:00，minute 每
 inbox · ① Inbox — inbox 表：任务快照、attempts、failures、retry_at、grants、pending_action。状态 pending/running/waiting/done/failed/denied/cancelled。查看：/status。
 perm · ④ 权限 — 第一层：deny 工具不进 --tools 名单。第二层：worker.ts tool_call 核对任务类型（mark_word 仅 grade；add/delete_word 仅 chat_task）与 allow/ask；ask 需 grants 精确匹配。查看：/permissions、/approvals。
 memory · ③ Memory — progress 按小写拼写跨词库共享轮次、到期、最近错误；marks 以 (job_id, word) 去重；notes 存昵称与兴趣。间隔 1/2/4/7/15 单位，5 轮掌握。查看：/memory、/progress。
-outbox · ⑤ Outbox — outbox 表 unread/read/dismissed。feedback 在等待批改时自动展示；smalltalk 满足条件自动展示，triggerTurn=false 不再调用模型。查看：/outbox list、/outbox。</desc>
+outbox · ⑤ Outbox — outbox 表 unread/read/dismissed。feedback 在等待批改时自动展示；info（教练回复）在学生没在答题、青鸟没在回复、输入框为空时自动展示并写进青鸟上下文；smalltalk 满足条件自动展示。都用 triggerTurn=false，不再调用模型。查看：/outbox list、/outbox。</desc>
         <!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -7687,15 +7687,15 @@ outbox · ⑤ Outbox — outbox 表 unread/read/dismissed。feedback 在等待�
         </g>
 
         <!-- Components -->
-        <g id="node-student" data-node-id="student" data-node-label="学生" tabindex="0" role="button" aria-label="聚焦学生，聊天 / 命令 / 交卷, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="聊天 / 命令 / 交卷" data-node-context="架构组件" data-node-card="">
-          <title>学生 · 聊天 / 命令 / 交卷 · 架构组件</title>
+        <g id="node-student" data-node-id="student" data-node-label="学生" tabindex="0" role="button" aria-label="聚焦学生，聊天 / 命令 / 逐题作答, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="聊天 / 命令 / 逐题作答" data-node-context="架构组件" data-node-card="">
+          <title>学生 · 聊天 / 命令 / 逐题作答 · 架构组件</title>
           <rect x="1168" y="69" width="208" height="66" rx="8" class="c-mask"/>
           <rect x="1168" y="69" width="208" height="66" rx="8" class="c-external" data-animate="node" style="--step:0" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="person" class="semantic-sigil s-external" transform="translate(1180 94) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <circle cx="8" cy="4.5" r="2.5"/><path d="M3 14v-2a5 5 0 0 1 10 0v2"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="1206" y="102" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="164">学生</text>
-          <text data-detail="context" x="1206" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="164">聊天 / 命令 / 交卷</text>
+          <text data-detail="context" x="1206" y="118" class="t-muted" font-size="11" text-anchor="start" data-card-width="164">聊天 / 命令 / 逐题作答</text>
         </g>
 
         <g id="node-main" data-node-id="main" data-node-label="青鸟 主 Agent" tabindex="0" role="button" aria-label="聚焦青鸟 主 Agent，enqueue_task, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="enqueue_task" data-node-context="架构组件" data-node-card="">
@@ -7781,7 +7781,7 @@ outbox · ⑤ Outbox — outbox 表 unread/read/dismissed。feedback 在等待�
           <text data-detail="context" x="108" y="659" class="t-muted" font-size="11" text-anchor="start" data-card-width="164"><tspan x="108" dy="-8">progress · </tspan><tspan x="108" dy="16">marks · notes</tspan></text>
         </g>
 
-        <g id="node-outbox" data-node-id="outbox" data-node-detail="outbox 表 unread/read/dismissed。feedback 在等待批改时自动展示；smalltalk 满足条件自动展示，triggerTurn=false 不再调用模型。查看：/outbox list、/outbox。" data-node-label="⑤ Outbox" tabindex="0" role="button" aria-label="聚焦⑤ Outbox，quiz / feedback / info / approval / smalltalk, 架构组件" aria-pressed="false" data-node-kind="messagebus" data-node-sublabel="quiz / feedback / info / approval / smalltalk" data-node-context="架构组件" data-emphasis="" data-node-card="">
+        <g id="node-outbox" data-node-id="outbox" data-node-detail="outbox 表 unread/read/dismissed。feedback 在等待批改时自动展示；info（教练回复）在学生没在答题、青鸟没在回复、输入框为空时自动展示并写进青鸟上下文；smalltalk 满足条件自动展示。都用 triggerTurn=false，不再调用模型。查看：/outbox list、/outbox。" data-node-label="⑤ Outbox" tabindex="0" role="button" aria-label="聚焦⑤ Outbox，quiz / feedback / info / approval / smalltalk, 架构组件" aria-pressed="false" data-node-kind="messagebus" data-node-sublabel="quiz / feedback / info / approval / smalltalk" data-node-context="架构组件" data-emphasis="" data-node-card="">
           <title>⑤ Outbox · quiz / feedback / info / approval / smalltalk · 架构组件</title>
           <rect x="802" y="239" width="208" height="88" rx="8" class="c-mask"/>
           <rect x="802" y="239" width="208" height="88" rx="8" class="c-messagebus" data-animate="node" style="--step:12" stroke-width="1.5"/>

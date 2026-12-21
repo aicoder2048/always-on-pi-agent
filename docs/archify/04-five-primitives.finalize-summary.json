@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/five-primitives.architecture.json",
-    "sha256": "b1cd6fa23f859e5a5874f7baf8114ea466b412d52a26a432f022758441d52d3e",
-    "bytes": 4650
+    "sha256": "822102b65f68dcb3223e2225afafa9de52048ef0c64339585a32184880edd29f",
+    "bytes": 5235
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/04-five-primitives.html",
-    "sha256": "7778e9b028de7199f9648cec6b2ecedd3e2a6f38840a807bfc9c21cb6ae71c0a",
-    "bytes": 1229044
+    "sha256": "b9d2b7d4e7318cd81ab0122a4442ee36a1590ad05984144ae30ae8ab2d9ec1c6",
+    "bytes": 1229334
   },
   "gates": {
     "validate": "pass",
@@ -32,18 +32,45 @@
     "summaryReceipt": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/04-five-primitives.finalize-summary.json",
     "browserCheckReceipt": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/04-five-primitives.browser-check.json"
   },
+  "repositoryReferences": {
+    "status": "not-declared",
+    "count": 0,
+    "guidance": "For a repository diagram, pin meta.repository and cite the source ranges on its primary elements, then rerun finalize."
+  },
+  "codeAnalysisOffer": {
+    "action": "offer-code-analysis",
+    "reason": "Archify’s built-in Architecture Diagnosis adds component findings, a radial star map, and a rotatable 3D view of repository dependencies.",
+    "instruction": "Use the referenced pitch once per repository and wait for consent before starting.",
+    "dependencies": "installed",
+    "diagramButton": false,
+    "quality": "showcase",
+    "start": {
+      "argv": [
+        "/opt/homebrew/Cellar/node/26.5.0/bin/node",
+        "/Users/szou/.agents/skills/archify/bin/archify.mjs",
+        "start",
+        "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent",
+        "--ir",
+        "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/five-primitives.architecture.json",
+        "--quality",
+        "showcase"
+      ]
+    },
+    "linkedDiagrams": true,
+    "reference": "references/delivery-contract.md#architecture-diagnosis-offer"
+  },
   "update": {
     "status": "current",
     "installedVersion": "3.4.0",
     "availableVersion": "3.4.0",
     "releaseNotes": null,
-    "checkedAt": "2026-12-19T07:24:52.793Z",
+    "checkedAt": "2026-12-20T23:23:31.352Z",
     "source": "cache",
     "noticeRequired": false,
     "noticeText": null
   },
   "visualReview": "not-requested",
-  "durationMs": 2189,
+  "durationMs": 2138,
   "browserCheck": {
     "requested": true,
     "ran": true

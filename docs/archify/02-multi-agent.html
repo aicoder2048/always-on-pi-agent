@@ -7568,7 +7568,8 @@ main · 青鸟 主 Agent — prompts/main-agent.system.md：要出题、加删�
 m2 · main → db · enqueue_task → chat_task — main.ts registerTool enqueue_task：quiz=true 走统一选题，否则 enqueue chat_task{request: 学生原话}。
 m5 · loop → db · claim：pending → running — db.ts claim：UPDATE inbox SET status=&#39;running&#39;, attempts=attempts+1 … RETURNING；主进程同一时间只跑一个子 Agent。
 m7 · worker → loop · aoa_blocked {delete_word, apple} — worker.ts tool_call 钩子：delete_word 规则为 ask，当前任务 grants 中没有完全相同的 {tool,input}，写出 aoa_blocked 并 ctx.abort()。
-m11 · tui → db · grants += 动作，回到 pending — db.ts decide：approve → status pending 且 grants 追加 pending_action；deny → denied 并写 info。</desc>
+m11 · tui → db · grants += 动作，回到 pending — db.ts decide：approve → status pending 且 grants 追加 pending_action；deny → denied 并写 info。
+m16 · tui → student · 空闲时自动显示「豆芽 · 回复」 — replies.ts nextReply：不在答题、青鸟空闲、输入框为空时取最早一条未读 info；main.ts 用 sendMessage(customType=reply, triggerTurn=false) 显示并写进青鸟上下文，再标记已读。也可用 /outbox 手动打开。</desc>
         <!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerUnits="userSpaceOnUse" viewBox="0 0 10 7" markerWidth="13" markerHeight="9.1" refX="9" refY="3.5" orient="auto">
@@ -7747,10 +7748,10 @@ m11 · tui → db · grants += 动作，回到 pending — db.ts decide：approv
           <path data-composition-edge-from="loop" data-composition-edge-to="db" data-composition-edge-id="m15" data-composition-points="585.3333333333333,650;478,650" d="M 585.3333333333333 650 L 478 650" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.4" stroke-linecap="round" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
 
-        <g data-edge-from="tui" data-edge-to="student" data-edge-label="/outbox 查看结果" data-edge-key="15" data-edge-id="m16">
+        <g data-edge-from="tui" data-edge-to="student" data-edge-label="空闲时自动显示「豆芽 · 回复」" data-edge-key="15" data-edge-detail="replies.ts nextReply：不在答题、青鸟空闲、输入框为空时取最早一条未读 info；main.ts 用 sendMessage(customType=reply, triggerTurn=false) 显示并写进青鸟上下文，再标记已读。也可用 /outbox 手动打开。" data-edge-id="m16">
         <g data-detail="context">
-          <rect x="169.5333333333333" y="658" width="117.6" height="14" rx="3" class="c-mask"/>
-          <text x="228.33333333333331" y="668" class="t-muted" font-size="11" text-anchor="middle">/outbox 查看结果</text>
+          <rect x="126.63333333333333" y="658" width="203.39999999999998" height="14" rx="3" class="c-mask"/>
+          <text x="228.33333333333331" y="668" class="t-muted" font-size="11" text-anchor="middle">空闲时自动显示「豆芽 · 回复」</text>
         </g>
           <path data-composition-edge-from="tui" data-composition-edge-to="student" data-composition-edge-id="m16" data-composition-points="342.66666666666663,678;114,678" d="M 342.66666666666663 678 L 114 678" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="4,4" marker-end="url(#arrowhead)"/>
         </g>
@@ -8104,7 +8105,7 @@ m11 · tui → db · grants += 动作，回到 pending — db.ts decide：approv
           <h3>交卷不经过主 Agent</h3>
         </div>
         <ul>
-          <li>答题模式下 input 钩子直接把答案写成 grade 任务，主模型看不到也不判分。</li>
+          <li>答题模式下 input 钩子一题一题收答案，答完最后一题自动写成 grade 任务，主模型看不到也不判分。</li>
         </ul>
       </div>
 

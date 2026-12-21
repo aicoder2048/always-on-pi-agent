@@ -1,111 +1,1126 @@
-# 生物医药 · 专题精选
+# 初二 · 八年级上册 · Unit 1
+ancient: 古代的
+camp: 营地, 露营
+landscape: 风景, 地貌
+strange: 奇怪的, 陌生的
+fantastic: 极好的, 奇妙的
+town: 城镇
+breath: 呼吸, 一口气
+take sb's breath away: 令某人惊叹
+especially: 尤其
+steamed: 蒸的
+anywhere: 任何地方
+nothing: 没有什么
+guide: 向导, 引导
+scenery: 风景
+silk: 丝绸
+scarf: 围巾
+ready: 准备好的
+be ready to do sth: 准备做某事, 愿意做某事
+somewhere: 某个地方
+myself: 我自己
+nothing but: 只有, 仅仅
+hotel: 旅馆
+comfortable: 舒适的
+bored: 感到无聊的
+sky: 天空
+towards: 朝向
+rainbow: 彩虹
+square: 广场, 正方形, 平方的
+during: 在……期间
+victory: 胜利
+Russian: 俄罗斯的, 俄罗斯人, 俄语
+fight: 打架, 战斗
+against: 反对, 倚靠
+fight against: 与……作斗争
+artwork: 艺术品
+thousands of: 成千上万的
+tear: 眼泪, 撕破
+remind: 提醒, 使想起
+peace: 和平, 安宁
+easily: 容易地
+forget: 忘记
+noon: 中午
+sick: 生病的, 恶心的
+metro: 地铁
+station: 车站
+palace: 宫殿
+accordion: 手风琴
+get together: 聚会, 相聚
+in the sun: 在阳光下
+look for: 寻找
+Guest-Greeting Pine: 迎客松
+Sea of Clouds: 云海
+Seattle: 西雅图
+Red Square: 红场
+Alexander Garden: 亚历山大花园
+Moscow: 莫斯科
+Russia: 俄罗斯
+the Victory Museum: 胜利博物馆
+Nazi: 纳粹分子, 纳粹的
+World War II: 第二次世界大战
+Moscow Metro: 莫斯科地铁
+Scotland: 苏格兰
 
-# 生命科学
-cell: 细胞
-tissue: 组织
-organ: 器官
-organism: 生物体
-cell membrane: 细胞膜
-nucleus: 细胞核
-chromosome: 染色体
-gene: 基因
-genome: 基因组
-heredity: 遗传
-protein: 蛋白质
-amino acid: 氨基酸
-enzyme: 酶
-carbohydrate: 碳水化合物
-lipid: 脂质
-metabolism: 新陈代谢, 代谢
-hormone: 激素
-receptor: 受体
-antibody: 抗体
-immune system: 免疫系统
+# 初二 · 八年级上册 · Unit 2
+pack: 打包, 一包
+pack up: 收拾行李
+bathroom: 浴室, 洗手间
+sort: 种类, 分类
+bedroom: 卧室
+balcony: 阳台
+hang up: 挂起, 挂断电话
+invite: 邀请
+living room: 客厅
+arrival: 到达
+yet: 还, 已经, 然而
+add: 添加, 加
+add sth to: 把某物加到……中
+go shopping: 去购物
+biscuit: 饼干
+borrow: 借入, 借用
+plan: 计划
+treasure: 宝藏, 珍宝
+hunt: 搜寻, 打猎
+treasure hunt: 寻宝游戏
+lift: 举起, 电梯, 搭便车
+give sb a lift: 让某人搭便车
+until: 直到
+be careful: 当心
+movie: 电影
+dead: 死的, 失去生命的
+note: 笔记, 便条, 记下
+take notes: 记笔记
+clean up: 打扫干净
+community: 社区
+rubbish: 垃圾
+almost: 几乎
+journey: 旅程
+pull: 拉
+luggage: 行李
+ah: 啊
+share sth with: 与……分享某物
+mm: 毫米, 嗯
+familiar: 熟悉的
+joke: 笑话, 开玩笑
+several: 几个
+nod: 点头
+writer: 作家
+text: 文本, 课文, 发短信
+describe: 描述
+wherever: 无论在哪里
+matter: 事情, 要紧
+no matter: 无论
+perhaps: 也许
+plate: 盘子
+freshly: 刚刚, 新近
+smell: 气味, 闻起来, 闻
+joy: 喜悦
+apartment: 公寓
+block: 街区, 大楼, 阻挡
+decorate: 装饰
+cover: 覆盖, 封面
+poster: 海报
+scissors: 剪刀
+glue: 胶水, 粘贴
+paper-cut: 剪纸
 
-# 人体与生理
-anatomy: 解剖学
-physiology: 生理学
-brain: 大脑, 脑
-heart: 心脏
-lung: 肺
-liver: 肝脏
-kidney: 肾脏
-stomach: 胃
-intestine: 肠
-bone: 骨, 骨头
-muscle: 肌肉
-joint: 关节
-skin: 皮肤
-nerve: 神经
-blood vessel: 血管
-artery: 动脉
-vein: 静脉
-blood pressure: 血压
-heart rate: 心率
-respiration: 呼吸
+# 初二 · 八年级上册 · Unit 3
+compare: 比较
+shy: 害羞的
+lazy: 懒惰的
+loud: 大声的, 响亮的
+outgoing: 外向的
+hard-working: 勤奋的
+perform: 表演, 执行
+alone: 独自
+solve: 解决
+flute: 长笛
+congratulation: 祝贺
+congratulations: 恭喜, 祝贺
+prize: 奖品, 奖项
+attend: 出席, 参加
+as ... as: 和……一样
+besides: 除……之外还, 而且
+spare: 空闲的, 备用的, 抽出
+spare time: 空闲时间
+pleasure: 快乐, 乐事
+have sth in common: 有共同之处
+appearance: 外貌, 出现
+personality: 性格, 个性
+serious: 认真的, 严重的
+strength: 长处, 力量
+slim: 苗条的
+fact: 事实
+population: 人口
+km: 千米, 公里
+average: 平均数, 平均的
+rainfall: 降雨量
+per: 每
+pleasant: 令人愉快的
+difference: 差异, 不同之处
+alike: 相像的, 相似地
+mirror: 镜子
+interest: 兴趣, 利息
+novel: 小说, 新颖的
+sense: 感觉, 意识
+humour: 幽默
+thanks to: 多亏, 由于
+opinion: 意见, 看法
+make a mistake: 犯错
+less: 较少的, 更少地
+straightforward: 坦率的, 简单明了的
+honest: 诚实的
+direct: 直接的, 指引
+similarity: 相似之处
+friendship: 友谊
+metre: 米
+prince: 王子
+character: 人物, 性格, 字符
+pauper: 穷人
+exchange: 交换, 交流
+accident: 意外, 事故
+by accident: 偶然地
+expect: 预料, 期待
+silver: 银, 银色的
+lining: 衬里
+silver lining: 困境中的一线希望
+situation: 情况, 处境
+care about: 关心, 在意
+reach: 到达, 伸手
+reach for: 伸手去拿
+touch: 触摸, 感动
+lend: 借出
+Vancouver: 温哥华
 
-# 临床与照护
-patient: 患者, 病人
-physician: 医师, 内科医生
-pharmacist: 药师
-outpatient: 门诊患者
-inpatient: 住院患者
-medical history: 病史
-symptom: 症状
-sign: 体征
-diagnosis: 诊断
-prognosis: 预后
-screening: 筛查
-physical examination: 体格检查
-medical imaging: 医学影像
-ultrasound: 超声, 超声检查
-chronic disease: 慢性病
-acute illness: 急性病
-treatment: 治疗
-surgery: 外科手术, 外科学
-rehabilitation: 康复
-follow-up: 随访, 复诊
+# 初二 · 八年级上册 · Unit 4
+moss: 苔藓
+redwood: 红杉
+cheetah: 猎豹
+folding: 可折叠的
+folding fan: 折扇
+bamboo: 竹子
+yeah: 是的
+popular: 受欢迎的, 流行的
+goodness: 善良, 天哪
+tool: 工具
+actually: 实际上
+shoot: 嫩芽, 射击, 拍摄
+appear: 出现, 似乎
+feel free: 请随意, 尽管去做
+land: 陆地, 土地, 降落
+African: 非洲的, 非洲人
+rose: 玫瑰
+peony: 牡丹
+lotus: 莲花, 荷花
+butterfly: 蝴蝶
+wing: 翅膀
+frog: 青蛙
+up to: 多达, 取决于, 由……决定
+weigh: 重量为, 称重
+kg: 千克, 公斤
+ginkgo: 银杏
+believe: 相信
+province: 省
+take a walk: 散步
+connect: 连接, 联系
+connected: 相连的, 有关联的
+be connected with: 与……有关, 与……相连
+be connected to: 与……相连, 与……有关
+without: 没有, 不带
+imagine: 想象
+honey: 蜂蜜
+disappointed: 失望的
+connection: 联系, 连接
+pollination: 传粉, 授粉
+pollen: 花粉
+action: 行动, 动作
+in fact: 事实上
+per cent: 百分之
+for this reason: 因此
+planet: 行星
+in order to: 为了
+store: 储存, 商店
+honeycomb: 蜂巢
+communicate: 交流, 沟通
+play a part in: 在……中发挥作用, 参与
+ecosystem: 生态系统
+protect: 保护
+importance: 重要性
+title: 标题, 称号
+human: 人, 人类的
+ant: 蚂蚁
+be home to: 是……的家园
+happiness: 幸福, 快乐
+disappoint: 使失望
+mushroom: 蘑菇
+ton: 吨
+role: 角色, 作用
+play a role in: 发挥作用, 扮演角色
+pea: 豌豆
+climate: 气候
+ocean: 海洋
+except: 除……之外
+tiny: 极小的
+lively: 活泼的, 生动的
+the Arctic Ocean: 北冰洋
 
-# 药学与剂型
-pharmacy: 药房, 药学
-pharmacology: 药理学
-medication: 药物, 用药
-prescription: 处方
-over-the-counter drug: 非处方药
-generic drug: 仿制药
-brand name: 商品名
-active ingredient: 活性成分, 有效成分
-excipient: 辅料
-dosage form: 剂型
-tablet: 片剂
-capsule: 胶囊剂, 胶囊
-ointment: 软膏剂, 软膏
-syrup: 糖浆剂, 糖浆
-package insert: 药品说明书
-expiration date: 有效期截止日期
-adverse reaction: 不良反应
-contraindication: 禁忌证
-drug interaction: 药物相互作用
-drug safety: 药品安全, 用药安全性
+# 初二 · 八年级上册 · Unit 5
+pepper: 辣椒, 胡椒粉
+cut up: 切碎
+mix: 混合, 拌和
+bake: 烘烤
+oven: 烤箱
+pour sth into: 把某物倒入
+flour: 面粉
+boil: 煮沸, 沸腾
+butter: 黄油
+cheese: 奶酪
+cut sth into: 把某物切成
+tablespoon: 大汤匙, 一汤匙的量
+mash: 捣成泥
+mashed potatoes: 土豆泥
+stir-fry: 翻炒
+do with: 处理, 对待
+bowl: 碗
+heat: 热, 加热
+oil: 油
+pan: 平底锅
+put sth back: 把某物放回原处
+mix ... with ...: 把……和……混合
+simple: 简单的
+ingredient: 食材, 成分
+instruction: 指示, 用法说明
+steamed fish: 清蒸鱼
+sour: 酸的
+hot and sour soup: 酸辣汤
+mess: 杂乱, 一团糟
+pretty: 相当, 漂亮的
+Christmas: 圣诞节
+pancake: 薄煎饼
+dream: 梦, 梦想, 做梦
+university: 大学
+go boating: 去划船
+memory: 记忆, 回忆
+visible: 看得见的
+along with: 和……一起, 连同
+pumpkin: 南瓜
+pie: 馅饼
+warm up: 加热, 热身
+cinnamon: 肉桂
+fill ... with ...: 用……装满……
+sweetness: 甜味
+sweet: 甜的, 糖果
+college: 学院, 大学
+host: 主人, 主持人, 主办
+hostess: 女主人, 女主持人
+recipe: 食谱
+cream: 奶油
+crust: 外皮, 饼皮
+mixture: 混合物
+least: 最少的, 最少地
+at least: 至少
+secret: 秘密, 保密的
+according to: 根据, 按照
+whenever: 每当, 无论何时
+item: 一项, 物品
+spaghetti: 意大利细面条
+spoon: 勺子
+slice: 薄片, 切片
+couple: 一对, 夫妇, 几个
+island: 岛屿
+wife: 妻子
+separate: 分开, 单独的
+born: 出生的, 天生的
+one by one: 逐个地
 
-# 医学研究与公共卫生
-clinical trial: 临床试验
-participant: 参与者, 受试者
-informed consent: 知情同意
-ethics committee: 伦理委员会
-control group: 对照组
-placebo: 安慰剂
-randomization: 随机分组, 随机化
-double-blind study: 双盲研究
-sample size: 样本量
-primary endpoint: 主要终点
-efficacy: 疗效, 有效性
-quality of life: 生活质量
-peer review: 同行评审
-systematic review: 系统评价, 系统综述
-public health: 公共卫生
-epidemiology: 流行病学
-incidence: 发病率
-prevalence: 患病率
-prevention: 预防
-health insurance: 医疗保险
+# 初二 · 八年级上册 · Unit 6
+yourself: 你自己
+engineer: 工程师
+fashion: 时尚, 潮流
+designer: 设计师
+director: 导演, 主管
+musician: 音乐家
+fireman: 消防员
+AI: 人工智能
+essay: 文章, 短文
+classic: 经典作品, 经典的
+keep on doing sth: 继续做, 坚持做
+make sure: 确保, 查明
+try one's best: 尽力
+literature: 文学
+athlete: 运动员
+photographer: 摄影师
+painter: 画家, 油漆工
+businessman: 商人
+actress: 女演员
+lawyer: 律师
+law: 法律
+bath: 洗澡, 浴缸
+miss: 错过, 想念
+be tired of: 厌倦
+able: 能够的, 有能力的
+stick: 棍子, 粘贴
+stick to: 坚持, 遵守
+resolution: 决心, 决定
+have something to do with: 与……有关
+mini-goal: 小目标
+achieve: 实现, 达到
+physical: 身体的, 物质的
+health: 健康
+healthily: 健康地
+take up: 开始从事, 占据
+photography: 摄影
+self-improvement: 自我提升
+confident: 自信的
+organized: 有条理的, 有组织的
+wisely: 明智地
+possible: 可能的
+paragraph: 段落
+introduce: 介绍, 引入
+meaning: 意思, 意义
+fail: 失败, 未能做到
+ahead: 在前面, 提前
+put out: 扑灭, 伸出
+design: 设计
+bridge: 桥
+final: 最后的, 决赛
+confidence: 信心
+draw to a close: 接近尾声
+form: 形式, 表格, 形成
+relationship: 关系
+push-up: 俯卧撑
+energetic: 精力充沛的
+last but not least: 最后但同样重要的是
+
+# 初二 · 八年级上册 · Unit 7
+prediction: 预测, 预言
+outer: 外部的
+outer space: 外太空
+worse: 更差的, 更糟地
+take over: 接管, 接替
+sci-fi: 科幻作品, 科幻的
+ticket: 票
+positive: 积极的, 肯定的
+traffic: 交通, 车流
+technology: 技术, 科技
+video: 视频, 录像
+transport: 交通, 运输
+system: 系统
+efficient: 高效的
+education: 教育
+length: 长度
+topic: 话题
+partner: 伙伴, 搭档
+shall: 将要, 用于征求意见
+pass: 经过, 通过, 递给
+winner: 获胜者
+cure: 治愈, 疗法
+cancer: 癌症
+concert: 音乐会
+cash: 现金
+wallet: 钱包
+guest: 客人, 嘉宾
+chief: 主要的, 首领
+researcher: 研究人员
+research: 研究, 调查
+futurist: 未来学家
+everywhere: 到处
+robotics: 机器人学
+industry: 工业, 行业
+service: 服务
+disaster: 灾难
+emergency: 紧急情况
+disappear: 消失
+challenging: 有挑战性的
+pilot: 飞行员
+expert: 专家
+replace: 代替, 更换
+creativity: 创造力
+emotional: 情感的, 情绪激动的
+intelligence: 智力, 情报
+emotional intelligence: 情商, 情绪智力
+mention: 提到
+refrigerator: 冰箱
+low: 低的, 不足的
+run low (on sth): 快用完, 所剩无几
+accept: 接受
+influence: 影响
+creative: 有创造力的
+impossible: 不可能的
+quality: 质量, 品质
+develop: 发展, 开发, 培养
+German: 德国的, 德国人, 德语
+valuable: 有价值的
+public: 公共的, 公众
+medical: 医疗的, 医学的
+challenge: 挑战
+task: 任务
+depend: 依靠, 取决于
+depend on: 依靠, 取决于
+depend upon: 依靠, 取决于
+come over: 过来, 顺便来访
+as long as: 只要, 长达
+France: 法国
+
+# 初二 · 八年级上册 · Unit 8
+communication: 沟通, 交流
+face to face: 面对面地
+text message: 短信
+sign: 标志, 手势, 签名
+speaker: 说话者, 演讲者, 扬声器
+rehearsal: 排练
+show sb around: 带某人参观
+local: 本地的, 当地人
+face-to-face: 面对面的
+professor: 教授
+speech: 演讲, 讲话
+argue: 争论, 争吵
+make up (with sb): 与某人和好
+in person: 亲自, 当面
+prefer: 更喜欢
+calm: 平静的, 使镇定
+worry about: 担心
+expression: 表情, 表达, 说法
+chance: 机会, 可能性
+meeting: 会议, 会面
+difficulty: 困难
+right away: 立刻
+line: 线, 行, 队伍
+drop sb a line: 给某人写简短信件
+detail: 细节
+reunion: 重聚, 团聚
+seriously: 严肃地, 认真地, 严重地
+training: 训练, 培训
+nervous: 紧张的
+stranger: 陌生人
+tip: 建议, 小费, 尖端
+carefully: 仔细地
+show interest in: 对……表现出兴趣
+listener: 听众, 倾听者
+point: 要点, 分数, 指向
+surely: 肯定, 当然
+continue: 继续
+impolite: 不礼貌的
+personal: 个人的, 私人的
+argue with: 与……争论
+move on (to sth): 继续下去, 转到下一项
+sincere: 真诚的
+find out: 查明, 弄清
+pay: 支付, 报酬
+attention: 注意, 关注
+pay attention to: 注意, 留意
+be yourself: 做你自己
+offer: 提供, 主动提出
+reasonable: 合理的
+social: 社交的, 社会的
+medium: 媒介, 中等的
+social media: 社交媒体
+trust: 信任
+keep (...) away from ...: 使……远离……
+misunderstanding: 误解
+event: 事件, 活动
+take place: 发生, 举行
+cost: 花费, 费用
+opportunity: 机会
+benefit: 好处, 使受益
+benefit from: 从……中获益
+reply: 回答, 回复
+honour: 荣誉, 尊敬
+sincerely: 真诚地
+opening: 开头, 开幕
+closing: 结尾, 结束的
+sentence: 句子
+date: 日期, 约会
+clause: 从句, 条款
+
+# 初二 · 八年级下册 · Unit 1
+calligraphy: 书法
+ski: 滑雪, 滑雪板
+program: 节目, 程序, 项目
+express: 表达, 快递
+ice skating: 滑冰
+instructor: 教练, 指导员
+give up: 放弃
+scared: 害怕的
+be scared of: 害怕……
+fear: 恐惧, 害怕
+get over: 克服, 从……中恢复
+poem: 诗
+single: 单个的, 单身的
+stroke: 一笔, 笔画, 轻抚
+ink: 墨水
+return: 返回, 归还
+in return: 作为回报
+deal: 交易, 协议, 处理
+manage: 设法做到, 管理
+ice-skate: 滑冰
+get into: 进入, 开始对……感兴趣
+give it a go: 试一试
+kung fu: 功夫
+push: 推, 推动
+once in a while: 偶尔
+chat: 聊天
+outing: 郊游
+go on an outing: 去郊游
+reduce: 减少, 降低
+stress: 压力, 强调
+yoga: 瑜伽
+object: 物体, 目标, 反对
+Italian: 意大利的, 意大利人, 意大利语
+programmer: 程序员
+allow: 允许
+achievement: 成就
+coin: 硬币
+stamp: 邮票, 印章
+teenage: 青少年的
+postcard: 明信片
+rather: 相当, 宁愿
+old-fashioned: 老式的, 过时的
+foreign: 外国的
+dream of: 梦想, 梦见
+suggestion: 建议
+failure: 失败
+inspiration: 灵感, 启发
+strict: 严格的
+surprisingly: 出乎意料地
+so far: 到目前为止
+stage: 阶段, 舞台
+importantly: 重要的是
+India: 印度
+Mogao Caves: 莫高窟
+
+# 初二 · 八年级下册 · Unit 2
+ourselves: 我们自己
+sore: 疼痛的
+throat: 喉咙
+stomachache: 胃痛, 肚子痛
+headache: 头痛
+toothache: 牙痛
+backache: 背痛
+suffer: 受苦, 遭受
+suffer from: 患有, 遭受
+press: 按压, 新闻界
+nosebleed: 鼻出血
+dentist: 牙医
+fever: 发烧
+stomach: 胃, 腹部
+avoid: 避免
+gas: 气体, 燃气
+ache: 疼痛
+X-ray: X 射线, X 光片
+careless: 粗心的
+runny: 流鼻涕的, 稀的
+cough: 咳嗽
+bruised: 有瘀伤的
+take a seat: 请坐, 坐下
+take sb's temperature: 给某人量体温
+test: 测试, 检查
+flu: 流感
+medicine: 药, 医学
+mask: 口罩, 面具
+stop sb from doing sth: 阻止某人做某事
+virus: 病毒
+description: 描述
+patient: 病人, 有耐心的
+injury: 伤害, 受伤
+illness: 疾病
+knife: 刀
+safety: 安全
+clear: 清楚的, 清除
+pain: 疼痛, 痛苦
+what's more: 而且, 此外
+brightness: 亮度
+environment: 环境
+cross: 穿过, 十字形, 生气的
+catch fire: 着火
+themselves: 他们自己, 她们自己, 它们自己
+fry: 油炸, 煎
+turn on: 打开, 接通
+stove: 炉灶
+happily: 高兴地
+no way: 绝不, 不可能
+burn: 燃烧, 烧伤
+on fire: 着火
+flame: 火焰
+panic: 恐慌
+onto: 到……上面
+throw: 扔, 投
+roll: 滚动, 卷
+quick: 迅速的
+be about to do sth: 即将做某事, 正要做某事
+stop short: 突然停住
+aid: 帮助, 援助
+first aid: 急救
+extinguisher: 灭火器
+eat out: 外出吃饭
+tonight: 今晚
+sadly: 伤心地, 遗憾的是
+smoke: 烟, 吸烟
+luckily: 幸运的是
+badly: 严重地, 糟糕地
+harm: 伤害, 危害
+pill: 药片, 药丸
+harmful: 有害的
+hit: 击打, 撞击
+shock: 震惊, 休克
+bleed: 流血
+check: 检查, 核对
+tight: 紧的
+peanut: 花生
+nervously: 紧张地
+allergic: 过敏的
+from now on: 从现在起
+
+# 初二 · 八年级下册 · Unit 3
+deal with: 处理, 应对
+emotion: 情感, 情绪
+upset: 心烦的, 使难过
+lonely: 孤独的
+shocked: 震惊的
+advise: 建议, 劝告
+hurtful: 伤人的
+control: 控制
+anger: 愤怒
+in future: 今后
+forgive: 原谅
+fault: 过错, 故障
+so that: 以便, 所以
+clear the air: 消除误会, 缓和气氛
+present: 礼物, 现在的, 颁发
+standard: 标准
+award: 奖项, 授予
+look on the bright side: 看到事情好的一面
+get across: 把……讲清楚, 使人理解
+clearly: 清楚地
+pressure: 压力
+purpose: 目的
+on purpose: 故意地
+cut ... in half: 把……切成两半, 把……减半
+put oneself in sb's shoes: 设身处地为某人着想
+shut: 关上
+shut ... away: 把……关起来, 把……收起来
+lastly: 最后
+plenty: 充足, 大量
+plenty of: 很多, 充足的
+feel blue: 感到沮丧
+on top of the world: 欣喜若狂
+all smiles: 满面笑容
+in low spirits: 情绪低落
+ring: 响铃, 给……打电话, 戒指
+enter: 进入, 参加
+dare: 敢于
+let down: 使失望
+everybody: 每个人
+be hard on: 对……苛刻
+player: 运动员, 选手
+referee: 裁判员
+take back: 收回, 拿回
+decision: 决定
+score: 得分, 比分
+proud: 自豪的, 骄傲的
+be proud of: 为……感到自豪
+coach: 教练, 长途客车
+as well: 也
+bit: 一点, 小块
+a bit: 有点, 稍微
+repeat: 重复
+pull together: 齐心协力
+solution: 解决办法
+though: 虽然, 不过
+even though: 即使, 尽管
+apologize: 道歉
+go wrong: 出错, 出故障
+joyful: 快乐的
+thankful: 感激的
+negative: 消极的, 否定的
+bully: 欺负, 欺凌者
+shout at: 冲……大喊
+behave: 表现, 举止得体
+differently: 不同地
+physics: 物理学
+lie: 躺, 说谎, 谎言
+awake: 醒着的
+wake up: 醒来, 叫醒
+relaxed: 放松的
+normal: 正常的
+from time to time: 偶尔, 有时
+mad: 生气的, 疯狂的
+mean: 意思是, 刻薄的, 打算
+deep: 深的
+take a deep breath: 深吸一口气
+pass away: 去世
+anybody: 任何人
+remain: 保持, 剩下
+not only ... but also ...: 不但……而且……
+temper: 脾气
+
+# 初二 · 八年级下册 · Unit 4
+wonder: 奇迹, 想知道
+desert: 沙漠
+measurement: 测量, 尺寸
+square kilometre: 平方千米
+below: 在……下方
+level: 水平, 高度
+sea level: 海平面
+surface: 表面
+depth: 深度
+dive: 潜水, 跳水
+submersible: 潜水器
+unusual: 不寻常的
+bottom: 底部
+waterfall: 瀑布
+civilization: 文明
+at all costs: 不惜一切代价
+development: 发展, 开发
+cubic: 立方的
+cubic metre: 立方米
+mile: 英里
+pool: 水池, 游泳池
+climber: 登山者, 攀登者
+northern: 北方的
+distance: 距离
+survive: 幸存, 生存
+condition: 条件, 状况
+degree: 度, 程度, 学位
+cliff: 悬崖
+changeable: 多变的
+death: 死亡
+determined: 有决心的, 坚定的
+above: 在……上方, 超过
+teammate: 队友
+shoulder: 肩膀
+bit by bit: 一点一点地
+ladder: 梯子
+measure: 测量, 措施
+successfully: 成功地
+risk: 风险, 冒险
+curiosity: 好奇心
+ambition: 抱负, 雄心
+explorer: 探险家
+simply: 仅仅, 简单地
+risky: 有风险的
+southern: 南方的
+located: 位于……的
+freshwater: 淡水的
+type: 类型, 打字
+attract: 吸引
+curious: 好奇的
+traveller: 旅行者
+natural: 自然的, 天然的
+reef: 礁石
+underwater: 水下的, 在水下
+northeastern: 东北部的
+coast: 海岸
+coral: 珊瑚
+include: 包括
+sand: 沙子
+alive: 活着的
+structure: 结构, 建筑物
+turtle: 龟, 海龟
+lifetime: 一生
+the Nile: 尼罗河
+Angel Falls: 安赫尔瀑布, 天使瀑布
+Mount Qomolangma: 珠穆朗玛峰
+Dead Sea: 死海
+Sahara: 撒哈拉沙漠
+Mariana Trench: 马里亚纳海沟
+Titanic: 泰坦尼克号
+Yangtze: 长江
+Egypt: 埃及
+Taklimakan: 塔克拉玛干沙漠
+Mount Kilimanjaro: 乞力马扎罗山
+Inga Falls: 因加瀑布
+East African Rift: 东非大裂谷
+Victoria Falls: 维多利亚瀑布
+Siberia: 西伯利亚
+Lake Baikal: 贝加尔湖
+Belgium: 比利时
+Great Barrier Reef: 大堡礁
+
+# 初二 · 八年级下册 · Unit 5
+earthquake: 地震
+typhoon: 台风
+wildfire: 野火, 山火
+snowstorm: 暴风雪
+flood: 洪水, 淹没
+drought: 干旱
+warn: 警告, 提醒
+do chores: 做家务
+wave: 波浪, 挥手
+tsunami: 海啸
+interview: 采访, 面试
+slow down: 减速, 放慢
+neighbourhood: 街区, 附近地区
+roof: 屋顶
+nearly: 几乎, 将近
+come off: 脱落, 脱离
+report: 报告, 报道
+trouble: 麻烦, 困难
+relative: 亲戚, 相对的
+truck: 卡车
+supply: 供应, 物资
+preparation: 准备
+make preparations: 做准备
+power: 电力, 力量, 权力
+soundly: 酣畅地, 安稳地
+thick: 厚的, 浓密的
+beat: 敲打, 打败, 跳动
+hide: 躲藏, 隐藏
+tornado: 龙卷风
+worst: 最差的, 最糟糕的
+schoolgirl: 女学生
+froth: 泡沫
+unfortunately: 不幸的是
+refuse: 拒绝
+security: 安全, 安保
+guard: 守卫, 警卫
+security guard: 保安员
+nearby: 附近的, 在附近
+scream: 尖叫
+thankfully: 幸好, 感激地
+knowledge: 知识
+thinking: 思考, 想法
+as soon as: 一……就……
+hero: 英雄
+landslide: 山体滑坡
+safeguard: 保护, 保障
+floodwater: 洪水
+manpower: 人力
+heartbeat: 心跳
+rescue: 救援, 营救
+heatwave: 热浪
+southwestern: 西南部的
+firefighter: 消防员
+volunteer: 志愿者, 自愿做
+terribly: 非常, 糟糕地
+alarm: 警报, 闹钟
+alarm clock: 闹钟
+go off: 响起, 爆炸
+review: 复习, 回顾, 评论
+sudden: 突然的
+all of a sudden: 突然
+thunder: 雷声, 打雷
+by the time: 到……的时候
+usual: 通常的, 平常的
+out of breath: 上气不接下气
+rainstorm: 暴雨
+as a result: 结果, 因此
+unlucky: 不幸的
+Phuket: 普吉岛
+Indonesia: 印度尼西亚
+Japan: 日本
+
+# 初二 · 八年级下册 · Unit 6
+shake: 摇动, 颤抖
+bow: 鞠躬, 弓
+bump: 碰撞, 撞上
+fist: 拳头
+rub: 摩擦, 搓
+kiss: 亲吻
+cheek: 脸颊
+hug: 拥抱
+embarrassed: 感到尴尬的
+confused: 困惑的
+formal: 正式的
+curry: 咖喱
+rude: 粗鲁的
+uncommon: 不常见的
+palm: 手掌, 棕榈树
+namaste: 你好（南亚问候语）
+fork: 餐叉
+Indian: 印度的, 印度人
+manner: 方式, 礼貌
+table manners: 餐桌礼仪
+confusing: 令人困惑的
+unless: 除非
+proper: 合适的, 恰当的
+sit up: 坐直, 坐起来
+keep ... off: 使……不接触, 使……远离
+elbow: 肘部
+serving: 一份食物, 供餐用的
+chopstick: 一根筷子
+serving chopsticks: 公筷
+surprising: 令人惊讶的
+embarrassing: 令人尴尬的
+be used to: 习惯于, 被用来
+cultural: 文化的
+hear from: 收到……的来信, 得到……的消息
+custom: 习俗
+occasion: 场合, 时机
+nicely: 很好地, 友好地
+blouse: 女式衬衫
+private: 私人的
+whether: 是否
+married: 已婚的
+merci: 谢谢（法语）
+go a long way: 大有帮助, 起很大作用
+au revoir: 再见（法语）
+get along: 相处, 进展
+correct: 正确的, 纠正
+unsafe: 不安全的
+informal: 非正式的
+improper: 不恰当的
+jeans: 牛仔裤
+marry: 结婚, 嫁娶
+congratulate: 祝贺
+Asian: 亚洲的, 亚洲人
+tradition: 传统
+firstly: 首先
+secondly: 其次
+thirdly: 第三
+correctly: 正确地
+receive: 收到, 接待
+sign-off: 结束语
+main: 主要的
+false: 错误的, 假的
+impression: 印象
+cheers: 干杯, 谢谢
+Türkiye: 土耳其
+Mexico: 墨西哥
+Peru: 秘鲁
+Germany: 德国
+Paris: 巴黎
+
+# 初二 · 八年级下册 · Unit 7
+a good read: 一本好书, 有趣的读物
+adventure: 冒险, 奇遇
+fantasy: 幻想, 奇幻作品
+mystery: 谜, 悬疑故事
+fiction: 小说, 虚构作品
+detective: 侦探
+alien: 外星人
+attack: 攻击
+hear of: 听说
+kingdom: 王国
+historical: 历史的
+force: 力量, 迫使
+steal: 偷窃
+punish: 惩罚
+idiom: 成语, 习语
+recently: 最近
+lost: 迷路的, 丢失的
+get lost: 迷路
+recommend: 推荐, 建议
+society: 社会
+literary: 文学的
+base: 基础, 以……为基础
+base sth on: 以……为依据
+summary: 摘要, 概括
+spoiled: 被宠坏的, 变质的
+selfish: 自私的
+painful: 痛苦的, 疼痛的
+lock: 锁, 锁上
+lock up: 锁好, 关押
+unlock: 开锁, 解锁
+hidden: 隐藏的
+nobody: 没有人
+therefore: 因此
+state: 状态, 陈述, 州
+weak: 虚弱的, 弱的
+since: 自从, 因为
+secretly: 秘密地
+prove: 证明
+get to one's feet: 站起来
+day by day: 一天天地
+build-up: 铺垫, 逐渐增强
+climax: 高潮
+effect: 影响, 效果
+in time: 及时
+reader: 读者
+librarian: 图书管理员
+consider: 考虑, 认为
+enemy: 敌人
+naughty: 顽皮的
+gentle: 温和的, 轻柔的
+defeat: 击败, 失败
+basic: 基本的
+recommendation: 推荐, 建议
+American: 美国的, 美国人
+bone: 骨头
+doubt: 怀疑, 疑问
+inspire: 激励, 启发
+destroy: 破坏, 毁灭
+introduction: 介绍, 引言
+Journey to the West: 西游记
+Harry Potter and the Philosopher's Stone: 哈利·波特与魔法石
+The Time Machine: 时间机器
+The Final Problem: 最后一案
+The Three-Body Problem: 三体
+Around the World in Eighty Days: 八十天环游地球
+The Romance of the Three Kingdoms: 三国演义
+Oliver Twist: 雾都孤儿
+Alice's Adventures in Wonderland: 爱丽丝漫游奇境记
+The Little Prince: 小王子
+The Little Match Girl: 卖火柴的小女孩
+Outlaws of the Marsh: 水浒传
+The Adventures of Tom Sawyer: 汤姆·索亚历险记
+My Childhood: 童年
+The Wonderful Wizard of Oz: 绿野仙踪
+A Dream of Red Mansions: 红楼梦
+Treasure Island: 金银岛
+Red Star over China: 红星照耀中国
+The Secret Garden: 秘密花园
+The Old Man and the Sea: 老人与海
+Pulitzer Prize: 普利策奖
+
+# 初二 · 八年级下册 · Unit 8
+make a difference: 产生影响, 起作用
+visitor: 访客, 游客
+elderly: 年长的
+the elderly: 老年人
+organization: 组织, 机构
+stadium: 体育场
+provide: 提供
+can: 罐头, 金属罐, 能够
+owner: 主人, 所有者
+cage: 笼子
+donation: 捐赠, 捐赠物
+shelter: 避难所, 庇护
+interviewer: 采访者, 面试官
+youth: 青年, 青春
+nursing home: 养老院, 护理院
+active: 积极的, 活跃的
+come along: 一起来, 进展
+army: 军队, 陆军
+soldier: 士兵
+primary: 初级的, 主要的
+help out: 帮忙, 帮助摆脱困境
+charity: 慈善, 慈善机构
+warmly: 热情地
+lady: 女士
+gentleman: 先生, 绅士
+bark: 狗叫, 树皮
+sign up: 报名
+ever since: 自从那时起
+adult: 成年人, 成年的
+missing: 失踪的, 缺少的
+practical: 实用的, 实际的
+life-saving: 救命的
+teamwork: 团队合作
+successful: 成功的
+most of all: 最重要的是, 尤其
+value: 价值, 重视
+voluntary: 自愿的, 志愿的
+ordinary: 普通的
+worth: 值得, 价值为
+audience: 观众, 听众
+willing: 愿意的
+on the go: 忙个不停
+in need: 有困难的, 有需要的
+completely: 完全地
+success: 成功
+elder: 年长的, 长辈
+donate: 捐赠
+pocket: 口袋
+pocket money: 零花钱
+effort: 努力
+hand out: 分发
+be familiar with: 熟悉……
+etc.: 等等
+talent: 天赋, 人才
+madam: 女士, 夫人
+advertisement: 广告
+Argentina: 阿根廷
+Blue Sky Rescue: 蓝天救援队
+Philippines: 菲律宾

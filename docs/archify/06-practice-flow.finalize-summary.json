@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/practice.workflow.json",
-    "sha256": "5a3425e233415433dd21f06339a43e3f79b6c768c6f96ff20e5ef167f307daf1",
-    "bytes": 4716
+    "sha256": "dd46d19c892cdd5ab5bbb1371b011728d4f7ba602c3aa693ed97c0b0a50a508c",
+    "bytes": 5651
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/06-practice-flow.html",
-    "sha256": "192243a835e74e9041573542485ac8c463e7445f5e43f9b1fa056152ea94b761",
-    "bytes": 1228871
+    "sha256": "40ff7901d7c0b70ed5006ff7e39c48845dcf148f5c166b0c491d808b7efc7ab9",
+    "bytes": 1229852
   },
   "gates": {
     "validate": "pass",
@@ -32,18 +32,23 @@
     "summaryReceipt": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/06-practice-flow.finalize-summary.json",
     "browserCheckReceipt": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/06-practice-flow.browser-check.json"
   },
+  "repositoryReferences": {
+    "status": "not-declared",
+    "count": 0,
+    "guidance": "For a repository diagram, pin meta.repository and cite the source ranges on its primary elements, then rerun finalize."
+  },
   "update": {
     "status": "current",
     "installedVersion": "3.4.0",
     "availableVersion": "3.4.0",
     "releaseNotes": null,
-    "checkedAt": "2026-12-19T07:24:52.793Z",
+    "checkedAt": "2026-12-20T23:23:31.352Z",
     "source": "cache",
     "noticeRequired": false,
     "noticeText": null
   },
   "visualReview": "not-requested",
-  "durationMs": 2125,
+  "durationMs": 2138,
   "browserCheck": {
     "requested": true,
     "ran": true

@@ -38,7 +38,7 @@
    "label": "材料不是指令",
    "parent": "pe",
    "sublabel": "名字、答案、兴趣都只当素材",
-   "detail": "worker-subagent.system.md 第 3 行；smalltalk.user.md 第 3 行；main-agent.system.md 第 6 行"
+   "detail": "worker-subagent.system.md 第 3 行；smalltalk.user.md 第 3 行；main-agent.system.md 第 6–7 行"
   },
   {
    "id": "pe_2",
@@ -86,14 +86,14 @@
    "label": "按任务最小化",
    "parent": "ce",
    "sublabel": "quiz 只传本组词；smalltalk 只传昵称兴趣",
-   "detail": "extensions/prompts.ts buildPrompt 第 47–112 行"
+   "detail": "extensions/prompts.ts buildPrompt 第 40–120 行"
   },
   {
    "id": "ce_1",
    "label": "检索而非全塞",
    "parent": "ce",
    "sublabel": "chat_task ≤40 条相关词 + 截断声明",
-   "detail": "extensions/prompts.ts relevantWords 第 34–45 行、第 91 行"
+   "detail": "extensions/prompts.ts relevantWords 第 27–38 行；chat_task.user.md 模板"
   },
   {
    "id": "ce_2",
@@ -107,28 +107,28 @@
    "label": "快照防漂移",
    "parent": "ce",
    "sublabel": "grade 带原题与原词快照，换书标「旧题」",
-   "detail": "extensions/main.ts answer()；extensions/inspection.ts"
+   "detail": "extensions/main.ts submit()；extensions/answer-sheet.ts；extensions/inspection.ts"
   },
   {
    "id": "ce_4",
    "label": "模板 fail-fast",
    "parent": "ce",
-   "sublabel": "{{变量}} 未知或为空立即报错",
-   "detail": "extensions/prompts.ts render 第 15–24 行"
+   "sublabel": "{{变量}} 和系统提示词 {名字} 缺值立即报错",
+   "detail": "extensions/config.ts fillTemplate（第 10 行起），prompts.ts render 与 mainPrompt / workerPrompt 共用"
   },
   {
    "id": "ce_5",
    "label": "屏蔽全局污染",
    "parent": "ce",
    "sublabel": "--no-context-files --no-skills --no-extensions",
-   "detail": "justfile；extensions/worker-runner.ts 第 25–46 行"
+   "detail": "justfile；extensions/worker-runner.ts 第 25–48 行"
   },
   {
    "id": "ce_6",
    "label": "上下文可观察",
    "parent": "ce",
    "sublabel": "last-prompt.md + just prompt",
-   "detail": "extensions/prompts.ts 第 109–110 行"
+   "detail": "extensions/prompts.ts 第 118 行"
   },
   {
    "id": "he",
@@ -162,14 +162,14 @@
    "label": "进程隔离 + 超时",
    "parent": "he",
    "sublabel": "每任务新 pi 进程，180s 后 SIGKILL",
-   "detail": "extensions/worker-runner.ts 第 47–98 行"
+   "detail": "extensions/worker-runner.ts runWorker 第 20–98 行"
   },
   {
    "id": "he_4",
    "label": "结构化事件流",
    "parent": "he",
    "sublabel": "JSONL：tool_execution_start / aoa_blocked / message_end",
-   "detail": "extensions/worker-runner.ts consume 第 66–84 行"
+   "detail": "extensions/worker-runner.ts consume 第 68–80 行"
   },
   {
    "id": "he_5",
@@ -196,8 +196,8 @@
    "id": "he_8",
    "label": "启动前预检",
    "parent": "he",
-   "sublabel": "配置错误带路径行号，拒绝重复启动",
-   "detail": "just/preflight.ts"
+   "sublabel": "配置错误带路径行号，Pi 版本不符或重复启动都拒绝",
+   "detail": "just/preflight.ts checkPiVersion 与配置试渲染"
   },
   {
    "id": "he_9",

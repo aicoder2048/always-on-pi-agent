@@ -201,8 +201,9 @@
    "from": "tui",
    "to": "student",
    "y": 678,
-   "label": "/outbox 查看结果",
-   "variant": "return"
+   "label": "空闲时自动显示「豆芽 · 回复」",
+   "variant": "return",
+   "detail": "replies.ts nextReply：不在答题、青鸟空闲、输入框为空时取最早一条未读 info；main.ts 用 sendMessage(customType=reply, triggerTurn=false) 显示并写进青鸟上下文，再标记已读。也可用 /outbox 手动打开。"
   }
  ],
  "activations": [
@@ -232,7 +233,7 @@
    "dot": "amber",
    "title": "交卷不经过主 Agent",
    "items": [
-    "答题模式下 input 钩子直接把答案写成 grade 任务，主模型看不到也不判分。"
+    "答题模式下 input 钩子一题一题收答案，答完最后一题自动写成 grade 任务，主模型看不到也不判分。"
    ]
   },
   {

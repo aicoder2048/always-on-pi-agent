@@ -6,11 +6,11 @@
   "status": "pass",
   "visualReview": "not-requested",
   "provenance": "current",
-  "deliveryReceiptId": "e1672618-5acc-4876-92be-33547c351996",
+  "deliveryReceiptId": "7c083f44-8603-4294-bee1-dfc8c60d861b",
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/08-best-practices.html",
-    "sha256": "297c7e844dc760e113e26a2eb26ae44ef76fe0f3af5a9ccf9cf448cfe2e1c54f",
-    "bytes": 1250484
+    "sha256": "786ad716840f151abc96be89f39ef4ae68b4ab707d5c3a480af41557e6c9c931",
+    "bytes": 1251160
   },
   "state": {
     "detail": "read",

@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/feature-map.tree.json",
-    "sha256": "5948d794643ab229c8a189b725b83bc1c93bd474fd37b75ebff6a307a1202146",
-    "bytes": 4901
+    "sha256": "c5697ea7a3518b07e27008812fa608eb176463f94769d0d772d42cb6ef8a2d5b",
+    "bytes": 5141
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/07-feature-map.html",
-    "sha256": "1e8a83362f4b14c63374f2e1aa8368d64b3690eea1f68ab7dc2532708f74c365",
-    "bytes": 1256174
+    "sha256": "6216ead624666e1389fedd1f966864a260c4a0234c5e9a9216b59881edab77d1",
+    "bytes": 1258202
   },
   "gates": {
     "validate": "pass",
@@ -32,18 +32,23 @@
     "summaryReceipt": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/07-feature-map.finalize-summary.json",
     "browserCheckReceipt": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/07-feature-map.browser-check.json"
   },
+  "repositoryReferences": {
+    "status": "not-declared",
+    "count": 0,
+    "guidance": "For a repository diagram, pin meta.repository and cite the source ranges on its primary elements, then rerun finalize."
+  },
   "update": {
     "status": "current",
     "installedVersion": "3.4.0",
     "availableVersion": "3.4.0",
     "releaseNotes": null,
-    "checkedAt": "2026-12-19T07:24:52.793Z",
+    "checkedAt": "2026-12-20T23:23:31.352Z",
     "source": "cache",
     "noticeRequired": false,
     "noticeText": null
   },
   "visualReview": "not-requested",
-  "durationMs": 1653,
+  "durationMs": 1733,
   "browserCheck": {
     "requested": true,
     "ran": true

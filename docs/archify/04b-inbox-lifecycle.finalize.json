@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "lifecycle",
   "quality": "showcase",
-  "startedAt": "2026-12-20T03:58:30.642Z",
+  "startedAt": "2026-12-20T23:25:44.724Z",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/inbox.lifecycle.json",
-    "sha256": "6f4eb9bee36956bedcf548aa4f59f0f115ee4c39b782abe61b589d4d52deef39",
-    "bytes": 2457
+    "sha256": "fd7d67177f178d96e27b42dacad0d4012d0c7402df0a692741589095c8f93ac6",
+    "bytes": 2777
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/04b-inbox-lifecycle.html",
-    "sha256": "4a3f4a9f23b509487a5cd135009fb62510a012b782ccb553314b262e15649d93",
-    "bytes": 1211737
+    "sha256": "beeb6b1a4a8f1a26271dbe292b8db9b3b7bdcd212785f80a8880cc07e946ebab",
+    "bytes": 1211823
   },
   "stages": {
     "validate": {
@@ -31,6 +31,8 @@
         "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/04b-inbox-lifecycle.html",
         "--quality",
         "showcase",
+        "--repo-root",
+        "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent",
         "--json"
       ],
       "receipt": {
@@ -38,8 +40,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "6f4eb9bee36956bedcf548aa4f59f0f115ee4c39b782abe61b589d4d52deef39",
-          "bytes": 2457
+          "sha256": "fd7d67177f178d96e27b42dacad0d4012d0c7402df0a692741589095c8f93ac6",
+          "bytes": 2777
         },
         "validation": {
           "checksPassed": 9,
@@ -54,7 +56,7 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 153,
+      "durationMs": 163,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -64,23 +66,25 @@
         "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/04b-inbox-lifecycle.html",
         "--quality",
         "showcase",
+        "--repo-root",
+        "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent",
         "--json"
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "f828ed94-0781-4d16-85d5-0e278c01869c",
+        "receiptId": "0ca5ab8d-8503-4068-9a63-c5a725d7da1b",
         "ok": true,
         "command": "deliver",
         "type": "lifecycle",
         "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/inbox.lifecycle.json",
         "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/04b-inbox-lifecycle.html",
         "specification": {
-          "sha256": "6f4eb9bee36956bedcf548aa4f59f0f115ee4c39b782abe61b589d4d52deef39",
-          "bytes": 2457
+          "sha256": "fd7d67177f178d96e27b42dacad0d4012d0c7402df0a692741589095c8f93ac6",
+          "bytes": 2777
         },
         "artifact": {
-          "sha256": "4a3f4a9f23b509487a5cd135009fb62510a012b782ccb553314b262e15649d93",
-          "bytes": 1211737
+          "sha256": "beeb6b1a4a8f1a26271dbe292b8db9b3b7bdcd212785f80a8880cc07e946ebab",
+          "bytes": 1211823
         },
         "validation": {
           "checksPassed": 9,
@@ -106,7 +110,7 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 83,
+      "durationMs": 84,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -118,8 +122,8 @@
         "ok": true,
         "file": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/04b-inbox-lifecycle.html",
         "artifact": {
-          "sha256": "4a3f4a9f23b509487a5cd135009fb62510a012b782ccb553314b262e15649d93",
-          "bytes": 1211737
+          "sha256": "beeb6b1a4a8f1a26271dbe292b8db9b3b7bdcd212785f80a8880cc07e946ebab",
+          "bytes": 1211823
         },
         "checks": [
           {
@@ -216,11 +220,14 @@
             "reviewSuggested": false
           },
           "desktopReadability": {
-            "budgetBasis": "legacy-930",
+            "budgetBasis": "recognized-declared-wide",
             "readerContract": "declared-wide-v1",
             "availableDiagramWidth": 930,
             "actualBudgetPx": 930,
-            "limit": "legacy",
+            "actualReaderWidth": 960,
+            "desiredReaderWidth": 960,
+            "viewportCap": 1376,
+            "limit": "source-size",
             "requestedTargetPx": 10,
             "requestedTargetMet": true,
             "hardFloorPx": 6,
@@ -236,13 +243,13 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "f828ed94-0781-4d16-85d5-0e278c01869c"
+        "deliveryReceiptId": "0ca5ab8d-8503-4068-9a63-c5a725d7da1b"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1213,
+      "durationMs": 1209,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -260,11 +267,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "f828ed94-0781-4d16-85d5-0e278c01869c",
+        "deliveryReceiptId": "0ca5ab8d-8503-4068-9a63-c5a725d7da1b",
         "artifact": {
           "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/04b-inbox-lifecycle.html",
-          "sha256": "4a3f4a9f23b509487a5cd135009fb62510a012b782ccb553314b262e15649d93",
-          "bytes": 1211737
+          "sha256": "beeb6b1a4a8f1a26271dbe292b8db9b3b7bdcd212785f80a8880cc07e946ebab",
+          "bytes": 1211823
         },
         "state": {
           "detail": "read",
@@ -300,7 +307,7 @@
               "primaryLabelCheckStatus": "checked",
               "ok": true,
               "readerWidth": 1376,
-              "diagramWidth": 1186.5,
+              "diagramWidth": 1291.5,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 103,
@@ -309,7 +316,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 549
               },
-              "viewBoxWidth": 791,
+              "viewBoxWidth": 861,
               "minimumProjectedNodeTextPx": 10,
               "minimumProjectedNonEdgeTextPx": 10,
               "minimumProjectedEdgeTextPx": 10,
@@ -354,7 +361,7 @@
               "primaryLabelCheckStatus": "checked",
               "ok": true,
               "readerWidth": 1536,
-              "diagramWidth": 1186.5,
+              "diagramWidth": 1291.5,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 111,
@@ -363,7 +370,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 549
               },
-              "viewBoxWidth": 791,
+              "viewBoxWidth": 861,
               "minimumProjectedNodeTextPx": 10,
               "minimumProjectedNonEdgeTextPx": 10,
               "minimumProjectedEdgeTextPx": 10,
@@ -408,7 +415,7 @@
               "primaryLabelCheckStatus": "checked",
               "ok": true,
               "readerWidth": 1856,
-              "diagramWidth": 1186.5,
+              "diagramWidth": 1291.5,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 111,
@@ -417,7 +424,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 549
               },
-              "viewBoxWidth": 791,
+              "viewBoxWidth": 861,
               "minimumProjectedNodeTextPx": 10,
               "minimumProjectedNonEdgeTextPx": 10,
               "minimumProjectedEdgeTextPx": 10,
@@ -462,7 +469,7 @@
               "primaryLabelCheckStatus": "checked",
               "ok": true,
               "readerWidth": 1920,
-              "diagramWidth": 1186.5,
+              "diagramWidth": 1291.5,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 119,
@@ -471,7 +478,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 549
               },
-              "viewBoxWidth": 791,
+              "viewBoxWidth": 861,
               "minimumProjectedNodeTextPx": 10,
               "minimumProjectedNonEdgeTextPx": 10,
               "minimumProjectedEdgeTextPx": 10,
@@ -569,7 +576,7 @@
               "primaryLabelCheckStatus": "checked",
               "ok": true,
               "readerWidth": 1376,
-              "diagramWidth": 1186.5,
+              "diagramWidth": 1291.5,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 103,
@@ -578,7 +585,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 549
               },
-              "viewBoxWidth": 791,
+              "viewBoxWidth": 861,
               "minimumProjectedNodeTextPx": 10,
               "minimumProjectedNonEdgeTextPx": 10,
               "minimumProjectedEdgeTextPx": 10,
@@ -623,7 +630,7 @@
               "primaryLabelCheckStatus": "checked",
               "ok": true,
               "readerWidth": 1536,
-              "diagramWidth": 1186.5,
+              "diagramWidth": 1291.5,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 111,
@@ -632,7 +639,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 549
               },
-              "viewBoxWidth": 791,
+              "viewBoxWidth": 861,
               "minimumProjectedNodeTextPx": 10,
               "minimumProjectedNonEdgeTextPx": 10,
               "minimumProjectedEdgeTextPx": 10,
@@ -677,7 +684,7 @@
               "primaryLabelCheckStatus": "checked",
               "ok": true,
               "readerWidth": 1856,
-              "diagramWidth": 1186.5,
+              "diagramWidth": 1291.5,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 111,
@@ -686,7 +693,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 549
               },
-              "viewBoxWidth": 791,
+              "viewBoxWidth": 861,
               "minimumProjectedNodeTextPx": 10,
               "minimumProjectedNonEdgeTextPx": 10,
               "minimumProjectedEdgeTextPx": 10,
@@ -731,7 +738,7 @@
               "primaryLabelCheckStatus": "checked",
               "ok": true,
               "readerWidth": 1920,
-              "diagramWidth": 1186.5,
+              "diagramWidth": 1291.5,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 119,
@@ -740,7 +747,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 549
               },
-              "viewBoxWidth": 791,
+              "viewBoxWidth": 861,
               "minimumProjectedNodeTextPx": 10,
               "minimumProjectedNonEdgeTextPx": 10,
               "minimumProjectedEdgeTextPx": 10,
@@ -790,7 +797,7 @@
               "primaryLabelCheckStatus": "checked",
               "ok": true,
               "readerWidth": 1376,
-              "diagramWidth": 1186.5,
+              "diagramWidth": 1291.5,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 103,
@@ -799,7 +806,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 549
               },
-              "viewBoxWidth": 791,
+              "viewBoxWidth": 861,
               "minimumProjectedNodeTextPx": 10,
               "minimumProjectedNonEdgeTextPx": 10,
               "minimumProjectedEdgeTextPx": 10,
@@ -844,7 +851,7 @@
               "primaryLabelCheckStatus": "checked",
               "ok": true,
               "readerWidth": 1536,
-              "diagramWidth": 1186.5,
+              "diagramWidth": 1291.5,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 111,
@@ -853,7 +860,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 549
               },
-              "viewBoxWidth": 791,
+              "viewBoxWidth": 861,
               "minimumProjectedNodeTextPx": 10,
               "minimumProjectedNonEdgeTextPx": 10,
               "minimumProjectedEdgeTextPx": 10,
@@ -898,7 +905,7 @@
               "primaryLabelCheckStatus": "checked",
               "ok": true,
               "readerWidth": 1856,
-              "diagramWidth": 1186.5,
+              "diagramWidth": 1291.5,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 111,
@@ -907,7 +914,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 549
               },
-              "viewBoxWidth": 791,
+              "viewBoxWidth": 861,
               "minimumProjectedNodeTextPx": 10,
               "minimumProjectedNonEdgeTextPx": 10,
               "minimumProjectedEdgeTextPx": 10,
@@ -952,7 +959,7 @@
               "primaryLabelCheckStatus": "checked",
               "ok": true,
               "readerWidth": 1920,
-              "diagramWidth": 1186.5,
+              "diagramWidth": 1291.5,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 119,
@@ -961,7 +968,7 @@
                 "cardsPx": 0,
                 "viewBoxHeight": 549
               },
-              "viewBoxWidth": 791,
+              "viewBoxWidth": 861,
               "minimumProjectedNodeTextPx": 10,
               "minimumProjectedNonEdgeTextPx": 10,
               "minimumProjectedEdgeTextPx": 10,
@@ -1010,14 +1017,19 @@
     "browserCheckReceipt": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/04b-inbox-lifecycle.browser-check.json"
   },
   "visualReview": "not-requested",
-  "finishedAt": "2026-12-20T03:58:32.253Z",
-  "durationMs": 1610,
+  "repositoryReferences": {
+    "status": "not-declared",
+    "count": 0,
+    "guidance": "For a repository diagram, pin meta.repository and cite the source ranges on its primary elements, then rerun finalize."
+  },
+  "finishedAt": "2026-12-20T23:25:46.339Z",
+  "durationMs": 1615,
   "update": {
     "status": "current",
     "installedVersion": "3.4.0",
     "availableVersion": "3.4.0",
     "releaseNotes": null,
-    "checkedAt": "2026-12-19T07:24:52.793Z",
+    "checkedAt": "2026-12-20T23:23:31.352Z",
     "source": "cache",
     "noticeRequired": false,
     "noticeText": null

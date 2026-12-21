@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "69539bb6-9ba7-4de7-b3d8-3cd3a786f6f4",
+  "receiptId": "2c4de21c-c15a-4f7b-adea-4f9be840d748",
   "status": "current",
   "command": "deliver",
   "type": "architecture",
   "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/five-primitives.architecture.json",
   "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/04-five-primitives.html",
   "specification": {
-    "sha256": "932a25ae7ff9d014c1363d2544d2069ef8cbd23796a4098399bb1edb73f3829d",
-    "bytes": 5095
+    "sha256": "822102b65f68dcb3223e2225afafa9de52048ef0c64339585a32184880edd29f",
+    "bytes": 5235
   },
   "artifact": {
-    "sha256": "dc5543d7323248dd35aa1e186d35eee25e94fe3a9552b38f734a7062dcc4c214",
-    "bytes": 1229044
+    "sha256": "b9d2b7d4e7318cd81ab0122a4442ee36a1590ad05984144ae30ae8ab2d9ec1c6",
+    "bytes": 1229334
   }
 }

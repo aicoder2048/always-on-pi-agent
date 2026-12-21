@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "architecture",
   "quality": "showcase",
-  "startedAt": "2026-12-20T03:55:29.293Z",
+  "startedAt": "2026-12-20T23:25:35.749Z",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/overview.architecture.json",
-    "sha256": "d012df3682b1514940fdd0865ca19d280bd7c4f8e7a29d84bce442da45754a7d",
-    "bytes": 7094
+    "sha256": "9b7739114e095026d985b484c7e95f1657f7a45018707ab907d2eca69ab4f4a4",
+    "bytes": 8514
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/01-overview.html",
-    "sha256": "86ababf6367da01334b981220cc0d5f6de2cd5249f5c666a9d63448970142425",
-    "bytes": 1247112
+    "sha256": "6fbb944a274f7fefbb65f3c5386cc71526762767370be991bbea205d6c123824",
+    "bytes": 1249474
   },
   "stages": {
     "validate": {
@@ -31,6 +31,8 @@
         "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/01-overview.html",
         "--quality",
         "showcase",
+        "--repo-root",
+        "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent",
         "--json"
       ],
       "receipt": {
@@ -38,8 +40,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "d012df3682b1514940fdd0865ca19d280bd7c4f8e7a29d84bce442da45754a7d",
-          "bytes": 7094
+          "sha256": "9b7739114e095026d985b484c7e95f1657f7a45018707ab907d2eca69ab4f4a4",
+          "bytes": 8514
         },
         "validation": {
           "checksPassed": 9,
@@ -54,7 +56,7 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1128,
+      "durationMs": 1136,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -64,23 +66,25 @@
         "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/01-overview.html",
         "--quality",
         "showcase",
+        "--repo-root",
+        "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent",
         "--json"
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "bc5cf409-48c7-4334-b9ee-c6a3dfd10267",
+        "receiptId": "82d5bec4-41e1-4054-8cb6-9d484a4b3b28",
         "ok": true,
         "command": "deliver",
         "type": "architecture",
         "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/overview.architecture.json",
         "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/01-overview.html",
         "specification": {
-          "sha256": "d012df3682b1514940fdd0865ca19d280bd7c4f8e7a29d84bce442da45754a7d",
-          "bytes": 7094
+          "sha256": "9b7739114e095026d985b484c7e95f1657f7a45018707ab907d2eca69ab4f4a4",
+          "bytes": 8514
         },
         "artifact": {
-          "sha256": "86ababf6367da01334b981220cc0d5f6de2cd5249f5c666a9d63448970142425",
-          "bytes": 1247112
+          "sha256": "6fbb944a274f7fefbb65f3c5386cc71526762767370be991bbea205d6c123824",
+          "bytes": 1249474
         },
         "validation": {
           "checksPassed": 9,
@@ -106,7 +110,7 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 88,
+      "durationMs": 91,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -118,8 +122,8 @@
         "ok": true,
         "file": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/01-overview.html",
         "artifact": {
-          "sha256": "86ababf6367da01334b981220cc0d5f6de2cd5249f5c666a9d63448970142425",
-          "bytes": 1247112
+          "sha256": "6fbb944a274f7fefbb65f3c5386cc71526762767370be991bbea205d6c123824",
+          "bytes": 1249474
         },
         "checks": [
           {
@@ -186,16 +190,16 @@
             "containerBorderRuns": 0,
             "labelRouteClearanceIssues": 0,
             "labelCanvasOverflowIssues": 0,
-            "minLabelRouteClearance": 8,
+            "minLabelRouteClearance": 9,
             "desktopReadabilityIssues": 0,
             "viewportHeightIssues": 0,
-            "minProjectedNodeTextPx": 7.75,
+            "minProjectedNodeTextPx": 9.999999999999998,
             "maxBends": 3,
-            "routesOverSuggestedBends": 2,
-            "maxStretch": 1.22,
+            "routesOverSuggestedBends": 1,
+            "maxStretch": 1.074,
             "routesOverSuggestedStretch": 0,
-            "minSegmentPx": 18,
-            "minInteriorSegmentPx": 116,
+            "minSegmentPx": 20,
+            "minInteriorSegmentPx": 66,
             "shortSegmentCount": 0,
             "shortEndpointSegmentCount": 0,
             "shortInteriorSegmentCount": 0,
@@ -211,14 +215,6 @@
             "crossings": [
               {
                 "left": {
-                  "id": "c-chat",
-                  "from": "tui",
-                  "to": "main",
-                  "label": "普通聊天",
-                  "collectionIndex": 3,
-                  "artifactIndex": 4
-                },
-                "right": {
                   "id": "c-claim",
                   "from": "loop",
                   "to": "db",
@@ -226,9 +222,17 @@
                   "collectionIndex": 6,
                   "artifactIndex": 7
                 },
+                "right": {
+                  "id": "c-main-llm",
+                  "from": "main",
+                  "to": "llm",
+                  "label": "推理",
+                  "collectionIndex": 12,
+                  "artifactIndex": 13
+                },
                 "point": [
-                  995,
-                  308
+                  982,
+                  347
                 ]
               },
               {
@@ -249,79 +253,23 @@
                   "artifactIndex": 14
                 },
                 "point": [
-                  814,
-                  653
+                  982,
+                  589
                 ]
-              }
-            ],
-            "crowdedSides": [
-              {
-                "node": "tui",
-                "label": "Pi TUI + main.ts",
-                "side": "left",
-                "relationships": 4,
-                "sidePx": 66,
-                "neededPx": 74
               }
             ],
             "detours": [
               {
                 "relationship": {
-                  "id": "c-main-llm",
-                  "from": "main",
-                  "to": "llm",
-                  "label": "推理",
-                  "collectionIndex": 12,
-                  "artifactIndex": 13
-                },
-                "bends": 3,
-                "stretch": 1.22,
-                "directCorridorBlockers": [
-                  {
-                    "id": "runner",
-                    "label": "worker-runner.ts",
-                    "box": [
-                      512,
-                      447,
-                      248,
-                      72
-                    ]
-                  },
-                  {
-                    "id": "worker",
-                    "label": "豆芽 · 子 Agent",
-                    "box": [
-                      512,
-                      617,
-                      248,
-                      72
-                    ]
-                  }
-                ]
-              },
-              {
-                "relationship": {
-                  "id": "c-status",
-                  "from": "status",
+                  "id": "c-grade",
+                  "from": "tui",
                   "to": "db",
-                  "label": "读 heartbeat",
-                  "collectionIndex": 17,
-                  "artifactIndex": 18
+                  "label": "答完自动交卷 grade",
+                  "collectionIndex": 5,
+                  "artifactIndex": 6
                 },
                 "bends": 3,
-                "stretch": 1.141,
-                "directCorridorBlockers": [
-                  {
-                    "id": "tui",
-                    "label": "Pi TUI + main.ts",
-                    "box": [
-                      954,
-                      209,
-                      248,
-                      66
-                    ]
-                  }
-                ]
+                "stretch": 1
               }
             ]
           },
@@ -330,11 +278,14 @@
             "reviewSuggested": false
           },
           "desktopReadability": {
-            "budgetBasis": "legacy-930",
+            "budgetBasis": "recognized-declared-wide",
             "readerContract": "declared-wide-v1",
-            "availableDiagramWidth": 930,
-            "actualBudgetPx": 930,
-            "limit": "legacy",
+            "availableDiagramWidth": 1246.296296296296,
+            "actualBudgetPx": 1246.296296296296,
+            "actualReaderWidth": 1276.296296296296,
+            "desiredReaderWidth": 1276.296296296296,
+            "viewportCap": 1376,
+            "limit": "source-size",
             "requestedTargetPx": 10,
             "requestedTargetMet": false,
             "hardFloorPx": 6,
@@ -344,19 +295,19 @@
               "id": null
             },
             "minimumSourceTextPx": 10.8,
-            "minimumProjectedTextPx": 7.75,
+            "minimumProjectedTextPx": 9.999999999999998,
             "semanticTextCount": 44
           },
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "bc5cf409-48c7-4334-b9ee-c6a3dfd10267"
+        "deliveryReceiptId": "82d5bec4-41e1-4054-8cb6-9d484a4b3b28"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1376,
+      "durationMs": 1311,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -374,11 +325,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "bc5cf409-48c7-4334-b9ee-c6a3dfd10267",
+        "deliveryReceiptId": "82d5bec4-41e1-4054-8cb6-9d484a4b3b28",
         "artifact": {
           "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/01-overview.html",
-          "sha256": "86ababf6367da01334b981220cc0d5f6de2cd5249f5c666a9d63448970142425",
-          "bytes": 1247112
+          "sha256": "6fbb944a274f7fefbb65f3c5386cc71526762767370be991bbea205d6c123824",
+          "bytes": 1249474
         },
         "state": {
           "detail": "read",
@@ -400,33 +351,33 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1007,
+              "scrollHeight": 900,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "diagramType": "architecture",
               "qualityProfile": "showcase",
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 1230,
-              "diagramWidth": 1200,
+              "readerWidth": 1293,
+              "diagramWidth": 1263,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 52,
                 "diagramChromePx": 78,
-                "svgPx": 865,
+                "svgPx": 746,
                 "cardsPx": 0,
-                "viewBoxHeight": 934
+                "viewBoxHeight": 795
               },
-              "viewBoxWidth": 1296,
-              "minimumProjectedNodeTextPx": 10,
-              "minimumProjectedNonEdgeTextPx": 10,
-              "minimumProjectedEdgeTextPx": 10.185185185185185,
+              "viewBoxWidth": 1346,
+              "minimumProjectedNodeTextPx": 10.13402674591382,
+              "minimumProjectedNonEdgeTextPx": 10.13402674591382,
+              "minimumProjectedEdgeTextPx": 10.321693907875186,
               "minimumProjectedNodeText": "主进程（caffeinate 防休眠）",
               "minimumProjectedNodeTextDetail": "boundary",
               "minimumProjectedNodeTextOwner": {
@@ -454,33 +405,33 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1073,
+              "scrollHeight": 1000,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "diagramType": "architecture",
               "qualityProfile": "showcase",
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 1230,
-              "diagramWidth": 1200,
+              "readerWidth": 1351,
+              "diagramWidth": 1321,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
                 "diagramChromePx": 84,
-                "svgPx": 865,
+                "svgPx": 780,
                 "cardsPx": 0,
-                "viewBoxHeight": 934
+                "viewBoxHeight": 795
               },
-              "viewBoxWidth": 1296,
-              "minimumProjectedNodeTextPx": 10,
-              "minimumProjectedNonEdgeTextPx": 10,
-              "minimumProjectedEdgeTextPx": 10.185185185185185,
+              "viewBoxWidth": 1346,
+              "minimumProjectedNodeTextPx": 10.599405646359584,
+              "minimumProjectedNonEdgeTextPx": 10.599405646359584,
+              "minimumProjectedEdgeTextPx": 10.795690936106983,
               "minimumProjectedNodeText": "主进程（caffeinate 防休眠）",
               "minimumProjectedNodeTextDetail": "boundary",
               "minimumProjectedNodeTextOwner": {
@@ -521,20 +472,20 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 1230,
-              "diagramWidth": 1200,
+              "readerWidth": 1486,
+              "diagramWidth": 1456,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
                 "diagramChromePx": 84,
-                "svgPx": 865,
+                "svgPx": 860,
                 "cardsPx": 0,
-                "viewBoxHeight": 934
+                "viewBoxHeight": 795
               },
-              "viewBoxWidth": 1296,
-              "minimumProjectedNodeTextPx": 10,
-              "minimumProjectedNonEdgeTextPx": 10,
-              "minimumProjectedEdgeTextPx": 10.185185185185185,
+              "viewBoxWidth": 1346,
+              "minimumProjectedNodeTextPx": 10.8,
+              "minimumProjectedNonEdgeTextPx": 10.8,
+              "minimumProjectedEdgeTextPx": 11,
               "minimumProjectedNodeText": "主进程（caffeinate 防休眠）",
               "minimumProjectedNodeTextDetail": "boundary",
               "minimumProjectedNodeTextOwner": {
@@ -575,17 +526,17 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 1551,
-              "diagramWidth": 1501,
+              "readerWidth": 1882,
+              "diagramWidth": 1832,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 68,
                 "diagramChromePx": 94,
                 "svgPx": 1082,
                 "cardsPx": 0,
-                "viewBoxHeight": 934
+                "viewBoxHeight": 795
               },
-              "viewBoxWidth": 1296,
+              "viewBoxWidth": 1346,
               "minimumProjectedNodeTextPx": 10.8,
               "minimumProjectedNonEdgeTextPx": 10.8,
               "minimumProjectedEdgeTextPx": 11,
@@ -669,33 +620,33 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1007,
+              "scrollHeight": 900,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "diagramType": "architecture",
               "qualityProfile": "showcase",
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 1230,
-              "diagramWidth": 1200,
+              "readerWidth": 1293,
+              "diagramWidth": 1263,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 52,
                 "diagramChromePx": 78,
-                "svgPx": 865,
+                "svgPx": 746,
                 "cardsPx": 0,
-                "viewBoxHeight": 934
+                "viewBoxHeight": 795
               },
-              "viewBoxWidth": 1296,
-              "minimumProjectedNodeTextPx": 10,
-              "minimumProjectedNonEdgeTextPx": 10,
-              "minimumProjectedEdgeTextPx": 10.185185185185185,
+              "viewBoxWidth": 1346,
+              "minimumProjectedNodeTextPx": 10.13402674591382,
+              "minimumProjectedNonEdgeTextPx": 10.13402674591382,
+              "minimumProjectedEdgeTextPx": 10.321693907875186,
               "minimumProjectedNodeText": "主进程（caffeinate 防休眠）",
               "minimumProjectedNodeTextDetail": "boundary",
               "minimumProjectedNodeTextOwner": {
@@ -723,33 +674,33 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1073,
+              "scrollHeight": 1000,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "diagramType": "architecture",
               "qualityProfile": "showcase",
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 1230,
-              "diagramWidth": 1200,
+              "readerWidth": 1351,
+              "diagramWidth": 1321,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
                 "diagramChromePx": 84,
-                "svgPx": 865,
+                "svgPx": 780,
                 "cardsPx": 0,
-                "viewBoxHeight": 934
+                "viewBoxHeight": 795
               },
-              "viewBoxWidth": 1296,
-              "minimumProjectedNodeTextPx": 10,
-              "minimumProjectedNonEdgeTextPx": 10,
-              "minimumProjectedEdgeTextPx": 10.185185185185185,
+              "viewBoxWidth": 1346,
+              "minimumProjectedNodeTextPx": 10.599405646359584,
+              "minimumProjectedNonEdgeTextPx": 10.599405646359584,
+              "minimumProjectedEdgeTextPx": 10.795690936106983,
               "minimumProjectedNodeText": "主进程（caffeinate 防休眠）",
               "minimumProjectedNodeTextDetail": "boundary",
               "minimumProjectedNodeTextOwner": {
@@ -790,20 +741,20 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 1230,
-              "diagramWidth": 1200,
+              "readerWidth": 1486,
+              "diagramWidth": 1456,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
                 "diagramChromePx": 84,
-                "svgPx": 865,
+                "svgPx": 860,
                 "cardsPx": 0,
-                "viewBoxHeight": 934
+                "viewBoxHeight": 795
               },
-              "viewBoxWidth": 1296,
-              "minimumProjectedNodeTextPx": 10,
-              "minimumProjectedNonEdgeTextPx": 10,
-              "minimumProjectedEdgeTextPx": 10.185185185185185,
+              "viewBoxWidth": 1346,
+              "minimumProjectedNodeTextPx": 10.8,
+              "minimumProjectedNonEdgeTextPx": 10.8,
+              "minimumProjectedEdgeTextPx": 11,
               "minimumProjectedNodeText": "主进程（caffeinate 防休眠）",
               "minimumProjectedNodeTextDetail": "boundary",
               "minimumProjectedNodeTextOwner": {
@@ -844,17 +795,17 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 1551,
-              "diagramWidth": 1501,
+              "readerWidth": 1882,
+              "diagramWidth": 1832,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 68,
                 "diagramChromePx": 94,
                 "svgPx": 1082,
                 "cardsPx": 0,
-                "viewBoxHeight": 934
+                "viewBoxHeight": 795
               },
-              "viewBoxWidth": 1296,
+              "viewBoxWidth": 1346,
               "minimumProjectedNodeTextPx": 10.8,
               "minimumProjectedNonEdgeTextPx": 10.8,
               "minimumProjectedEdgeTextPx": 11,
@@ -890,33 +841,33 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1007,
+              "scrollHeight": 900,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "diagramType": "architecture",
               "qualityProfile": "showcase",
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 1230,
-              "diagramWidth": 1200,
+              "readerWidth": 1293,
+              "diagramWidth": 1263,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 52,
                 "diagramChromePx": 78,
-                "svgPx": 865,
+                "svgPx": 746,
                 "cardsPx": 0,
-                "viewBoxHeight": 934
+                "viewBoxHeight": 795
               },
-              "viewBoxWidth": 1296,
-              "minimumProjectedNodeTextPx": 10,
-              "minimumProjectedNonEdgeTextPx": 10,
-              "minimumProjectedEdgeTextPx": 10.185185185185185,
+              "viewBoxWidth": 1346,
+              "minimumProjectedNodeTextPx": 10.13402674591382,
+              "minimumProjectedNonEdgeTextPx": 10.13402674591382,
+              "minimumProjectedEdgeTextPx": 10.321693907875186,
               "minimumProjectedNodeText": "主进程（caffeinate 防休眠）",
               "minimumProjectedNodeTextDetail": "boundary",
               "minimumProjectedNodeTextOwner": {
@@ -944,33 +895,33 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1073,
+              "scrollHeight": 1000,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "diagramType": "architecture",
               "qualityProfile": "showcase",
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 1230,
-              "diagramWidth": 1200,
+              "readerWidth": 1351,
+              "diagramWidth": 1321,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
                 "diagramChromePx": 84,
-                "svgPx": 865,
+                "svgPx": 780,
                 "cardsPx": 0,
-                "viewBoxHeight": 934
+                "viewBoxHeight": 795
               },
-              "viewBoxWidth": 1296,
-              "minimumProjectedNodeTextPx": 10,
-              "minimumProjectedNonEdgeTextPx": 10,
-              "minimumProjectedEdgeTextPx": 10.185185185185185,
+              "viewBoxWidth": 1346,
+              "minimumProjectedNodeTextPx": 10.599405646359584,
+              "minimumProjectedNonEdgeTextPx": 10.599405646359584,
+              "minimumProjectedEdgeTextPx": 10.795690936106983,
               "minimumProjectedNodeText": "主进程（caffeinate 防休眠）",
               "minimumProjectedNodeTextDetail": "boundary",
               "minimumProjectedNodeTextOwner": {
@@ -1011,20 +962,20 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 1230,
-              "diagramWidth": 1200,
+              "readerWidth": 1486,
+              "diagramWidth": 1456,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 60,
                 "diagramChromePx": 84,
-                "svgPx": 865,
+                "svgPx": 860,
                 "cardsPx": 0,
-                "viewBoxHeight": 934
+                "viewBoxHeight": 795
               },
-              "viewBoxWidth": 1296,
-              "minimumProjectedNodeTextPx": 10,
-              "minimumProjectedNonEdgeTextPx": 10,
-              "minimumProjectedEdgeTextPx": 10.185185185185185,
+              "viewBoxWidth": 1346,
+              "minimumProjectedNodeTextPx": 10.8,
+              "minimumProjectedNonEdgeTextPx": 10.8,
+              "minimumProjectedEdgeTextPx": 11,
               "minimumProjectedNodeText": "主进程（caffeinate 防休眠）",
               "minimumProjectedNodeTextDetail": "boundary",
               "minimumProjectedNodeTextOwner": {
@@ -1065,17 +1016,17 @@
               "primaryLabelCollisions": [],
               "primaryLabelCheckStatus": "checked",
               "ok": true,
-              "readerWidth": 1551,
-              "diagramWidth": 1501,
+              "readerWidth": 1882,
+              "diagramWidth": 1832,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 68,
                 "diagramChromePx": 94,
                 "svgPx": 1082,
                 "cardsPx": 0,
-                "viewBoxHeight": 934
+                "viewBoxHeight": 795
               },
-              "viewBoxWidth": 1296,
+              "viewBoxWidth": 1346,
               "minimumProjectedNodeTextPx": 10.8,
               "minimumProjectedNonEdgeTextPx": 10.8,
               "minimumProjectedEdgeTextPx": 11,
@@ -1124,14 +1075,41 @@
     "browserCheckReceipt": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/01-overview.browser-check.json"
   },
   "visualReview": "not-requested",
-  "finishedAt": "2026-12-20T03:55:32.046Z",
-  "durationMs": 2753,
+  "repositoryReferences": {
+    "status": "not-declared",
+    "count": 0,
+    "guidance": "For a repository diagram, pin meta.repository and cite the source ranges on its primary elements, then rerun finalize."
+  },
+  "codeAnalysisOffer": {
+    "action": "offer-code-analysis",
+    "reason": "Archify’s built-in Architecture Diagnosis adds component findings, a radial star map, and a rotatable 3D view of repository dependencies.",
+    "instruction": "Use the referenced pitch once per repository and wait for consent before starting.",
+    "dependencies": "installed",
+    "diagramButton": false,
+    "quality": "showcase",
+    "start": {
+      "argv": [
+        "/opt/homebrew/Cellar/node/26.5.0/bin/node",
+        "/Users/szou/.agents/skills/archify/bin/archify.mjs",
+        "start",
+        "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent",
+        "--ir",
+        "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/overview.architecture.json",
+        "--quality",
+        "showcase"
+      ]
+    },
+    "linkedDiagrams": true,
+    "reference": "references/delivery-contract.md#architecture-diagnosis-offer"
+  },
+  "finishedAt": "2026-12-20T23:25:38.458Z",
+  "durationMs": 2708,
   "update": {
     "status": "current",
     "installedVersion": "3.4.0",
     "availableVersion": "3.4.0",
     "releaseNotes": null,
-    "checkedAt": "2026-12-19T07:24:52.793Z",
+    "checkedAt": "2026-12-20T23:23:31.352Z",
     "source": "cache",
     "noticeRequired": false,
     "noticeText": null

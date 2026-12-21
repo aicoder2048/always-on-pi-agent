@@ -16,7 +16,7 @@
    "id": "student",
    "type": "external",
    "label": "学生",
-   "sublabel": "聊天 / 命令 / 交卷",
+   "sublabel": "聊天 / 命令 / 逐题作答",
    "icon": "person"
   },
   {
@@ -84,7 +84,7 @@
    "sublabel": "quiz / feedback / info / approval / smalltalk",
    "icon": "mail",
    "emphasis": true,
-   "detail": "outbox 表 unread/read/dismissed。feedback 在等待批改时自动展示；smalltalk 满足条件自动展示，triggerTurn=false 不再调用模型。查看：/outbox list、/outbox。"
+   "detail": "outbox 表 unread/read/dismissed。feedback 在等待批改时自动展示；info（教练回复）在学生没在答题、青鸟没在回复、输入框为空时自动展示并写进青鸟上下文；smalltalk 满足条件自动展示。都用 triggerTurn=false，不再调用模型。查看：/outbox list、/outbox。"
   },
   {
    "id": "tui",

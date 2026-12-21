@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/overview.architecture.json",
-    "sha256": "d012df3682b1514940fdd0865ca19d280bd7c4f8e7a29d84bce442da45754a7d",
-    "bytes": 7094
+    "sha256": "9b7739114e095026d985b484c7e95f1657f7a45018707ab907d2eca69ab4f4a4",
+    "bytes": 8514
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/01-overview.html",
-    "sha256": "86ababf6367da01334b981220cc0d5f6de2cd5249f5c666a9d63448970142425",
-    "bytes": 1247112
+    "sha256": "6fbb944a274f7fefbb65f3c5386cc71526762767370be991bbea205d6c123824",
+    "bytes": 1249474
   },
   "gates": {
     "validate": "pass",
@@ -32,18 +32,45 @@
     "summaryReceipt": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/01-overview.finalize-summary.json",
     "browserCheckReceipt": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/01-overview.browser-check.json"
   },
+  "repositoryReferences": {
+    "status": "not-declared",
+    "count": 0,
+    "guidance": "For a repository diagram, pin meta.repository and cite the source ranges on its primary elements, then rerun finalize."
+  },
+  "codeAnalysisOffer": {
+    "action": "offer-code-analysis",
+    "reason": "Archify’s built-in Architecture Diagnosis adds component findings, a radial star map, and a rotatable 3D view of repository dependencies.",
+    "instruction": "Use the referenced pitch once per repository and wait for consent before starting.",
+    "dependencies": "installed",
+    "diagramButton": false,
+    "quality": "showcase",
+    "start": {
+      "argv": [
+        "/opt/homebrew/Cellar/node/26.5.0/bin/node",
+        "/Users/szou/.agents/skills/archify/bin/archify.mjs",
+        "start",
+        "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent",
+        "--ir",
+        "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/overview.architecture.json",
+        "--quality",
+        "showcase"
+      ]
+    },
+    "linkedDiagrams": true,
+    "reference": "references/delivery-contract.md#architecture-diagnosis-offer"
+  },
   "update": {
     "status": "current",
     "installedVersion": "3.4.0",
     "availableVersion": "3.4.0",
     "releaseNotes": null,
-    "checkedAt": "2026-12-19T07:24:52.793Z",
+    "checkedAt": "2026-12-20T23:23:31.352Z",
     "source": "cache",
     "noticeRequired": false,
     "noticeText": null
   },
   "visualReview": "not-requested",
-  "durationMs": 2753,
+  "durationMs": 2708,
   "browserCheck": {
     "requested": true,
     "ran": true
@@ -52,21 +79,13 @@
     "action": "inspect-route-readability",
     "signals": {
       "resolvedCrossovers": 2,
-      "routesOverSuggestedBends": 2
+      "routesOverSuggestedBends": 1
     },
     "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
     "affectedRoutes": {
       "crossings": [
         {
           "left": {
-            "id": "c-chat",
-            "from": "tui",
-            "to": "main",
-            "label": "普通聊天",
-            "collectionIndex": 3,
-            "artifactIndex": 4
-          },
-          "right": {
             "id": "c-claim",
             "from": "loop",
             "to": "db",
@@ -74,9 +93,17 @@
             "collectionIndex": 6,
             "artifactIndex": 7
           },
+          "right": {
+            "id": "c-main-llm",
+            "from": "main",
+            "to": "llm",
+            "label": "推理",
+            "collectionIndex": 12,
+            "artifactIndex": 13
+          },
           "point": [
-            995,
-            308
+            982,
+            347
           ]
         },
         {
@@ -97,77 +124,31 @@
             "artifactIndex": 14
           },
           "point": [
-            814,
-            653
+            982,
+            589
           ]
         }
       ],
       "detours": [
         {
           "relationship": {
-            "id": "c-main-llm",
-            "from": "main",
-            "to": "llm",
-            "label": "推理",
-            "collectionIndex": 12,
-            "artifactIndex": 13
-          },
-          "bends": 3,
-          "stretch": 1.22,
-          "directCorridorBlockers": [
-            {
-              "id": "runner",
-              "label": "worker-runner.ts",
-              "box": [
-                512,
-                447,
-                248,
-                72
-              ]
-            },
-            {
-              "id": "worker",
-              "label": "豆芽 · 子 Agent",
-              "box": [
-                512,
-                617,
-                248,
-                72
-              ]
-            }
-          ]
-        },
-        {
-          "relationship": {
-            "id": "c-status",
-            "from": "status",
+            "id": "c-grade",
+            "from": "tui",
             "to": "db",
-            "label": "读 heartbeat",
-            "collectionIndex": 17,
-            "artifactIndex": 18
+            "label": "答完自动交卷 grade",
+            "collectionIndex": 5,
+            "artifactIndex": 6
           },
           "bends": 3,
-          "stretch": 1.141,
-          "directCorridorBlockers": [
-            {
-              "id": "tui",
-              "label": "Pi TUI + main.ts",
-              "box": [
-                954,
-                209,
-                248,
-                66
-              ]
-            }
-          ]
+          "stretch": 1
         }
       ],
       "truncated": false
     },
     "hints": [
-      "tui has 4 relationships facing its left side, which fits 3 ports: make that side at least 74px, or move some of those neighbours so they face another side of tui.",
-      "tui → main crosses loop → db. If the arrows are hard to follow, try moving a branch or return to an open lane across the main path.",
-      "main → llm crosses worker → db. If the arrows are hard to follow, try moving a branch or return to an open lane across the main path."
+      "loop → db crosses main → llm. If the arrows are hard to follow, try moving a branch or return to an open lane across the main path.",
+      "main → llm crosses worker → db. If the arrows are hard to follow, try moving a branch or return to an open lane across the main path.",
+      "tui → db needs 3 bends. If the detour is confusing, move node tui or db to align their centers on one row or column."
     ],
     "repair": "Trace each path to its arrowhead at desktop size. Keep clear paths and user-fixed geometry. Only if a path is hard to follow in an editable draft, try one placement repair from references/architecture-layout-repair.md and rerun finalize."
   }

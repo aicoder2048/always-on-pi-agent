@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/four-pillars.dataflow.json",
-    "sha256": "92f94ba2d5e0b65b96656d323f157a05c9f40408a041ec01cd2d5c055060b891",
-    "bytes": 5827
+    "sha256": "6820ccc49ce5d90f184e3671915f1956fa3577d7d0d353e73f89a94f5706fa90",
+    "bytes": 6797
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/03-four-pillars.html",
-    "sha256": "b1219da63548ac35d943e6ec8e19be1c26ea8034265c851a52d3a7f3b48cdb97",
-    "bytes": 1221656
+    "sha256": "96edfbe21bb0cb1b0acad5973741a328cb90a8728f51c1ff61984c15302b411d",
+    "bytes": 1226265
   },
   "gates": {
     "validate": "pass",
@@ -32,20 +32,61 @@
     "summaryReceipt": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/03-four-pillars.finalize-summary.json",
     "browserCheckReceipt": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/03-four-pillars.browser-check.json"
   },
+  "repositoryReferences": {
+    "status": "not-declared",
+    "count": 0,
+    "guidance": "For a repository diagram, pin meta.repository and cite the source ranges on its primary elements, then rerun finalize."
+  },
   "update": {
     "status": "current",
     "installedVersion": "3.4.0",
     "availableVersion": "3.4.0",
     "releaseNotes": null,
-    "checkedAt": "2026-12-19T07:24:52.793Z",
+    "checkedAt": "2026-12-20T23:23:31.352Z",
     "source": "cache",
     "noticeRequired": false,
     "noticeText": null
   },
   "visualReview": "not-requested",
-  "durationMs": 1675,
+  "durationMs": 1789,
   "browserCheck": {
     "requested": true,
     "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "resolvedCrossovers": 1
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [
+        {
+          "left": {
+            "id": "f7",
+            "from": "models",
+            "to": "mainasm",
+            "label": "主模型（preflight）",
+            "collectionIndex": 5,
+            "artifactIndex": 6
+          },
+          "right": {
+            "id": "f15",
+            "from": "prompts",
+            "to": "args",
+            "label": "子系统提示词路径",
+            "collectionIndex": 12,
+            "artifactIndex": 13
+          },
+          "point": [
+            422.5,
+            261.53846153846155
+          ]
+        }
+      ],
+      "detours": [],
+      "truncated": false
+    },
+    "repair": "Advisory only: this mode places or routes these relationships itself. Report them; do not remove relationships or meaning to reduce crossings."
   }
 }

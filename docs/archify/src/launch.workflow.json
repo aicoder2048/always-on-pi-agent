@@ -54,7 +54,8 @@
    "lane": "pre",
    "type": "security",
    "label": "已有主进程？",
-   "sublabel": "heartbeat PID + kill -0"
+   "sublabel": "先核对 Pi 版本，再查 heartbeat PID",
+   "detail": "preflight 最先执行 checkPiVersion()：全局 pi --version 必须等于 package.json 的 Pi 版本，否则报错退出；然后读 heartbeat 表的 PID，用 kill -0 判断是否已有主进程。"
   },
   {
    "id": "checkcfg",
@@ -62,22 +63,22 @@
    "type": "security",
    "label": "校验全部配置",
    "sublabel": "变量·词表·工具·模型·模板",
-   "detail": "AOA_DAILY_NEW 0–999、AOA_UNIT；readWords()、permissions()、readModel(worker)、两个系统提示词、三个用户模板用示例值试渲染；最后输出 models/main-agent.md 的主模型。"
+   "detail": "AOA_DAILY_NEW 0–999、AOA_UNIT；readWords()、permissions()、readModel(worker)；两个系统提示词与四个用户模板用示例值试渲染；最后输出 models/main-agent.md 的主模型。"
   },
   {
    "id": "exec",
    "lane": "term",
    "type": "backend",
-   "label": "caffeinate + pi.ts",
-   "sublabel": "防休眠 · 隔离参数",
-   "detail": "--no-session --no-extensions --no-skills --no-context-files --no-prompt-templates --no-mcp --offline --no-approve --model $model --tools enqueue_task \"$@\""
+   "label": "caffeinate + 全局 pi",
+   "sublabel": "防休眠 · -e main.ts · 隔离参数",
+   "detail": "exec caffeinate -i pi -e extensions/main.ts --models \"\" --system-prompt prompts/main-agent.system.md --no-session --no-extensions --no-skills --no-context-files --no-prompt-templates --no-mcp --offline --no-approve --model $model --tools enqueue_task \"$@\""
   },
   {
    "id": "pits",
    "lane": "proc",
    "type": "backend",
-   "label": "Pi main()",
-   "sublabel": "主提示词 + coach 扩展"
+   "label": "Pi CLI main()",
+   "sublabel": "加载 -e main.ts，导入重定向到同一份 Pi"
   },
   {
    "id": "session",
@@ -98,7 +99,7 @@
    "lane": "ex",
    "type": "security",
    "label": "拒绝重复启动",
-   "sublabel": "请先 /quit"
+   "sublabel": "请先 /quit；Pi 版本不符也在此拒绝"
   },
   {
    "id": "bad",
@@ -155,7 +156,7 @@
    "id": "x1",
    "from": "checkpid",
    "to": "dup",
-   "label": "PID 存活",
+   "label": "版本不符 / PID 存活",
    "role": "error",
    "variant": "security"
   },
@@ -173,7 +174,7 @@
    "dot": "emerald",
    "title": "启动命令核心",
    "items": [
-    "exec caffeinate -i node just/pi.ts --no-session --no-extensions --no-skills --no-context-files --no-prompt-templates --no-mcp --offline --no-approve --model \"$model\" --tools enqueue_task"
+    "exec caffeinate -i pi -e extensions/main.ts --models \"\" --system-prompt prompts/main-agent.system.md --no-session --no-extensions --no-skills --no-context-files --no-prompt-templates --no-mcp --offline --no-approve --model \"$model\" --tools enqueue_task \"$@\""
    ]
   },
   {
@@ -192,7 +193,7 @@
    "title": "配置文件（无独立 config 文件）",
    "items": [
     "models/*.md 模型 · prompts/*.md 提示词 · tools/*.md 权限 · skills/*/SKILL.md 技能 · context/words.txt 词表",
-    "环境变量：AOA_UNIT、AOA_DAILY_NEW；package.json 固定 Pi 1.10.0"
+    "环境变量：AOA_UNIT、AOA_DAILY_NEW；package.json 记录 Pi 1.10.0，preflight 要求全局 pi 同版本"
    ]
   }
  ]
