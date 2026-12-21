@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/overview.architecture.json",
-    "sha256": "c76e5460d5e52a5d1f34b8b5937e6df42c90480e4c1a7fd59ba2593af550b7cb",
-    "bytes": 8745
+    "sha256": "f6ca1aa0e31222ba998b1807c8efaf8bac2576f8f84e57fb34e58af8dd3151c1",
+    "bytes": 8746
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/01-overview.html",
-    "sha256": "7df387b3c2cdfb59fe33d931d37832a9756199b8054826b683b2df198a844b92",
-    "bytes": 1254651
+    "sha256": "ebb8ab6e04ed2ee458aac00b5876f8bc602c8933cca0980c43bc96318b8b3dd2",
+    "bytes": 1254656
   },
   "gates": {
     "validate": "pass",
@@ -70,7 +70,7 @@
     "noticeText": null
   },
   "visualReview": "not-requested",
-  "durationMs": 2999,
+  "durationMs": 3021,
   "browserCheck": {
     "requested": true,
     "ran": true
@@ -89,7 +89,7 @@
             "id": "c-chat",
             "from": "tui",
             "to": "main",
-            "label": "默认聊天",
+            "label": "单会话聊天",
             "collectionIndex": 3,
             "artifactIndex": 4
           },

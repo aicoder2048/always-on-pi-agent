@@ -51,12 +51,14 @@ export function content(line: string): string {
     .trim();
 }
 
+export const modelPattern = /^([\w.-]+)\/[\w./-]+:(off|minimal|low|medium|high|xhigh|max)$/;
+
 export function readModel(role: "main-agent" | "worker-subagent"): string {
   const path = `models/${role}.md`;
   const lines = readText(path).split(/\r?\n/).map(content);
   const i = lines.findIndex(Boolean);
   if (i === -1) throw new Error(`${path} 第 1 行：请填入一个模型。`);
-  if (!/^[\w.-]+\/[\w./-]+:(off|minimal|low|medium|high|xhigh|max)$/.test(lines[i])) {
+  if (!modelPattern.test(lines[i])) {
     throw new Error(
       `${path} 第 ${i + 1} 行：请按 服务商/模型名:思考级别 填写，如 openai-codex/gpt-6.3-astra:low。`,
     );

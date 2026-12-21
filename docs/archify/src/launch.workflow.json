@@ -47,7 +47,7 @@
    "label": "just aoa [demo]",
    "sublabel": "间隔和会话模式分别设置",
    "icon": "terminal",
-   "detail": "demo 或 minute 选择分钟，day 选择天。AOA_SESSIONS=on 才开启多会话。课堂可用 AOA_SESSIONS=on just aoa demo。"
+   "detail": "demo 或 minute 选择分钟，day 选择天。默认启用多会话。课堂可用 just aoa demo。需要单会话时使用 AOA_SESSIONS=off just aoa。"
   },
   {
    "id": "checkpid",
@@ -71,7 +71,7 @@
    "type": "backend",
    "label": "caffeinate + 全局 pi",
    "sublabel": "-e extensions/main.ts · --no-session",
-   "detail": "默认传主提示词路径和 --tools enqueue_task。多会话时宿主传 --no-tools，青鸟的工具由 SDK 单独注册。"
+   "detail": "单会话传主提示词路径和 --tools enqueue_task。多会话时宿主传 --no-tools，青鸟的工具由 SDK 单独注册。"
   },
   {
    "id": "pits",
@@ -175,15 +175,16 @@
    "dot": "emerald",
    "title": "两种启动方式",
    "items": [
-    "just aoa demo 只缩短复习间隔。默认由 Pi 处理聊天。",
-    "AOA_SESSIONS=on just aoa demo 开启多会话。宿主仍用 --no-session，青鸟另用 SDK 按话题保存 JSONL。"
+    "just aoa 和 just aoa demo 默认启用多会话。宿主使用 --no-session，青鸟通过 SDK 按话题保存 JSONL。",
+    "AOA_SESSIONS=off just aoa 使用原来的单会话。启动前先处理未完成的多会话任务。"
    ]
   },
   {
    "dot": "cyan",
    "title": "其他 just 命令",
    "items": [
-    "just list：列出命令",
+    "just 或 just list 列出命令",
+    "just main-model 和 just worker-model 查看配置，加 deepseek 或 openai-codex 切换。",
     "just words <词库> [demo]：words.ts 确认 y 后原子替换 context/words.txt",
     "just prompt：查看最近装配的提示词",
     "just status / freeze：外部只读看心跳、打印冻结演示步骤",

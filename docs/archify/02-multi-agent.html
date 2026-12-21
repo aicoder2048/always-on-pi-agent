@@ -7565,7 +7565,7 @@ Licensed under the SIL Open Font License, Version 1.1 (full text above).
         <title id="archify-diagram-title">多 Agent 协作：青鸟派活 → 豆芽执行 → 审批 → 交付</title>
         <desc id="archify-diagram-description">由 Archify 生成的时序图。
 main · 青鸟 主 Agent — prompts/main-agent.system.md：要出题、加删词、看进度时调用一次 enqueue_task；不能自己读写文件或记忆。
-m2 · main → db · enqueue_task → chat_task — 默认由 main.ts 注册工具。多会话由 session-host.ts 的 dispatch 将任务号绑定到发起话题，切走后任务照常执行。
+m2 · main → db · enqueue_task → chat_task — 单会话由 main.ts 注册工具。多会话由 session-host.ts 的 dispatch 将任务号绑定到发起话题，切走后任务照常执行。
 m5 · loop → db · claim：pending → running — db.ts claim：UPDATE inbox SET status=&#39;running&#39;, attempts=attempts+1 … RETURNING；主进程同一时间只跑一个子 Agent。
 m7 · worker → loop · aoa_blocked {delete_word, apple} — worker.ts tool_call 钩子：delete_word 规则为 ask，当前任务 grants 中没有完全相同的 {tool,input}，写出 aoa_blocked 并 ctx.abort()。
 m11 · tui → db · grants += 动作，回到 pending — db.ts decide：approve → status pending 且 grants 追加 pending_action；deny → denied 并写 info。
@@ -7635,7 +7635,7 @@ m16 · tui → student · 原话题空闲时显示教练回复 — 多会话模�
           <path data-composition-edge-from="student" data-composition-edge-to="main" data-composition-edge-id="m1" data-composition-points="114,180;221.33333333333331,180" d="M 114 180 L 221.33333333333331 180" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.4" stroke-linecap="round" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
 
-        <g data-edge-from="main" data-edge-to="db" data-edge-label="enqueue_task → chat_task" data-edge-key="1" data-edge-detail="默认由 main.ts 注册工具。多会话由 session-host.ts 的 dispatch 将任务号绑定到发起话题，切走后任务照常执行。" data-edge-id="m2">
+        <g data-edge-from="main" data-edge-to="db" data-edge-label="enqueue_task → chat_task" data-edge-key="1" data-edge-detail="单会话由 main.ts 注册工具。多会话由 session-host.ts 的 dispatch 将任务号绑定到发起话题，切走后任务照常执行。" data-edge-id="m2">
         <g data-detail="context">
           <rect x="264.46666666666664" y="190" width="170.39999999999998" height="14" rx="3" class="c-mask"/>
           <text x="349.66666666666663" y="200" class="t-edge-emphasis" font-size="11" text-anchor="middle">enqueue_task → chat_task</text>

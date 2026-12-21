@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "workflow",
   "quality": "showcase",
-  "startedAt": "2026-12-21T04:19:39.463Z",
+  "startedAt": "2026-12-21T05:05:04.791Z",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/launch.workflow.json",
-    "sha256": "c65da3cba88084c0a4669bc08e45a9fbfe03b2a32ea5910b3b070686cbeb3973",
-    "bytes": 5031
+    "sha256": "ecb65d8b422e6769b70773aa9fa2af82cdcc7a6e5f01ef26a0c94dbf246f5fa4",
+    "bytes": 5203
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/05-launch.html",
-    "sha256": "2dd984c9f6c4a127a92b3e1874e43fb2f4534cc79b2dee2dd987e0f3dd624e82",
-    "bytes": 1218540
+    "sha256": "e6faf32fc7b34bc8a215d0bde92c67f7f614a9c78fb287ae4b507419ff09ac38",
+    "bytes": 1218751
   },
   "stages": {
     "validate": {
@@ -40,8 +40,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "c65da3cba88084c0a4669bc08e45a9fbfe03b2a32ea5910b3b070686cbeb3973",
-          "bytes": 5031
+          "sha256": "ecb65d8b422e6769b70773aa9fa2af82cdcc7a6e5f01ef26a0c94dbf246f5fa4",
+          "bytes": 5203
         },
         "validation": {
           "checksPassed": 9,
@@ -56,7 +56,7 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 473,
+      "durationMs": 508,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -72,19 +72,19 @@
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "ad42ece0-113e-44a7-a143-29f8e0107a66",
+        "receiptId": "fdeb142f-3147-454a-a0c3-753dc379bb4e",
         "ok": true,
         "command": "deliver",
         "type": "workflow",
         "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/launch.workflow.json",
         "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/05-launch.html",
         "specification": {
-          "sha256": "c65da3cba88084c0a4669bc08e45a9fbfe03b2a32ea5910b3b070686cbeb3973",
-          "bytes": 5031
+          "sha256": "ecb65d8b422e6769b70773aa9fa2af82cdcc7a6e5f01ef26a0c94dbf246f5fa4",
+          "bytes": 5203
         },
         "artifact": {
-          "sha256": "2dd984c9f6c4a127a92b3e1874e43fb2f4534cc79b2dee2dd987e0f3dd624e82",
-          "bytes": 1218540
+          "sha256": "e6faf32fc7b34bc8a215d0bde92c67f7f614a9c78fb287ae4b507419ff09ac38",
+          "bytes": 1218751
         },
         "validation": {
           "checksPassed": 9,
@@ -110,7 +110,7 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 82,
+      "durationMs": 98,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -122,8 +122,8 @@
         "ok": true,
         "file": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/05-launch.html",
         "artifact": {
-          "sha256": "2dd984c9f6c4a127a92b3e1874e43fb2f4534cc79b2dee2dd987e0f3dd624e82",
-          "bytes": 1218540
+          "sha256": "e6faf32fc7b34bc8a215d0bde92c67f7f614a9c78fb287ae4b507419ff09ac38",
+          "bytes": 1218751
         },
         "checks": [
           {
@@ -242,13 +242,13 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "ad42ece0-113e-44a7-a143-29f8e0107a66"
+        "deliveryReceiptId": "fdeb142f-3147-454a-a0c3-753dc379bb4e"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1325,
+      "durationMs": 1358,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -266,11 +266,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "ad42ece0-113e-44a7-a143-29f8e0107a66",
+        "deliveryReceiptId": "fdeb142f-3147-454a-a0c3-753dc379bb4e",
         "artifact": {
           "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/05-launch.html",
-          "sha256": "2dd984c9f6c4a127a92b3e1874e43fb2f4534cc79b2dee2dd987e0f3dd624e82",
-          "bytes": 1218540
+          "sha256": "e6faf32fc7b34bc8a215d0bde92c67f7f614a9c78fb287ae4b507419ff09ac38",
+          "bytes": 1218751
         },
         "state": {
           "detail": "read",
@@ -1657,8 +1657,8 @@
     "count": 0,
     "guidance": "For a repository diagram, pin meta.repository and cite the source ranges on its primary elements, then rerun finalize."
   },
-  "finishedAt": "2026-12-21T04:19:41.518Z",
-  "durationMs": 2054,
+  "finishedAt": "2026-12-21T05:05:06.944Z",
+  "durationMs": 2153,
   "update": {
     "status": "current",
     "installedVersion": "3.4.0",

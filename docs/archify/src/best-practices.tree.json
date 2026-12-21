@@ -141,7 +141,7 @@
    "label": "最小权限",
    "parent": "he",
    "sublabel": "主 Agent 只有 enqueue_task",
-   "detail": "默认由 justfile 指定 --tools enqueue_task。多会话宿主 --no-tools，SDK 只注册 enqueue_task。"
+   "detail": "单会话由 justfile 指定 --tools enqueue_task。多会话宿主 --no-tools，SDK 只注册 enqueue_task。"
   },
   {
    "id": "he_1",

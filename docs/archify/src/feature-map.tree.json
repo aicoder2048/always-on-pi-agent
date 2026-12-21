@@ -33,6 +33,30 @@
    "sublabel": "启动；分钟/天两种速度"
   },
   {
+   "id": "menu",
+   "label": "just · just list",
+   "parent": "launch",
+   "sublabel": "查看全部命令"
+  },
+  {
+   "id": "single",
+   "label": "AOA_SESSIONS=off just aoa",
+   "parent": "launch",
+   "sublabel": "使用单会话"
+  },
+  {
+   "id": "mainmodel",
+   "label": "just main-model [服务商]",
+   "parent": "launch",
+   "sublabel": "查看或切换青鸟模型，重启生效"
+  },
+  {
+   "id": "workermodel",
+   "label": "just worker-model [服务商]",
+   "parent": "launch",
+   "sublabel": "查看或切换豆芽模型，下个任务生效"
+  },
+  {
    "id": "launch_1",
    "label": "just words <词库> [demo]",
    "parent": "launch",
@@ -246,7 +270,7 @@
    "id": "threads",
    "parent": "root",
    "label": "多会话",
-   "sublabel": "AOA_SESSIONS=on just aoa"
+   "sublabel": "just aoa 默认开启"
   },
   {
    "id": "th0",
@@ -298,6 +322,13 @@
    "title": "平时不用管理会话",
    "items": [
     "第一条消息可以自动建话题。看输入框上方的目标，老师演示或排查时再用 /thread 核对。Pi 的 /session 只统计宿主。"
+   ]
+  },
+  {
+   "dot": "emerald",
+   "title": "分别选择模型",
+   "items": [
+    "服务商可选 deepseek 或 openai-codex。命令只切换目标角色的 Markdown 文件，沿用其中的型号和思考级别。"
    ]
   }
  ]

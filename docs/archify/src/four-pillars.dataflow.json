@@ -30,7 +30,7 @@
    "sublabel": "provider/model:思考级别",
    "stage": 0,
    "tag": "模型",
-   "detail": "models/main-agent.md 和 models/worker-subagent.md 各取第一条有效行。当前两者都配置为 deepseek/deepseek-flash:high。"
+   "detail": "models/main-agent.md 和 models/worker-subagent.md 各取第一条有效行。用 just main-model 和 just worker-model 查看配置，加 deepseek 或 openai-codex 切换对应文件中的模型。青鸟重启后生效，豆芽下个任务生效。"
   },
   {
    "id": "prompts",
@@ -39,7 +39,7 @@
    "sublabel": "main-agent / worker-subagent",
    "stage": 0,
    "tag": "Prompts",
-   "detail": "默认由 Pi 加载主提示词路径。多会话由 SDK 每次运行时装配主提示词。豆芽的系统提示词先替换教练名字，再把正文传给子进程。"
+   "detail": "单会话由 Pi 加载主提示词路径。多会话由 SDK 每次运行时装配主提示词。豆芽的系统提示词先替换教练名字，再把正文传给子进程。"
   },
   {
    "id": "wprompts",
@@ -87,9 +87,9 @@
    "id": "mainasm",
    "type": "backend",
    "label": "主 Agent 装配",
-   "sublabel": "默认 Pi · 多会话 SDK",
+   "sublabel": "单会话 Pi · 多会话 SDK",
    "stage": 2,
-   "detail": "默认 before_agent_start 替换昵称。开启多会话后，session-host.ts 接收输入，sessions/pi-runtime.ts 打开对应历史，创建一次运行所需的 AgentSession。两者只给青鸟 enqueue_task。"
+   "detail": "单会话 before_agent_start 替换昵称。开启多会话后，session-host.ts 接收输入，sessions/pi-runtime.ts 打开对应历史，创建一次运行所需的 AgentSession。两者只给青鸟 enqueue_task。"
   },
   {
    "id": "args",
@@ -248,7 +248,7 @@
    "dot": "amber",
    "title": "何时读取配置",
    "items": [
-    "默认模式启动时载入主提示词。多会话每次运行重新装配主提示词与昵称，沿用该话题的历史。",
+    "单会话启动时载入主提示词。多会话每次运行重新装配主提示词与昵称，沿用该话题的历史。",
     "启动子进程前重新读取模型、系统提示词、工具名单和技能目录。豆芽拿到的是替换名字后的提示词正文。"
    ]
   }

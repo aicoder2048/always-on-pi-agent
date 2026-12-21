@@ -7582,7 +7582,7 @@ ce_3 · 快照防漂移 — extensions/answer-sheet.ts 与 extensions/session-ho
 ce_4 · 模板 fail-fast — extensions/config.ts fillTemplate（第 10 行起），prompts.ts render 与 mainPrompt / workerPrompt 共用
 ce_5 · 屏蔽全局污染 — justfile；extensions/worker-runner.ts 第 25–48 行
 ce_6 · 上下文可观察 — extensions/prompts.ts 第 118 行
-he_0 · 最小权限 — 默认由 justfile 指定 --tools enqueue_task。多会话宿主 --no-tools，SDK 只注册 enqueue_task。
+he_0 · 最小权限 — 单会话由 justfile 指定 --tools enqueue_task。多会话宿主 --no-tools，SDK 只注册 enqueue_task。
 he_1 · 双层工具权限 — extensions/config.ts allowedTools；extensions/worker.ts 第 23–42 行
 he_2 · 人在回路 — extensions/worker.ts；extensions/db.ts decide
 he_3 · 进程隔离 + 超时 — extensions/worker-runner.ts runWorker 第 20–98 行
@@ -7899,7 +7899,7 @@ he_10 · 中断先检查 — extensions/session-host.ts 的 thread。/thread res
           <text data-node-label="" x="346" class="t-primary tree-label" font-size="13" font-weight="700" text-anchor="middle"><tspan x="346" y="1411.5">Harness 工程</tspan></text>
           <text data-detail="context" x="346" class="t-muted tree-sublabel" font-size="11" text-anchor="middle"><tspan x="346" y="1430.5">main.ts / loop.ts</tspan><tspan x="346" y="1444.5">/ worker*.ts</tspan></text>
         </g>
-        <g id="node-he_0" data-node-id="he_0" data-node-detail="默认由 justfile 指定 --tools enqueue_task。多会话宿主 --no-tools，SDK 只注册 enqueue_task。" data-node-label="最小权限" tabindex="0" role="button" aria-label="聚焦最小权限，主 Agent 只有 enqueue_task, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="主 Agent 只有 enqueue_task" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="he root" class="tree-hue-cloud">
+        <g id="node-he_0" data-node-id="he_0" data-node-detail="单会话由 justfile 指定 --tools enqueue_task。多会话宿主 --no-tools，SDK 只注册 enqueue_task。" data-node-label="最小权限" tabindex="0" role="button" aria-label="聚焦最小权限，主 Agent 只有 enqueue_task, 叶子节点" aria-pressed="false" data-node-kind="external" data-node-sublabel="主 Agent 只有 enqueue_task" data-node-context="叶子节点" data-tree-depth="2" data-tree-ancestors="he root" class="tree-hue-cloud">
           <title>最小权限 · 主 Agent 只有 enqueue_task · 叶子节点</title>
 
           <rect x="472" y="1387" width="200" height="59" rx="10" class="c-mask"/>

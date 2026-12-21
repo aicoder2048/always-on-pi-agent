@@ -6,11 +6,11 @@
   "status": "pass",
   "visualReview": "not-requested",
   "provenance": "current",
-  "deliveryReceiptId": "2abe0864-18c6-4b07-958b-4d90f123f2c4",
+  "deliveryReceiptId": "635772f8-ee79-41c0-aa65-b18f439f4ab6",
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/01-overview.html",
-    "sha256": "7df387b3c2cdfb59fe33d931d37832a9756199b8054826b683b2df198a844b92",
-    "bytes": 1254651
+    "sha256": "ebb8ab6e04ed2ee458aac00b5876f8bc602c8933cca0980c43bc96318b8b3dd2",
+    "bytes": 1254656
   },
   "state": {
     "detail": "read",

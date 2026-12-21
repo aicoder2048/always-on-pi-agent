@@ -9,23 +9,36 @@
 ```sh
 npm install -g @earendil-works/pi-coding-agent@1.10.0
 npm ci
-pi auth login openai-codex
-pi --offline --list-models openai-codex
-just aoa
+just list
 ```
 
-上面的登录命令适用于 OpenAI 订阅。仓库目前给青鸟和豆芽配置了 `deepseek/deepseek-flash:high`。请为所选服务商设置凭据，或把 `models/` 下的两个文件改成已登录服务商提供的模型和思考级别。Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需联网并使用订阅额度。名字、学习特点、相关词汇和答案会发给所选模型，课堂上用昵称和虚构例子。
+运行 `just` 或 `just list` 查看所有命令。仓库预设青鸟和豆芽都用 DeepSeek。配置好对应服务商的凭据后，用 `just aoa` 启动。如果使用 OpenAI 订阅，先运行 `pi auth login openai-codex`，再用 `pi --offline --list-models openai-codex` 核对可用模型，按下文切换需要的角色。
+
+Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需联网并使用订阅额度。名字、学习特点、相关词汇和答案会发给所选模型，课堂上用昵称和虚构例子。
 
 | 终端命令 | 何时检查到期词 | 复习间隔 | 主动闲聊的默认频率 |
 | --- | --- | --- | --- |
 | `just aoa` 或 `just always-on-agent` | 每天当地时间 19:00 | 天 | 每 2 小时 |
 | `just aoa demo` 或 `just always-on-agent demo` | 每分钟 | 分钟 | 首次 30 秒后，之后每 2 分钟 |
 
-运行 `just list` 查看所有命令。课堂演示用 `just aoa demo`，答错的词 1 分钟后到期，首次答对的词 2 分钟后到期。
+课堂演示用 `just aoa demo`，答错的词 1 分钟后到期，首次答对的词 2 分钟后到期。
 
 切换时先在 Pi 输入 `/quit`，再从终端启动。两种模式共用词表和学习记录，切换时会调整定时复习、主动闲聊和之后判题的间隔。已经排好的单词到期时间保持不变。两个定时器分别保留暂停状态。
 
 如果以前设置过 `AOA_UNIT=minute`，运行 `unset AOA_UNIT` 恢复按天的默认值。`demo` 优先于环境变量。
+
+## 查看和切换模型
+
+在终端分别设置两个角色。不带参数只查看当前文件里的配置。
+
+| 角色 | 查看 | 切到 DeepSeek | 切到 OpenAI Codex |
+| --- | --- | --- | --- |
+| 青鸟（主模型） | `just main-model` | `just main-model deepseek` | `just main-model openai-codex` |
+| 豆芽（教练） | `just worker-model` | `just worker-model deepseek` | `just worker-model openai-codex` |
+
+命令只切换对应文件里的模型行。[青鸟](models/main-agent.md) 和[豆芽](models/worker-subagent.md) 可分别设置。两个文件都预留了 `deepseek/deepseek-flash:high` 和 `openai-codex/gpt-6.3-astra:medium`。可以直接修改各行的型号和思考级别，保留每个服务商一行，用 `#` 注释未选中的那行。切换命令不登录账号，也不检查账号是否有权使用该型号。
+
+青鸟在下次启动时读取新配置。用 `/quit` 退出再运行 `just aoa`，用 `/agent main model` 核对。豆芽从下一个任务开始使用新配置，用 `/agent worker model` 查看。模型文件受 Git 跟踪，提交前请检查本地选择。
 
 ## 在多个话题之间切换
 
@@ -33,15 +46,7 @@ just aoa
 
 [会话切换时序图](docs/archify/09-sessions.html) · [架构图集](docs/archify/README.md)
 
-多会话默认关闭。首次启用前，先答完旧版练习或用 `/done` 退出，再用 `/quit` 关闭 Pi。备份 `context/words.txt` 和已有的 `context/memory.db`。旧模式中的聊天没有保存，无法补回。
-
-```sh
-AOA_SESSIONS=on just aoa
-# 课堂演示按分钟计时
-AOA_SESSIONS=on just aoa demo
-```
-
-上面两条启动命令任选一条。`demo` 只改变计时，单独运行 `just aoa demo` 不会开启多会话。
+`just aoa` 和 `just aoa demo` 默认开启多会话，`demo` 只调整计时。从旧版单会话迁移时，先答完旧版练习或用 `/done` 退出，再用 `/quit` 关闭 Pi。备份 `context/words.txt` 和已有的 `context/memory.db`。旧模式中的聊天没有保存，无法补回。
 
 | 你做了什么 | 青鸟怎样处理 |
 | --- | --- |
@@ -74,7 +79,7 @@ AOA_SESSIONS=on just aoa demo
 
 退出 Pi 后，将 `context/sessions/`、`context/memory.db` 和词表一起备份，恢复到原工作目录。历史文件可能包含学生原话、答案和工具参数，课堂演示请用昵称和虚构数据。历史缺失或损坏时，先恢复备份或另开话题。应用不会自动重放结果不明的工具调用。
 
-要停用多会话，先用 `/thread`、`/status`、`/approvals` 和 `/outbox list` 检查待办，处理未读回复、审批和中断的运行，完成或退出练习。用 `/quit` 退出后，去掉环境开关，运行 `just aoa`。如果启动时列出待办编号，请重新启用多会话处理。停用期间的聊天不会写入已有话题。
+要停用多会话，先用 `/thread`、`/status`、`/approvals` 和 `/outbox list` 检查待办，处理未读回复、审批和中断的运行，完成或退出练习。用 `/quit` 退出后，运行 `AOA_SESSIONS=off just aoa` 使用原来的单会话，按分钟演示可加 `demo`。如果启动时列出待办编号，请用 `AOA_SESSIONS=on just aoa` 处理。若之前在终端导出过 `AOA_SESSIONS=off`，用 `unset AOA_SESSIONS` 恢复默认值。停用期间的聊天不会写入已有话题。
 
 ## 试试青鸟主动闲聊
 
@@ -107,7 +112,7 @@ macOS 使用 `edge-tts` 和系统播放器 `afplay`。如果缺少前者，先�
 
 **在 Pi 输入框**，斜杠命令自带补全。输入 `/agent `，在空格后用 Tab 选择 `main` 或 `worker`，再选 `model`、`prompt`、`context` 或 `tools`。也可以输入 `/agent wo` 按 Tab，再输入 `to` 按 Tab，回车查看子 Agent 的工具。输入 `/approve ` 或 `/deny ` 后只提示等待审批的任务号。
 
-**在 zsh 终端**，进入仓库根目录，运行 `source just/complete.zsh`。这只影响当前 shell。输入 `just words ` 后按 Tab 选择词表，选好后再加空格按 Tab 补全 `demo`。输入 `just aoa ` 后按 Tab 补全 `demo`。无需补全时，直接运行 `just words` 也能查看所有选择。
+**在 zsh 终端**，进入仓库根目录，运行 `source just/complete.zsh`。这只影响当前 shell。输入 `just words ` 后按 Tab 选择词表，选好后再加空格按 Tab 补全 `demo`。输入 `just aoa ` 后按 Tab 补全 `demo`。输入 `just main-model ` 或 `just worker-model ` 后按 Tab 可选服务商。无需补全时，直接运行 `just words` 也能查看所有选择。
 
 ## 换一套词表
 
@@ -279,6 +284,7 @@ always-on-agent/
 
 | 文件 | 用途 |
 | --- | --- |
+| `model.ts` | 查看或切换青鸟、豆芽各自的模型配置 |
 | `preflight.ts` | 启动前检查全局 pi 版本、配置和已有进程，读出主模型 |
 | `words.ts` | 读取 `data/wordlists/` 或 `data/demo/` 的模板，确认后原子替换当前词表 |
 | `build-cet.py` | 维护者从指定的大纲和字典重建四六级词表，日常使用无需安装 Python |

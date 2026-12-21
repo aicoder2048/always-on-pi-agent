@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "6c641e8e-dcc7-426c-bbfa-66ab8dd56d5d",
+  "receiptId": "0a31f30f-c938-4932-8043-e61d61c61dc8",
   "status": "current",
   "command": "deliver",
   "type": "sequence",
   "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/sessions.sequence.json",
   "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/09-sessions.html",
   "specification": {
-    "sha256": "d89b57ed4396569f3bbeb37f34e38cfb7d1829eddf2a639162f355b245cdf22d",
-    "bytes": 6838
+    "sha256": "525b802d7b9754865fc3c94f9fcb0bdd3fd54eecc3cf60fd34bec09a5899f480",
+    "bytes": 6822
   },
   "artifact": {
-    "sha256": "5895c617efb3b22034e6b7f05ae2751f7c770ddd04cb674c65e5509f4ea822ae",
-    "bytes": 1215469
+    "sha256": "46eedce7480d06010c99705337eeb499ea5b0b969ff13532bb631068dce1019e",
+    "bytes": 1215453
   }
 }

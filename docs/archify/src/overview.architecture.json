@@ -22,9 +22,9 @@
    "id": "justfile",
    "type": "frontend",
    "label": "justfile 启动层",
-   "sublabel": "just aoa · 可选多会话",
+   "sublabel": "just aoa · 默认多会话",
    "icon": "terminal",
-   "detail": "just/preflight.ts 检查配置和 Pi 版本。just aoa demo 缩短复习间隔。AOA_SESSIONS=on 单独开启多会话，两者可以组合。",
+   "detail": "just/preflight.ts 检查配置和 Pi 版本。just aoa demo 缩短复习间隔。默认启用多会话。AOA_SESSIONS=off just aoa 切回单会话。",
    "href": "05-launch.html"
   },
   {
@@ -43,7 +43,7 @@
    "sublabel": "聊天，只有 enqueue_task",
    "icon": "bot",
    "emphasis": true,
-   "detail": "默认由 Pi 直接聊天，开启多会话后由 SDK 打开目标话题的历史。两种方式都按昵称装配主提示词，青鸟只能用 enqueue_task 委托豆芽。",
+   "detail": "默认由 SDK 打开目标话题的历史。单会话由 Pi 直接聊天。两种方式都按昵称装配主提示词，青鸟只能用 enqueue_task 委托豆芽。",
    "href": "02-multi-agent.html"
   },
   {
@@ -167,7 +167,7 @@
    "id": "c-chat",
    "from": "tui",
    "to": "main",
-   "label": "默认聊天"
+   "label": "单会话聊天"
   },
   {
    "id": "c-enqueue",

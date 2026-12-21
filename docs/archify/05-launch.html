@@ -7564,10 +7564,10 @@ Licensed under the SIL Open Font License, Version 1.1 (full text above).
       <svg data-layout-choice="%7B%22strategy%22%3A%22stepped-ranks-48%22%2C%22candidates%22%3A%5B%7B%22strategy%22%3A%22ranked-lanes%22%2C%22reversals%22%3A0%2C%22startLag%22%3A0%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A8%2C%22strips%22%3A0%2C%22maxLines%22%3A1%2C%22minRatio%22%3A2.142857142857143%2C%22narrowCards%22%3A0%2C%22score%22%3A39.4%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A1314.8%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22aligned-handoffs%22%2C%22reversals%22%3A0%2C%22startLag%22%3A0%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A8%2C%22strips%22%3A0%2C%22maxLines%22%3A1%2C%22minRatio%22%3A2.142857142857143%2C%22narrowCards%22%3A0%2C%22score%22%3A46.62%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A1378.8%2C%22stretch%22%3A1.17%7D%2C%7B%22strategy%22%3A%22stepped-ranks-48%22%2C%22reversals%22%3A0%2C%22startLag%22%3A0%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A8%2C%22strips%22%3A0%2C%22maxLines%22%3A1%2C%22minRatio%22%3A2.142857142857143%2C%22narrowCards%22%3A0%2C%22score%22%3A39.34%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A1314.8%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22stepped-ranks-24%22%2C%22reversals%22%3A0%2C%22startLag%22%3A0%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A8%2C%22strips%22%3A0%2C%22maxLines%22%3A1%2C%22minRatio%22%3A2.142857142857143%2C%22narrowCards%22%3A0%2C%22score%22%3A39.34%2C%22crossings%22%3A0%2C%22bends%22%3A6%2C%22length%22%3A1314.8%2C%22stretch%22%3A1.03%7D%2C%7B%22strategy%22%3A%22lanes-3%22%2C%22reversals%22%3A2%2C%22startLag%22%3A0%2C%22laneErrors%22%3A0%2C%22handoffs%22%3A0%2C%22labels%22%3A8%2C%22strips%22%3A0%2C%22maxLines%22%3A1%2C%22minRatio%22%3A2.142857142857143%2C%22narrowCards%22%3A0%2C%22score%22%3A63.15%2C%22crossings%22%3A0%2C%22bends%22%3A9%2C%22length%22%3A3552%2C%22stretch%22%3A1.53%2C%22rejected%22%3A%22composition%2Freading-order%22%7D%2C%7B%22strategy%22%3A%22lanes-4%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%2C%7B%22strategy%22%3A%22lane-bands%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%2C%7B%22strategy%22%3A%22lane-columns%22%2C%22rejected%22%3A%22composition%2Fambiguous-corridor%22%7D%2C%7B%22strategy%22%3A%22lane-serpentine%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%2C%7B%22strategy%22%3A%22lane-balanced%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%2C%7B%22strategy%22%3A%22lane-directions%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%2C%7B%22strategy%22%3A%22lane-staggered%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%2C%7B%22strategy%22%3A%22lane-compact%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%2C%7B%22strategy%22%3A%22single-column-rescue%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%2C%7B%22strategy%22%3A%22stepped-rail%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%2C%7B%22strategy%22%3A%22split-lanes%22%2C%22rejected%22%3A%22composition%2Fproper-crossing%22%7D%5D%7D" viewBox="0 0 1095 636" data-layout-contract="readable-v2" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-parent-href="01-overview.html" data-quality-profile="showcase" data-node-ui="">
         <title id="archify-diagram-title">justfile 启动系统：just aoa [demo]</title>
         <desc id="archify-diagram-description">由 Archify 生成的工作流图。
-cmd · just aoa [demo] — demo 或 minute 选择分钟，day 选择天。AOA_SESSIONS=on 才开启多会话。课堂可用 AOA_SESSIONS=on just aoa demo。
+cmd · just aoa [demo] — demo 或 minute 选择分钟，day 选择天。默认启用多会话。课堂可用 just aoa demo。需要单会话时使用 AOA_SESSIONS=off just aoa。
 checkpid · 已有主进程？ — preflight 最先执行 checkPiVersion()：全局 pi --version 必须等于 package.json 的 Pi 版本，否则报错退出；然后读 heartbeat 表的 PID，用 kill -0 判断是否已有主进程。
 checkcfg · 校验全部配置 — AOA_DAILY_NEW 0–999、AOA_UNIT；readWords()、permissions()、readModel(worker)；两个系统提示词与四个用户模板用示例值试渲染；最后输出 models/main-agent.md 的主模型。
-exec · caffeinate + 全局 pi — 默认传主提示词路径和 --tools enqueue_task。多会话时宿主传 --no-tools，青鸟的工具由 SDK 单独注册。
+exec · caffeinate + 全局 pi — 单会话传主提示词路径和 --tools enqueue_task。多会话时宿主传 --no-tools，青鸟的工具由 SDK 单独注册。
 session · session_start — 多会话时恢复上次选择，标出中断的运行。关闭多会话前要先处理未读、未完成练习等待办，否则启动会提示需处理的编号。</desc>
         <!-- Definitions -->
         <defs>
@@ -7655,7 +7655,7 @@ session · session_start — 多会话时恢复上次选择，标出中断的运
         <path data-edge-from="checkcfg" data-edge-to="bad" data-edge-label="解析失败" data-edge-key="7" data-edge-id="x2" data-composition-routing="workflow-v2-auto" data-edge-role="error" data-composition-points="432,262;432,494" d="M 432 262 L 432 494" class="a-security" data-animate="edge" style="--step:12" stroke-width="1.4" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
 
         <!-- Nodes -->
-        <g id="node-cmd" data-node-id="cmd" data-node-detail="demo 或 minute 选择分钟，day 选择天。AOA_SESSIONS=on 才开启多会话。课堂可用 AOA_SESSIONS=on just aoa demo。" data-node-label="just aoa [demo]" tabindex="0" role="button" aria-label="聚焦just aoa [demo]，间隔和会话模式分别设置, 终端 · justfile" aria-pressed="false" data-node-kind="external" data-node-sublabel="间隔和会话模式分别设置" data-node-context="终端 · justfile" data-node-card="">
+        <g id="node-cmd" data-node-id="cmd" data-node-detail="demo 或 minute 选择分钟，day 选择天。默认启用多会话。课堂可用 just aoa demo。需要单会话时使用 AOA_SESSIONS=off just aoa。" data-node-label="just aoa [demo]" tabindex="0" role="button" aria-label="聚焦just aoa [demo]，间隔和会话模式分别设置, 终端 · justfile" aria-pressed="false" data-node-kind="external" data-node-sublabel="间隔和会话模式分别设置" data-node-context="终端 · justfile" data-node-card="">
           <title>just aoa [demo] · 间隔和会话模式分别设置 · 终端 · justfile</title>
           <rect x="30" y="68" width="144" height="52" rx="8" class="c-mask"/>
           <rect x="30" y="68" width="144" height="52" rx="8" class="c-external" data-animate="node" style="--step:0" stroke-width="1.5"/>
@@ -7666,7 +7666,7 @@ session · session_start — 多会话时恢复上次选择，标出中断的运
           <text data-detail="context" x="55" y="106" class="t-muted" font-size="8.5" text-anchor="start" data-card-width="114">间隔和会话模式分别设置</text>
         </g>
 
-        <g id="node-exec" data-node-id="exec" data-node-detail="默认传主提示词路径和 --tools enqueue_task。多会话时宿主传 --no-tools，青鸟的工具由 SDK 单独注册。" data-node-label="caffeinate + 全局 pi" tabindex="0" role="button" aria-label="聚焦caffeinate + 全局 pi，-e extensions/main.ts · --no-session, 终端 · justfile" aria-pressed="false" data-node-kind="backend" data-node-sublabel="-e extensions/main.ts · --no-session" data-node-context="终端 · justfile" data-node-card="">
+        <g id="node-exec" data-node-id="exec" data-node-detail="单会话传主提示词路径和 --tools enqueue_task。多会话时宿主传 --no-tools，青鸟的工具由 SDK 单独注册。" data-node-label="caffeinate + 全局 pi" tabindex="0" role="button" aria-label="聚焦caffeinate + 全局 pi，-e extensions/main.ts · --no-session, 终端 · justfile" aria-pressed="false" data-node-kind="backend" data-node-sublabel="-e extensions/main.ts · --no-session" data-node-context="终端 · justfile" data-node-card="">
           <title>caffeinate + 全局 pi · -e extensions/main.ts · --no-session · 终端 · justfile</title>
           <rect x="384" y="68" width="224" height="52" rx="8" class="c-mask"/>
           <rect x="384" y="68" width="224" height="52" rx="8" class="c-backend" data-animate="node" style="--step:3" stroke-width="1.5"/>
@@ -8035,8 +8035,8 @@ session · session_start — 多会话时恢复上次选择，标出中断的运
           <h3>两种启动方式</h3>
         </div>
         <ul>
-          <li>just aoa demo 只缩短复习间隔。默认由 Pi 处理聊天。</li>
-          <li>AOA_SESSIONS=on just aoa demo 开启多会话。宿主仍用 --no-session，青鸟另用 SDK 按话题保存 JSONL。</li>
+          <li>just aoa 和 just aoa demo 默认启用多会话。宿主使用 --no-session，青鸟通过 SDK 按话题保存 JSONL。</li>
+          <li>AOA_SESSIONS=off just aoa 使用原来的单会话。启动前先处理未完成的多会话任务。</li>
         </ul>
       </div>
 
@@ -8046,7 +8046,8 @@ session · session_start — 多会话时恢复上次选择，标出中断的运
           <h3>其他 just 命令</h3>
         </div>
         <ul>
-          <li>just list：列出命令</li>
+          <li>just 或 just list 列出命令</li>
+          <li>just main-model 和 just worker-model 查看配置，加 deepseek 或 openai-codex 切换。</li>
           <li>just words &lt;词库&gt; [demo]：words.ts 确认 y 后原子替换 context/words.txt</li>
           <li>just prompt：查看最近装配的提示词</li>
           <li>just status / freeze：外部只读看心跳、打印冻结演示步骤</li>

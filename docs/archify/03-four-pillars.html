@@ -7564,13 +7564,13 @@ Licensed under the SIL Open Font License, Version 1.1 (full text above).
       <svg viewBox="0 0 853 740" data-reader-fit="intrinsic-height" data-reader-min-text="10" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-parent-href="01-overview.html" data-quality-profile="showcase" data-motion-choreography="stream">
         <title id="archify-diagram-title">Agent 四大基石：配置 → 解析 → 动态装配 → 运行</title>
         <desc id="archify-diagram-description">由 Archify 生成的数据流图。
-models · LLM · models/ — models/main-agent.md 和 models/worker-subagent.md 各取第一条有效行。当前两者都配置为 deepseek/deepseek-flash:high。
-prompts · 系统提示词 ×2 — 默认由 Pi 加载主提示词路径。多会话由 SDK 每次运行时装配主提示词。豆芽的系统提示词先替换教练名字，再把正文传给子进程。
+models · LLM · models/ — models/main-agent.md 和 models/worker-subagent.md 各取第一条有效行。用 just main-model 和 just worker-model 查看配置，加 deepseek 或 openai-codex 切换对应文件中的模型。青鸟重启后生效，豆芽下个任务生效。
+prompts · 系统提示词 ×2 — 单会话由 Pi 加载主提示词路径。多会话由 SDK 每次运行时装配主提示词。豆芽的系统提示词先替换教练名字，再把正文传给子进程。
 wprompts · 用户模板 ×4 — 由 buildPrompt 在认领任务时用 {{变量}} 渲染，四种任务都有模板文件；缺值或拼错变量名抛带路径和行号的错误。
 tools · Tools/Skills — tools/builtin.md 8 个内置工具默认全 deny；tools/custom.md：add_word、mark_word allow，delete_word ask。skills/ 下每个含 SKILL.md 的目录都是一个技能。
 context · Context · context/ — 多会话时，context/sessions/ 按话题保存 Pi 历史。memory.db 保存选择、答题卡和跨话题共享的学习记录。
 config · config.ts — 格式错误抛中文错误并带路径与行号；未列出的自定义工具按 deny。preflight 启动前全部跑一遍。
-mainasm · 主 Agent 装配 — 默认 before_agent_start 替换昵称。开启多会话后，session-host.ts 接收输入，sessions/pi-runtime.ts 打开对应历史，创建一次运行所需的 AgentSession。两者只给青鸟 enqueue_task。
+mainasm · 主 Agent 装配 — 单会话 before_agent_start 替换昵称。开启多会话后，session-host.ts 接收输入，sessions/pi-runtime.ts 打开对应历史，创建一次运行所需的 AgentSession。两者只给青鸟 enqueue_task。
 args · worker-runner 参数 — 普通任务：工具名单 = 非 deny 工具，空则 --no-tools；每个技能目录一个 --skill。smalltalk：--no-tools，不加载扩展与技能。
 build · prompts.ts buildPrompt — quiz/grade/smalltalk/chat_task 都用模板；quiz 末尾追加技能正文；grade 的答案按题号逐行、跳过的题写「（跳过）」；每次覆盖 context/last-prompt.md。
 f7 · models → mainasm · 主模型（preflight） — just/preflight.ts 调 config.ts readModel(main-agent) 输出主模型，justfile 以 --model 传给 Pi。</desc>
@@ -7644,7 +7644,7 @@ f7 · models → mainasm · 主模型（preflight） — just/preflight.ts 调 c
         <path data-edge-from="tools" data-edge-to="build" data-edge-label="SKILL.md 正文" data-edge-key="13" data-edge-id="f16" data-composition-points="167,394;207.5,394;207.5,484;464.5,484" d="M 167 394 L 195.5 394 Q 207.5 394 207.5 406 L 207.5 472 Q 207.5 484 219.5 484 L 464.5 484" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.4" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
 
         <!-- Nodes -->
-        <g id="node-models" data-node-id="models" data-node-detail="models/main-agent.md 和 models/worker-subagent.md 各取第一条有效行。当前两者都配置为 deepseek/deepseek-flash:high。" data-node-label="LLM · models/" tabindex="0" role="button" aria-label="聚焦LLM · models/，provider/model:思考级别, 01 / 配置文件（学生可改）" aria-pressed="false" data-node-kind="database" data-node-sublabel="provider/model:思考级别" data-node-tag="模型" data-node-context="01 / 配置文件（学生可改）" data-node-card="">
+        <g id="node-models" data-node-id="models" data-node-detail="models/main-agent.md 和 models/worker-subagent.md 各取第一条有效行。用 just main-model 和 just worker-model 查看配置，加 deepseek 或 openai-codex 切换对应文件中的模型。青鸟重启后生效，豆芽下个任务生效。" data-node-label="LLM · models/" tabindex="0" role="button" aria-label="聚焦LLM · models/，provider/model:思考级别, 01 / 配置文件（学生可改）" aria-pressed="false" data-node-kind="database" data-node-sublabel="provider/model:思考级别" data-node-tag="模型" data-node-context="01 / 配置文件（学生可改）" data-node-card="">
           <title>LLM · models/ · provider/model:思考级别 · 01 / 配置文件（学生可改） · 模型</title>
           <rect x="44" y="242" width="112" height="58" rx="6" class="c-mask"/>
           <rect x="44" y="242" width="112" height="58" rx="6" class="c-database" data-animate="node" style="--step:0" stroke-width="1.5"/>
@@ -7657,7 +7657,7 @@ f7 · models → mainasm · 主模型（preflight） — just/preflight.ts 调 c
           <text data-detail="fine" x="50" y="289" class="t-database" font-size="7" text-anchor="start" data-card-width="100">模型</text>
         </g>
 
-        <g id="node-prompts" data-node-id="prompts" data-node-detail="默认由 Pi 加载主提示词路径。多会话由 SDK 每次运行时装配主提示词。豆芽的系统提示词先替换教练名字，再把正文传给子进程。" data-node-label="系统提示词 ×2" tabindex="0" role="button" aria-label="聚焦系统提示词 ×2，main-agent / worker-subagent, 01 / 配置文件（学生可改）" aria-pressed="false" data-node-kind="database" data-node-sublabel="main-agent / worker-subagent" data-node-tag="Prompts" data-node-context="01 / 配置文件（学生可改）" data-node-card="">
+        <g id="node-prompts" data-node-id="prompts" data-node-detail="单会话由 Pi 加载主提示词路径。多会话由 SDK 每次运行时装配主提示词。豆芽的系统提示词先替换教练名字，再把正文传给子进程。" data-node-label="系统提示词 ×2" tabindex="0" role="button" aria-label="聚焦系统提示词 ×2，main-agent / worker-subagent, 01 / 配置文件（学生可改）" aria-pressed="false" data-node-kind="database" data-node-sublabel="main-agent / worker-subagent" data-node-tag="Prompts" data-node-context="01 / 配置文件（学生可改）" data-node-card="">
           <title>系统提示词 ×2 · main-agent / worker-subagent · 01 / 配置文件（学生可改） · Prompts</title>
           <rect x="37" y="128" width="126" height="58" rx="6" class="c-mask"/>
           <rect x="37" y="128" width="126" height="58" rx="6" class="c-database" data-animate="node" style="--step:3" stroke-width="1.5"/>
@@ -7731,15 +7731,15 @@ f7 · models → mainasm · 主模型（preflight） — just/preflight.ts 调 c
           <text data-detail="context" x="258" y="625" class="t-muted" font-size="7" text-anchor="start" data-card-width="114" textLength="114" lengthAdjust="spacingAndGlyphs">notes / studyPlan / dueWords</text>
         </g>
 
-        <g id="node-mainasm" data-node-id="mainasm" data-node-detail="默认 before_agent_start 替换昵称。开启多会话后，session-host.ts 接收输入，sessions/pi-runtime.ts 打开对应历史，创建一次运行所需的 AgentSession。两者只给青鸟 enqueue_task。" data-node-label="主 Agent 装配" tabindex="0" role="button" aria-label="聚焦主 Agent 装配，默认 Pi · 多会话 SDK, 03 / 按任务动态装配" aria-pressed="false" data-node-kind="backend" data-node-sublabel="默认 Pi · 多会话 SDK" data-node-context="03 / 按任务动态装配" data-node-card="">
-          <title>主 Agent 装配 · 默认 Pi · 多会话 SDK · 03 / 按任务动态装配</title>
+        <g id="node-mainasm" data-node-id="mainasm" data-node-detail="单会话 before_agent_start 替换昵称。开启多会话后，session-host.ts 接收输入，sessions/pi-runtime.ts 打开对应历史，创建一次运行所需的 AgentSession。两者只给青鸟 enqueue_task。" data-node-label="主 Agent 装配" tabindex="0" role="button" aria-label="聚焦主 Agent 装配，单会话 Pi · 多会话 SDK, 03 / 按任务动态装配" aria-pressed="false" data-node-kind="backend" data-node-sublabel="单会话 Pi · 多会话 SDK" data-node-context="03 / 按任务动态装配" data-node-card="">
+          <title>主 Agent 装配 · 单会话 Pi · 多会话 SDK · 03 / 按任务动态装配</title>
           <rect x="474" y="128" width="112" height="58" rx="6" class="c-mask"/>
           <rect x="474" y="128" width="112" height="58" rx="6" class="c-backend" data-animate="node" style="--step:4" stroke-width="1.5"/>
           <g data-sigil-anchor="" data-detail-anchor=""><g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(483 142.5) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g></g>
           <text data-node-label="" data-detail-anchor="" x="503" y="152.5" class="t-primary" font-size="10.5" font-weight="600" text-anchor="start" data-card-width="77">主 Agent 装配</text>
-          <text data-detail="context" x="480" y="169" class="t-muted" font-size="9" text-anchor="start" data-card-width="100">默认 Pi · 多会话 SDK</text>
+          <text data-detail="context" x="480" y="169" class="t-muted" font-size="8.2" text-anchor="start" data-card-width="100">单会话 Pi · 多会话 SDK</text>
         </g>
 
         <g id="node-args" data-node-id="args" data-node-detail="普通任务：工具名单 = 非 deny 工具，空则 --no-tools；每个技能目录一个 --skill。smalltalk：--no-tools，不加载扩展与技能。" data-node-label="worker-runner 参数" tabindex="0" role="button" aria-label="聚焦worker-runner 参数，--model --tools --skill -e worker.ts, 03 / 按任务动态装配" aria-pressed="false" data-node-kind="backend" data-node-sublabel="--model --tools --skill -e worker.ts" data-node-context="03 / 按任务动态装配" data-node-card="">
@@ -8130,7 +8130,7 @@ f7 · models → mainasm · 主模型（preflight） — just/preflight.ts 调 c
           <h3>何时读取配置</h3>
         </div>
         <ul>
-          <li>默认模式启动时载入主提示词。多会话每次运行重新装配主提示词与昵称，沿用该话题的历史。</li>
+          <li>单会话启动时载入主提示词。多会话每次运行重新装配主提示词与昵称，沿用该话题的历史。</li>
           <li>启动子进程前重新读取模型、系统提示词、工具名单和技能目录。豆芽拿到的是替换名字后的提示词正文。</li>
         </ul>
       </div>

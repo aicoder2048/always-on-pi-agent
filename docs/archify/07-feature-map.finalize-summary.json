@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/feature-map.tree.json",
-    "sha256": "98db7d0af143784f68476ed1a5a2d8baa03faa68b703f6a21968d5d9d90804c1",
-    "bytes": 6475
+    "sha256": "183bf44219a7b2d46707556359fc0d97a022e1a096218e127e25f3a81124da98",
+    "bytes": 7261
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/07-feature-map.html",
-    "sha256": "d4564038dc4073e4962e84b2acb0cfef94947bb4df27b3616cc4643dd93968cc",
-    "bytes": 1273503
+    "sha256": "87be8734ee3d79c9f01ba797b779bcea6849e8181a01234c107debb02a5e070d",
+    "bytes": 1280218
   },
   "gates": {
     "validate": "pass",
@@ -48,7 +48,7 @@
     "noticeText": null
   },
   "visualReview": "not-requested",
-  "durationMs": 1671,
+  "durationMs": 1776,
   "browserCheck": {
     "requested": true,
     "ran": true

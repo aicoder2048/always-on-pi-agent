@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "sequence",
   "quality": "showcase",
-  "startedAt": "2026-12-21T04:19:56.677Z",
+  "startedAt": "2026-12-21T05:05:12.180Z",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/sessions.sequence.json",
-    "sha256": "d89b57ed4396569f3bbeb37f34e38cfb7d1829eddf2a639162f355b245cdf22d",
-    "bytes": 6838
+    "sha256": "525b802d7b9754865fc3c94f9fcb0bdd3fd54eecc3cf60fd34bec09a5899f480",
+    "bytes": 6822
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/09-sessions.html",
-    "sha256": "5895c617efb3b22034e6b7f05ae2751f7c770ddd04cb674c65e5509f4ea822ae",
-    "bytes": 1215469
+    "sha256": "46eedce7480d06010c99705337eeb499ea5b0b969ff13532bb631068dce1019e",
+    "bytes": 1215453
   },
   "stages": {
     "validate": {
@@ -40,8 +40,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "d89b57ed4396569f3bbeb37f34e38cfb7d1829eddf2a639162f355b245cdf22d",
-          "bytes": 6838
+          "sha256": "525b802d7b9754865fc3c94f9fcb0bdd3fd54eecc3cf60fd34bec09a5899f480",
+          "bytes": 6822
         },
         "validation": {
           "checksPassed": 9,
@@ -56,7 +56,7 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 162,
+      "durationMs": 175,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -72,19 +72,19 @@
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "6c641e8e-dcc7-426c-bbfa-66ab8dd56d5d",
+        "receiptId": "0a31f30f-c938-4932-8043-e61d61c61dc8",
         "ok": true,
         "command": "deliver",
         "type": "sequence",
         "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/sessions.sequence.json",
         "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/09-sessions.html",
         "specification": {
-          "sha256": "d89b57ed4396569f3bbeb37f34e38cfb7d1829eddf2a639162f355b245cdf22d",
-          "bytes": 6838
+          "sha256": "525b802d7b9754865fc3c94f9fcb0bdd3fd54eecc3cf60fd34bec09a5899f480",
+          "bytes": 6822
         },
         "artifact": {
-          "sha256": "5895c617efb3b22034e6b7f05ae2751f7c770ddd04cb674c65e5509f4ea822ae",
-          "bytes": 1215469
+          "sha256": "46eedce7480d06010c99705337eeb499ea5b0b969ff13532bb631068dce1019e",
+          "bytes": 1215453
         },
         "validation": {
           "checksPassed": 9,
@@ -116,7 +116,7 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 84,
+      "durationMs": 87,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -128,8 +128,8 @@
         "ok": true,
         "file": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/09-sessions.html",
         "artifact": {
-          "sha256": "5895c617efb3b22034e6b7f05ae2751f7c770ddd04cb674c65e5509f4ea822ae",
-          "bytes": 1215469
+          "sha256": "46eedce7480d06010c99705337eeb499ea5b0b969ff13532bb631068dce1019e",
+          "bytes": 1215453
         },
         "checks": [
           {
@@ -258,13 +258,13 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "6c641e8e-dcc7-426c-bbfa-66ab8dd56d5d"
+        "deliveryReceiptId": "0a31f30f-c938-4932-8043-e61d61c61dc8"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1297,
+      "durationMs": 1308,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -282,11 +282,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "6c641e8e-dcc7-426c-bbfa-66ab8dd56d5d",
+        "deliveryReceiptId": "0a31f30f-c938-4932-8043-e61d61c61dc8",
         "artifact": {
           "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/09-sessions.html",
-          "sha256": "5895c617efb3b22034e6b7f05ae2751f7c770ddd04cb674c65e5509f4ea822ae",
-          "bytes": 1215469
+          "sha256": "46eedce7480d06010c99705337eeb499ea5b0b969ff13532bb631068dce1019e",
+          "bytes": 1215453
         },
         "state": {
           "detail": "read",
@@ -362,7 +362,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1147,
+              "scrollHeight": 1148,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -631,7 +631,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1147,
+              "scrollHeight": 1148,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -852,7 +852,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1147,
+              "scrollHeight": 1148,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -1037,8 +1037,8 @@
     "revision": "d5ed428f6f58af9b28395860b6d347ccca4c054b",
     "count": 21
   },
-  "finishedAt": "2026-12-21T04:19:58.372Z",
-  "durationMs": 1695,
+  "finishedAt": "2026-12-21T05:05:13.924Z",
+  "durationMs": 1744,
   "update": {
     "status": "current",
     "installedVersion": "3.4.0",

@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "dataflow",
   "quality": "showcase",
-  "startedAt": "2026-12-21T04:23:23.978Z",
+  "startedAt": "2026-12-21T05:05:02.845Z",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/four-pillars.dataflow.json",
-    "sha256": "e1a9b8f5ba53971e1a2d2a3d149b25211a312a71a632d7f800d33fca4854aff8",
-    "bytes": 6828
+    "sha256": "0af34741c57483381182953f9bece8a2a023278df651161a54c596942109429e",
+    "bytes": 6949
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/03-four-pillars.html",
-    "sha256": "5a0a1f17ce254ac4482761a6a96e5289a4153e352b36201b4f90b0cfd0cc5812",
-    "bytes": 1226190
+    "sha256": "039109914724ba3c4144b1f17ea554abe7bbaab44ff38b8e16e8a41f4518bb0f",
+    "bytes": 1226443
   },
   "stages": {
     "validate": {
@@ -40,8 +40,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "e1a9b8f5ba53971e1a2d2a3d149b25211a312a71a632d7f800d33fca4854aff8",
-          "bytes": 6828
+          "sha256": "0af34741c57483381182953f9bece8a2a023278df651161a54c596942109429e",
+          "bytes": 6949
         },
         "validation": {
           "checksPassed": 9,
@@ -56,7 +56,7 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 214,
+      "durationMs": 219,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -72,19 +72,19 @@
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "b77778fb-9e01-46b7-8a01-e8e9c681425d",
+        "receiptId": "393134b4-8d27-4845-9bde-d5ed5fd108dc",
         "ok": true,
         "command": "deliver",
         "type": "dataflow",
         "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/four-pillars.dataflow.json",
         "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/03-four-pillars.html",
         "specification": {
-          "sha256": "e1a9b8f5ba53971e1a2d2a3d149b25211a312a71a632d7f800d33fca4854aff8",
-          "bytes": 6828
+          "sha256": "0af34741c57483381182953f9bece8a2a023278df651161a54c596942109429e",
+          "bytes": 6949
         },
         "artifact": {
-          "sha256": "5a0a1f17ce254ac4482761a6a96e5289a4153e352b36201b4f90b0cfd0cc5812",
-          "bytes": 1226190
+          "sha256": "039109914724ba3c4144b1f17ea554abe7bbaab44ff38b8e16e8a41f4518bb0f",
+          "bytes": 1226443
         },
         "validation": {
           "checksPassed": 9,
@@ -110,7 +110,7 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 86,
+      "durationMs": 88,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -122,8 +122,8 @@
         "ok": true,
         "file": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/03-four-pillars.html",
         "artifact": {
-          "sha256": "5a0a1f17ce254ac4482761a6a96e5289a4153e352b36201b4f90b0cfd0cc5812",
-          "bytes": 1226190
+          "sha256": "039109914724ba3c4144b1f17ea554abe7bbaab44ff38b8e16e8a41f4518bb0f",
+          "bytes": 1226443
         },
         "checks": [
           {
@@ -263,13 +263,13 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "b77778fb-9e01-46b7-8a01-e8e9c681425d"
+        "deliveryReceiptId": "393134b4-8d27-4845-9bde-d5ed5fd108dc"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1399,
+      "durationMs": 1332,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -287,11 +287,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "b77778fb-9e01-46b7-8a01-e8e9c681425d",
+        "deliveryReceiptId": "393134b4-8d27-4845-9bde-d5ed5fd108dc",
         "artifact": {
           "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/03-four-pillars.html",
-          "sha256": "5a0a1f17ce254ac4482761a6a96e5289a4153e352b36201b4f90b0cfd0cc5812",
-          "bytes": 1226190
+          "sha256": "039109914724ba3c4144b1f17ea554abe7bbaab44ff38b8e16e8a41f4518bb0f",
+          "bytes": 1226443
         },
         "state": {
           "detail": "read",
@@ -1042,8 +1042,8 @@
     "count": 0,
     "guidance": "For a repository diagram, pin meta.repository and cite the source ranges on its primary elements, then rerun finalize."
   },
-  "finishedAt": "2026-12-21T04:23:25.857Z",
-  "durationMs": 1878,
+  "finishedAt": "2026-12-21T05:05:04.662Z",
+  "durationMs": 1816,
   "update": {
     "status": "current",
     "installedVersion": "3.4.0",

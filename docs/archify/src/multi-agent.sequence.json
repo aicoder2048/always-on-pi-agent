@@ -86,7 +86,7 @@
    "y": 210,
    "label": "enqueue_task → chat_task",
    "variant": "emphasis",
-   "detail": "默认由 main.ts 注册工具。多会话由 session-host.ts 的 dispatch 将任务号绑定到发起话题，切走后任务照常执行。"
+   "detail": "单会话由 main.ts 注册工具。多会话由 session-host.ts 的 dispatch 将任务号绑定到发起话题，切走后任务照常执行。"
   },
   {
    "id": "m3",

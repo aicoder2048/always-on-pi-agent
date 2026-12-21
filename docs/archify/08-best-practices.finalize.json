@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "tree",
   "quality": "showcase",
-  "startedAt": "2026-12-21T04:19:30.021Z",
+  "startedAt": "2026-12-21T05:04:58.988Z",
   "specification": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/best-practices.tree.json",
-    "sha256": "261f34116dd0bbc182bfd63b8dc2088c8e9335b739aaa7d114494ade806e3ebe",
-    "bytes": 6948
+    "sha256": "2a518b0cb1c0b9db2461d7dae8456645e48bd6a99cc92deae426f4090696dc5c",
+    "bytes": 6951
   },
   "artifact": {
     "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/08-best-practices.html",
-    "sha256": "e5a69372ec3757e4f49eed097bb3b54b1507095f27a81b67d1b72c1111deba04",
-    "bytes": 1256109
+    "sha256": "878c809a24cdc861e0518c20b253109e164f9bd5e8f798e4a6d97318b3332a09",
+    "bytes": 1256115
   },
   "stages": {
     "validate": {
@@ -40,8 +40,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "261f34116dd0bbc182bfd63b8dc2088c8e9335b739aaa7d114494ade806e3ebe",
-          "bytes": 6948
+          "sha256": "2a518b0cb1c0b9db2461d7dae8456645e48bd6a99cc92deae426f4090696dc5c",
+          "bytes": 6951
         },
         "validation": {
           "checksPassed": 9,
@@ -56,7 +56,7 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 141,
+      "durationMs": 140,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -72,19 +72,19 @@
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "8da4aae2-4a2d-43b2-b67e-200970ca9df7",
+        "receiptId": "52cd3c19-3bc1-4654-ab40-6fb413e9bf14",
         "ok": true,
         "command": "deliver",
         "type": "tree",
         "input": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/src/best-practices.tree.json",
         "output": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/08-best-practices.html",
         "specification": {
-          "sha256": "261f34116dd0bbc182bfd63b8dc2088c8e9335b739aaa7d114494ade806e3ebe",
-          "bytes": 6948
+          "sha256": "2a518b0cb1c0b9db2461d7dae8456645e48bd6a99cc92deae426f4090696dc5c",
+          "bytes": 6951
         },
         "artifact": {
-          "sha256": "e5a69372ec3757e4f49eed097bb3b54b1507095f27a81b67d1b72c1111deba04",
-          "bytes": 1256109
+          "sha256": "878c809a24cdc861e0518c20b253109e164f9bd5e8f798e4a6d97318b3332a09",
+          "bytes": 1256115
         },
         "validation": {
           "checksPassed": 9,
@@ -110,7 +110,7 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 85,
+      "durationMs": 82,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -122,8 +122,8 @@
         "ok": true,
         "file": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/08-best-practices.html",
         "artifact": {
-          "sha256": "e5a69372ec3757e4f49eed097bb3b54b1507095f27a81b67d1b72c1111deba04",
-          "bytes": 1256109
+          "sha256": "878c809a24cdc861e0518c20b253109e164f9bd5e8f798e4a6d97318b3332a09",
+          "bytes": 1256115
         },
         "checks": [
           {
@@ -242,13 +242,13 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "8da4aae2-4a2d-43b2-b67e-200970ca9df7"
+        "deliveryReceiptId": "52cd3c19-3bc1-4654-ab40-6fb413e9bf14"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1224,
+      "durationMs": 1441,
       "command": [
         "/opt/homebrew/Cellar/node/26.5.0/bin/node",
         "/Users/szou/.agents/skills/archify/bin/archify.mjs",
@@ -266,11 +266,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "8da4aae2-4a2d-43b2-b67e-200970ca9df7",
+        "deliveryReceiptId": "52cd3c19-3bc1-4654-ab40-6fb413e9bf14",
         "artifact": {
           "path": "/Users/szou/Python/Playground/RongHong/class_autumn_2026/20261220/03_智能体工程/always-on-agent/docs/archify/08-best-practices.html",
-          "sha256": "e5a69372ec3757e4f49eed097bb3b54b1507095f27a81b67d1b72c1111deba04",
-          "bytes": 1256109
+          "sha256": "878c809a24cdc861e0518c20b253109e164f9bd5e8f798e4a6d97318b3332a09",
+          "bytes": 1256115
         },
         "state": {
           "detail": "read",
@@ -1021,8 +1021,8 @@
     "count": 0,
     "guidance": "For a repository diagram, pin meta.repository and cite the source ranges on its primary elements, then rerun finalize."
   },
-  "finishedAt": "2026-12-21T04:19:31.638Z",
-  "durationMs": 1616,
+  "finishedAt": "2026-12-21T05:05:00.818Z",
+  "durationMs": 1830,
   "update": {
     "status": "current",
     "installedVersion": "3.4.0",
