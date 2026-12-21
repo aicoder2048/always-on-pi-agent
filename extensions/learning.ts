@@ -102,14 +102,15 @@ export function quizCard(quiz: string, count: number, sheet?: Sheet): Card {
       return {
         label: `${mark}${question.number.toString().padStart(2, "0")}  ${question.kind}`,
         text: question.text,
-        detail: answered ? `你的答案 · ${answered}` : `提示 · ${question.hint}`,
+        detail: answered ? `你的答案 · ${answered}` : question.hint ? `提示 · ${question.hint}` : undefined,
         tone: answered ? "muted" : undefined,
       };
     });
   const total = sheet?.total ?? count;
   return {
     title: `本轮练习 · ${count} 题`,
-    badge: sheet && !sheet.whole ? `第 ${Math.min(sheet.index + 1, total)} / ${total} 题` : `${workerName}出题`,
+    badge:
+      sheet && !sheet.whole ? `第 ${Math.min(sheet.index + 1, total)} / ${total} 题` : `${workerName}出题`,
     rows,
     hint: sheet?.whole
       ? "整组作答：按题号一次输入全部答案，按回车交卷    /done 退出"
@@ -129,7 +130,11 @@ export function questionCard(quiz: string, sheet: Sheet, note?: string): Card {
     rows.push({
       label: `${question.number.toString().padStart(2, "0")}  ${question.kind}`,
       text: question.text,
-      detail: previous ? `原答案 · ${previous}，重新输入会覆盖` : `提示 · ${question.hint}`,
+      detail: previous
+        ? `原答案 · ${previous}，重新输入会覆盖`
+        : question.hint
+          ? `提示 · ${question.hint}`
+          : undefined,
     });
   }
   return {

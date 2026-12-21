@@ -5,3 +5,5 @@ context/*.tmp
 .DS_Store
 context/.audio/
 context/sessions/
+context/identity.md
+context/host.lock*

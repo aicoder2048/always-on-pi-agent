@@ -6,6 +6,7 @@ export type Job = {
   id: number;
   payload: string;
   grants: string;
+  attempts: number;
   failures: number;
   missed: number;
 };
@@ -48,6 +49,13 @@ export function openDb(path = "context/memory.db") {
     CREATE TABLE IF NOT EXISTS heartbeat(
       name TEXT PRIMARY KEY, pid INTEGER, state TEXT, detail TEXT, beat INTEGER, beats INTEGER, started INTEGER
     );
+    CREATE TABLE IF NOT EXISTS model_calls(
+      id INTEGER PRIMARY KEY, ref TEXT NOT NULL, role TEXT NOT NULL, model TEXT NOT NULL,
+      system_version TEXT NOT NULL, prompt_version TEXT, identity_version TEXT, context TEXT NOT NULL,
+      tools TEXT NOT NULL, started INTEGER NOT NULL, state TEXT NOT NULL DEFAULT '调用中',
+      events TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS calls_by_ref ON model_calls(ref);
     CREATE TABLE IF NOT EXISTS marks(
       job_id INTEGER, word TEXT, correct INTEGER NOT NULL, PRIMARY KEY(job_id, word)
     );
@@ -90,7 +98,7 @@ export function claim(db: DB) {
       `
     UPDATE inbox SET status='running', attempts=attempts+1, updated=?
     WHERE id=(SELECT id FROM inbox WHERE status='pending' AND retry_at<=? ORDER BY id LIMIT 1)
-    RETURNING id, payload, grants, failures, missed
+    RETURNING id, payload, grants, attempts, failures, missed
   `,
     )
     .get(now, now) as Job | undefined;
@@ -139,6 +147,9 @@ export function decide(db: DB, id: number, approve: boolean) {
       id,
     );
     db.prepare("UPDATE outbox SET status='read' WHERE job_id=? AND kind='approval'").run(id);
+    db.prepare(
+      "UPDATE model_calls SET events=events||? WHERE id=(SELECT max(id) FROM model_calls WHERE ref=?)",
+    ).run(approve ? " · 主人批准" : " · 主人拒绝", String(id));
     if (!approve) mail(db, id, "info", `任务 #${id} 已拒绝，没有执行这次操作。`);
   });
 }

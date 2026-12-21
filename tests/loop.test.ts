@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test, type TestContext } from "node:test";
+import { callHistory } from "../extensions/calls.ts";
 import { claim, decide, enqueue, mail, openDb, takeMail } from "../extensions/db.ts";
 import { initialize, queueQuiz, tick } from "../extensions/loop.ts";
 import { reviews } from "../extensions/memory.ts";
@@ -26,7 +27,7 @@ function setup(t: TestContext) {
   writeFileSync("context/words.txt", "apple: 苹果\nwalk: 走\n");
   const db = openDb();
   t.after(() => {
-    db.close();
+    if (db.isOpen) db.close();
     process.chdir(root);
     process.env.PATH = path;
     delete process.env.STUB_PI;
@@ -70,6 +71,9 @@ test("批准后重跑相同的动作才会删除单词", async (t) => {
     ["walk"],
   );
   assert.deepEqual(tools, ["delete_word", "delete_word"]);
+  const history = callHistory(db, String(id));
+  assert.match(history, /待审批.*主人批准.*已返回/s);
+  assert.doesNotMatch(history, /apple|mark_word/);
   assert.throws(() => decide(db, id, true));
 });
 
@@ -350,4 +354,53 @@ test("宽松闲聊仍避开前台输入、答题、待审批、其他未读输�
   await run();
   assert.equal(takeMail(db)?.kind, "quiz");
   assert.equal(status(3), undefined);
+});
+
+test("到期复习关库重开后保留原任务和未读题单，不再次出题", async (t) => {
+  const { db, run } = setup(t);
+  db.exec("UPDATE timers SET paused=1 WHERE id='smalltalk'; UPDATE timers SET due=0 WHERE id='review'");
+  await run();
+  const snapshot = (conn: typeof db) => ({
+    jobs: conn.prepare("SELECT id, kind, status, attempts FROM inbox").all(),
+    mail: conn.prepare("SELECT job_id, kind, status, body FROM outbox").all(),
+  });
+  const before = snapshot(db);
+  assert.deepEqual(
+    before.jobs.map((row) => [row.kind, row.status, row.attempts]),
+    [["quiz", "done", 1]],
+  );
+  assert.deepEqual(
+    before.mail.map((row) => [row.job_id, row.kind, row.status, row.body]),
+    [[before.jobs[0].id, "quiz", "unread", "题目\u2028来了\u2029！"]],
+  );
+  db.close();
+  const reopened = openDb();
+  try {
+    initialize(reopened, "minute");
+    reopened.exec("UPDATE timers SET due=0 WHERE id='review'");
+    await tick(reopened, "minute", t.signal, () => {});
+    assert.deepEqual(snapshot(reopened), before);
+  } finally {
+    reopened.close();
+  }
+});
+
+test("按任务查到当时调用的模型和提示词版本，不读走题单或泄露私人内容", async (t) => {
+  const { db, run } = setup(t);
+  writeFileSync("models/worker-subagent.md", "example/first:off");
+  db.exec("INSERT INTO notes VALUES ('name','私人名字',1)");
+  const first = queueQuiz(db)!;
+  await run();
+  const old = callHistory(db, String(first));
+  assert.match(old, /example\/first:off.*系统提示词.*工具 无/s);
+  assert.doesNotMatch(old, /私人名字|apple/);
+  writeFileSync("models/worker-subagent.md", "example/next:low");
+  writeFileSync("prompts/worker-subagent.system.md", "单词教练{教练名字}。新原则");
+  assert.equal(callHistory(db, String(first)), old);
+  assert.equal(takeMail(db)?.job_id, first);
+  const second = queueQuiz(db)!;
+  await run();
+  const next = callHistory(db, String(second));
+  assert.match(next, /example\/next:low/);
+  assert.notEqual(old.match(/系统提示词 (\w+)/)?.[1], next.match(/系统提示词 (\w+)/)?.[1]);
 });

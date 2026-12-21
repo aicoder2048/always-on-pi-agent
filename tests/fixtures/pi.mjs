@@ -3,6 +3,21 @@ import worker from "../../extensions/worker.ts";
 
 const argv = process.argv.slice(2);
 const system = argv[argv.indexOf("--system-prompt") + 1] ?? "";
+if (process.env.STUB_PI === "plan") {
+  const { word, meanings, question, feedback } = JSON.parse(argv.at(-1).split("\n").at(-1));
+  if (!argv.includes("--no-tools") || argv.includes("-e") || !feedback || !question.hint) {
+    throw new Error("规划只允许使用指定证据，不能加载工具");
+  }
+  answer(
+    JSON.stringify({
+      objective: "检验例句是否泄露答案",
+      action: { app: "words", kind: "reduceHint", word, sense: meanings[0] },
+      expected: "观察能否独立回忆",
+      stopWhen: "试一次后停止",
+    }),
+  );
+  process.exit(0);
+}
 if (!system.includes(`单词教练${workerName}`) || /\{(智能体|教练|学生)名字\}/.test(system)) {
   throw new Error("子 Agent 的系统提示词没有替换好名字：" + system.slice(0, 40));
 }
@@ -31,10 +46,26 @@ async function call(toolName, input) {
   send({ type: "tool_execution_start", toolName });
   const result = hooks.tool_call({ toolName, input }, { abort() {} });
   if (result?.block) process.exit(0);
-  return tools[toolName].execute("call", input);
+  const value = await tools[toolName].execute("call", input);
+  send({ type: "tool_execution_end", toolName, isError: false });
+  return value;
 }
 
-if (mode === "smalltalk") {
+if (mode === "case-quiz" || mode === "hint") {
+  const { question, hint } = JSON.parse(process.env.STUB_PI_CASE);
+  if (!argv.includes("--no-tools") || argv.includes("-e")) throw new Error("出题不应加载工具");
+  const task = argv.at(-1);
+  const reduced = mode !== "hint" && task.includes("只去掉短提示");
+  const row = `1 | 中译英 | ${question} |`;
+  if (reduced && !task.includes(row)) throw new Error("缺少原题约束");
+  answer(row + (reduced ? "" : ` ${hint}`));
+} else if (mode === "case-grade") {
+  const { word, sense } = JSON.parse(process.env.STUB_PI_CASE);
+  const task = argv.at(-1);
+  if (!task.includes(`${word}: ${sense}`) || !task.includes(`1. ${word}`)) throw new Error("批改缺少原词或作答");
+  await call("mark_word", { word, correct: true });
+  answer("拼写正确");
+} else if (mode === "smalltalk") {
   const args = process.argv.slice(2);
   if (!args.includes("--no-tools") || ["--tools", "-e", "--skill"].some((flag) => args.includes(flag))) {
     throw new Error("主动闲聊不应加载工具或技能");

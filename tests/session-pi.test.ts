@@ -13,6 +13,8 @@ import {
 } from "@earendil-works/pi-ai";
 import { defineTool, ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { openDb } from "../extensions/db.ts";
+import { callHistory, startCall } from "../extensions/calls.ts";
 import { createPiRuntime } from "../extensions/sessions/pi-runtime.ts";
 import type { FileRef, Run } from "../extensions/sessions/types.ts";
 
@@ -30,7 +32,15 @@ async function fixture(t: TestContext) {
   modelRuntime.registerNativeProvider(faux.provider);
   const files = new Map<number, FileRef>();
   const tasks: string[] = [];
+  const db = openDb(":memory:");
+  t.after(() => db.close());
   const runtime = createPiRuntime({
+    onRequest: ({ sessionId }, ids, request) =>
+      startCall(
+        db,
+        { role: "main", reference: "main", context: `会话 ${sessionId} · ${ids.join(",")}` },
+        request,
+      ),
     cwd,
     modelRuntime,
     configure: ({ sessionId, eventId }) => ({
@@ -69,11 +79,11 @@ async function fixture(t: TestContext) {
       ...extra,
     });
   }
-  return { cwd, root, files, tasks, faux, run, runtime };
+  return { cwd, root, files, tasks, faux, run, runtime, db };
 }
 
 test("Pi SDK 实际请求按会话隔离，工具继承输入，压缩后按原始条目去重", async (t) => {
-  const { root, files, tasks, faux, run, runtime } = await fixture(t);
+  const { root, files, tasks, faux, run, runtime, db } = await fixture(t);
   const requests: TranscriptContext[] = [];
   faux.setResponses(
     [
@@ -106,6 +116,9 @@ test("Pi SDK 实际请求按会话隔离，工具继承输入，压缩后按原�
   SessionManager.open(join(root, file.relativePath), root).appendCompaction("A-summary", null, 1024);
   await run(1, 5, "A3", { context });
   assert.equal(requests.length, 5);
+  const audit = callHistory(db, "main");
+  assert.match(audit, /会话 1 · 1.*enqueue_task 成功/s);
+  assert.doesNotMatch(audit, /A-only|A1-reply|B1/);
   for (const { messages } of requests) {
     assert.doesNotMatch(JSON.stringify(messages), /private-project-context/);
     assert.deepEqual(
@@ -176,7 +189,7 @@ test("Pi SDK 拒绝路径逃逸、文件替换和截断历史，预留阶段不�
 });
 
 test("已派单后模型报错则暂停，不把工具结果当成成功回复", async (t) => {
-  const { root, files, tasks, faux, run, runtime } = await fixture(t);
+  const { root, files, tasks, faux, run, runtime, db } = await fixture(t);
   faux.setResponses([
     fauxAssistantMessage(fauxToolCall("enqueue_task", { request: "study" }, { id: "call-2" }), {
       stopReason: "toolUse",

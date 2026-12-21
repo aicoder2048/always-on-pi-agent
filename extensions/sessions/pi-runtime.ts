@@ -15,7 +15,10 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type { Attempt, FileRef, History, Reply, Run, Runtime } from "./types.ts";
 
+import type { Call, Request } from "../calls.ts";
+
 export type PiOptions = {
+  onRequest?(attempt: Attempt, context: number[], request: Request): Call;
   cwd: string;
   modelRuntime?: ModelRuntime;
   configure(attempt: Attempt): {
@@ -188,8 +191,13 @@ export function createPiRuntime(options: PiOptions): Runtime {
     };
     signal.addEventListener("abort", abort, { once: true });
     let usedTool = false;
+    let call: Call | undefined;
     const unsubscribe = session.subscribe((event) => {
-      if (event.type === "tool_execution_start") usedTool = true;
+      if (event.type === "tool_execution_start") {
+        usedTool = true;
+        call?.tool(event.toolName, "发起");
+      }
+      if (event.type === "tool_execution_end") call?.tool(event.toolName, event.isError ? "失败" : "成功");
       if (
         !signal.aborted &&
         event.type === "message_update" &&
@@ -215,6 +223,15 @@ export function createPiRuntime(options: PiOptions): Runtime {
       sessionManager.appendCustomEntry("sm_start", attempt);
       const start = sessionManager.getEntryCount();
       try {
+        call = options.onRequest?.(
+          attempt,
+          req.context.map((item) => item.eventId),
+          {
+            model: `${model.provider}/${model.id}:${thinkingLevel}`,
+            systemPrompt,
+            tools: active,
+          },
+        );
         await session.prompt(req.text, { expandPromptTemplates: false });
       } catch (error) {
         if (sessionManager.getEntryCount() > start)
@@ -239,8 +256,10 @@ export function createPiRuntime(options: PiOptions): Runtime {
       } catch (error) {
         throw interrupted("无法保存完成标记。", error);
       }
+      call?.finish("已返回");
       return { entryId: last.id, text };
     } catch (error) {
+      call?.finish(signal.aborted ? "已中止" : "失败");
       if (usedTool) throw interrupted("已调用工具，请先检查运行结果。", error);
       throw error;
     } finally {

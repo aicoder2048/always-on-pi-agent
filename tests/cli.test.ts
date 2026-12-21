@@ -43,7 +43,13 @@ function classroom(t: TestContext) {
       cwd,
       input,
       encoding: "utf8",
-      env: { ...process.env, PATH: cwd + ":" + process.env.PATH, AOA_UNIT: unit, AOA_SESSIONS: sessions },
+      env: {
+        ...process.env,
+        AOA_IDENTITY: "create",
+        PATH: cwd + ":" + process.env.PATH,
+        AOA_UNIT: unit,
+        AOA_SESSIONS: sessions,
+      },
     });
   }
   function just(args: string[], input = "", unit = "", sessions?: string) {
@@ -96,6 +102,23 @@ test("默认按天，demo 按分钟，只有后续参数传给 Pi", (t) => {
   assert.ok(just(["aoa", "minute"], "", "day").startsWith("minute\n"));
 });
 
+test("verify-v2 默认离线，只有指定 autonomy 才进入真实规划，未知目标报错", (t) => {
+  const { cwd, just, run } = classroom(t);
+  writeFileSync(join(cwd, "node"), '#!/bin/sh\nprintf "%s\\n" "$@"\n', { mode: 0o700 });
+  const all = just(["verify-v2"]);
+  assert.match(all, /^--test\n.*tests\/v2\.test\.ts/s);
+  assert.equal(just(["verify-v2", "all"]), all);
+  for (const target of ["autonomy", "autonomy-offline"]) {
+    assert.equal(just(["verify-v2", target]), `just/verify-autonomy.ts\n${target}\n`);
+    assert.equal(just(["verify-v2", target, "rhythm"]), `just/verify-autonomy.ts\n${target}\nrhythm\n`);
+  }
+  assert.notEqual(run(["verify-v2", "all", "rhythm"]).status, 0);
+  const typo = run(["verify-v2", "autonom"]);
+  assert.notEqual(typo.status, 0);
+  assert.match(typo.stderr, /用法.*autonomy/);
+  assert.equal(typo.stdout, "");
+});
+
 test("全局 pi 版本和 package.json 不一致时拒绝启动", (t) => {
   const { run, piVersion } = classroom(t);
   piVersion("1.9.0");
@@ -111,8 +134,7 @@ test("默认导出 AOA_SESSIONS=on，显式关闭时恢复旧工具和提示词"
     const flags = just(["aoa", "demo", "--model", "有 空格"], "", "", sessions).trimEnd().split("\n");
     assert.deepEqual(flags.slice(0, 6), ["minute", sessions || "on", "-i", "pi", "-e", "extensions/main.ts"]);
     assert.deepEqual(flags.slice(-2), ["--model", "有 空格"]);
-    for (const flag of ["--no-session", "--no-mcp", "--no-extensions"])
-      assert.ok(flags.includes(flag), flag);
+    for (const flag of ["--no-session", "--no-mcp", "--no-extensions"]) assert.ok(flags.includes(flag), flag);
     assert.equal(flags.includes("--no-tools"), sessions !== "off");
     for (const flag of ["--tools", "enqueue_task", "--system-prompt", "prompts/main-agent.system.md"])
       assert.equal(flags.includes(flag), sessions === "off", flag);
@@ -186,4 +208,25 @@ test("未知服务商、缺失、重复或无效的模型配置均不改文件",
     assert.match(result.stderr, /服务商|main-agent.md/);
     assert.equal(readFileSync(path, "utf8"), config);
   }
+});
+
+test("仅青鸟只检查主模型，拒绝不支持的会话组合", (t) => {
+  const { words, cwd, just, run } = classroom(t);
+  for (const file of [words, join(cwd, "models/worker-subagent.md"), join(cwd, "tools")])
+    rmSync(file, { recursive: true });
+  for (const file of readdirSync(join(cwd, "prompts")))
+    if (file.startsWith("worker")) rmSync(join(cwd, "prompts", file));
+  process.env.AOA_WORDS = "off";
+  t.after(() => {
+    delete process.env.AOA_WORDS;
+  });
+  assert.match(just(["aoa"]), /--no-tools/);
+  const unsupported = run(["aoa"], "", "", "off");
+  assert.notEqual(unsupported.status, 0);
+  assert.match(unsupported.stderr, /AOA_SESSIONS=on/);
+  process.env.AOA_WORDS = "oops";
+  assert.match(run(["aoa"]).stderr, /AOA_WORDS.*on.*off/);
+  process.env.AOA_WORDS = "on";
+  assert.notEqual(run(["aoa"]).status, 0);
+  assert.deepEqual(readdirSync(join(cwd, "context")), []);
 });

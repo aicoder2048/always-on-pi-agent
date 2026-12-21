@@ -3,7 +3,7 @@ import { timerState } from "./timers.ts";
 import type { Card } from "./cards.ts";
 import type { Word } from "./words.ts";
 import { describeOutput, outsideBook } from "./inspection.ts";
-import { agentName } from "./config.ts";
+import { agentName, wordsEnabled } from "./config.ts";
 import { summary } from "./learning.ts";
 import { intervals, notes, studyPlan, type Review, type Unit } from "./memory.ts";
 export { renderDashboard, renderFooter, renderHeader, renderStats } from "./dashboard-view.ts";
@@ -40,7 +40,7 @@ export function heartbeatCard(db: DatabaseSync, now = Date.now()): Card {
   }
   const age = Math.max(0, now - h.beat);
   const overdue = age > heartbeatTimeoutMs;
-  const chat = timerState(db, "smalltalk", now);
+  const chat = wordsEnabled() ? timerState(db, "smalltalk", now).text + " · /timer chat" : "随 Words 停用";
   const health = overdue ? "心跳超时 · " : h.beats ? "心跳正常 · " : "";
   const seconds = Math.max(0, Math.floor((now - h.started) / 1000));
   const elapsed = seconds < 60 ? `${seconds} 秒` : `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒`;
@@ -64,7 +64,7 @@ export function heartbeatCard(db: DatabaseSync, now = Date.now()): Card {
         text: `主循环每 ${heartbeatMs / 1000} 秒写入 SQLite，超过 ${heartbeatTimeoutMs / 1000} 秒未更新即超时`,
       },
       { label: "面板指示", text: "♥ 和 ♡ 随心跳交替，心跳不调用模型。" },
-      { label: "主动闲聊", text: chat.text + " · /timer chat" },
+      { label: "主动闲聊", text: chat },
     ],
     hint: "界面卡住时，在另一终端运行 just status 查看心跳。",
   };

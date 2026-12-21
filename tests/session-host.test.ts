@@ -6,12 +6,16 @@ import { test, type TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import {
   fauxAssistantMessage,
+  getCurrentTools,
+  getCurrentSystemPrompt,
   fauxProvider,
   fauxToolCall,
   InMemoryCredentialStore,
   type TranscriptContext,
 } from "@earendil-works/pi-ai";
 import { ModelRuntime, type ExtensionContext, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { agentCard } from "../extensions/agent.ts";
+import { configureIdentity } from "../extensions/config.ts";
 import { enqueueTool } from "../extensions/main.ts";
 import { decide, enqueue, mail, openDb } from "../extensions/db.ts";
 import { reviews } from "../extensions/memory.ts";
@@ -407,4 +411,86 @@ test("在另一会话拒绝任务只留下原会话的回执", async (t) => {
   host.input("执行了吗？");
   await c.idle();
   assert.equal(JSON.stringify(c.requests[0]).match(/没有执行/g)?.length, 1);
+});
+
+test("停用 Words 保留未交题单与审批，普通聊天不收作答案，重新启用回到原题", async (t) => {
+  const c = await classroom(t);
+  const { host, db, finish, display } = c;
+  host.quiz();
+  finish(1, "quiz", "1 | 翻译 | 苹果 | a\n2 | 翻译 | 步行 | w");
+  host.outbox("");
+  host.input("apple");
+  const pending = enqueue(db, { kind: "chat_task", request: "删词" });
+  db.prepare("UPDATE inbox SET status='waiting', pending_action='{}' WHERE id=?").run(pending);
+  mail(db, pending, "approval", "等待批准");
+  await host.close();
+  const snapshot = () => ({
+    rounds: db.prepare("SELECT * FROM coach_rounds").all(),
+    jobs: db.prepare("SELECT * FROM inbox").all(),
+    mail: db.prepare("SELECT * FROM outbox").all(),
+  });
+  const before = snapshot();
+  rmSync("context/words.txt");
+  process.env.AOA_WORDS = "off";
+  t.after(() => {
+    delete process.env.AOA_WORDS;
+  });
+  const alone = await c.restart();
+  assert.match(display.at(-1)!, /练习只读/);
+  assert.match(JSON.stringify(alone.thread("")), /练习只读/);
+  assert.equal(alone.activity().answering, false);
+  assert.match(String(alone.skip()), /已停用/);
+  assert.match(String(alone.done()), /已停用/);
+  assert.match(String(alone.quiz()), /已停用/);
+  assert.match(String(alone.outbox("")), /已停用/);
+  c.responses(fauxAssistantMessage("蝴蝶是昆虫"));
+  alone.input("蝴蝶是什么？");
+  await c.idle();
+  alone.deliver();
+  assert.match(display.at(-1)!, /蝴蝶是昆虫/);
+  const request = c.requests[0];
+  assert.match(JSON.stringify(request), /Words 已停用/);
+  assert.doesNotMatch(JSON.stringify(request), /enqueue_task|豆芽|apple/);
+  assert.equal(getCurrentTools(request.messages).length, 0);
+  await alone.close();
+  assert.deepEqual(snapshot(), before);
+  process.env.AOA_WORDS = "on";
+  writeFileSync("context/words.txt", "apple: 苹果\nwalk: 步行");
+  const back = await c.restart();
+  assert.equal(back.round()?.sheet.index, 1);
+  assert.deepEqual(back.round()?.sheet.answers, ["apple"]);
+  back.input("walk");
+  const grade = db.prepare("SELECT payload FROM inbox WHERE kind='grade'").get()!;
+  assert.equal(JSON.parse(String(grade.payload)).quizId, 1);
+});
+
+test("主模型实际请求和查看器使用同一身份，修改原则不改变工具", async (t) => {
+  const c = await classroom(t);
+  t.after(() => configureIdentity(undefined));
+  c.responses(fauxAssistantMessage("收到"), fauxAssistantMessage("知道了"));
+  c.host.thread("new 昆虫");
+  for (const version of ["先核对事实", "先问清目标"]) {
+    configureIdentity({ name: "小羽", version, agentId: "agent-42", document: version });
+    const host = await c.restart();
+    host.input("讲讲蝴蝶");
+    await c.idle();
+    const request = c.requests.at(-1)!;
+    assert.match(JSON.stringify(request), /小羽.*agent-42/);
+    assert.deepEqual(getCurrentTools(request.messages).map((tool) => tool.name), ["enqueue_task"]);
+    const card = agentCard(c.db, host.model(), "main prompt");
+    const prompt = getCurrentSystemPrompt(request.messages).split("\n<model>")[0];
+    assert.deepEqual(card.rows.map((row) => row.text), prompt.split("\n").filter(Boolean));
+  }
+  assert.doesNotMatch(JSON.stringify(c.requests[0]), /先问清目标/);
+  assert.doesNotMatch(getCurrentSystemPrompt(c.requests[1].messages), /先核对事实/);
+  process.env.AOA_WORDS = "off";
+  t.after(() => {
+    delete process.env.AOA_WORDS;
+  });
+  const alone = await c.restart();
+  c.responses(fauxAssistantMessage("Words 已停用"));
+  alone.input("出一道题");
+  await c.idle();
+  assert.equal(getCurrentTools(c.requests[2].messages).length, 0);
+  assert.doesNotMatch(getCurrentSystemPrompt(c.requests[2].messages), /enqueue_task|豆芽/);
 });

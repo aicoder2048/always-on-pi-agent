@@ -1,6 +1,22 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 
-export const agentName = "青鸟";
+type Profile = { name: string; version: string; document: string; agentId: string };
+let profile: Profile | undefined;
+export let agentName = "青鸟";
+
+export function configureIdentity(identity: Profile | undefined) {
+  profile = identity;
+  agentName = identity?.name ?? "青鸟";
+}
+
+export function wordsEnabled() {
+  const mode = process.env.AOA_WORDS || "on";
+  if (mode !== "on" && mode !== "off") throw new Error("AOA_WORDS 只能设置为 on 或 off。");
+  if (mode === "off" && process.env.AOA_SESSIONS === "off")
+    throw new Error("停用 Words 需要多会话。请用 AOA_SESSIONS=on AOA_WORDS=off just aoa。");
+  return mode === "on";
+}
+
 export const workerName = "豆芽";
 
 /**
@@ -25,15 +41,25 @@ export function fillTemplate(
 
 // 系统提示词的占位符：花括号里全是汉字，如 {教练名字}。JSON、{name}、{{now}} 都不受影响。
 const systemPlaceholder = /\{(\p{Script=Han}+)\}/gu;
-const names = { 智能体名字: agentName, 教练名字: workerName };
+const names = () => ({ 智能体名字: agentName, 教练名字: workerName });
 
 export function mainPrompt(text: string, student?: string) {
-  const values = { ...names, 学生名字: student ?? "这位同学" };
-  return fillTemplate(text, systemPlaceholder, values, "prompts/main-agent.system.md");
+  const values = { ...names(), 学生名字: student ?? "这位同学" };
+  const [base, words] = text.trim().split(/\r?\n<!-- Words -->\r?\n/);
+  const prompt = wordsEnabled()
+    ? [base, words].filter(Boolean).join("\n")
+    : [
+        words ? base : "你叫「{智能体名字}」，是{学生名字}的常驻智能体，用中文聊天。",
+        "Words 已停用。当前只可直接聊天，没有可调用的工具。收到单词练习或改词请求时，说明功能已停用。不要声称已派单。",
+      ].join("\n");
+  const system = fillTemplate(prompt, systemPlaceholder, values, "prompts/main-agent.system.md");
+  return profile
+    ? `${system}\n\n身份 ${profile.agentId} · 版本 ${profile.version}\n${profile.document}`
+    : system;
 }
 
 export function workerPrompt(text: string) {
-  return fillTemplate(text, systemPlaceholder, names, "prompts/worker-subagent.system.md");
+  return fillTemplate(text, systemPlaceholder, names(), "prompts/worker-subagent.system.md");
 }
 
 export function readText(path: string): string {

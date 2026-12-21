@@ -5,7 +5,7 @@ alias aoa := always-on-agent
 list:
     @just --unsorted --list-heading '' --list-prefix '  just ' --list
 
-# 默认多会话。just aoa 按天，just aoa demo 按分钟，AOA_SESSIONS=off just aoa 用单会话
+# AOA_WORDS=off just aoa 只启动青鸟。just aoa 按天，just aoa demo 按分钟，AOA_SESSIONS=off just aoa 用单会话
 always-on-agent *args:
     #!/bin/sh
     set -eu
@@ -16,6 +16,7 @@ always-on-agent *args:
         *) export AOA_UNIT="${AOA_UNIT:-day}" ;;
     esac
     export AOA_SESSIONS="${AOA_SESSIONS:-on}"
+    export AOA_WORDS="${AOA_WORDS:-on}"
     model="$(node just/preflight.ts)"
     case "$AOA_SESSIONS" in
         on) set -- --no-tools "$@" ;;
@@ -50,6 +51,19 @@ status:
 # 显示暂停和恢复心跳的演示步骤
 freeze:
     @node just/status.ts --freeze
+
+# 默认离线验证 V2。autonomy 调用主模型，autonomy-offline 离线演练，附加 list 查看案例
+verify-v2 target='all' example='':
+    #!/bin/sh
+    set -eu
+    unset AOA_IDENTITY AOA_SESSIONS AOA_WORDS AOA_DAILY_NEW STUB_PI
+    case "$1" in
+        all)
+            if [ -n "$2" ]; then echo '指定案例请用 just verify-v2 autonomy 或 autonomy-offline' >&2; exit 2; fi
+            exec node --test tests/identity.test.ts tests/session-entry.test.ts tests/session-host.test.ts tests/goals.test.ts tests/v2.test.ts tests/autonomy-cases.test.ts ;;
+        autonomy|autonomy-offline) exec node just/verify-autonomy.ts "$1" ${2:+"$2"} ;;
+        *) echo '用法  just verify-v2 [autonomy | autonomy-offline] [案例名 | list | random | all | holdout]' >&2; exit 2 ;;
+    esac
 
 # 运行离线测试
 test:

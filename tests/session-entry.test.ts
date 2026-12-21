@@ -1,3 +1,4 @@
+import { openDb } from "../extensions/db.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -12,6 +13,12 @@ function workspace(t: TestContext) {
   const previous = process.cwd();
   const dir = mkdtempSync(join(tmpdir(), "session-entry-"));
   const flag = process.env.AOA_SESSIONS;
+  const choice = process.env.AOA_IDENTITY;
+  process.env.AOA_IDENTITY = "create";
+  t.after(() => {
+    if (choice === undefined) delete process.env.AOA_IDENTITY;
+    else process.env.AOA_IDENTITY = choice;
+  });
   process.chdir(dir);
   mkdirSync("context");
   writeFileSync("context/words.txt", "hello: 你好");
@@ -116,7 +123,8 @@ test("启用、停用、再启用只装配一个输入处理器，旧模式保�
 
 test("多会话初始化失败时拦截输入，禁止宿主接手", async (t) => {
   workspace(t);
-  const db = new DatabaseSync("context/memory.db");
+  const db = openDb();
+  process.env.AOA_IDENTITY = "adopt";
   db.exec("CREATE TABLE sm_schema(version INTEGER); INSERT INTO sm_schema VALUES(999)");
   db.close();
   const instance = await boot(t, true);
@@ -143,4 +151,29 @@ test("停用检查按会话和任务号提示，旧模式不会领取多会话�
   db.exec("UPDATE inbox SET status='denied'");
   const clean = run();
   assert.equal(clean.status, 0, clean.stderr);
+});
+
+test("仅青鸟启动时没有词表、教练配置或权限文件，隐藏 Words 命令", async (t) => {
+  workspace(t);
+  rmSync("context/words.txt");
+  process.env.AOA_WORDS = "off";
+  t.after(() => {
+    delete process.env.AOA_WORDS;
+  });
+  const alone = await boot(t, true);
+  assert.equal(alone.stopped, false);
+  for (const name of ["quiz", "add", "timer", "approve", "words", "progress", "done", "skip"]) {
+    assert.equal(alone.commands.has(name), false, name);
+  }
+  for (const name of ["app", "heartbeat", "permissions"]) {
+    await alone.command(name);
+    assert.match(alone.log.at(-1)!, /Words 已停用|随 Words 停用|已停用/);
+  }
+  await alone.command("agent", "worker model");
+  assert.match(alone.log.at(-1)!, /Words 已停用/);
+  await alone.command("agent", "main tools");
+  assert.doesNotMatch(alone.log.at(-1)!, /enqueue_task/);
+  await alone.command("thread", "new 昆虫");
+  assert.match(alone.log.at(-1)!, /昆虫/);
+  await alone.close();
 });

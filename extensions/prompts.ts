@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { agentName, fillTemplate, readText, skillPaths } from "./config.ts";
@@ -8,7 +9,7 @@ export type QuizSource = "timer" | "command" | "chat";
 
 export type Task =
   | { kind: "quiz"; words: Review[]; source?: QuizSource }
-  | { kind: "grade"; words: Review[]; quiz: string; answer: string }
+  | { kind: "grade"; quizId?: number; words: Review[]; quiz: string; answer: string }
   | { kind: "smalltalk"; source: "timer" }
   | { kind: "chat_task"; request: string };
 
@@ -37,7 +38,14 @@ function relevantWords(words: Review[], request: string) {
   return Array.from(new Set([...matches, ...meanings, ...active, ...words.slice(0, 40)])).slice(0, 40);
 }
 
-export function buildPrompt(db: DatabaseSync, id: number, task: Task): string {
+export function buildPrompt(db: DatabaseSync, id: number, task: Task) {
+  return preparePrompt(db, id, task).prompt;
+}
+
+export function preparePrompt(db: DatabaseSync, id: number, task: Task, constraint?: string) {
+  const path = `prompts/worker-subagent.${task.kind}.user.md`;
+  const template = readText(path);
+  const hash = createHash("sha256").update(template);
   const now = new Date().toLocaleString("zh-CN");
   const { name = "同学", ...traits } = notes(db);
   const details =
@@ -47,14 +55,13 @@ export function buildPrompt(db: DatabaseSync, id: number, task: Task): string {
   const common = { now, name, notes: details };
   let prompt: string;
   if (task.kind === "smalltalk") {
-    const path = "prompts/worker-subagent.smalltalk.user.md";
     const recent = db
       .prepare("SELECT body FROM outbox WHERE kind='smalltalk' AND status='read' ORDER BY id DESC LIMIT 3")
       .all()
       .map((row) => String(row.body).slice(0, 160))
       .join("\n");
     prompt = render(
-      readText(path),
+      template,
       {
         agent: agentName,
         now,
@@ -65,7 +72,6 @@ export function buildPrompt(db: DatabaseSync, id: number, task: Task): string {
       path,
     );
   } else if (task.kind === "chat_task") {
-    const path = "prompts/worker-subagent.chat_task.user.md";
     const plan = studyPlan(db);
     const book = summary(plan.words, Date.now());
     const words = relevantWords(plan.words, task.request).map((item) => {
@@ -88,7 +94,7 @@ export function buildPrompt(db: DatabaseSync, id: number, task: Task): string {
       available: plan.available,
     };
     prompt = render(
-      readText(path),
+      template,
       {
         ...common,
         ...Object.fromEntries(Object.entries(numbers).map(([key, value]) => [key, String(value)])),
@@ -102,19 +108,21 @@ export function buildPrompt(db: DatabaseSync, id: number, task: Task): string {
       path,
     );
   } else {
-    const path = `prompts/worker-subagent.${task.kind}.user.md`;
     const values =
       task.kind === "quiz"
         ? { ...common, due_words: task.words.map(progress).join("\n") }
         : { ...common, quiz: task.quiz, answer: task.answer, words: task.words.map(definition).join("\n") };
-    prompt = render(readText(path), values, path);
+    prompt = render(template, values, path);
     if (task.kind === "quiz") {
       for (const dir of skillPaths()) {
-        prompt += `\n\n出题技能\n${readText(`${dir}/SKILL.md`)}`;
+        const skill = readText(`${dir}/SKILL.md`);
+        hash.update(skill);
+        prompt += `\n\n出题技能\n${skill}`;
       }
     }
   }
+  if (constraint) prompt += "\n\n" + constraint;
   const header = `# 任务编号 ${id} · 任务类型 ${task.kind} · 生成时间 ${now}`;
   writeFileSync("context/last-prompt.md", `${header}\n\n${prompt}`, { mode: 0o600 });
-  return prompt;
+  return { prompt, templateVersion: hash.digest("hex").slice(0, 16) };
 }

@@ -1,3 +1,4 @@
+import { startCall } from "./calls.ts";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -7,14 +8,15 @@ import type {
   ToolDefinition,
   ModelRuntime,
 } from "@earendil-works/pi-coding-agent";
-import { answerText, back, record, skip, startSheet, type Sheet } from "./answer-sheet.ts";
+import { back, record, skip } from "./answer-sheet.ts";
+import { openRounds } from "./words-rounds.ts";
 import { clean, type Card } from "./cards.ts";
-import { agentName, mainPrompt, readModel, readText } from "./config.ts";
+import { agentName, mainPrompt, readModel, readText, wordsEnabled } from "./config.ts";
 import { enqueue, transaction } from "./db.ts";
 import { describeOutput } from "./inspection.ts";
 import { feedbackCard, questionCard, quizCard } from "./learning.ts";
 import { queueQuiz } from "./loop.ts";
-import { notes, reviews, type Review, type Unit } from "./memory.ts";
+import { notes, reviews, type Unit } from "./memory.ts";
 import type { Task } from "./prompts.ts";
 import { replyCard, replyMessage } from "./replies.ts";
 import { chatBlocker } from "./smalltalk.ts";
@@ -28,15 +30,6 @@ import {
 } from "./sessions/index.ts";
 
 type Display = string | Card;
-type Round = {
-  job: number;
-  session: number;
-  quiz: string;
-  words: Review[];
-  sheet: Sheet;
-  gradeId?: number;
-  detached: boolean;
-};
 type Mail = {
   id: number;
   job_id: number | null;
@@ -58,6 +51,7 @@ export type HostOptions = {
   enqueueTool(dispatch: (callId: string, request: string, quiz: boolean) => string): ToolDefinition;
   runtime?: Runtime;
   modelRuntime?: ModelRuntime;
+  identityVersion?: string;
 };
 
 function install(db: DatabaseSync) {
@@ -88,8 +82,12 @@ function install(db: DatabaseSync) {
 }
 
 export function assertCanDisable(db: DatabaseSync) {
-  if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='coach_dispatches'").get()) return;
   const pending = pendingSessions(db).map((id) => `会话 ${id}`);
+  if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='coach_dispatches'").get()) {
+    if (pending.length)
+      throw new Error(`请用 AOA_SESSIONS=on just aoa 处理完再停用。\n${pending.join("、")}`);
+    return;
+  }
   for (const row of db
     .prepare(
       `
@@ -139,22 +137,40 @@ function jobRef(job: number) {
 
 export async function openSessionHost(opts: HostOptions) {
   const { db, ctx, pi, unit, show } = opts;
+  const words = wordsEnabled();
+  const paused = "Words 已停用，练习只读。重新启用后可继续作答。";
   const runtime =
     opts.runtime ??
     (await createPiRuntime({
       cwd: process.cwd(),
       modelRuntime: opts.modelRuntime,
+      onRequest({ sessionId, eventId }, context, request) {
+        return startCall(
+          db,
+          {
+            role: "main",
+            reference: "main",
+            identity: opts.identityVersion,
+            context:
+              `会话 ${sessionId} · 输入 ${eventId} · 本会话历史` +
+              (context.length ? " · 事件 " + context.join(",") : ""),
+          },
+          request,
+        );
+      },
       configure(attempt) {
         if (!ctx.model) throw new Error(`请先设置${agentName}模型。`);
         return {
           model: ctx.model,
           thinkingLevel: pi.getThinkingLevel(),
           systemPrompt: mainPrompt(readText("prompts/main-agent.system.md"), notes(db).name),
-          tools: [opts.enqueueTool((callId, request, quiz) => dispatch(attempt, callId, request, quiz))],
+          tools: words
+            ? [opts.enqueueTool((callId, request, quiz) => dispatch(attempt, callId, request, quiz))]
+            : [],
         };
       },
     }));
-  install(db);
+  if (words) install(db);
   const sm = openSessionManager({ db, root: resolve("context/sessions"), runtime });
   let target: number | undefined;
   let stream: (Attempt & { text: string; visible: boolean }) | undefined;
@@ -163,28 +179,11 @@ export async function openSessionHost(opts: HostOptions) {
   function selected() {
     return sm.snapshot().selectedId;
   }
-  function active(): Round | undefined {
-    const row = db
-      .prepare("SELECT * FROM coach_rounds WHERE status IN ('answering','grading','detached')")
-      .get();
-    if (!row) return;
-    return {
-      job: Number(row.quiz_id),
-      session: Number(row.session_id),
-      quiz: String(row.quiz),
-      words: JSON.parse(String(row.words)),
-      sheet: JSON.parse(String(row.sheet)),
-      gradeId: Number(row.grade_id) || undefined,
-      detached: row.status === "detached",
-    };
-  }
-  function round() {
-    const r = active();
-    return r && !r.detached && r.session === selected() ? r : undefined;
-  }
+  const rounds = openRounds(db, words, selected, link, opts.submitted);
+  const { active, round, edit, done, reconcile } = rounds;
   function activity() {
     const { running, queued } = sm.snapshot();
-    return { busy: !!(running || queued || target || opts.busy()), answering: !!active() };
+    return { busy: !!(running || queued || target || opts.busy()), answering: words && !!active() };
   }
   function link(key: string, job: number, session: number) {
     db.prepare("INSERT INTO coach_dispatches VALUES (?,?)").run(key, job);
@@ -226,6 +225,7 @@ export async function openSessionHost(opts: HostOptions) {
     });
   }
   function quiz() {
+    if (!words) return paused;
     const r = round();
     if (r && !r.gradeId) return quizCard(r.quiz, r.words.length, r.sheet);
     const before = selected();
@@ -233,39 +233,6 @@ export async function openSessionHost(opts: HostOptions) {
     if (selected() !== before) divider();
     return result;
   }
-  function edit(change: (sheet: Sheet) => string | Sheet): Display {
-    const r = round();
-    if (!r) return "现在没有在答题。用 /outbox 打开练习题。";
-    if (r.gradeId) return "已交卷，等教练批改完。";
-    const sheet = change(r.sheet);
-    if (typeof sheet === "string") return sheet;
-    const grade = transaction(db, () => {
-      const saved = db
-        .prepare("UPDATE coach_rounds SET sheet=? WHERE quiz_id=? AND status='answering'")
-        .run(JSON.stringify(sheet), r.job);
-      if (!saved.changes) throw new Error("本轮答题已结束。");
-      if (!sheet.done) return;
-      const answer = answerText(sheet);
-      const job = enqueue(db, { kind: "grade", words: r.words, quiz: r.quiz, answer });
-      link(`grade:${r.job}`, job, r.session);
-      db.prepare("UPDATE coach_rounds SET status='grading',grade_id=? WHERE quiz_id=?").run(job, r.job);
-      return { answer, job };
-    });
-    if (grade) return opts.submitted(grade.answer, grade.job);
-    const note =
-      sheet.index > r.sheet.index ? `第 ${sheet.index} 题 · ${sheet.answers[sheet.index - 1]}` : undefined;
-    return questionCard(r.quiz, sheet, note);
-  }
-  function done() {
-    const r = round();
-    if (!r) return "现在没有在答题。";
-    db.prepare("UPDATE coach_rounds SET status=? WHERE quiz_id=?").run(
-      r.gradeId ? "detached" : "abandoned",
-      r.job,
-    );
-    return r.gradeId ? "已退出。批改完成后，用 /outbox 查看结果。" : "已退出答题模式。";
-  }
-
   function input(text: string) {
     if (closed) throw new Error("会话已关闭。");
     // Pi 已先执行注册的命令。剩下的斜杠输入不能交给宿主模型。
@@ -274,7 +241,7 @@ export async function openSessionHost(opts: HostOptions) {
       return true;
     }
     const before = selected();
-    const answer = round() ? edit((sheet) => record(sheet, text)) : undefined;
+    const answer = words && round() ? edit((sheet) => record(sheet, text)) : undefined;
     if (answer === undefined) {
       transaction(db, () => {
         const id = target ?? before ?? sm.ensure(`topic:${randomUUID()}`, "聊天");
@@ -306,7 +273,7 @@ export async function openSessionHost(opts: HostOptions) {
     if (!mail.job_id || !mail.payload) return;
     const ref = jobRef(mail.job_id);
     const bound = sm.lookup(ref);
-    if (bound) return bound;
+    if (bound || !words) return bound;
     const task: Task = JSON.parse(mail.payload);
     const title =
       task.kind === "smalltalk"
@@ -338,18 +305,7 @@ export async function openSessionHost(opts: HostOptions) {
         throw new Error("这项输出已经读过了。");
       if (switchTo) sm.select(switchTo);
       if (!session || kind === "approval") return;
-      if (kind === "quiz") {
-        const task: Task = JSON.parse(payload!);
-        if (task.kind !== "quiz") throw new Error("找不到原题单。");
-        if (active()) throw new Error("请先完成上一组练习。");
-        const sheet = startSheet(body, task.words.length);
-        db.prepare(
-          `
-          INSERT INTO coach_rounds(quiz_id,session_id,quiz,words,sheet,status) VALUES (?,?,?,?,?,'answering')
-        `,
-        ).run(job_id, session, body, JSON.stringify(task.words), JSON.stringify(sheet));
-        return { sheet, count: task.words.length };
-      }
+      if (kind === "quiz") return rounds.begin(job_id!, session, body, payload!);
       sm.accept({ id: session, key: `outbox:${id}`, kind: "context", text: context(mail) });
       if (kind === "feedback")
         db.prepare("UPDATE coach_rounds SET status='completed' WHERE grade_id=?").run(job_id);
@@ -374,6 +330,7 @@ export async function openSessionHost(opts: HostOptions) {
     } else show(replyCard(body));
   }
   function outbox(args: string): Display | void {
+    if (!words) return paused;
     const items = unread();
     if (!items.length) return "Outbox 暂无新输出。用 /status 查看任务。";
     if (args === "list") {
@@ -399,17 +356,8 @@ export async function openSessionHost(opts: HostOptions) {
     open(mail, true);
   }
   let lastReminder = 0;
-  function reconcile() {
-    db.exec(`
-      UPDATE coach_rounds SET status=CASE
-        WHEN (SELECT status FROM inbox WHERE id=grade_id)!='done' THEN 'failed'
-        WHEN status='detached' THEN 'hidden'
-        ELSE 'completed' END
-      WHERE status IN ('grading','detached')
-      AND grade_id IN (SELECT id FROM inbox WHERE status IN ('done','failed','cancelled','denied'));
-    `);
-  }
   function deliver() {
+    if (!words) return;
     reconcile();
     const items = unread().map((mail) => ({ mail, session: owner(mail) }));
     const current = selected();
@@ -459,14 +407,16 @@ export async function openSessionHost(opts: HostOptions) {
             if (s.storage === "unavailable") parts.push("历史不可用，请恢复备份或新建会话");
             if (s.interrupted) parts.push(`中断 · 请检查后 /thread resolve ${s.interrupted}`);
             if (r?.session === s.id)
-              parts.push(r.gradeId ? "批改中" : `第 ${r.sheet.index + 1}/${r.sheet.total} 题`);
+              parts.push(
+                !words ? "练习只读" : r.gradeId ? "批改中" : `第 ${r.sheet.index + 1}/${r.sheet.total} 题`,
+              );
             return {
               label: `${s.id === selectedId ? "▶ " : ""}${s.id}`,
               text: s.title,
               detail: parts.join(" · "),
             };
           })
-        : [{ text: "输入消息或用 /quiz 开始。" }],
+        : [{ text: words ? "输入消息或用 /quiz 开始。" : "输入消息开始聊天。" }],
       hint: "/thread new [标题]    /thread open 编号    /thread stop",
     };
   }
@@ -482,6 +432,7 @@ export async function openSessionHost(opts: HostOptions) {
       );
     if (session.storage === "unavailable") return `${label} · 请恢复历史或 /thread new`;
     if (session.interrupted) return `${label} · 已暂停，检查后 /thread resolve ${session.interrupted}`;
+    if (!words && round()) return label + " · 练习只读 · 输入用于聊天";
     return label;
   }
   function renderStream() {
@@ -504,13 +455,14 @@ export async function openSessionHost(opts: HostOptions) {
     }
     const interrupted = sm.snapshot().sessions.find((s) => s.id === id)?.interrupted;
     if (interrupted) {
-      const jobs = db
-        .prepare("SELECT job_id FROM coach_dispatches WHERE source_key LIKE ?")
-        .all(`tool:${interrupted}:%`)
-        .map((row) => `#${row.job_id}`);
-      show(
-        `运行中断。已创建任务 ${jobs.join("、") || "无"}。检查后用 /thread resolve ${interrupted} 继续，需要重做时再输入。`,
-      );
+      const jobs = words
+        ? db
+            .prepare("SELECT job_id FROM coach_dispatches WHERE source_key LIKE ?")
+            .all(`tool:${interrupted}:%`)
+            .map((row) => `#${row.job_id}`)
+            .join("、") || "无"
+        : "请启用 Words 查看";
+      show(`运行中断。已创建任务 ${jobs}。检查后用 /thread resolve ${interrupted} 继续，需要重做时再输入。`);
     }
   }
   function restore(id: number) {
@@ -519,7 +471,8 @@ export async function openSessionHost(opts: HostOptions) {
     divider();
     displayHistory(id, preview);
     const r = round();
-    if (r && !r.gradeId)
+    if (!words && r) show(paused);
+    else if (r && !r.gradeId)
       show(r.sheet.whole ? quizCard(r.quiz, r.words.length, r.sheet) : questionCard(r.quiz, r.sheet));
   }
   function cancel(id = selected()) {
@@ -616,7 +569,7 @@ export async function openSessionHost(opts: HostOptions) {
     model: () =>
       ctx.model ? `${ctx.model.provider}/${ctx.model.id}:${pi.getThinkingLevel()}` : readModel("main-agent"),
     start() {
-      reconcile();
+      if (words) reconcile();
       const { selectedId, sessions } = sm.snapshot();
       if (selectedId && sessions.some((s) => s.id === selectedId && s.storage !== "unavailable"))
         restore(selectedId);
@@ -627,6 +580,7 @@ export async function openSessionHost(opts: HostOptions) {
       unsubscribe();
       target = undefined;
       closed = sm.close().then(() => {
+        if (!words) return;
         reconcile();
         transaction(db, () =>
           db.exec(`
