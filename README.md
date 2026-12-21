@@ -14,7 +14,7 @@ pi --offline --list-models openai-codex
 just aoa
 ```
 
-两个模型默认都用 `openai-codex/gpt-6.3-astra:medium`。如果列表里没有这个模型，先改 `models/` 里的两个文件。Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需联网并使用订阅额度。名字、学习特点、相关词汇和答案会发给所选模型，课堂上用昵称和虚构例子。
+上面的登录命令适用于 OpenAI 订阅。仓库目前给青鸟和豆芽配置了 `deepseek/deepseek-flash:high`。请为所选服务商设置凭据，或把 `models/` 下的两个文件改成已登录服务商提供的模型和思考级别。Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需联网并使用订阅额度。名字、学习特点、相关词汇和答案会发给所选模型，课堂上用昵称和虚构例子。
 
 | 终端命令 | 何时检查到期词 | 复习间隔 | 主动闲聊的默认频率 |
 | --- | --- | --- | --- |
@@ -26,6 +26,37 @@ just aoa
 切换时先在 Pi 输入 `/quit`，再从终端启动。两种模式共用词表和学习记录，切换时会调整定时复习、主动闲聊和之后判题的间隔。已经排好的单词到期时间保持不变。两个定时器分别保留暂停状态。
 
 如果以前设置过 `AOA_UNIT=minute`，运行 `unset AOA_UNIT` 恢复按天的默认值。`demo` 优先于环境变量。
+
+## 在多个话题之间切换
+
+多会话默认关闭。首次启用前，先答完旧版练习或用 `/done` 退出，再用 `/quit` 关闭 Pi。备份 `context/words.txt` 和已有的 `context/memory.db`。旧模式中的聊天没有保存，无法补回。
+
+```sh
+AOA_SESSIONS=on just aoa
+# 课堂演示按分钟计时
+AOA_SESSIONS=on just aoa demo
+```
+
+试着在练习中切换话题。输入框上方会显示下一条消息的去向。
+
+1. 输入 `/quiz`，等题目就绪后用 `/outbox` 打开。答完第一题，记下练习的会话编号。
+2. 输入 `/thread new 昆虫故事`，请青鸟讲个故事。练习会保留，心跳和教练任务继续运行。
+3. 输入 `/thread` 查看会话编号、最近活动、未读数和答题进度。假设练习编号是 1，输入 `/thread open 1` 回到第二题。用 `/back` 可重看第一题的答案。
+4. 交卷并打开批改后，在原会话追问错题。退出再启用多会话时，青鸟会恢复上次选中的话题。
+
+| 操作 | 效果 |
+| --- | --- |
+| `/thread new`、`/thread new 标题` | 新建空白话题。标题和 `/name` 设置的昵称分开保存 |
+| `/outbox list`、`/outbox open 7` | 查看归属，按输出编号打开。审批卡保持原输入目标，授权仍用任务号 |
+| Esc 或 `/thread stop` | 停止当前会话正在生成的回复。用 `/thread stop 3` 可以指定会话 |
+| `/thread resolve 8` | 先打开中断的会话，检查已生成的回复和任务，再按提示用事件编号解除暂停。需要重做时重新输入 |
+| `/agent main context` | 查看话题和实际模型。Pi 的 `/session` 只统计宿主 |
+
+青鸟每次只处理一条输入。后台话题完成时只提示编号，切回后可读回复。全局一次只能有一组练习，`/done` 放弃未交卷的练习，已经交卷的批改会继续。主动闲聊出现时，直接输入会回复那张卡。想继续原话题，用提示中的 `/thread open 编号` 取消临时目标。
+
+退出 Pi 后，将 `context/sessions/`、`context/memory.db` 和词表一起备份，恢复到原工作目录。历史文件可能包含学生原话、答案和工具参数，课堂演示请用昵称和虚构数据。历史缺失或损坏时，先恢复备份或另开话题。应用不会自动重放结果不明的工具调用。
+
+要停用多会话，先用 `/thread`、`/status`、`/approvals` 和 `/outbox list` 检查待办，处理未读回复、审批和中断的运行，完成或退出练习。用 `/quit` 退出后，去掉环境开关，运行 `just aoa`。如果启动时列出待办编号，请重新启用多会话处理。停用期间的聊天不会写入已有话题。
 
 ## 试试青鸟主动闲聊
 
@@ -136,6 +167,7 @@ always-on-agent/
 ├── context/
 │   ├── words.txt                            # 单词库：能查到的东西
 │   ├── memory.db                            # 记忆：查不到的东西（复习进度、学习特点）
+│   ├── sessions/                           # 多会话模式按话题保存的 Pi JSONL 历史
 │   └── last-prompt.md                       # 最近一次装配好的用户提示词，看得见
 ├── tools/
 │   ├── builtin.md                           # 内置工具：每个工具允许 / 需批准 / 禁用
@@ -160,7 +192,7 @@ always-on-agent/
 | `/remember likes 恐龙` | 记住一个学习特点。可以自定键名 |
 | `/add look after: 照顾, 照看` | 直接加词。重复单词合并释义，不调用模型 |
 | `/words`、`/progress` | 看词表或每个词的轮次、到期时间和上次错误。可接页码，例如 `/progress 2` |
-| `/outbox list` | 只看未读输出的类型和时间，保留未读状态 |
+| `/outbox list` | 预览未读输出，多会话模式还显示会话和输出编号 |
 | `/quiz`、`/outbox`、`/done` | 请求一组题或重看题卡、查看最早一项新输出、退出答题 |
 | `/skip`、`/back` | 答题时跳过当前这题、回到上一题重答 |
 | `/timer`、`/timer pause`、`/timer resume` | 查看两项定时安排、暂停或恢复复习 |
@@ -241,3 +273,5 @@ always-on-agent/
 ## 开发检查
 
 `just check` 做类型检查。`just test` 用 Node 的测试器和模拟 Pi 子进程验证流程，不调用真实模型。Pi 1.10.0 支持本仓库使用的全部启动参数，包括 `--no-mcp`。运行时数据和最近一次提示词已加入 Git 忽略列表，`context/words.txt` 会随 Git 提交。分享课堂材料前检查词表是否含有个人信息。
+
+多会话的[设计规格](docs/archtecture/session-manager.md)列出了模块边界和验收场景。运行 `node --test tests/session-*.test.ts` 可单独检查会话管理器、Pi SDK 和课程适配器。测试使用临时目录和本地模拟模型。移除功能时，先按上文停用，再移除 `justfile` 和 `extensions/main.ts` 里的接入代码、`extensions/session-host.ts` 和 `extensions/sessions/`。保留本地数据库和历史文件，避免丢失会话。
