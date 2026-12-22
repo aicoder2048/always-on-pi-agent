@@ -86,34 +86,32 @@ function fixture(t: TestContext) {
   return { path, config, db, sites, warnings, sent, menus, reactions, actions, connect, poll };
 }
 
-test("旧开关和原渠道路径仅启用 News，新开关优先，不改旧文件", async (t) => {
+test("已退役的 News 开关和渠道路径不连接任何机器人，提示改用新配置，新变量优先", async (t) => {
   const { path, config, sites, sent, poll, connect, warnings } = fixture(t);
-  const news: Receiver = {
-    app: "news",
-    accept: ({ text }) =>
-      text === "/status" ? { kind: "reply", managed: true, job: null, body: "News" } : undefined,
-    finished: () => false,
-    scheduled: () => [],
-    message: ({ body }) => ({ text: body }),
-  };
-  const env = { AOA_NEWS_TELEGRAM: "on", AOA_NEWS_CHANNELS: path };
-  const old = connect([news], env);
-  await poll(old);
-  await poll(old, [10, "/help"], [10, "/status"]);
-  assert.deepEqual(
-    sent.map((r) => r.text),
-    ["News"],
-  );
-  assert.deepEqual(sites, ["mac.example.ts.net"]);
-  await old.close();
-  assert.match(connect([], env).status(), /已关闭/);
-  assert.match(connect([news], { ...env, AOA_TELEGRAM: "off" }).status(), /已关闭/);
+  const cases: [NodeJS.ProcessEnv, string][] = [
+    [{ AOA_NEWS_TELEGRAM: "on", AOA_CHANNELS: path }, "AOA_NEWS_TELEGRAM"],
+    [{ AOA_NEWS_CHANNELS: path }, "AOA_NEWS_CHANNELS"],
+    [{ AOA_TELEGRAM: "on", AOA_NEWS_CHANNELS: path }, "AOA_NEWS_CHANNELS"],
+    [{ AOA_NEWS_TELEGRAM: "on", AOA_NEWS_CHANNELS: path }, "AOA_NEWS_TELEGRAM、AOA_NEWS_CHANNELS"],
+  ];
+  for (const [env, name] of cases) {
+    const bot = connect([], env);
+    assert.equal(bot.status(), `Telegram 未启动，${name} 已退役`);
+    assert.match(warnings.at(-1)!, /已退役.*context\/channels\.json.*AOA_CHANNELS/);
+    await poll(bot); // 首次轮询只跳过积压消息，第二次才会回复
+    await poll(bot, [10, "/apps"]);
+    await bot.close();
+  }
+  assert.equal(warnings.length, cases.length);
+  assert.equal(sent.length, 0);
+  assert.deepEqual(sites, []);
+  assert.match(connect([], { AOA_NEWS_TELEGRAM: "on", AOA_TELEGRAM: "off" }).status(), /已关闭/);
   const bot = connect([], { AOA_TELEGRAM: "on", AOA_CHANNELS: path, AOA_NEWS_CHANNELS: path + ".missing" });
+  await poll(bot);
   await poll(bot, [10, "/apps"]);
   assert.match(sent.at(-1)!.text, /暂无/);
   assert.equal(readFileSync(path, "utf8"), config);
-  assert.equal(sites.length, 1);
-  assert.deepEqual(warnings, []);
+  assert.equal(warnings.length, cases.length);
   await bot.close();
 });
 
@@ -353,13 +351,6 @@ test("按配置自动启用 Telegram 与管理私聊，并遵守文件字段与�
     ).status(),
     "Telegram 已关闭",
   );
-
-  // 7. 旧开关 AOA_NEWS_TELEGRAM=on 保持仅 News 模式且不开启远程私聊
-  const legacy = connect([news], { AOA_NEWS_TELEGRAM: "on", AOA_NEWS_CHANNELS: path }, remote);
-  assert.match(legacy.status(), /仅 News/);
-  await poll(legacy, [10, "旧模式不聊天"]);
-  assert.equal(received.length, 2);
-  await legacy.close();
   assert.deepEqual(warnings, []);
   assert.equal(db.prepare("SELECT count(*) n FROM inbox").get()?.n, 0);
 });

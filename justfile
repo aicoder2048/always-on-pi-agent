@@ -92,7 +92,7 @@ verify-v211 target='all':
 
 # 运行离线测试
 test:
-    @env -u TELEGRAM_BOT_TOKEN -u AOA_TELEGRAM_CHAT -u AOA_CHANNELS -u AOA_NEWS_CHANNELS AOA_TELEGRAM=off AOA_NEWS_TELEGRAM=off node --test
+    @env -u TELEGRAM_BOT_TOKEN -u AOA_TELEGRAM_CHAT -u AOA_CHANNELS -u AOA_NEWS_CHANNELS AOA_TELEGRAM=off node --test
 
 # 检查 TypeScript 类型
 check:
@@ -102,7 +102,10 @@ check:
 telegram-token:
     #!/bin/sh
     set -eu
-    bot_id=$(/usr/bin/plutil -extract telegram.keychainBotId raw -o - "${AOA_CHANNELS:-${AOA_NEWS_CHANNELS:-context/channels.json}}")
+    if [ -n "${AOA_NEWS_CHANNELS:-}" ] && [ -z "${AOA_CHANNELS:-}" ]; then
+        echo "AOA_NEWS_CHANNELS 已退役，请改用 AOA_CHANNELS" >&2; exit 1
+    fi
+    bot_id=$(/usr/bin/plutil -extract telegram.keychainBotId raw -o - "${AOA_CHANNELS:-context/channels.json}")
     case "$bot_id" in
         ""|0*|*[!0-9]*) echo "请检查渠道配置中的 telegram.keychainBotId" >&2; exit 1 ;;
     esac
@@ -121,20 +124,20 @@ verify-v212:
 
 # V2.1.3 离线验收。青鸟控制台、窄屏、四种启用组合和第三个应用
 verify-v213:
-    @env -u AOA_IDENTITY -u AOA_DAILY_NEW -u AOA_NEWS_SOURCE -u AOA_WEB -u STUB_PI AOA_SESSIONS=on AOA_NEWS=off AOA_WORDS=on AOA_TELEGRAM=off AOA_NEWS_TELEGRAM=off AOA_NEWS_TTS=off node --test tests/app-boundaries.test.ts tests/heartbeat.test.ts tests/agent.test.ts tests/command-editor.test.ts tests/session-entry.test.ts
+    @env -u AOA_IDENTITY -u AOA_DAILY_NEW -u AOA_NEWS_SOURCE -u AOA_WEB -u STUB_PI AOA_SESSIONS=on AOA_NEWS=off AOA_WORDS=on AOA_TELEGRAM=off AOA_NEWS_TTS=off node --test tests/app-boundaries.test.ts tests/heartbeat.test.ts tests/agent.test.ts tests/command-editor.test.ts tests/session-entry.test.ts
 
 # V2.1.4 离线验收。网页会话、跨端续答、批改去重、删词审批和到期授权
 verify-v214:
-    @env -u AOA_IDENTITY -u AOA_DAILY_NEW -u AOA_NEWS_SOURCE -u AOA_WEB -u STUB_PI AOA_SESSIONS=on AOA_NEWS=off AOA_WORDS=on AOA_TELEGRAM=off AOA_NEWS_TELEGRAM=off AOA_NEWS_TTS=off node --test tests/web-local.test.ts apps/words/tests/web.test.ts tests/v2.test.ts
+    @env -u AOA_IDENTITY -u AOA_DAILY_NEW -u AOA_NEWS_SOURCE -u AOA_WEB -u STUB_PI AOA_SESSIONS=on AOA_NEWS=off AOA_WORDS=on AOA_TELEGRAM=off AOA_NEWS_TTS=off node --test tests/web-local.test.ts apps/words/tests/web.test.ts tests/v2.test.ts
 
 # News 技能离线验收。运行真实 Python 四源解析，模拟网络、Agent Reach CLI 和模型
 verify-news-skills:
-    @env -u AOA_NEWS_SOURCE -u AOA_NEWS -u AOA_IDENTITY AOA_SESSIONS=on AOA_TELEGRAM=off AOA_NEWS_TELEGRAM=off AOA_NEWS_TTS=off node --test apps/news/tests/news-skills.test.ts apps/news/tests/news-agent-reach.test.ts apps/news/tests/news-last30days.test.ts apps/news/tests/news-sources.test.ts
+    @env -u AOA_NEWS_SOURCE -u AOA_NEWS -u AOA_IDENTITY AOA_SESSIONS=on AOA_TELEGRAM=off AOA_NEWS_TTS=off node --test apps/news/tests/news-skills.test.ts apps/news/tests/news-agent-reach.test.ts apps/news/tests/news-last30days.test.ts apps/news/tests/news-sources.test.ts
 
 # V2.1.5 离线验收。含控制台和 Words，另测调研并发、时段授权与只读简报
 verify-v215: verify-v213 verify-v214
-    @env -u AOA_IDENTITY -u AOA_DAILY_NEW -u AOA_NEWS_SOURCE -u AOA_WEB -u STUB_PI AOA_SESSIONS=on AOA_NEWS=off AOA_WORDS=on AOA_TELEGRAM=off AOA_NEWS_TELEGRAM=off AOA_NEWS_TTS=off node --test tests/news-host.test.ts apps/news/tests/news-skills.test.ts apps/news/tests/news-agent-reach.test.ts apps/news/tests/news-last30days.test.ts apps/news/tests/news-provider.test.ts apps/news/tests/news-web.test.ts apps/news/tests/news-settings.test.ts apps/news/tests/news-site.test.ts apps/news/tests/news-telegram.test.ts
+    @env -u AOA_IDENTITY -u AOA_DAILY_NEW -u AOA_NEWS_SOURCE -u AOA_WEB -u STUB_PI AOA_SESSIONS=on AOA_NEWS=off AOA_WORDS=on AOA_TELEGRAM=off AOA_NEWS_TTS=off node --test tests/news-host.test.ts apps/news/tests/news-skills.test.ts apps/news/tests/news-agent-reach.test.ts apps/news/tests/news-last30days.test.ts apps/news/tests/news-provider.test.ts apps/news/tests/news-web.test.ts apps/news/tests/news-settings.test.ts apps/news/tests/news-site.test.ts apps/news/tests/news-telegram.test.ts
 
 # 在临时工作区模拟 Bot，验证宿主、应用接入、旧记录迁移和退出
 verify-telegram:
-    @env -u AOA_CHANNELS -u AOA_NEWS_CHANNELS -u AOA_TELEGRAM_CHAT -u TELEGRAM_BOT_TOKEN -u AOA_WORDS -u AOA_NEWS AOA_TELEGRAM=off AOA_NEWS_TELEGRAM=off AOA_NEWS_TTS=off node --test tests/telegram*.test.ts tests/session-entry.test.ts tests/session-host.test.ts apps/news/tests/news-telegram.test.ts apps/news/tests/news-delivery.test.ts
+    @env -u AOA_CHANNELS -u AOA_NEWS_CHANNELS -u AOA_TELEGRAM_CHAT -u TELEGRAM_BOT_TOKEN -u AOA_WORDS -u AOA_NEWS AOA_TELEGRAM=off AOA_NEWS_TTS=off node --test tests/telegram*.test.ts tests/session-entry.test.ts tests/session-host.test.ts apps/news/tests/news-telegram.test.ts apps/news/tests/news-delivery.test.ts

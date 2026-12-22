@@ -147,6 +147,19 @@ test("默认导出 AOA_SESSIONS=on，显式关闭时恢复旧工具和提示词"
   assert.equal(invalid.stdout, "");
 });
 
+test("保存 Telegram Token 时拒绝已退役的渠道变量，不碰钥匙串", (t) => {
+  const { run } = classroom(t);
+  const env = process.env;
+  t.after(() => {
+    process.env = env;
+  });
+  process.env = { ...env, AOA_NEWS_CHANNELS: "/nonexistent.json" };
+  delete process.env.AOA_CHANNELS;
+  const result = run(["telegram-token"]);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /AOA_NEWS_CHANNELS 已退役.*AOA_CHANNELS/);
+});
+
 test("分别查看和切换主、子模型，切回后文件完全一致", (t) => {
   const { cwd, just } = classroom(t);
   const main = join(cwd, "core/models/main-agent.md");

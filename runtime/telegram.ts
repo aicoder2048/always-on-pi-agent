@@ -648,37 +648,35 @@ export function connectTelegram(
     async idle() {},
   });
   if (env.AOA_TELEGRAM === "off") return disabled("Telegram 已关闭");
-  const legacy = env.AOA_TELEGRAM === undefined && env.AOA_NEWS_TELEGRAM === "on";
-  const routes = legacy ? receivers.filter((r) => r.app === "news") : receivers;
-  if (legacy && !routes.length) return disabled("Telegram 已关闭");
-  const path = env.AOA_CHANNELS || env.AOA_NEWS_CHANNELS || "context/channels.json";
-  if (!legacy && env.AOA_TELEGRAM !== "on" && !existsSync(path)) {
-    return disabled("Telegram 未配置");
+  const retired = [
+    env.AOA_NEWS_TELEGRAM === "on" && env.AOA_TELEGRAM === undefined && "AOA_NEWS_TELEGRAM",
+    env.AOA_NEWS_CHANNELS && !env.AOA_CHANNELS && "AOA_NEWS_CHANNELS",
+  ].filter(Boolean);
+  if (retired.length) {
+    // 继续启动可能连到另一个机器人，或把仅限 News 的权限放宽到整个宿主。
+    const names = retired.join("、");
+    warn(
+      `${names} 已退役，本次不连接 Telegram。请去掉它，改用 context/channels.json（或用 AOA_CHANNELS 指定路径）。`,
+    );
+    return disabled(`Telegram 未启动，${names} 已退役`);
   }
+  const path = env.AOA_CHANNELS || "context/channels.json";
+  if (env.AOA_TELEGRAM !== "on" && !existsSync(path)) return disabled("Telegram 未配置");
   try {
     const config = parseTelegram(JSON.parse(readFileSync(path, "utf8")).telegram);
-    if (!legacy && env.AOA_TELEGRAM !== "on" && config.enabled === false) {
-      return disabled("Telegram 已关闭");
-    }
+    if (env.AOA_TELEGRAM !== "on" && config.enabled === false) return disabled("Telegram 已关闭");
     const chatEnabled =
-      !legacy &&
-      (env.AOA_TELEGRAM_CHAT === "on" || (env.AOA_TELEGRAM_CHAT !== "off" && config.chat !== false));
+      env.AOA_TELEGRAM_CHAT === "on" || (env.AOA_TELEGRAM_CHAT !== "off" && config.chat !== false);
     const chat = chatEnabled ? remote : undefined;
-    let channel: ReturnType<typeof openTelegram>;
-    if (legacy) {
-      channel = openTelegram(db, config, routes);
-    } else {
-      const { receiver, registry } = buildCoreHostReceiver(db, options, routes, chat);
-      channel = openTelegram(db, config, [receiver, ...routes], {
-        syncMenu: env.AOA_TELEGRAM_MENU !== "off",
-        menuCommands: registry.menuCommands(),
-      });
-    }
-    if (routes.some((r) => r.app === "news") && config.notify && config.tailscaleReports)
+    const { receiver, registry } = buildCoreHostReceiver(db, options, receivers, chat);
+    const channel = openTelegram(db, config, [receiver, ...receivers], {
+      syncMenu: env.AOA_TELEGRAM_MENU !== "off",
+      menuCommands: registry.menuCommands(),
+    });
+    if (receivers.some((r) => r.app === "news") && config.notify && config.tailscaleReports)
       options.startSite?.(config.tailscaleReports);
-    const scope = legacy
-      ? "仅 News"
-      : chat && config.notify && (config.interestChatId || config.chatIds.length === 1)
+    const scope =
+      chat && config.notify && (config.interestChatId || config.chatIds.length === 1)
         ? "管理私聊已开启"
         : "宿主命令";
     return { ...channel, status: () => channel.status() + " · " + scope };

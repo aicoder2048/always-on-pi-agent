@@ -21,7 +21,7 @@ Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动�
 3. 在终端输入 `/aoa:app`。等渠道显示「Telegram 收件与回执已开启」，宿主会自动同步当前启用能力的 Bot 命令菜单（设置 `AOA_TELEGRAM_MENU=off` 可关闭自动同步）。再从管理私聊发 `/help`、`状态怎么样` 或 `/apps`。首次接入新工作区会跳过积压消息。
 4. 要单独验证宿主，退出 Pi 后运行 `AOA_NEWS=off AOA_WORDS=off just aoa`（若配置里写了 `"enabled": false`，可加 `AOA_TELEGRAM=on` 覆盖）。此时 `/apps` 回复「暂无启用的应用」，`/help` 和 Bot 菜单仅包含宿主功能，已停用应用的自然语言和命令均不可用。
 
-**管理私聊文字对话**　配置启用后默认开启（使用默认多会话模式）。管理员发出的明确指令仍优先由规范动作层直接执行，其余自由对话交给主模型并经 Telegram 发回原私聊。本机用 `/aoa:thread` 查找「远程私聊」，再用 `/aoa:thread open 编号` 只读预览，终端继续向原话题发送输入。远程聊天不开放模型工具。若只想保留宿主命令而不开启自由对话，可在 `channels.json` 中设置 `"chat": false` 或运行时加 `AOA_TELEGRAM_CHAT=off`；设了 `"chat": false` 时也可用 `AOA_TELEGRAM_CHAT=on` 临时开启。
+**管理私聊文字对话**　配置启用后默认开启。管理员发出的明确指令仍优先由规范动作层直接执行，其余自由对话交给主模型并经 Telegram 发回原私聊。本机用 `/aoa:thread` 查找「远程私聊」，再用 `/aoa:thread open 编号` 只读预览，终端继续向原话题发送输入。远程聊天不开放模型工具。若只想保留宿主命令而不开启自由对话，可在 `channels.json` 中设置 `"chat": false` 或运行时加 `AOA_TELEGRAM_CHAT=off`；设了 `"chat": false` 时也可用 `AOA_TELEGRAM_CHAT=on` 临时开启。
 
 ## 命令与自然语言示例
 
@@ -65,9 +65,9 @@ Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动�
 
 按配置自动启用，并支持环境变量覆盖：
 
-- `AOA_TELEGRAM=off` 优先级最高，直接关闭 Telegram（同时覆盖 `context/channels.json` 和旧开关 `AOA_NEWS_TELEGRAM=on`）。
-- 仅设置旧开关 `AOA_NEWS_TELEGRAM=on`（且未设置 `AOA_TELEGRAM`）时，保持仅 News 模式与原有权限范围，不开启远程私聊。
-- 常规宿主模式下，按 `AOA_CHANNELS` → `AOA_NEWS_CHANNELS` → `context/channels.json` 查找配置文件：文件不存在且未显式设 `AOA_TELEGRAM=on` 时静默未配置；文件存在且 `enabled !== false`（或显式设 `AOA_TELEGRAM=on`）时自动连接。
+- `AOA_TELEGRAM=off` 优先级最高，直接关闭 Telegram（同时覆盖 `context/channels.json`）。
+- `AOA_NEWS_TELEGRAM=on` 和 `AOA_NEWS_CHANNELS` 已退役。只设了旧变量时，青鸟照常启动但不连接 Telegram，并提示改法：把配置放到 `context/channels.json`，或用 `AOA_CHANNELS` 指定路径。已经设了对应新变量（`AOA_TELEGRAM`、`AOA_CHANNELS`）时忽略旧变量。原来的「仅 News」没有等价开关，要收窄范围可设 `AOA_TELEGRAM_CHAT=off` 关闭自由对话。
+- 按 `AOA_CHANNELS` → `context/channels.json` 查找配置文件：文件不存在且未显式设 `AOA_TELEGRAM=on` 时静默未配置；文件存在且 `enabled !== false`（或显式设 `AOA_TELEGRAM=on`）时自动连接。
 - `just aoa demo` 默认导出 `AOA_TELEGRAM=off`，防止演示实例抢占线上 Bot 轮询；需要时可显式传入 `AOA_TELEGRAM=on just aoa demo`。
 
 运行 `just verify-telegram` 可使用模拟 Bot 离线验证路由、自然语言解析、权限边界、旧表迁移与收发去重。
