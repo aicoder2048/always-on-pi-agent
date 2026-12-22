@@ -1,5 +1,5 @@
 import type { Card } from "../../channels/tui/cards.ts";
-import { workerName } from "../../core/config.ts";
+import { workerName } from "./config.ts";
 
 export function replyCard(body: string): Card {
   return {

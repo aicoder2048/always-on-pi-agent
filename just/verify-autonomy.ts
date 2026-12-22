@@ -18,7 +18,7 @@ async function main() {
   }
 
   const cases = loadCases(selector);
-  const model = mode === "autonomy" ? readModel("main-agent") : undefined;
+  const model = mode === "autonomy" ? readModel() : undefined;
   const path = process.env.PATH;
   console.log(`${agentName}能否从反馈中发现出题问题，重启后按授权验证一次？`);
   console.log(

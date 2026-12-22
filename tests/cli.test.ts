@@ -9,10 +9,11 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { test, type TestContext } from "node:test";
 
 function classroom(t: TestContext) {
@@ -31,6 +32,7 @@ function classroom(t: TestContext) {
   ]) {
     cpSync(path, join(cwd, path), { recursive: true });
   }
+  symlinkSync(resolve("node_modules"), join(cwd, "node_modules"));
   mkdirSync(join(cwd, "context/apps/words"), { recursive: true });
   const words = join(cwd, "context/apps/words/words.txt");
   writeFileSync(words, "hello: 你好");

@@ -2,7 +2,7 @@ import type { ModelRegistry } from "@earendil-works/pi-coding-agent";
 import { connection, type Store } from "../../../runtime/storage.ts";
 import { migrateFiles } from "../../../runtime/migrate.ts";
 import { registerJobDetails } from "../../../runtime/calls.ts";
-import { panel, jobDetails, timerSummary } from "./panel.ts";
+import { panel, jobDetails } from "./panel.ts";
 import { createNews } from "../engine.ts";
 import { createDelivery } from "../delivery.ts";
 import { newsWeb } from "./web.ts";
@@ -31,7 +31,6 @@ export function startNews(
       );
     },
     panel: () => panel(db),
-    timerSummary: () => timerSummary(db),
     web: (archive: PrivateSite, status: () => string) => newsWeb(db, news, archive, status),
   };
 }

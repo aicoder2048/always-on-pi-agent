@@ -4,7 +4,9 @@ import { test } from "node:test";
 import { openWordsDb as openDb } from "../database/words-db.ts";
 
 import { initialize } from "../loop.ts";
-import { heartbeatCard, origin } from "../../../runtime/heartbeat.ts";
+import { heartbeatCard } from "../../../runtime/heartbeat.ts";
+import { jobLabel } from "../../../runtime/capabilities.ts";
+import * as app from "../index.ts";
 import { timerCard, timerState } from "../timers.ts";
 
 test("Timer 的两种任务独立暂停与恢复，心跳快照同步显示闲聊状态", (t) => {
@@ -14,8 +16,10 @@ test("Timer 的两种任务独立暂停与恢复，心跳快照同步显示闲�
   initialize(db, "minute");
   const now = Date.now();
   db.prepare("INSERT INTO heartbeat VALUES ('main', 42, '待命', '', ?, 3, ?)").run(now, now);
-  const chat = () => heartbeatCard(db).rows.find((row) => row.label === "主动闲聊")!.text;
-  assert.match(chat(), /每 2 分钟.*下次.*aoa:timer/);
+  const { timers } = app.parts(() => db);
+  const chat = () =>
+    heartbeatCard(db, now, timers()).rows.find((row) => row.text.startsWith("Words · 闲聊"))!.text;
+  assert.match(chat(), /每 2 分钟.*下次/);
   timerCard(db, "minute", "chat pause");
   assert.match(chat(), /已暂停/);
   assert.equal(timerState(db, "review").paused, false);
@@ -27,7 +31,11 @@ test("Timer 的两种任务独立暂停与恢复，心跳快照同步显示闲�
   assert.equal(timerState(db, "smalltalk").paused, false);
   initialize(db, "day");
   assert.match(chat(), /每 2 小时/);
-  assert.match(origin("smalltalk", "timer"), /定时器.*主动闲聊/);
+  assert.match(jobLabel(app, "smalltalk", "timer"), /定时器.*主动闲聊/);
+  assert.match(jobLabel(app, "quiz", "timer"), /定时器.*出题/);
+  assert.match(jobLabel(app, "quiz", "chat"), /用户请求.*出题/);
+  assert.equal(jobLabel(app, "quiz", ""), "子 Agent 出题");
+  assert.equal(jobLabel(undefined, "quiz", "timer"), "应用任务");
 });
 
 test("模式分别保存闲聊规则和间隔，暂停时改频率不会恢复或移动复习时间", (t) => {

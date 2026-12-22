@@ -1,6 +1,7 @@
 import { allowedTools } from "./tools.ts";
 import { resolve } from "node:path";
-import { readModel, readText, workerPrompt } from "../../core/config.ts";
+import { readText } from "../../core/config.ts";
+import { workerModel, workerPrompt } from "./config.ts";
 import type { Unit } from "./database/memory.ts";
 
 import type { Task } from "./prompts.ts";
@@ -24,7 +25,7 @@ export async function runWorker(prompt: string, options: WorkerOptions): Promise
   const request = {
     prompt,
     tools: workerTools(options.kind),
-    model: readModel("worker-subagent"),
+    model: workerModel(),
     systemPrompt: workerPrompt(readText("apps/words/prompts/worker-subagent.system.md")),
   };
   const { id, attempt, unit, dbPath = resolve("context/memory.db") } = options;

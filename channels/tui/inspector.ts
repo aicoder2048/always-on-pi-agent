@@ -20,7 +20,6 @@ export type InspectorData = {
   relationship?: string;
   mission?: string;
   principles?: readonly string[];
-  hasWorker?: boolean;
   entries: readonly { id: string; available: boolean; active: boolean }[];
 };
 
@@ -103,20 +102,6 @@ export function buildInspectorTab(data: InspectorData, tab: number): {
           action: { kind: "run" as const, command: "agent", args: sub.id },
         },
       ]),
-      ...(subAgents.length === 0 && data.hasWorker
-        ? [
-            {
-              label: "子智能体 · 最近 Prompt",
-              detail: "/aoa:agent worker last",
-              action: { kind: "run" as const, command: "agent", args: "worker last" },
-            },
-            {
-              label: "子智能体 · 四大基石",
-              detail: "/aoa:agent worker",
-              action: { kind: "run" as const, command: "agent", args: "worker" },
-            },
-          ]
-        : []),
       {
         label: "全部智能体 · 最近 Prompt 汇总",
         detail: "/aoa:agent last",

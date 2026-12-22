@@ -3,10 +3,10 @@ import type { createNews } from "./engine.ts";
 import type { Provider } from "./types.ts";
 import { briefPanel } from "./brief-panel.ts";
 import { startNews, type NewsRuntime } from "./database/start.ts";
-import { agentStats, type NewsStore } from "./database/access.ts";
+import { agentStats, timerSummary, type NewsStore } from "./database/access.ts";
 import { loadRetrieval } from "./retrieval.ts";
 import { agentName, fillTemplate, readModel, readText } from "../../core/config.ts";
-import type { SubAgentSpec } from "../../runtime/capabilities.ts";
+import type { AppRuntime, SubAgentSpec } from "../../runtime/app-api.ts";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 export const id = "news";
@@ -16,20 +16,17 @@ export const channels = ["tui", "telegram", "web"];
 export const jobKinds = ["news"];
 export { briefPanel };
 
-export const agentRoles = [
-  {
-    id: "researcher",
-    app: "news",
-    role: "Researcher / Writer",
-    title: "调研与撰写助手",
-    summary: "选题筛选（pick）与事实调研撰写（write）",
-  },
-] as const;
+export const jobLabels = { news: "News · 调研" };
 
-export function describeAgents(store: NewsStore, mainModel: string): SubAgentSpec[] {
+const toolRows: SubAgentSpec["toolsRows"] = [
+  { label: "模型工具", text: "无 · 不向模型开放外部工具，只返回受限 JSON 对象。", tone: "muted" },
+  { label: "检索边界", text: "联网检索由 News 引擎按白名单源和授权额度代为执行。" },
+];
+
+function agents(store: NewsStore, mainModel: string): SubAgentSpec[] {
   let model = mainModel;
   try {
-    model = readModel("main-agent");
+    model = readModel();
   } catch {
     model = mainModel;
   }
@@ -61,7 +58,11 @@ export function describeAgents(store: NewsStore, mainModel: string): SubAgentSpe
   const stats = agentStats(store);
   return [
     {
-      ...agentRoles[0],
+      id: "researcher",
+      app: id,
+      role: "Researcher / Writer",
+      title: "调研与撰写助手",
+      summary: "选题筛选（pick）与事实调研撰写（write）",
       model,
       modelHint: "core/models/main-agent.md",
       promptPath: "apps/news/prompts/pick.md · apps/news/prompts/write.md",
@@ -79,15 +80,22 @@ export function describeAgents(store: NewsStore, mainModel: string): SubAgentSpe
       ],
       contextHint: "联网检索由宿主代码执行；模型仅基于传入材料做受限 JSON 选题与撰写。",
       toolsSummary: "无（受限 JSON）",
-      toolsRows: [
-        { label: "模型工具", text: "无 · 不向模型开放外部工具，只返回受限 JSON 对象。", tone: "muted" },
-        { label: "检索边界", text: "联网检索由 News 引擎按白名单源和授权额度代为执行。" },
-      ],
+      toolsRows: toolRows,
       toolsHint: "/aoa:goals 查看 News 授权额度    /aoa:news open 查看调研详情",
     },
   ];
 }
+/** 提供给宿主的只读信息。数据库在启动后才有，所以用时再取。 */
+export function parts(store: () => NewsStore) {
+  return {
+    agents: (mainModel: string) => agents(store(), mainModel),
+    timers: () => [{ label: "News · 调研", text: timerSummary(store()), page: "定时计划" }],
+    permissions: () => [...toolRows],
+  } satisfies AppRuntime;
+}
+
 export function mount() {
+  let store: NewsRuntime;
   let runtime: ReturnType<typeof startNews>;
   let delivery: ReturnType<typeof createDelivery> | undefined;
   let news: ReturnType<typeof createNews> | undefined;
@@ -103,9 +111,10 @@ export function mount() {
   }
 
   return {
+    ...parts(() => store),
     stats,
-    timerSummary: () => runtime.timerSummary(),
     start(database: NewsRuntime, ctx: ExtensionContext, version: string, provider?: Provider) {
+      store = database;
       runtime = startNews(database, version, provider, ctx.modelRegistry);
       news = runtime.news;
     },

@@ -1,5 +1,6 @@
 import { addonReceiver, connectTelegram } from "./telegram.ts";
 import { scopedDatabase } from "./storage.ts";
+import type { LiveApp } from "./app-api.ts";
 import type { Provider } from "../apps/news/types.ts";
 import { openIdentity } from "../core/identity.ts";
 import {
@@ -17,14 +18,14 @@ import { enabled, installed, loadApp } from "./registry.ts";
 import { mail, transaction, version, type Action } from "./db.ts";
 import { complete, type Command, type Display, type Host } from "./bridge.ts";
 import { openSessionHost } from "./session-host.ts";
-import { openApp, type AppSummary } from "./capabilities.ts";
+import { jobLabel, openApp } from "./capabilities.ts";
 import { callHistory } from "./calls.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
-import { agentName, checkRetired, configureIdentity, newsEnabled, wordsEnabled } from "../core/config.ts";
+import { agentName, checkRetired, configureIdentity } from "../core/config.ts";
 import { CommandEditor } from "../channels/tui/command-editor.ts";
-import { agentCard, completeAgent, inspectCommand, listAgents } from "../core/agent.ts";
+import { agentCard, completeAgent, inspectCommand, listAgents, toolNames } from "../core/agent.ts";
 import { clean, renderCard, type Card } from "../channels/tui/cards.ts";
 import {
   consoleSnapshot,
@@ -36,6 +37,7 @@ import {
 import { openInspector } from "../channels/tui/inspector.ts";
 import {
   appHubCard,
+  appName,
   appStatsCard,
   approvalsCard,
   callAuditCard,
@@ -68,8 +70,8 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   const commandRunners = new Map<string, (args: string) => Promise<void>>();
   const appActions = new Map<string, string[]>();
   const entries = installed();
-  const wordModule = wordsEnabled() ? loadApp("words") : undefined;
-  const newsModule = newsEnabled() ? loadApp("news") : undefined;
+  const wordModule = loadApp("words");
+  const newsModule = loadApp("news");
   const addons = entries
     .filter((e) => e.active && !["words", "news"].includes(e.id))
     .map((e) => loadApp(e.id)!);
@@ -77,6 +79,9 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     .filter((app) => app.channels.includes("tui") && app.capabilities.includes("mail"))
     .map((app) => app.id);
   const extra = new Map<string, ReturnType<typeof openApp>>();
+  const modules = new Map(
+    [wordModule, newsModule, ...addons].flatMap((app) => (app ? [[app.id, app] as const] : [])),
+  );
   const useNews = !!newsModule;
   const words = !!wordModule;
   let ready = false;
@@ -91,9 +96,9 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
 
   const coach = wordModule?.mount({ unit, show, report, getHost: () => host });
   const news = newsModule?.mount();
-  const summaries = new Map<string, () => AppSummary>();
-  if (coach) summaries.set(wordModule!.id, coach.summary);
-  if (news) summaries.set(newsModule!.id, news.summary);
+  /** 已启动的应用，按安装顺序。只读信息都从这里遍历。 */
+  let live: LiveApp[] = [];
+  const timers = () => live.flatMap((app) => (app.timers?.() ?? []).map((timer) => ({ ...timer, app: app.id })));
   let host: Host;
   let ctx: ExtensionContext;
   let stop: AbortController;
@@ -115,14 +120,12 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     pi.appendEntry("coach", content);
   }
   function appViews(): ConsoleApp[] {
-    return entries
-      .filter((entry) => entry.active && summaries.has(entry.id))
-      .map(({ id }) => ({
-        id,
-        summary: summaries.get(id)!(),
-        actions: appActions.get(id) ?? [],
-        web: page(id) ? `/aoa:${id} open` : undefined,
-      }));
+    return live.map(({ id, summary }) => ({
+      id,
+      summary: summary?.() ?? "",
+      actions: appActions.get(id) ?? [],
+      web: page(id) ? `/aoa:${id} open` : undefined,
+    }));
   }
   function activeGrantsCount(now = Date.now()) {
     if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='goal_grants'").get()) return 0;
@@ -145,7 +148,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     const nickname = notes(db).name;
     const relation = extractRelationship(workspace.identity.document);
     const mission = extractMission(workspace.identity.document);
-    const agents = listAgents(db, model);
+    const agents = listAgents(db, model, live);
     const snapshot = consoleSnapshot(db, {
       identity: agentName,
       agentId: workspace.identity.agentId,
@@ -160,7 +163,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         model,
         prompt: `身份 v${workspace.identity.version.slice(0, 8)}`,
         context: session.startsWith("/aoa:thread") ? "新会话待启" : session,
-        tools: words ? "enqueue_task" : "无工具",
+        tools: toolNames(live) || "无工具",
         roles: agents.map((a) => a.id).join(" + "),
       },
       agents,
@@ -200,7 +203,6 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
       relationship: relation.full ?? relation.short,
       mission,
       principles,
-      hasWorker: words,
       entries,
     };
   }
@@ -258,7 +260,13 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     }
     telegram?.poll();
 
-    for (const runner of extra.values()) runner.poll()?.catch(report);
+    for (const runner of extra.values()) {
+      try {
+        runner.poll()?.catch(report);
+      } catch (error) {
+        report(error);
+      }
+    }
     try {
       coach?.poll();
       host.deliver();
@@ -286,10 +294,12 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         news?.start(scopedDatabase(db, "news"), ctx, workspace.identity.version, provider);
       });
       for (const app of addons) {
-        const runner = openApp(db, app, stop.signal);
-        extra.set(app.id, runner);
-        summaries.set(app.id, runner.summary);
+        extra.set(app.id, transaction(db, () => openApp(db, app, stop.signal)));
       }
+      const started = new Map<string, LiveApp>(extra);
+      if (coach) started.set(wordModule!.id, { id: wordModule!.id, tools: wordModule!.tools, ...coach });
+      if (news) started.set(newsModule!.id, { id: newsModule!.id, ...news });
+      live = entries.flatMap(({ id }) => started.get(id) ?? []);
       host = await openSessionHost({
         db,
         unit,
@@ -300,6 +310,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         paint,
         busy,
         timer: coach?.timer,
+        apps: live,
         mailApps,
         ...coach?.hooks,
         identityVersion: workspace.identity.version,
@@ -326,18 +337,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
               id: app.id,
               text: typeof app.summary === "string" ? app.summary : app.summary.text,
             })),
-          timers: () => {
-            const rows: Array<{ label: string; text: string }> = [];
-            if (wordModule) {
-              const store = scopedDatabase(db, "words");
-              rows.push(
-                { label: "Words · 复习", text: wordModule.timerState(store, "review").text },
-                { label: "Words · 闲聊", text: wordModule.timerState(store, "smalltalk").text },
-              );
-            }
-            if (news) rows.push({ label: "News · 调研", text: news.timerSummary() });
-            return rows;
-          },
+          timers,
           model: () => host.model(),
         });
       }
@@ -348,6 +348,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     } catch (error) {
       await telegram?.close();
       await news?.close();
+      await Promise.allSettled(Array.from(extra.values(), (runner) => runner.close()));
       workspace?.close();
       configureIdentity(undefined);
       ctx.ui.notify(String(error), "error");
@@ -409,7 +410,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         host.close(),
         coach?.close(),
         ...pending,
-        ...Array.from(extra.values(), (runner) => runner.poll()),
+        ...Array.from(extra.values(), (runner) => runner.close()),
       ]);
       const failure = tasks.find((result) => result.status === "rejected");
       if (failure) throw failure.reason;
@@ -566,7 +567,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
       return complete(base, prefix);
     },
   );
-  command("heartbeat", "[本体] 心跳概览 · 活性、频率与超时规则", () => heartbeatCard(db));
+  command("heartbeat", "[本体] 心跳概览 · 活性、频率与超时规则", () => heartbeatCard(db, Date.now(), timers()));
   async function openWeb(id: string) {
     const entry = installed().find((entry) => entry.id === id);
     if (!entry?.available) return id + " 未安装。";
@@ -647,19 +648,12 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   }
   command("permissions", "[机制] 查看主 Agent 与已启用应用的工具权限边界", () => {
     const waitingCount = waitingApprovals().length;
-    const appSections: { title: string; rows: Card["rows"] }[] = [];
-    if (words && wordModule) {
-      const card = wordModule.permissionCard(scopedDatabase(db, "words"));
-      appSections.push({ title: "应用工具规则 · Words", rows: card.rows });
-    }
-    for (const app of addons) {
-      appSections.push({
-        title: `应用能力 · ${app.id}`,
-        rows: [{ label: "声明能力", text: app.capabilities.join(" · ") || "无" }],
-      });
-    }
+    const appSections = live.flatMap(({ id, permissions }) =>
+      permissions ? [{ title: "应用权限 · " + appName(id), rows: permissions() }] : [],
+    );
+    const tools = toolNames(live);
     return hostPermissionsCard({
-      mainTools: words ? "enqueue_task（仅派单至 Inbox）" : "主 Agent 无工具。应用工具已停用，原审批保留。",
+      mainTools: tools ? `${tools}（仅派单至 Inbox）` : "主 Agent 无工具。应用工具已停用，原审批保留。",
       waitingCount,
       appSections,
     });
@@ -673,22 +667,21 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         if (!entry) return "用法 /aoa:memory set 键 内容";
         const [, key, value] = entry;
         if (key === "name") return "请用 Pi 的 /name 设置昵称。";
-        if (key.startsWith("words.")) {
-          if (!coach || key === "words." || key === "words.name")
-            return "请启用 Words 并指定有效的学习偏好。";
-          coach.remember(key.slice(6), value);
+        const owner = entries.find((entry) => key.startsWith(entry.id + "."))?.id;
+        if (owner) {
+          const app = live.find(({ id }) => id === owner);
+          if (!app) return `请先启用 ${owner}，再设置它的偏好。`;
+          if (!app.notes) return `${owner} 没有可设置的偏好。`;
+          app.notes.set(key.slice(owner.length + 1), value);
         } else {
           remember(db, key, value);
         }
         return `已记住 ${key} = ${value}`;
       }
       const coreNotes = notes(db);
-      const appNotes: { label: string; text: string }[] = [];
-      if (wordModule) {
-        const store = scopedDatabase(db, "words");
-        const preferences = wordModule.preferences(store);
-        for (const [key, text] of Object.entries(preferences)) appNotes.push({ label: "words." + key, text });
-      }
+      const appNotes = live.flatMap(({ id, notes }) =>
+        Object.entries(notes?.list() ?? {}).map(([key, text]) => ({ label: `${id}.${key}`, text })),
+      );
       return memoryCard(coreNotes, appNotes);
     },
     (prefix) => complete(["set "], prefix),
@@ -719,8 +712,9 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
 
   for (const app of addons) {
     if (!app.channels.includes("tui")) continue;
-    for (const [name, handler] of Object.entries(app.commands)) {
-      appCommand(app.id)(name, app.id, (args) => handler(args, extra.get(app.id)!.api));
+    for (const [name, spec] of Object.entries(app.commands ?? {})) {
+      const description = typeof spec === "function" ? app.id : spec.description;
+      appCommand(app.id)(name, description, (args) => extra.get(app.id)!.run(name, args));
     }
   }
   command(
@@ -734,35 +728,27 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   );
   command("timer", "[机制] 查看所有启用应用的定时计划（只读概览）", (args) => {
     if (args) return "计时器为只读概览，请在应用网页调整时段。";
-    const rows = [];
-    if (wordModule) {
-      const store = scopedDatabase(db, "words");
-      rows.push(
-        { label: "Words · 复习", text: wordModule.timerState(store, "review").text },
-        { label: "Words · 闲聊", text: wordModule.timerState(store, "smalltalk").text },
-      );
-    }
-    if (news) rows.push({ label: "News · 调研", text: news.timerSummary() });
+    const plans = timers();
+    const rows = plans.map(({ label, text }) => ({ label, text }));
+    const pages = plans.filter((plan) => plan.page && page(plan.app));
     return {
       title: "Timer · 定时计划",
       badge: `${rows.length} 项计划`,
       badgeTone: rows.length ? "brand" : "muted",
       rows: rows.length ? rows : [{ text: "暂无启用的计划。", tone: "muted" }],
-      hint: [page("words") && "/aoa:words open → 设置", page("news") && "/aoa:news open → 定时计划"]
-        .filter(Boolean)
-        .join("    "),
+      hint: [...new Set(pages.map((plan) => `/aoa:${plan.app} open → ${plan.page}`))].join("    "),
     };
   });
   command(
     inspectCommand,
     "[基石] 智能体四大基石与最近 Prompt · 选择角色或 last 查看",
     (args) => {
-      const card = agentCard(db, host.model(), args);
+      const card = agentCard(db, host.model(), args, live);
       if (target && /^main\s+context$/i.test(args))
         card.rows.unshift({ label: "会话", text: target }, { label: "模型", text: host.model() });
       return card;
     },
-    completeAgent,
+    (prefix) => completeAgent(prefix, live),
   );
   command(
     "inbox",
@@ -783,13 +769,15 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
       const jobs = db
         .prepare(
           `
-        SELECT id, kind, json_extract(payload, '$.source') AS source, status, attempts, error
+        SELECT id, app, kind, json_extract(payload, '$.source') AS source, status, attempts, error
         FROM inbox ORDER BY id DESC LIMIT 8
       `,
         )
-        .all() as InboxJobRow[];
+        .all() as (Omit<InboxJobRow, "origin"> & { app: string; source: string | null })[];
       if (!jobs.length) return "Inbox 暂无记录。";
-      return inboxListCard(jobs);
+      return inboxListCard(
+        jobs.map((job) => ({ ...job, origin: jobLabel(modules.get(job.app), job.kind, job.source ?? "") })),
+      );
     },
     (prefix) => {
       if (!ready) return null;

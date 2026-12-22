@@ -10,10 +10,11 @@ import type {
   ModelRuntime,
 } from "@earendil-works/pi-coding-agent";
 import { clean, type Card } from "../channels/tui/cards.ts";
-import { agentName, mainPrompt, readModel, readText, newsEnabled, wordsEnabled } from "../core/config.ts";
-import { notes } from "../core/notes.ts";
+import { systemPrompt } from "../core/agent.ts";
+import { agentName, readModel } from "../core/config.ts";
 import { transaction } from "./db.ts";
-import { loadApp } from "./registry.ts";
+import type { LiveApp } from "./app-api.ts";
+import { enabled, loadApp } from "./registry.ts";
 import type * as WordSessions from "../apps/words/database/words-session.ts";
 import {
   createPiRuntime,
@@ -58,6 +59,7 @@ export type HostOptions = {
   readBrief?(title: string, text: string): Promise<void>;
   paint(): void;
   busy(): boolean;
+  apps?: readonly LiveApp[];
   mailApps?: readonly string[];
   timer?(args: string): Card | string;
   quizUnavailable?(): string;
@@ -69,7 +71,7 @@ export type HostOptions = {
 };
 
 function wordsSessions(): typeof WordSessions | undefined {
-  return wordsEnabled() ? loadApp("words")?.sessions : undefined;
+  return loadApp("words")?.sessions;
 }
 
 function completions(values: string[], prefix: string) {
@@ -87,7 +89,7 @@ export async function openSessionHost(opts: HostOptions) {
   const mailApps = new Set(opts.mailApps);
   if (adapter) mailApps.add("words");
   else mailApps.delete("words");
-  if (newsEnabled()) mailApps.add("news");
+  if (enabled("news")) mailApps.add("news");
   else mailApps.delete("news");
   const paused = "Words 已停用，练习只读。重新启用后可继续作答。";
   const runtime =
@@ -115,7 +117,7 @@ export async function openSessionHost(opts: HostOptions) {
         return {
           model: ctx.model,
           thinkingLevel: pi.getThinkingLevel(),
-          systemPrompt: mainPrompt(readText("core/prompts/main-agent.system.md"), notes(db).name),
+          systemPrompt: systemPrompt(db, opts.apps ?? []),
           tools: remoteSession(attempt.sessionId) ? [] : (words?.tools(attempt) ?? []),
         };
       },
@@ -469,7 +471,7 @@ export async function openSessionHost(opts: HostOptions) {
     },
     completeOutbox: (prefix: string) => completions(["list", ...unread().map((m) => `open ${m.id}`)], prefix),
     model: () =>
-      ctx.model ? `${ctx.model.provider}/${ctx.model.id}:${pi.getThinkingLevel()}` : readModel("main-agent"),
+      ctx.model ? `${ctx.model.provider}/${ctx.model.id}:${pi.getThinkingLevel()}` : readModel(),
     start() {
       words?.reconcile();
       const { selectedId, sessions } = sm.snapshot();

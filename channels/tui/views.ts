@@ -1,6 +1,5 @@
 import type { Identity } from "../../core/identity.ts";
 import type { LastPromptRecord } from "../../runtime/calls.ts";
-import { origin } from "../../runtime/heartbeat.ts";
 import type { Card, CardTone, Row } from "./cards.ts";
 import type { ConsoleApp } from "./console.ts";
 
@@ -321,7 +320,7 @@ export function formatGoalsCard(raw: string, args: string): Card {
 export type InboxJobRow = {
   id: number;
   kind: string;
-  source: string | null;
+  origin: string;
   status: string;
   attempts: number;
   error: string | null;
@@ -347,7 +346,7 @@ export function inboxListCard(jobs: InboxJobRow[]): Card {
       const meta = inboxStatusMeta[job.status] ?? { badge: job.status };
       return {
         label: `#${job.id}`,
-        text: `${meta.badge} · ${origin(String(job.kind), String(job.source ?? ""))} · ${job.kind} · ${job.status} · ${job.attempts} 次`,
+        text: `${meta.badge} · ${job.origin} · ${job.kind} · ${job.status} · ${job.attempts} 次`,
         tone: meta.tone,
         detail: job.status === "unknown" && job.error ? String(job.error) : undefined,
       };
@@ -391,7 +390,7 @@ export function callAuditCard(args: string, raw: string): Card {
     badge: "实际四大基石",
     badgeTone: "brand",
     rows,
-    hint: "对照下次配置用 /aoa:agent main 或 /aoa:agent worker",
+    hint: "对照下次配置用 /aoa:agent main 或 /aoa:agent <子智能体>",
   };
 }
 
@@ -503,8 +502,10 @@ export function hostPermissionsCard(params: {
   };
 }
 
+export const appName = (id: string) => id[0].toUpperCase() + id.slice(1);
+
 export function appStatsCard(id: string, raw: string, hasWeb: boolean): Card {
-  const name = id[0].toUpperCase() + id.slice(1);
+  const name = appName(id);
   const lines = raw
     .split(/\r?\n/)
     .map((line) => line.trim())

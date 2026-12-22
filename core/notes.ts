@@ -1,4 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
+import { installed } from "../runtime/registry.ts";
+
 export function notes(db: DatabaseSync): Record<string, string> {
   const rows = db.prepare("SELECT key, value FROM notes WHERE app='core' ORDER BY key").all();
   return Object.fromEntries(
@@ -7,7 +9,10 @@ export function notes(db: DatabaseSync): Record<string, string> {
 }
 
 export function remember(db: DatabaseSync, key: string, value: string): void {
-  if (/^(core|words|news)\./i.test(key)) throw new Error("不能覆盖应用的记忆。");
+  // 停用的应用也保留自己的命名空间。
+  const reserved = ["core", ...installed().map((entry) => entry.id)];
+  if (reserved.includes(key.toLowerCase().split(".")[0]) && key.includes("."))
+    throw new Error("不能覆盖应用的记忆。");
   const result = db
     .prepare(
       `

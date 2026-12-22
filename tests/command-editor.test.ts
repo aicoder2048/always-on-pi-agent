@@ -7,6 +7,11 @@ import { completeAgent, inspectCommand } from "../core/agent.ts";
 import { CommandEditor } from "../channels/tui/command-editor.ts";
 import { complete } from "../runtime/bridge.ts";
 
+const worker = {
+  id: "worker", app: "words", role: "Coach", title: "教练", summary: "", model: "", modelHint: "", promptPath: "",
+  promptParagraphs: [], contextSummary: "", contextRows: [], contextHint: "", toolsSummary: "", toolsRows: [], toolsHint: "",
+};
+
 function setup() {
   const plain = (text: string) => text;
   const editor = new CommandEditor(
@@ -26,7 +31,7 @@ function setup() {
   editor.setAutocompleteProvider(
     new CombinedAutocompleteProvider(
       [
-        { name: "aoa:" + inspectCommand, getArgumentCompletions: completeAgent },
+        { name: "aoa:" + inspectCommand, getArgumentCompletions: (p) => completeAgent(p, [{ id: "words", agents: () => [worker] }]) },
         { name: "aoa:words", getArgumentCompletions: (p) => complete(["open"], p) },
         { name: "aoa:news", getArgumentCompletions: (p) => complete(["open"], p) },
         { name: "aoa:inbox", getArgumentCompletions: (p) => complete(["main", "12", "11"], p) },

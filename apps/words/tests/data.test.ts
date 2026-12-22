@@ -17,9 +17,8 @@ import {
   agentName,
   mainPrompt,
   readModel,
-  workerName,
-  workerPrompt,
 } from "../../../core/config.ts";
+import { mainFragment, workerModel, workerName, workerPrompt } from "../config.ts";
 import {permissions,allowedTools,skillPaths} from "../tools.ts";
 import { openWordsDb as openDb } from "../database/words-db.ts";
 import { mail } from "../database/access.ts";
@@ -88,10 +87,10 @@ const builtin =
 test("模型读取首条有效行，权限只开放 allow 和 ask，漏写的自定义工具禁用", (t) => {
   workspace(t);
   writeFileSync("core/models/main-agent.md", "  # 课堂\n\n openai-codex/gpt-6.3-astra:medium # 主\n后面的忽略");
-  assert.equal(readModel("main-agent"), "openai-codex/gpt-6.3-astra:medium");
+  assert.equal(readModel(), "openai-codex/gpt-6.3-astra:medium");
   writeFileSync("core/models/main-agent.md", "\nfoo/bar:tiny");
-  assert.throws(() => readModel("main-agent"), /main-agent.md 第 2 行/);
-  assert.throws(() => readModel("worker-subagent"), /worker-subagent.md 第 1 行/);
+  assert.throws(() => readModel(), /main-agent.md 第 2 行/);
+  assert.throws(() => workerModel(), /worker-subagent.md 第 1 行/);
   writeFileSync("apps/words/tools/builtin.md", "# 内置工具\n\n" + builtin + " # 演示");
   writeFileSync("apps/words/tools/custom.md", "delete_word: ask\nmark_word: allow");
   assert.equal(permissions().add_word, "deny");
@@ -236,7 +235,9 @@ test("两位智能体的名字只在 config.ts 定义，提示词和界面代码
     const text = readFileSync(path, "utf8");
     for (const name of [agentName, workerName]) assert.ok(!text.includes(name), `${path} 写死了「${name}」`);
   }
-  const main = mainPrompt(readFileSync("core/prompts/main-agent.system.md", "utf8"), "小夏");
+  const template = readFileSync("core/prompts/main-agent.system.md", "utf8");
+  const main = mainPrompt(template, "小夏", { prompts: [mainFragment("小夏")], tools: true });
+  assert.doesNotMatch(mainPrompt(template, "小夏"), /words|news|单词|教练|豆芽|<!--/i);
   const worker = workerPrompt(readFileSync("apps/words/prompts/worker-subagent.system.md", "utf8"));
   assert.match(main, new RegExp(`你叫「${agentName}」`));
   assert.match(main, /学生昵称.*小夏/);
@@ -268,8 +269,13 @@ test("系统提示词的占位符和用户模板一样严格：拼错就报错�
     /main-agent\.system\.md 第 2 行：变量「智能体名称」没有值/,
   );
   assert.throws(() => workerPrompt("\n\n{学生名字}"), /worker-subagent\.system\.md 第 3 行：变量「学生名字」没有值/);
-  assert.equal(mainPrompt("{学生名字}", "{教练名字}"), "{教练名字}");
-  assert.equal(mainPrompt("{学生名字}"), "这位同学");
+  assert.equal(mainPrompt("{学生名字}", "{教练名字}", { tools: true }), "{教练名字}");
+  assert.equal(mainPrompt("{学生名字}", undefined, { tools: true }), "这位同学");
+  assert.equal(
+    mainPrompt("甲\n<!-- Apps -->\n乙", "小夏", { prompts: ["$& {学生名字}"], tools: true }),
+    "甲\n$& {学生名字}\n乙",
+  );
+  assert.match(mainPrompt("没有留位置"), /^没有留位置\n当前没有可调用的工具/);
   const plain = 'JSON 示例 {"a": 1}，变量 {name} 和 {{now}} 都不算占位符';
   assert.equal(workerPrompt(plain), plain);
 });

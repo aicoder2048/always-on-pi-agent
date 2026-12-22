@@ -2,8 +2,8 @@ import { checkIdentityChoice } from "../core/identity.ts";
 import { DatabaseSync } from "node:sqlite";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { checkRetired, mainPrompt, readModel, readText, wordsEnabled } from "../core/config.ts";
-import { createRequire } from "node:module";
+import { checkRetired, mainPrompt, readModel, readText } from "../core/config.ts";
+import { installed, loadApp } from "../runtime/registry.ts";
 function checkPiVersion() {
   const pkg = "@earendil-works/pi-coding-agent";
   const want = JSON.parse(readFileSync("package.json", "utf8")).devDependencies[pkg];
@@ -43,8 +43,8 @@ try {
     db.close();
   }
   mainPrompt(readText("core/prompts/main-agent.system.md"), "同学");
-  if (wordsEnabled()) createRequire(import.meta.url)("../apps/words/preflight.ts").checkWords();
-  const model = readModel("main-agent");
+  for (const { id, active } of installed()) if (active) loadApp(id)?.preflight?.();
+  const model = readModel();
   checkIdentityChoice();
   console.log(model);
 } catch (error) {

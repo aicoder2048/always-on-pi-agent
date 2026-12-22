@@ -29,11 +29,11 @@ apps *args:
 
 # 查看主模型，或切换到 deepseek / openai-codex
 main-model provider='':
-    @node just/model.ts main-agent "$1"
+    @node just/model.ts core/models/main-agent.md "$1"
 
 # 查看子模型，或切换到 deepseek / openai-codex
 worker-model provider='':
-    @node just/model.ts worker-subagent "$1"
+    @node just/model.ts apps/words/models/worker-subagent.md "$1"
 
 # 选择词表。运行 just words 查看年级、考试和专题
 mod? words 'apps/words/just/words.just'

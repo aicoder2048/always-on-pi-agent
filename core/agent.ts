@@ -2,14 +2,13 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Card } from "../channels/tui/cards.ts";
 import { lastPromptCard, lastPromptsDigestCard } from "../channels/tui/views.ts";
 import { allLastPrompts, lastPrompt } from "../runtime/calls.ts";
-import type { SubAgentRoleMeta, SubAgentSpec } from "../runtime/capabilities.ts";
-import { installed, loadApp } from "../runtime/registry.ts";
-import { scopedDatabase } from "../runtime/storage.ts";
-import { agentName, mainPrompt, readText, wordsEnabled } from "./config.ts";
+import type { LiveApp } from "../runtime/app-api.ts";
+import { agentName, mainPrompt, readText } from "./config.ts";
 import { notes as profile } from "./notes.ts";
 
 export const inspectCommand = "agent";
 const command = "/aoa:" + inspectCommand;
+const promptPath = "core/prompts/main-agent.system.md";
 
 const corners = {
   model: "模型",
@@ -32,64 +31,31 @@ export type AgentOverview = {
   lastStarted?: number;
 };
 
-function discoverSubAgentRoles(): SubAgentRoleMeta[] {
-  const result: SubAgentRoleMeta[] = [];
-  for (const entry of installed()) {
-    if (!entry.active) continue;
-    const app = loadApp(entry.id);
-    if (!app) continue;
-    if (app.agentRoles?.length) {
-      result.push(...app.agentRoles);
-    } else if (app.agents) {
-      for (const spec of app.agents()) {
-        result.push({
-          id: spec.id,
-          app: spec.app,
-          role: spec.role,
-          title: spec.title,
-          summary: spec.summary,
-        });
-      }
-    }
-  }
-  return result;
+type Apps = readonly LiveApp[];
+const subAgents = (apps: Apps, mainModel: string) => apps.flatMap((app) => app.agents?.(mainModel) ?? []);
+const mainTools = (apps: Apps) => apps.flatMap((app) => Object.entries(app.tools ?? {}));
+export const toolNames = (apps: Apps) => mainTools(apps).map(([name]) => name).join(" · ");
+
+/** 主智能体下次调用的系统提示词。会话与 /aoa:agent 共用，看到的就是发出的。 */
+export function systemPrompt(db: DatabaseSync, apps: Apps) {
+  return mainPrompt(readText(promptPath), profile(db).name, {
+    prompts: apps.flatMap((app) => app.prompt?.() ?? []),
+    tools: mainTools(apps).length > 0,
+  });
 }
 
-function discoverSubAgents(db: DatabaseSync, mainModel: string): SubAgentSpec[] {
-  const result: SubAgentSpec[] = [];
-  for (const entry of installed()) {
-    if (!entry.active) continue;
-    const app = loadApp(entry.id);
-    if (!app) continue;
-    if (app.describeAgents) {
-      result.push(...app.describeAgents(scopedDatabase(db, entry.id), mainModel));
-    } else if (app.agents) {
-      result.push(...app.agents());
-    }
-  }
-  return result;
-}
-
-function inactiveAppHint(agent: string): string | undefined {
-  const inactive = new Set(installed().filter((e) => !e.active).map((e) => e.id));
-  if (agent === "worker" && inactive.has("words")) return "Words 已停用。";
-  if (agent === "researcher" && inactive.has("news")) return "News 已停用。";
-  if (inactive.has(agent)) return `${agent[0].toUpperCase() + agent.slice(1)} 已停用。`;
-  return undefined;
-}
-
-function rolesMap(): Record<string, string> {
+function rolesMap(apps: Apps): Record<string, string> {
   const map: Record<string, string> = {
     main: "主智能体 · " + agentName,
   };
-  for (const sub of discoverSubAgentRoles()) {
+  for (const sub of subAgents(apps, "")) {
     map[sub.id] = `子智能体 · ${sub.title}`;
   }
   return map;
 }
 
-export function completeAgent(prefix: string) {
-  const agents = rolesMap();
+export function completeAgent(prefix: string, apps: Apps) {
+  const agents = rolesMap(apps);
   const levelOne: Record<string, string> = {
     ...agents,
     last: "汇总主/子智能体最近 Prompt",
@@ -110,8 +76,7 @@ export function completeAgent(prefix: string) {
   return items.length ? items : null;
 }
 
-export function listAgents(db: DatabaseSync, mainModel: string): AgentOverview[] {
-  const words = wordsEnabled();
+export function listAgents(db: DatabaseSync, mainModel: string, apps: Apps): AgentOverview[] {
   const mainLast = lastPrompt(db, "main");
   const main: AgentOverview = {
     id: "main",
@@ -119,12 +84,12 @@ export function listAgents(db: DatabaseSync, mainModel: string): AgentOverview[]
     role: "Main Agent",
     title: `主智能体 · ${agentName}`,
     model: mainModel,
-    tools: words ? "enqueue_task" : "无工具",
+    tools: toolNames(apps) || "无工具",
     hasLastPrompt: !!mainLast,
     lastCallId: mainLast?.call_id,
     lastStarted: mainLast?.started,
   };
-  const subs: AgentOverview[] = discoverSubAgents(db, mainModel).map((sub) => {
+  const subs: AgentOverview[] = subAgents(apps, mainModel).map((sub) => {
     const rec = lastPrompt(db, sub.id);
     return {
       id: sub.id,
@@ -142,14 +107,13 @@ export function listAgents(db: DatabaseSync, mainModel: string): AgentOverview[]
   return [main, ...subs];
 }
 
-function guide(db: DatabaseSync, mainModel: string, error?: string): Card {
-  const words = wordsEnabled();
-  const subs = discoverSubAgents(db, mainModel);
+function guide(mainModel: string, apps: Apps, error?: string): Card {
+  const subs = subAgents(apps, mainModel);
   const rows: Card["rows"] = [
     { divider: true, label: "主智能体 (Main Agent)", text: "" },
     {
       label: "main",
-      text: words ? "思考、交流、规划与协调（可派单给子智能体）" : "思考、交流与规划（纯本体直接对话）",
+      text: toolNames(apps) ? "思考、交流、规划与协调（可派单给子智能体）" : "思考、交流与规划（纯本体直接对话）",
       tone: "brand",
     },
     { divider: true, label: "功能性子智能体 (Functional Sub-agents)", text: "" },
@@ -201,11 +165,11 @@ function lastSummaryText(db: DatabaseSync, agentId: string): string {
   return `最近调用 #${rec.call_id} · ${time} · ${command} ${agentId} last`;
 }
 
-export function agentCard(db: DatabaseSync, mainModel: string, args: string): Card {
+export function agentCard(db: DatabaseSync, mainModel: string, args: string, apps: Apps): Card {
   const [agent, corner, extra] = args.trim().toLowerCase().split(/\s+/);
-  if (!agent) return guide(db, mainModel);
+  if (!agent) return guide(mainModel, apps);
 
-  const subs = discoverSubAgents(db, mainModel);
+  const subs = subAgents(apps, mainModel);
   const roleTitles: Record<string, string> = {
     main: `主智能体 · ${agentName}`,
     planner: "自主试验规划器 (Planner)",
@@ -213,7 +177,7 @@ export function agentCard(db: DatabaseSync, mainModel: string, args: string): Ca
   };
 
   if (agent === "last") {
-    if (corner) return guide(db, mainModel, "查看指定角色请用 /aoa:agent <角色> last。");
+    if (corner) return guide(mainModel, apps, "查看指定角色请用 /aoa:agent <角色> last。");
     return lastPromptsDigestCard(
       allLastPrompts(db),
       ["main", ...subs.map((s) => s.id)],
@@ -223,19 +187,18 @@ export function agentCard(db: DatabaseSync, mainModel: string, args: string): Ca
 
   if (agent === "planner") {
     if (extra || (corner && corner !== "last")) {
-      return guide(db, mainModel, "查看规划器最近输入请用 /aoa:agent planner last。");
+      return guide(mainModel, apps, "查看规划器最近输入请用 /aoa:agent planner last。");
     }
     return lastPromptCard("planner", roleTitles.planner, lastPrompt(db, "planner"));
   }
 
-  if (extra) return guide(db, mainModel, "只需输入角色和一项基石。");
-  if (corner && !Object.hasOwn(corners, corner)) return guide(db, mainModel, "请选择下列查看维度之一。");
+  if (extra) return guide(mainModel, apps, "只需输入角色和一项基石。");
+  if (corner && !Object.hasOwn(corners, corner)) return guide(mainModel, apps, "请选择下列查看维度之一。");
 
   if (agent === "main") {
-    const words = wordsEnabled();
+    const tools = mainTools(apps);
     const badge = `主智能体 · ${agentName} · 下次调用`;
-    const promptPath = "core/prompts/main-agent.system.md";
-    const prompt = () => mainPrompt(readText(promptPath).trim(), profile(db).name);
+    const prompt = () => systemPrompt(db, apps);
 
     if (corner === "last") {
       return lastPromptCard("main", `主智能体 · ${agentName} (Main Agent)`, lastPrompt(db, "main"));
@@ -249,7 +212,7 @@ export function agentCard(db: DatabaseSync, mainModel: string, args: string): Ca
           { label: "model", text: mainModel, tone: "accent" },
           { label: "prompt", text: prompt().split("\n")[0] },
           { label: "context", text: "学生名字、本次对话" },
-          { label: "tools", text: words ? "enqueue_task" : "无" },
+          { label: "tools", text: toolNames(apps) || "无" },
         ],
         hint: `${command} main model | prompt | context | tools | last`,
       };
@@ -273,29 +236,27 @@ export function agentCard(db: DatabaseSync, mainModel: string, args: string): Ca
         rows: [
           { label: "学生", text: name ?? "这位同学", tone: "accent" },
           { label: "对话", text: "本次会话中的聊天和工具结果" },
-          ...(words ? [{ label: "交卷", text: "答案直接进入 Inbox，交给子 Agent 判题。" }] : []),
+          ...apps.filter((app) => app.prompt).map(({ id }) => ({ label: "应用", text: `${id} 提供的提示词片段` })),
         ],
         hint: "用 /name 设置称呼，主智能体会把昵称填入系统提示词。",
       };
     }
-    if (!words) return { title: corners.tools, badge, rows: [{ text: "无 · 当前无启用的主工具" }] };
+    if (!tools.length) return { title: corners.tools, badge, rows: [{ text: "无 · 当前无启用的主工具" }] };
     return {
       title: corners.tools,
       badge,
-      rows: [
-        { label: "放行 allow", text: "enqueue_task", tone: "success" },
-        { label: "用途", text: "把请求交给 Inbox，等待子 Agent 执行。" },
-      ],
-      hint: "justfile · --tools enqueue_task",
+      rows: tools.flatMap(([name, usage]) => [
+        { label: "放行 allow", text: name, tone: "success" as const },
+        { label: "用途", text: usage },
+      ]),
+      hint: "由已启用的应用提供",
     };
   }
 
   const sub = subs.find((item) => item.id === agent);
   if (!sub) {
-    const disabled = inactiveAppHint(agent);
-    if (disabled) return guide(db, mainModel, disabled);
     const available = ["main", ...subs.map((s) => s.id)].join(" / ");
-    return guide(db, mainModel, `请选择 ${available} 或 last。`);
+    return guide(mainModel, apps, `没有子智能体 ${agent}，所属应用可能已停用。请选择 ${available} 或 last。`);
   }
 
   const badge = `子智能体 · ${sub.title} · 下次调用`;

@@ -39,7 +39,7 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
   let blocked: string | undefined;
   try {
     if (!options.fixtures) targets = routes(loadRetrieval());
-    model = readModel("main-agent");
+    model = readModel();
     for (const stage of ["pick", "write"] as const) {
       const path = `apps/news/prompts/${stage}.md`;
       templates[stage] = fillTemplate(

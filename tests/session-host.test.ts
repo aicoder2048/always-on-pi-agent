@@ -16,7 +16,7 @@ import {
 import { ModelRuntime, type ExtensionContext, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { agentCard } from "../core/agent.ts";
 import { configureIdentity } from "../core/config.ts";
-import { enqueueTool } from "../apps/words/index.ts";
+import { enqueueTool, id, parts, tools } from "../apps/words/index.ts";
 import { openWordsDb as openDb } from "../apps/words/database/words-db.ts";
 import type { WebAction } from "../channels/web/app.ts";
 import { enqueue } from "../runtime/db.ts";
@@ -83,6 +83,7 @@ async function classroom(t: TestContext, mailApps?: string[]) {
   const onWidget = { render(_text: string) {} };
   const requests: TranscriptContext[] = [];
   const busy = { typing: false, failRender: false };
+  const apps = () => (process.env.AOA_WORDS === "off" ? [] : [{ id, tools, ...parts(() => db) }]);
   const options: HostOptions = {
     db,
     mailApps,
@@ -120,7 +121,7 @@ async function classroom(t: TestContext, mailApps?: string[]) {
   async function restart() {
     await host?.close();
     initialize(db, "day");
-    host = await openSessionHost(options);
+    host = await openSessionHost({ ...options, apps: apps() });
     host.start();
     assert.deepEqual(schema(), original);
     return host;
@@ -143,6 +144,7 @@ async function classroom(t: TestContext, mailApps?: string[]) {
   }
   return {
     db,
+    apps,
     busy,
     display,
     widgets,
@@ -507,7 +509,8 @@ test("两个应用都停用时保留未交题单与审批，普通聊天不收�
   alone.deliver();
   assert.match(display.at(-1)!, /蝴蝶是昆虫/);
   const request = c.requests[0];
-  assert.match(JSON.stringify(request), /Words 已停用/);
+  assert.match(getCurrentSystemPrompt(request.messages), /没有可调用的工具/);
+  assert.doesNotMatch(getCurrentSystemPrompt(request.messages), /words|news|单词/i);
   assert.doesNotMatch(JSON.stringify(request), /enqueue_task|豆芽|apple/);
   assert.equal(getCurrentTools(request.messages).length, 0);
   await alone.close();
@@ -536,7 +539,7 @@ test("主模型实际请求和查看器使用同一身份，修改关系和原�
     const request = c.requests.at(-1)!;
     assert.match(JSON.stringify(request), /小羽.*agent-42/);
     assert.deepEqual(getCurrentTools(request.messages).map((tool) => tool.name), ["enqueue_task"]);
-    const card = agentCard(c.db, host.model(), "main prompt");
+    const card = agentCard(c.db, host.model(), "main prompt", c.apps());
     const prompt = getCurrentSystemPrompt(request.messages).split("\n<model>")[0];
     assert.deepEqual(card.rows.map((row) => row.text), prompt.split("\n").filter(Boolean));
   }

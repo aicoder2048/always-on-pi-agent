@@ -169,7 +169,7 @@ test("仅青鸟启动时没有词表、教练配置或权限文件，隐藏 Word
     assert.match(alone.log.at(-1)!, /暂无|没有启用/);
   }
   await alone.command("agent", "worker model");
-  assert.match(alone.log.at(-1)!, /Words 已停用/);
+  assert.match(alone.log.at(-1)!, /没有子智能体 worker.*已停用/);
   await alone.command("agent", "main tools");
   assert.doesNotMatch(alone.log.at(-1)!, /enqueue_task/);
   await alone.command("thread", "new 昆虫");

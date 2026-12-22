@@ -34,7 +34,7 @@ async function live() {
   process.env.AOA_NEWS_SOURCE = "hn";
   console.log(
     "真实联网 · 向 Hacker News Algolia 发送 robot 一次，仅读取近 30 天公开条目。最多调用一次主模型 " +
-      readModel("main-agent") +
+      readModel() +
       "，发送主题和检索结果。",
   );
   const root = mkdtempSync(join(tmpdir(), "aoa-live-"));
@@ -97,7 +97,7 @@ async function main() {
   if (!ids.length) throw new Error("没有可用案例。");
   if (real)
     console.log(
-      `真实主模型 ${readModel("main-agent")} · 只发送虚构兴趣、目标和当轮公开材料及前次判断，最多 ${14 * ids.length} 次调用，不访问新闻站点。`,
+      `真实主模型 ${readModel()} · 只发送虚构兴趣、目标和当轮公开材料及前次判断，最多 ${14 * ids.length} 次调用，不访问新闻站点。`,
     );
   else console.log("离线探索 · 预设选择、虚构材料和演示时钟，模型与网络调用均为零。");
   for (const id of ids) await verifyExploration(id, real ? "real" : "script", (s) => console.log(clean(s)));

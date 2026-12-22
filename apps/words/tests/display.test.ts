@@ -8,11 +8,12 @@ import { visibleWidth } from "@earendil-works/pi-tui";
 import { renderCard, type Palette } from "../../../channels/tui/cards.ts";
 import { renderStats, statsSnapshot } from "../ui/dashboard.ts";
 import { openWordsDb as openDb } from "../database/words-db.ts";
-import { workerName } from "../../../core/config.ts";
+import { workerName } from "../config.ts";
 import { feedbackCard, notebook, summary } from "../ui/learning.ts";
 import { initialize } from "../loop.ts";
 import { studyPlan, type Review } from "../database/memory.ts";
 import { agentCard, completeAgent } from "../../../core/agent.ts";
+import { parts, tools } from "../index.ts";
 
 const theme: Palette = { appearance: "dark", style: (text) => text, bold: (text) => text };
 const word: Review = {
@@ -64,7 +65,8 @@ test("单词本按五轮计进度，首轮答对就前进，答错保留错误�
 test("批改卡标出对错，长提示可折叠，任意宽度不越界", (t) => {
   const db = openDb(":memory:");
   t.after(() => db.close());
-  const prompt = agentCard(db, "test", "worker prompt");
+  const apps = [{ id: "words", tools, ...parts(() => db) }];
+  const prompt = agentCard(db, "test", "worker prompt", apps);
   const feedback = feedbackCard(
     "答对 1 / 2\n❌ 🦕 aple → apple\n✅ 词组\n\n下一轮：\napple 1 分钟后 · 1 → 0 轮",
   );
@@ -80,8 +82,8 @@ test("批改卡标出对错，长提示可折叠，任意宽度不越界", (t) =
       assert.ok(lines.every((line) => visibleWidth(line) <= width));
     }
   }
-  assert.equal(completeAgent("main"), null);
-  assert.equal(completeAgent("worker tools"), null);
+  assert.equal(completeAgent("main", apps), null);
+  assert.equal(completeAgent("worker tools", apps), null);
 });
 
 test("学习概览在宽窄屏都不越界，只显示统计，不混入任务", (t) => {

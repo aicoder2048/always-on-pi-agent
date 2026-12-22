@@ -1,64 +1,10 @@
 import type { DatabaseSync as DB } from "node:sqlite";
 import { readFileSync, lstatSync } from "node:fs";
 import { join } from "node:path";
+import type { AppModule, AppRuntime } from "./app-api.ts";
 import { claim, enqueue, mail, transaction, updateJob, version } from "./db.ts";
 
-type Command = (args: string, api: AppApi) => string | Promise<string>;
-type Task = (text: string, signal: AbortSignal) => string | Promise<string>;
-export type AppSummary =
-  | string
-  | { text: string; shortcuts?: readonly string[]; timers?: { active: number; paused: number } };
-export type AppTelegramAction = {
-  id: string;
-  subcommand?: string;
-  description: string;
-  examples?: readonly string[];
-  keywords?: readonly string[];
-  risk?: "read" | "write" | "costly";
-  confirm?: boolean;
-  run(args: string, api: AppApi): string;
-};
-export type SubAgentPillarRow = {
-  label?: string;
-  text: string;
-  tone?: "accent" | "brand" | "cmd" | "success" | "warning" | "error" | "muted";
-};
-
-export type SubAgentRoleMeta = {
-  id: string;
-  app: string;
-  role: string;
-  title: string;
-  summary: string;
-};
-
-export type SubAgentSpec = SubAgentRoleMeta & {
-  model: string;
-  modelHint: string;
-  promptPath: string;
-  promptParagraphs: readonly string[];
-  contextSummary: string;
-  contextRows: readonly SubAgentPillarRow[];
-  contextHint: string;
-  toolsSummary: string;
-  toolsRows: readonly SubAgentPillarRow[];
-  toolsHint: string;
-};
-
-export type App = {
-  id: string;
-  version: number;
-  capabilities: readonly string[];
-  channels: readonly string[];
-  commands: Record<string, Command>;
-  telegram?(args: string, api: AppApi): string;
-  telegramActions?: readonly AppTelegramAction[];
-  tasks: Record<string, Task>;
-  summary?: (api: Pick<AppApi, "get" | "read">) => AppSummary;
-  agentRoles?: readonly SubAgentRoleMeta[];
-  describeAgents?: (store: unknown, mainModel: string) => readonly SubAgentSpec[];
-  agents?: () => readonly SubAgentSpec[];
-};
+export type App = AppModule;
 
 export function appPath(id: string, path: string) {
   if (!/^[a-z][a-z0-9_]*$/.test(id)) throw new Error("非法应用标识");
@@ -76,7 +22,7 @@ export type AppApi = ReturnType<typeof capabilities>;
 export function capabilities(db: DB, app: App, signal: AbortSignal) {
   const { id } = app;
   const allowed = new Set(app.capabilities);
-  const kinds = new Set(Object.keys(app.tasks));
+  const kinds = new Set(Object.keys(app.tasks ?? {}));
   function check(name: string) {
     signal.throwIfAborted();
     if (!allowed.has(name)) throw new Error(id + " 未获准使用 " + name);
@@ -111,14 +57,16 @@ export function capabilities(db: DB, app: App, signal: AbortSignal) {
   });
 }
 
+/** 接上一个应用。只写了命令和任务的简单应用，也得到同样的运行接口。 */
 export function openApp(db: DB, app: App, signal: AbortSignal) {
   const api = capabilities(db, app, signal);
   version(db, app.id, app.version);
   db.prepare("UPDATE inbox SET status='unknown' WHERE app=? AND status='running'").run(app.id);
+  const own: AppRuntime = app.start?.({ api, signal }) ?? {};
   let running: Promise<void> | undefined;
   async function work() {
     if (!app.capabilities.includes("jobs")) return;
-    for (const [kind, run] of Object.entries(app.tasks)) {
+    for (const [kind, run] of Object.entries(app.tasks ?? {})) {
       const job = claim(db, app.id, kind);
       if (!job) continue;
       try {
@@ -141,14 +89,31 @@ export function openApp(db: DB, app: App, signal: AbortSignal) {
     }
   }
   return {
-    api,
+    permissions: () => [{ label: "声明能力", text: app.capabilities.join(" · ") || "无" }],
     summary: () => app.summary?.(Object.freeze({ get: api.get, read: api.read })) ?? "",
+    ...own,
+    id: app.id,
+    api,
+    run(command: string, args: string) {
+      const handler = app.commands?.[command];
+      if (typeof handler === "function") return handler(args, api);
+      if (!own.run) throw new Error(app.id + " 没有实现命令 " + command);
+      return own.run(command, args);
+    },
     poll() {
-      if (!signal.aborted && !running)
-        running = work().finally(() => {
+      if (!signal.aborted) {
+        own.poll?.();
+        running ??= work().finally(() => {
           running = undefined;
         });
+      }
       return running;
     },
+    close: () => Promise.all([running, own.close?.()]),
   };
+}
+
+/** 任务来源说明。应用停用后没有登记，只写应用名。 */
+export function jobLabel(app: Pick<AppModule, "id" | "jobLabels"> | undefined, kind: string, source: string) {
+  return app?.jobLabels?.[`${kind}:${source}`] ?? app?.jobLabels?.[kind] ?? (app ? app.id + " · 任务" : "应用任务");
 }

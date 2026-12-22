@@ -94,19 +94,14 @@ const named: Record<string, number> = {
   "channels/telegram/index.ts": 8,
   "channels/tui/command-editor.ts": 2,
   "channels/tui/views.ts": 7,
-  "core/agent.ts": 16,
-  "core/config.ts": 11,
   "core/goals.ts": 2, // 旧库升级 · 授权列的历史默认值、反馈回填
   "core/identity.ts": 2,
-  "core/notes.ts": 2,
-  "core/prompts/main-agent.system.md": 1,
   "runtime/bridge.ts": 1,
   "runtime/db.ts": 7, // 旧库升级 · 归属回填
-  "runtime/heartbeat.ts": 8,
-  "runtime/host.ts": 76,
+  "runtime/host.ts": 46,
   "runtime/migrate.ts": 1,
   "runtime/registry.ts": 4,
-  "runtime/session-host.ts": 51,
+  "runtime/session-host.ts": 48,
   "runtime/telegram-router.ts": 7,
   "runtime/telegram.ts": 4,
 };

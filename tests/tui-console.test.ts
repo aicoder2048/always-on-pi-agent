@@ -617,7 +617,7 @@ test("结构化视图卡片渲染：身份、目标、调用回查、应用总�
   assert.match(renderedAudit, /Tools.*工具 无/);
 
   const inbox = inboxListCard([
-    { id: 5, kind: "news", source: "command", status: "running", attempts: 1, error: null },
+    { id: 5, kind: "news", origin: "News · 调研", status: "running", attempts: 1, error: null },
   ]);
   assert.match(renderCard(inbox, darkTheme, 100).join("\n"), /Inbox · 任务追踪.*#5.*执行中/s);
 
@@ -706,7 +706,6 @@ test("交互式控制台总览覆盖 4 个架构页签并遵守无应用隔离",
     snapshot,
     mission: "陪伴与探索",
     principles: ["诚实", "守边界"],
-    hasWorker: false,
     entries: [{ id: "hello", available: true, active: true }],
   };
 

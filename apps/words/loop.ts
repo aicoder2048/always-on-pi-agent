@@ -14,7 +14,7 @@ import {
 } from "./database/access.ts";
 import { queries } from "./database/queries.ts";
 import type { Words as DB } from "./database/access.ts";
-import { wordsEnabled } from "../../core/config.ts";
+import { wordsEnabled } from "./config.ts";
 
 import { bindReview, checkReview, instruction, stillAllowed } from "./review-trial.ts";
 import { type Job } from "../../runtime/db.ts";

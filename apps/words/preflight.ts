@@ -1,6 +1,7 @@
 import { permissions } from "./tools.ts";
 import { existsSync } from "node:fs";
-import { agentName, readModel, readText, workerPrompt } from "../../core/config.ts";
+import { agentName, readText } from "../../core/config.ts";
+import { mainFragment, workerModel, workerPrompt } from "./config.ts";
 import { readWords } from "./words.ts";
 import { render } from "./prompts.ts";
 import { dailyLimit } from "./database/memory.ts";
@@ -11,7 +12,8 @@ export function checkWords() {
     existsSync("context/apps/words/words.txt") ? "context/apps/words/words.txt" : "context/words.txt",
   );
   permissions();
-  readModel("worker-subagent");
+  workerModel();
+  mainFragment();
   workerPrompt(readText("apps/words/prompts/worker-subagent.system.md"));
   const common = { now: "时间", name: "同学", notes: "学习特点" };
   const stats = ["total", "learned", "active", "fresh", "percent", "due", "used", "limit", "available"];

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { WebApp, WebAction } from "../../../channels/web/app.ts";
-import { wordsEnabled } from "../../../core/config.ts";
+import { wordsEnabled } from "../config.ts";
 import { forgetPreference, notes, remember, studySnapshot, type Unit } from "./memory.ts";
 import type { Card } from "../../../channels/tui/cards.ts";
 import { timerSettings } from "../timers.ts";

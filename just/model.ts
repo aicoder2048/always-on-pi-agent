@@ -39,17 +39,14 @@ function selectModel(path: string, provider: string) {
 }
 
 try {
-  const [role, provider, ...extra] = process.argv.slice(2);
-  if ((role !== "main-agent" && role !== "worker-subagent") || extra.length) {
+  const [path, provider, ...extra] = process.argv.slice(2);
+  if (!path || extra.length) {
     throw new Error("用法 just main-model 或 just worker-model，可选服务商 deepseek 或 openai-codex。");
   }
   console.log(
     provider
-      ? selectModel(
-          role === "main-agent" ? "core/models/main-agent.md" : "apps/words/models/worker-subagent.md",
-          provider,
-        )
-      : readModel(role),
+      ? selectModel(path, provider)
+      : readModel(path),
   );
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);

@@ -1,4 +1,4 @@
-import { workerName } from "../../../../core/config.ts";
+import { workerName } from "../../config.ts";
 import worker from "../../worker.ts";
 
 const argv = process.argv.slice(2);

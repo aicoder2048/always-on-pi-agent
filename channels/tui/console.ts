@@ -11,7 +11,7 @@ import {
   type PanelKey,
   type Tone,
 } from "./theme.ts";
-import type { AppSummary } from "../../runtime/capabilities.ts";
+import type { AppSummary } from "../../runtime/app-api.ts";
 import { heartbeat, heartbeatTimeoutMs, state } from "../../runtime/heartbeat.ts";
 import { goalSummary } from "../../core/goals.ts";
 

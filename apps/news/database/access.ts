@@ -1,3 +1,4 @@
+import * as panel from "./panel.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { connection, type Store } from "../../../runtime/storage.ts";
 import { startCall } from "../../../runtime/calls.ts";
@@ -22,6 +23,7 @@ export const providerStore = operation((db) => ({
   startCall: startCall.bind(null, db),
 }));
 
+export const timerSummary = operation(panel.timerSummary);
 export const agentStats = operation((db) => {
   const has = (name: string) =>
     !!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(name);

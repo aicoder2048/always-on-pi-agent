@@ -630,3 +630,111 @@ test("控制台只显示已启用应用的任务，窄屏优先显示审批操�
     assert.ok([...dashboard, ...footer].every((line) => visibleWidth(line) <= width));
   }
 });
+
+type Card = { title: string; badge?: string; hint?: string; rows: { label?: string; text: string }[] };
+/** 去掉时刻，留下可比较的行。 */
+const lines = (output: string) =>
+  (JSON.parse(output) as Card).rows
+    .filter((row) => row.text)
+    .map(({ label, text }) => [label, text.replace(/ · 下次.*/, "")].filter(Boolean).join("："));
+
+for (const words of [false, true])
+  for (const news of [false, true])
+    test(`智能体、定时、权限和记忆只列已启用的应用 · Words=${words} News=${news}`, async (t) => {
+      copyWorkspace(t);
+      process.env.AOA_WORDS = words ? "on" : "off";
+      process.env.AOA_NEWS = news ? "on" : "off";
+      const h = await boot(t, "tui");
+      const agents = await h.run("agent");
+      assert.equal(JSON.parse(agents).badge, `1 主 + ${Number(words) + Number(news)} 子`);
+      assert.equal(/worker：单词教练 · 豆芽/.test(lines(agents).join("\n")), words);
+      assert.equal(/researcher：调研与撰写助手/.test(lines(agents).join("\n")), news);
+      assert.deepEqual(lines(await h.run("agent", "main tools")), words
+        ? ["放行 allow：enqueue_task", "用途：把请求交给 Inbox，等待子 Agent 执行。"]
+        : ["无 · 当前无启用的主工具"]);
+
+      const prompt = lines(await h.run("agent", "main prompt")).join("\n");
+      assert.doesNotMatch(prompt, /<!--/);
+      assert.equal(/搭档是单词教练豆芽.*enqueue_task/s.test(prompt), words);
+      assert.equal(/没有可调用的工具/.test(prompt), !words);
+      if (!words) assert.doesNotMatch(prompt, /words|news|单词|豆芽|简报/i);
+
+      const timers = [
+        ...(words ? ["Words · 复习：每天 19:00", "Words · 闲聊：每 2 小时"] : []),
+        ...(news ? ["News · 调研：运行 0 · 暂停 0"] : []),
+      ];
+      const timer = await h.run("timer");
+      assert.deepEqual(lines(timer), timers.length ? timers : ["暂无启用的计划。"]);
+      assert.equal(
+        JSON.parse(timer).hint,
+        [words && "/aoa:words open → 设置", news && "/aoa:news open → 定时计划"].filter(Boolean).join("    "),
+      );
+      const pulse = lines(await h.run("heartbeat"));
+      for (const row of timers) assert.ok(pulse.includes("应用定时：" + row.replace("：", " · ")), row);
+      assert.equal(pulse.some((row) => /应用定时.*已停用/.test(row)), !timers.length);
+
+      const permissions = JSON.parse(await h.run("permissions")) as Card;
+      const labels = permissions.rows.filter((row) => !row.text).map((row) => row.label);
+      assert.deepEqual(labels, [
+        "本体权限边界",
+        ...(words ? ["应用权限 · Words"] : []),
+        ...(news ? ["应用权限 · News"] : []),
+      ]);
+      assert.equal(permissions.rows.some((row) => row.text === "delete_word"), words);
+
+      const saved = await h.run("memory", "set words.likes 大象");
+      assert.match(saved, words ? /已记住 words\.likes/ : /请先启用 words/);
+      assert.match(await h.run("memory", "set news.topic 蜜蜂"), news ? /没有可设置的偏好/ : /请先启用 news/);
+      await h.run("memory", "set hobby 观察蜜蜂");
+      assert.deepEqual(lines(await h.run("memory")), ["hobby：观察蜜蜂", ...(words ? ["words.likes：大象"] : [])]);
+    });
+
+test("第三方应用按契约提供提示词、子智能体、定时、权限、记忆、任务文案和启动检查，不改宿主", async (t) => {
+  copyWorkspace(t);
+  process.env.AOA_WORDS = process.env.AOA_NEWS = "off";
+  const file = "apps/installed.json";
+  const entries = JSON.parse(readFileSync(file, "utf8"));
+  entries.push({ id: "garden", enabled: true, allow: ["jobs", "storage"] });
+  writeFileSync(file, JSON.stringify(entries));
+  mkdirSync("apps/garden");
+  writeFileSync(
+    "apps/garden/index.ts",
+    `
+    import { existsSync } from "node:fs";
+    import type { AppHost, AppRuntime } from "../../runtime/app-api.ts";
+    export const id="garden", version=1, channels=["tui"], capabilities=["jobs","storage"];
+    export const commands={ water: { description: "给花浇水" } };
+    export const tasks={ water: () => "浇好了" };
+    export const jobLabels={ water: "花园 → 浇水" };
+    export function preflight() { if (!existsSync("context/seeds.txt")) throw new Error("缺少种子"); }
+    export function start({ api }: AppHost): AppRuntime {
+      const row = { id: "gardener", app: id, role: "Gardener", title: "园丁", summary: "照看花草" };
+      return {
+        summary: () => "三盆花",
+        run: (command, args) => command + " #" + api.submit("water", args),
+        prompt: () => "你也照看花园。{植物名字}",
+        timers: () => [{ label: "花园 · 浇水", text: "每天 08:00" }],
+        permissions: () => [{ label: "水壶", text: "只浇水" }],
+        agents: () => [{ ...row, model: "local/rose:off", modelHint: "", promptPath: "", promptParagraphs: ["照看"],
+          contextSummary: "花", contextRows: [], contextHint: "", toolsSummary: "无", toolsRows: [], toolsHint: "" }],
+        notes: { list: () => ({ soil: api.get("soil") ?? "未测" }), set: (key, value) => api.put(key, value) },
+      };
+    }
+  `,
+  );
+  const preflight = () => spawnSync("node", ["just/preflight.ts"], { encoding: "utf8" });
+  assert.match(preflight().stderr, /缺少种子/);
+  writeFileSync("context/seeds.txt", "玫瑰");
+  assert.equal(preflight().status, 0, preflight().stderr);
+  const h = await boot(t, "tui");
+  assert.match(await h.run("app"), /三盆花/);
+  assert.match(await h.run("agent"), /gardener.*园丁/);
+  assert.match(await h.run("agent", "gardener model"), /rose/);
+  assert.match(await h.run("agent", "main prompt"), /你也照看花园。\{植物名字\}/);
+  assert.deepEqual(lines(await h.run("timer")), ["花园 · 浇水：每天 08:00"]);
+  assert.match(await h.run("permissions"), /应用权限 · Garden.*只浇水/);
+  assert.match(await h.run("memory", "set garden.soil 偏酸"), /已记住/);
+  assert.match(await h.run("memory"), /garden\.soil.*偏酸/);
+  assert.match(await h.run("water", "月季"), /water #1/);
+  assert.match(await h.run("inbox"), /花园 → 浇水/);
+});

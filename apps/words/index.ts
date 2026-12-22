@@ -6,6 +6,7 @@ import {
   decide,
   transaction,
   notes,
+  preferences,
   remember,
   studyPlan,
 } from "./database/access.ts";
@@ -13,35 +14,38 @@ import { queries } from "./database/queries.ts";
 import type { Words as WordsStore } from "./database/access.ts";
 import { defineTool, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { readModel, readText, workerName, workerPrompt } from "../../core/config.ts";
-import type { SubAgentSpec } from "../../runtime/capabilities.ts";
+import { readText } from "../../core/config.ts";
+import type { AppRuntime, SubAgentSpec } from "../../runtime/app-api.ts";
+import { mainFragment, modelPath, workerModel, workerName, workerPrompt } from "./config.ts";
+import { checkWords } from "./preflight.ts";
 import { workerTools } from "./worker-runner.ts";
 import { toolRules, permissionCard } from "./ui/inspection.ts";
+import { timerState } from "./timers.ts";
 
 import type { Bridge } from "../../runtime/bridge.ts";
 export * as sessions from "./database/words-session.ts";
 export { renderStats } from "./ui/dashboard.ts";
 export { workerTools };
-export { notes, preferences, studyPlan } from "./database/access.ts";
-export { toolRules, permissionCard };
-export { timerState } from "./timers.ts";
 export const id = "words";
 export const version = 1;
 export const capabilities = ["jobs", "mail", "files", "tts", "model", "tools", "telegram", "web"];
 export const channels = ["tui", "web", "telegram"];
 export { jobKinds } from "./database/access.ts";
 
-export const agentRoles = [
-  {
-    id: "worker",
-    app: "words",
-    role: "Quizzer / Grader / Smalltalker",
-    title: `单词教练 · ${workerName}`,
-    summary: "出题（Quizzer）、判题（Grader）、主动闲聊（Smalltalker）与词表管理",
-  },
-] as const;
+export const tools = { enqueue_task: "把请求交给 Inbox，等待子 Agent 执行。" };
+export const jobLabels = {
+  quiz: "子 Agent 出题",
+  "quiz:timer": "定时器 → 子 Agent 出题",
+  "quiz:command": "练习请求 → 子 Agent 出题",
+  "quiz:chat": "用户请求 → 子 Agent 出题",
+  grade: "学生交卷 → 子 Agent 判题",
+  chat_task: "用户请求 → 子 Agent 执行",
+  smalltalk: "定时器 → 子 Agent 主动闲聊",
+  word_delete: "Words 网页 → 删除单词",
+};
+export const preflight = checkWords;
 
-export function describeAgents(store: WordsStore): SubAgentSpec[] {
+function agents(store: WordsStore): SubAgentSpec[] {
   const promptPath = "apps/words/prompts/worker-subagent.system.md";
   let promptText = "单词教练子智能体";
   try {
@@ -51,7 +55,7 @@ export function describeAgents(store: WordsStore): SubAgentSpec[] {
   }
   let model = "未配置";
   try {
-    model = readModel("worker-subagent");
+    model = workerModel();
   } catch {
     // Fallback when model config is unavailable
   }
@@ -76,9 +80,13 @@ export function describeAgents(store: WordsStore): SubAgentSpec[] {
   const allTools = [...gradeTools, ...chatTools];
   return [
     {
-      ...agentRoles[0],
+      id: "worker",
+      app: id,
+      role: "Quizzer / Grader / Smalltalker",
+      title: `单词教练 · ${workerName}`,
+      summary: "出题（Quizzer）、判题（Grader）、主动闲聊（Smalltalker）与词表管理",
       model,
-      modelHint: "apps/words/models/worker-subagent.md",
+      modelHint: modelPath,
       promptPath,
       promptParagraphs: promptText.split(/\r?\n\s*\r?\n/).map((p) => p.trim()).filter(Boolean),
       contextSummary: "学习特点、本轮任务和有关词汇",
@@ -120,6 +128,26 @@ export function enqueueTool(dispatch: (callId: string, request: string, quiz: bo
       return { content: [{ type: "text", text: dispatch(callId, request, !!quiz) }], details: {} };
     },
   });
+}
+
+/** 提供给宿主的只读信息和学习偏好。数据库在启动后才有，所以用时再取。 */
+export function parts(store: () => WordsStore) {
+  return {
+    prompt: () => mainFragment(notes(store()).name),
+    agents: () => agents(store()),
+    timers: () => [
+      { label: "Words · 复习", text: timerState(store(), "review").text, page: "设置" },
+      { label: "Words · 闲聊", text: timerState(store(), "smalltalk").text, page: "设置" },
+    ],
+    permissions: () => permissionCard(store()).rows,
+    notes: {
+      list: () => preferences(store()),
+      set(key: string, value: string) {
+        if (!key || key === "name") throw new Error("请指定有效的学习偏好。");
+        remember(store(), key, value);
+      },
+    },
+  } satisfies AppRuntime;
 }
 
 export function mount(bridge: Bridge) {
@@ -240,7 +268,7 @@ export function mount(bridge: Bridge) {
       transaction(db, () => closeFailedGrades(db));
       return host.denied(id);
     },
-    remember: (key: string, text: string) => remember(db, key, text),
+    ...parts(() => db),
     hooks: { quizUnavailable, approvals, enqueueTool },
     restore: () => transaction(db, () => restoreUnreadHints(db)),
     interrupt() {
