@@ -26,7 +26,7 @@ export const tasks = { greet: () => "固定回执" };
 { "id": "hello", "enabled": true, "allow": ["jobs", "mail"] }
 ```
 
-重启后在控制台或 `/aoa:app` 查看摘要，输入 `/aoa:hello`，稍等一秒用 `/aoa:outbox` 读取回执。[集成测试](../tests/app-boundaries.test.ts) 会在副本中自动完成这一步，另测重复命令和越权声明。
+重启后在控制台或 `/aoa:app` 查看摘要，输入 `/aoa:hello`，稍等一秒用 `/aoa:outbox` 读取回执。[集成测试](../tests/app-boundaries.test.ts) 会在副本中自动完成这一步，另测重复命令和越权声明。应用启动失败时只停用它自己，用 `/aoa:app` 或 `/aoa:<标识>` 看原因，数据不变，修好后重启。
 
 控制台接受纯文本摘要，或返回 `{ text, shortcuts, timers }`。例如 `{ text: "问候服务准备就绪", shortcuts: ["/aoa:hello"] }`。快捷命令必须由该应用注册，省略时取前两条。应用自行管理定时器时，可通过 `timers: { active, paused }` 补充宿主未统计的数量。
 
@@ -34,8 +34,8 @@ export const tasks = { greet: () => "固定回执" };
 
 - `version` 为正整数。应用声明的能力须在安装清单允许范围内。普通应用通过 [AppApi](../runtime/capabilities.ts) 使用 `jobs` 的 `submit`、`mail` 的 `take`、`storage` 的 `get/put` 和 `files` 的 `read`。文件路径相对 `context/apps/<id>/`。
 - 可选的 `summary` 返回简短文字，可按已获能力调用 `get` 和 `read`。宿主会在刷新时调用它，避免写入或发起任务。
-- 任务只接收本次输入和取消信号。宿主在任务仍有效时提交结果。命令需声明 `tui`，由宿主统一登记为 `/aoa:` 加上命令名。Telegram 的私聊与管理权限需要专门接入，登记命令不会自动对外开放。
-- [Words](words/README.md) 与 [News](news/README.md) 的专用数据库适配器还负责旧表迁移和事务。所有应用共用一个进程和 `context/memory.db`，只安装受信任的代码。依赖检查和应用接口提供逻辑隔离，无法沙箱化任意 Node.js 代码。
+- 任务只接收本次输入和取消信号。宿主在任务仍有效时提交结果。命令需声明 `tui`，由宿主统一登记为 `/aoa:` 加上命令名。没有与应用同名的命令时，宿主自动登记 `/aoa:<标识>` 查看统计，加 `open` 打开网页。Telegram 的私聊与管理权限需要专门接入，登记命令不会自动对外开放。
+- 能力 `database` 提供限定到本应用的数据库句柄，用来管理自己的表。[Words](words/README.md) 与 [News](news/README.md) 用它完成旧表迁移和事务。所有应用共用一个进程和 `context/memory.db`，只安装受信任的代码。依赖检查和应用接口提供逻辑隔离，无法沙箱化任意 Node.js 代码。
 
 [内置应用的课堂操作](../docs/v2.1.5-quickstart.md)
 
@@ -71,9 +71,39 @@ export function start({ api }: AppHost): AppRuntime {
 | `permissions()` | `/aoa:permissions`。省略时列出声明的能力 |
 | `notes` | `/aoa:memory`。用 `/aoa:memory set hello.tone 活泼` 修改 |
 | `run(command, args)` | `commands` 中只写 `{ description }` 的命令，启动后由它处理 |
+| `stats()` | `/aoa:<标识>`。返回文字或卡片，要自己画时返回 `{ app, view }` 并导出 `render(view, theme, width)` |
+| `status()` | 控制台状态与会话清单，用于正在占用用户的长过程，如「网页练习中」 |
 | `poll()`、`close()` | 宿主每次轮询时调用，上一次未结束则跳过，报错只提示。退出时等待 `close()` 收尾 |
 
-模块还可导出 `jobLabels`（Inbox 中的任务来源，键为 `种类` 或 `种类:来源`）和 `preflight()`（`just aoa` 启动前检查，抛错则不启动，此时没有数据库）。主智能体工具、网页和目标授权暂时只有内置应用能用，见[应用解耦计划](../docs/specs/app-decoupling.md)。
+模块还可导出 `jobLabels`（Inbox 中的任务来源，键为 `种类` 或 `种类:来源`）和 `preflight()`（`just aoa` 启动前检查，抛错则不启动，此时没有数据库）。
+
+`start` 的参数还提供 `show`、`notify`、`report`、`unit`、`identityVersion` 等，见 `AppHost`。应用自己起的定时器和请求要监听 `signal`，退出或启动失败时立即停下。
+
+## 需要单独准许的能力
+
+下表的能力同样要同时写进 `capabilities` 和安装清单的 `allow`。
+
+| 能力 | 用法 |
+|---|---|
+| `web` | 返回 `web: { page, snapshot, act }`，用 `/aoa:<标识> open` 打开本机网页 |
+| `mail` | 返回 `mail`。`describe` 写未读清单里的一行，`card` 写打开时的卡片 |
+| `deliver` | 输出主动送达，需同时有 `mail`。见下节 |
+| `tools` | 导出 `tools: { 名称: 用途 }`，并返回同名的 `tools(attempt)`。两边不一致时本次不提供。Telegram 私聊没有工具 |
+| `goals` | 返回 `goals`，让用户能为目标授权。见 `GoalApp` |
+| `model` | `host.models`，自行调用模型 |
+| `database` | `host.db`，管理自己的表 |
+| `sessions` | `host.sessions`，把任务和输出归到主会话。它能操作任何会话，只准给确实需要的应用 |
+
+任务要审批时，`decided(job, approve)` 可在批准或拒绝后收尾。结果未知的任务由 `/aoa:inbox resolve` 核对，默认由宿主处理，应用可用 `resolve(job)` 接管。
+
+### 主动送达
+
+默认情况下输出只增加未读。提醒类应用加上 `deliver` 后：
+
+- 终端空闲时逐条直接展示，用户打字或对话时等着，不会丢。
+- 声明了 `telegram` 渠道与能力，且 `context/channels.json` 开启 `notify` 时，每条推给管理私聊一次，本机未读不变。重启不重复，首次连接不推历史，离线期间只补推一天内仍未读的。
+
+宿主没有通用定时。到点提醒由应用在 `poll()` 中判断，再用 `api.submit()` 提交任务，任务结果就是提醒内容。
 
 ## 接入 Telegram
 
