@@ -362,3 +362,65 @@ test("学习记忆区分今日词表内外的新词，并保留昵称、偏好�
   assert.equal(state.book.words.find((w) => w.word === "apple")?.last_mistake, "aple");
   assert.equal(state.mistakes[0].word, "apple");
 });
+
+test("网页学习偏好可增改删且隔离 core/news 与称呼，快照不泄露未答题与工具权限可读", async (t) => {
+  const c = await setup(t);
+  remember(c.db, "name", "小明");
+  c.act("save-preference", "preferences", { key: "words.likes", value: "恐龙与太空" });
+  c.act("save-preference", "preferences", { key: "style", value: "多情境例句" });
+  assert.deepEqual(c.snapshot().memory.notes, {
+    name: "小明",
+    likes: "恐龙与太空",
+    style: "多情境例句",
+  });
+  for (const forbidden of ["name", "NAME", "words.name", "core.theme", "news.topic", "words.core.x", "a b"]) {
+    assert.throws(
+      () => c.act("save-preference", "preferences", { key: forbidden, value: "bad" }),
+      /记忆|偏好名称/,
+    );
+  }
+  c.act("delete-preference", "style");
+  assert.deepEqual(c.snapshot().memory.notes, { name: "小明", likes: "恐龙与太空" });
+  assert.throws(() => c.act("delete-preference", "name"), /记忆/);
+  assert.throws(() => c.act("delete-preference", "missing"), /找不到/);
+
+  // 词表选项附带 edition/count 且按年级自然排序
+  const choices = c.snapshot().book.choices;
+  const fullChoices = choices.filter((item) => item.edition === "wordlists");
+  const demoChoices = choices.filter((item) => item.edition === "demo");
+  assert.ok(fullChoices.length > 0 && demoChoices.length > 0);
+  assert.ok(fullChoices.every((item) => typeof item.count === "number" && item.count > 0));
+  assert.ok(
+    fullChoices.findIndex((item) => item.id === "wordlists/grade3") <
+      fullChoices.findIndex((item) => item.id === "wordlists/grade10"),
+  );
+
+  // 快照只暴露已答题干，不泄露后续题目；同时暴露 rules / approvals / trials
+  c.act("start", "book");
+  c.finishQuiz(1);
+  c.act("open-quiz", Number(c.snapshot().available!.id));
+  const q0 = c.snapshot().quiz!;
+  assert.deepEqual(q0.answeredQuestions, []);
+  c.act("answer", q0.id, { revision: q0.revision, answer: "apple" });
+  const q1 = c.snapshot().quiz!;
+  assert.deepEqual(q1.answeredQuestions, [{ number: 1, kind: "中译英", text: "苹果" }]);
+  assert.equal(q1.question?.text, "走");
+
+  const snap = c.snapshot();
+  assert.ok(Array.isArray(snap.rules.allow) && Array.isArray(snap.rules.ask));
+  assert.ok(Array.isArray(snap.approvals) && Array.isArray(snap.trials));
+});
+
+test("Words 网页 HTML 组装符合 CSP nonce、#notice 与无内联事件约束", async (t) => {
+  const c = await setup(t);
+  const page = c.host.web!.page;
+  assert.ok(page.includes("</head>"));
+  assert.ok(page.includes('id="notice"'));
+  assert.ok(!page.includes("/* @words-styles */"));
+  assert.ok(!page.includes("/* @words-script */"));
+  assert.ok(page.includes("--accent: #13695d;"));
+  assert.ok(page.includes('data-theme="dark"'));
+  // 所有 <script> 标签都必须是无属性的裸标签，以便 local.ts 注入 CSP nonce
+  assert.doesNotMatch(page, /<script\s+[^>]+>/i);
+  assert.doesNotMatch(page, /\son[a-z]+\s*=/i);
+});

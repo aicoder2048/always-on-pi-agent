@@ -101,19 +101,48 @@ export function checkBookRevision(revision: string) {
   if (bookRevision() !== revision) throw new Error("词表已更新，请刷新并核对后重试。");
 }
 
+const bookOrder = [
+  "grade3",
+  "grade4",
+  "grade5",
+  "grade6",
+  "grade7",
+  "grade8",
+  "grade9",
+  "grade10",
+  "grade11",
+  "grade12",
+  "cet4",
+  "cet6",
+  "tech",
+  "finance",
+  "biomed",
+];
+
+function bookRank(slug: string) {
+  const index = bookOrder.indexOf(slug);
+  return index >= 0 ? index : bookOrder.length;
+}
+
 export function bookChoices() {
-  return ["wordlists", "demo"].flatMap((edition) => {
+  return (["wordlists", "demo"] as const).flatMap((edition) => {
     const directory = new URL(`./data/${edition}/`, import.meta.url);
     return readdirSync(directory)
       .filter((name) => /^[a-z0-9]+\.txt$/.test(name))
+      .sort((a, b) => {
+        const sa = a.slice(0, -4);
+        const sb = b.slice(0, -4);
+        return bookRank(sa) - bookRank(sb) || sa.localeCompare(sb);
+      })
       .map((name) => {
-        const title = readText(fileURLToPath(new URL(name, directory)))
-          .split("\n")[0]
-          .replace(/^# /, "")
-          .split(" · ")[0];
+        const slug = name.slice(0, -4);
+        const raw = readText(fileURLToPath(new URL(name, directory)));
+        const title = raw.split("\n")[0].replace(/^# /, "").split(" · ")[0];
         return {
-          id: `${edition}/${name.slice(0, -4)}`,
+          id: `${edition}/${slug}`,
           title: title + (edition === "demo" ? "（演示）" : ""),
+          edition,
+          count: parseWords(raw, name).length,
         };
       });
   });

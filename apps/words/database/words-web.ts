@@ -1,15 +1,27 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { WebApp, WebAction } from "../../../channels/web/app.ts";
 import { wordsEnabled } from "../../../core/config.ts";
-import { notes, studySnapshot, type Unit } from "./memory.ts";
+import { forgetPreference, notes, remember, studySnapshot, type Unit } from "./memory.ts";
 import type { Card } from "../../../channels/tui/cards.ts";
 import { timerSettings } from "../timers.ts";
 import type { openRounds } from "./words-rounds.ts";
 import { requestDelete } from "./word-delete.ts";
-import { back, current, record, skip } from "../ui/answer-sheet.ts";
+import { back, current, parseQuestions, record, skip } from "../ui/answer-sheet.ts";
 import { summary, ladder } from "../ui/learning.ts";
+import { permissions } from "../tools.ts";
 import { addWord, bookChoices, bookRevision, checkBookRevision, parseWords, switchBook } from "../words.ts";
 import { readFileSync } from "node:fs";
+
+const htmlPath = new URL("../web/index.html", import.meta.url);
+const cssPath = new URL("../web/styles.css", import.meta.url);
+const jsPath = new URL("../web/app.js", import.meta.url);
+
+function renderPage() {
+  const html = readFileSync(htmlPath, "utf8");
+  const css = readFileSync(cssPath, "utf8").replace(/<\/style/gi, "<\\/style");
+  const js = readFileSync(jsPath, "utf8").replace(/<\/script/gi, "<\\/script");
+  return html.replace("/* @words-styles */", () => css).replace("/* @words-script */", () => js);
+}
 
 type Practice = Pick<ReturnType<typeof openRounds>, "active" | "editRound"> & {
   start(key: string): string;
@@ -44,6 +56,16 @@ function string(value: unknown, name: string, max = 1500) {
   if (typeof value !== "string" || !value.trim() || value.length > max)
     throw new Error(`请填写有效的${name}。`);
   return value;
+}
+
+function preferenceKey(value: unknown) {
+  let key = string(value, "偏好名称", 64).trim();
+  if (/^words\./i.test(key)) key = key.slice(6);
+  if (!key || key.toLowerCase() === "name" || /^(core|news)\./i.test(key))
+    throw new Error("不能修改青鸟称呼或其他模块的记忆。");
+  if (!/^[\p{L}\p{N}._-]{1,64}$/u.test(key))
+    throw new Error("偏好名称只能包含中英文、数字、点、下划线或短横线。");
+  return key;
 }
 
 function id(value: string) {
@@ -86,6 +108,11 @@ export function createWordsWeb(db: DatabaseSync, unit: Unit, practice: Practice)
       revision: round.revision,
       sheet: round.sheet,
       question: current(round.sheet, round.quiz),
+      answeredQuestions: !round.sheet.whole
+        ? parseQuestions(round.quiz)
+            .slice(0, round.sheet.index)
+            .map(({ number, kind, text }) => ({ number, kind, text }))
+        : [],
       wholeQuiz: round.sheet.whole ? round.quiz : undefined,
       gradeId: round.gradeId,
       detached: round.detached,
@@ -128,6 +155,53 @@ export function createWordsWeb(db: DatabaseSync, unit: Unit, practice: Practice)
       )
       .all()
       .map(({ id, status, payload }) => ({ id, status, word: JSON.parse(String(payload)).word }));
+    const approvals = db
+      .prepare(
+        `SELECT id,kind,pending_action,created FROM inbox WHERE app='words' AND status='waiting'
+      ORDER BY id`,
+      )
+      .all()
+      .map(({ id, kind, pending_action, created }) => {
+        let tool = "";
+        let input: unknown = null;
+        try {
+          const parsed = JSON.parse(String(pending_action ?? "{}"));
+          tool = typeof parsed.tool === "string" ? parsed.tool : "";
+          input = parsed.input ?? null;
+        } catch {
+          /* ignore malformed pending_action */
+        }
+        return { id: Number(id), kind: String(kind), tool, input, created: Number(created) };
+      });
+    const hasTrials = db.prepare("SELECT 1 FROM sqlite_schema WHERE name='trial_rights'").get();
+    const trials = hasTrials
+      ? db
+          .prepare(
+            `SELECT planId,word,sense,kind,state,blocked,expires
+             FROM trial_rights ORDER BY planId DESC LIMIT 8`,
+          )
+          .all()
+          .map((row) => ({
+            planId: Number(row.planId),
+            word: String(row.word),
+            sense: String(row.sense),
+            kind: String(row.kind),
+            state: String(row.state),
+            blocked: row.blocked == null ? null : String(row.blocked),
+            expires: Number(row.expires),
+          }))
+      : [];
+    let permEntries: [string, string][] = [];
+    try {
+      permEntries = Object.entries(permissions());
+    } catch {
+      /* minimal test workspace without apps/words/tools/*.md */
+    }
+    const rules = {
+      allow: permEntries.filter(([, value]) => value === "allow").map(([key]) => key),
+      ask: permEntries.filter(([, value]) => value === "ask").map(([key]) => key),
+      deny: permEntries.filter(([, value]) => value === "deny").map(([key]) => key),
+    };
     return {
       book,
       quiz,
@@ -139,6 +213,9 @@ export function createWordsWeb(db: DatabaseSync, unit: Unit, practice: Practice)
       settings,
       ladder: ladder(unit),
       deletions,
+      approvals,
+      trials,
+      rules,
     };
   }
   function act({ action, objectId, args, requestId }: WebAction) {
@@ -163,6 +240,17 @@ export function createWordsWeb(db: DatabaseSync, unit: Unit, practice: Practice)
         if (action === "chat-now") return "已安排立即试聊，请暂时留空 TUI 输入框。";
         return "设置已保存。";
       }
+    }
+    if (action === "save-preference" && objectId === "preferences") {
+      const key = preferenceKey(args.key);
+      const value = string(args.value, "偏好内容", 300).trim();
+      remember(db, key, value);
+      return `已保存学习偏好「${key}」。`;
+    }
+    if (action === "delete-preference") {
+      const key = preferenceKey(objectId);
+      if (!forgetPreference(db, key)) throw new Error(`找不到学习偏好「${key}」。`);
+      return `已删除学习偏好「${key}」。`;
     }
     if (["answer", "skip", "back"].includes(action)) {
       const round = practice.active();
@@ -207,7 +295,7 @@ export function createWordsWeb(db: DatabaseSync, unit: Unit, practice: Practice)
   }
   return {
     get page() {
-      return readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
+      return renderPage();
     },
     snapshot,
     act,

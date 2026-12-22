@@ -134,3 +134,8 @@ export function remember(db: DatabaseSync, key: string, value: string): void {
   ).run(key, value, Date.now());
   if (!result.changes) throw new Error("该名称已被其他模块使用，请更换偏好名称。");
 }
+
+export function forgetPreference(db: DatabaseSync, key: string): boolean {
+  const result = db.prepare("DELETE FROM notes WHERE app='words' AND key=?").run(key);
+  return Number(result.changes) > 0;
+}
