@@ -1,4 +1,4 @@
-import { openDb } from "../extensions/db.ts";
+import { openDb } from "../runtime/db.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -20,8 +20,8 @@ function workspace(t: TestContext) {
     else process.env.AOA_IDENTITY = choice;
   });
   process.chdir(dir);
-  mkdirSync("context");
-  writeFileSync("context/words.txt", "hello: 你好");
+  mkdirSync("context/apps/words", { recursive: true });
+  writeFileSync("context/apps/words/words.txt", "hello: 你好");
   t.after(() => {
     if (flag === undefined) delete process.env.AOA_SESSIONS;
     else process.env.AOA_SESSIONS = flag;
@@ -87,7 +87,7 @@ async function boot(t: TestContext, enabled: boolean) {
     handlers,
     editor: () => editor,
     input: (text: string) => handlers.get("input")!({ text }),
-    command: (name: string, args = "") => commands.get(name)!.handler(args),
+    command: (name: string, args = "") => commands.get("aoa:" + name)!.handler(args),
   };
 }
 
@@ -105,9 +105,9 @@ test("启用、停用、再启用只装配一个输入处理器，旧模式保�
   await first.close();
   const old = await boot(t, false);
   assert.deepEqual(old.tools, ["enqueue_task"]);
-  assert.equal(old.commands.has("thread"), false);
+  assert.equal(old.commands.has("aoa:thread"), false);
   assert.deepEqual(old.input("legacy"), { action: "continue" });
-  await old.command("remember", "likes 蜜蜂");
+  await old.command("memory", "set words.likes 蜜蜂");
   await old.close();
   const next = await boot(t, true);
   assert.match(next.log.join(""), /1 · 昆虫/);
@@ -134,13 +134,15 @@ test("多会话初始化失败时拦截输入，禁止宿主接手", async (t) =
 });
 
 test("停用检查按会话和任务号提示，旧模式不会领取多会话的待办", async (t) => {
-  const guard = join(process.cwd(), "extensions/session-host.ts");
+  const guard = join(process.cwd(), "runtime/session-host.ts");
   workspace(t);
   const instance = await boot(t, true);
   await instance.command("thread", "new 话题");
   const db = new DatabaseSync("context/memory.db");
   t.after(() => db.close());
-  db.exec(`INSERT INTO inbox(kind,payload,status,created,updated) VALUES ('chat_task','{}','waiting',1,1)`);
+  db.exec(
+    `INSERT INTO inbox(app,kind,payload,status,created,updated) VALUES ('words','chat_task','{}','waiting',1,1)`,
+  );
   await instance.close();
   const run = () => spawnSync(process.execPath, [guard], { encoding: "utf8" });
   const blocked = run();
@@ -155,19 +157,30 @@ test("停用检查按会话和任务号提示，旧模式不会领取多会话�
 
 test("仅青鸟启动时没有词表、教练配置或权限文件，隐藏 Words 命令", async (t) => {
   workspace(t);
-  rmSync("context/words.txt");
+  rmSync("context/apps/words/words.txt");
+  const news = process.env.AOA_NEWS;
+  process.env.AOA_NEWS = "off";
   process.env.AOA_WORDS = "off";
   t.after(() => {
+    if (news === undefined) delete process.env.AOA_NEWS;
+    else process.env.AOA_NEWS = news;
     delete process.env.AOA_WORDS;
   });
   const alone = await boot(t, true);
   assert.equal(alone.stopped, false);
-  for (const name of ["quiz", "add", "timer", "approve", "words", "progress", "done", "skip"]) {
-    assert.equal(alone.commands.has(name), false, name);
+  for (const name of ["quiz", "add", "approve", "words", "progress", "done", "skip"]) {
+    assert.equal(alone.commands.has("aoa:" + name), false, name);
   }
   for (const name of ["app", "heartbeat", "permissions"]) {
     await alone.command(name);
     assert.match(alone.log.at(-1)!, /Words 已停用|随 Words 停用|已停用/);
+  }
+  await alone.command("memory", "set hobby 观察蜜蜂");
+  await alone.command("memory");
+  assert.match(alone.log.at(-1)!, /hobby.*观察蜜蜂/);
+  for (const name of ["approvals", "timer", "outbox"]) {
+    await alone.command(name);
+    assert.match(alone.log.at(-1)!, /暂无|没有启用/);
   }
   await alone.command("agent", "worker model");
   assert.match(alone.log.at(-1)!, /Words 已停用/);
@@ -176,4 +189,45 @@ test("仅青鸟启动时没有词表、教练配置或权限文件，隐藏 Word
   await alone.command("thread", "new 昆虫");
   assert.match(alone.log.at(-1)!, /昆虫/);
   await alone.close();
+});
+
+test("青鸟注册 14 个带前缀的主命令，打开应用和读取统计不会新建任务", async (t) => {
+  workspace(t);
+  const previous = process.env.AOA_NEWS;
+  process.env.AOA_NEWS = "on";
+  t.after(() => {
+    if (previous === undefined) delete process.env.AOA_NEWS;
+    else process.env.AOA_NEWS = previous;
+  });
+  const ui = await boot(t, true);
+  const names =
+    "identity agent heartbeat thread inbox outbox timer memory goals permissions approvals app words news";
+  assert.deepEqual(
+    [...ui.commands.keys()].sort(),
+    names
+      .split(" ")
+      .map((name) => "aoa:" + name)
+      .sort(),
+  );
+  for (const name of ["words", "news", "timer", "app", "inbox", "approvals"]) await ui.command(name);
+  assert.match(ui.log.at(-1)!, /没有待批准/);
+  await ui.command("memory", "set likes 蜜蜂");
+  await ui.command("memory");
+  assert.match(ui.log.at(-1)!, /likes.*蜜蜂/);
+  await ui.command("memory", "set words.likes 跑步");
+  await ui.command("memory");
+  assert.match(ui.log.at(-1)!, /words\.likes.*跑步/);
+  assert.match(ui.log.at(-1)!, /蜜蜂/);
+  await ui.command("timer");
+  assert.match(ui.log.at(-1)!, /Words · 复习.*Words · 闲聊.*News · 调研/);
+  await ui.command("timer", "pause");
+  assert.match(ui.log.at(-1)!, /网页/);
+  const db = new DatabaseSync("context/memory.db", { readOnly: true });
+  try {
+    assert.equal(db.prepare("SELECT count(*) n FROM inbox").get()?.n, 0);
+    assert.equal(db.prepare("SELECT count(*) n FROM timers WHERE paused=1").get()?.n, 0);
+  } finally {
+    db.close();
+  }
+  await ui.close();
 });

@@ -1,0 +1,1325 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>News · 青鸟调研</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #153c39;
+        --accent: #13695d;
+        --muted: #536762;
+        --paper: #f7f4eb;
+        --card: #fffdf8;
+        --line: #d9ded5;
+        --gold: #946022;
+        --red: #943f32;
+        font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        font-size: 15px;
+        line-height: 1.55;
+        color: var(--ink);
+        background: var(--paper);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+      button,
+      a,
+      input,
+      select,
+      summary {
+        outline-offset: 4px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+      a {
+        color: var(--accent);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-family: Georgia, "Songti SC", serif;
+        font-size: clamp(30px, 4vw, 46px);
+        line-height: 1.1;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+      }
+      h2 {
+        font-size: 22px;
+        line-height: 1.25;
+      }
+      h3 {
+        font-size: 17px;
+        line-height: 1.45;
+      }
+      main {
+        max-width: 1120px;
+        margin: auto;
+        padding: 32px 28px 72px;
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        gap: 20px;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 24px;
+      }
+      .sub {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 8px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .brand-mark {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        background: var(--ink);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-family: Georgia, serif;
+        font-size: 25px;
+      }
+      .eyebrow {
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .heading {
+        display: flex;
+        gap: 16px;
+        align-items: baseline;
+        flex-wrap: wrap;
+        margin: 28px 0 14px;
+      }
+      .stats {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 22px 0;
+      }
+      .stat {
+        padding: 11px 18px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        flex: 1;
+        min-width: 100px;
+        border-radius: 8px;
+      }
+      .stat strong {
+        font-size: 29px;
+        font-weight: 600;
+        display: block;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.3;
+      }
+      .stat span {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      nav {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid var(--line);
+        overflow: auto;
+      }
+      nav button {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        padding: 12px 24px;
+        white-space: nowrap;
+        border-bottom: 3px solid transparent;
+        font-weight: 600;
+      }
+      nav button[aria-selected="true"] {
+        border-color: var(--accent);
+        color: var(--ink);
+        background: #ebf0e7;
+        border-radius: 6px 6px 0 0;
+      }
+      .card,
+      .formbox,
+      .sourcebox {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 20px;
+      }
+      .sourcebox {
+        padding: 14px 18px;
+        background: #e7eee4;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+        gap: 16px;
+        align-items: start;
+      }
+      .list {
+        display: grid;
+        gap: 10px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+        min-width: 0;
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 7px;
+      }
+      input,
+      select {
+        width: 100%;
+        min-width: 0;
+        border: 1px solid #b6c5ba;
+        border-radius: 6px;
+        background: #fffefa;
+        padding: 10px 12px;
+        color: var(--ink);
+      }
+      select {
+        margin-bottom: 12px;
+      }
+      button,
+      .button {
+        border: 1px solid #9fb3a3;
+        border-radius: 6px;
+        color: var(--ink);
+        background: var(--card);
+        padding: 8px 12px;
+        font-weight: 600;
+        white-space: nowrap;
+        text-decoration: none;
+        display: inline-block;
+      }
+      button:hover:not(:disabled),
+      .button:hover {
+        border-color: var(--accent);
+        background: #ebf0e7;
+      }
+      button.primary,
+      .button.primary {
+        background: var(--ink);
+        color: white;
+        border-color: var(--ink);
+      }
+      button.primary:hover:not(:disabled),
+      .button.primary:hover {
+        background: var(--accent);
+      }
+      button.danger {
+        color: var(--red);
+        border-color: #d8b7ac;
+      }
+      small,
+      .muted {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .meta {
+        font-size: 12px;
+        color: var(--muted);
+        margin: 6px 0;
+        font-variant-numeric: tabular-nums;
+      }
+      .pill {
+        font-size: 12px;
+        font-weight: 600;
+        border-radius: 20px;
+        padding: 4px 10px;
+        background: #e7eee4;
+        color: var(--accent);
+        white-space: nowrap;
+      }
+      .pill.warn {
+        background: #f4e8ca;
+        color: var(--gold);
+      }
+      .pill.fail {
+        background: #f7e8df;
+        color: var(--red);
+      }
+      .empty {
+        border: 1px dashed #b6c5ba;
+        border-radius: 8px;
+        padding: 22px;
+        color: var(--muted);
+        background: transparent;
+      }
+      .spaced {
+        margin-top: 12px;
+      }
+      .block {
+        margin-top: 24px;
+      }
+      .card {
+        overflow-wrap: anywhere;
+      }
+      .card p {
+        margin-top: 8px;
+      }
+      .schedule {
+        border-top: 1px solid var(--line);
+        margin-top: 12px;
+        padding-top: 12px;
+      }
+      .grant {
+        border-left: 4px solid var(--accent);
+      }
+      .grant.inactive {
+        border-left-color: #b9bcb2;
+      }
+      .details {
+        border-top: 1px solid var(--line);
+        margin-top: 12px;
+        padding-top: 12px;
+      }
+      summary {
+        cursor: pointer;
+        font-size: 13px;
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .steps {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 12px 0;
+      }
+      .step {
+        font-size: 12px;
+        border: 1px solid var(--line);
+        padding: 4px 8px;
+        border-radius: 4px;
+      }
+      .step.done {
+        background: #e7eee4;
+      }
+      .step.running {
+        background: #f4e8ca;
+      }
+      .details ul {
+        padding-left: 20px;
+        margin: 8px 0;
+      }
+      .filter {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .filter input {
+        flex: 1;
+        min-width: 180px;
+      }
+      .filter select {
+        width: auto;
+        max-width: 100%;
+        margin: 0;
+      }
+      .settings-fields,
+      .source-options {
+        border: 0;
+        padding: 0;
+        margin: 0;
+        min-width: 0;
+      }
+      .source-options legend {
+        font-weight: 600;
+        margin-bottom: 7px;
+      }
+      .check-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 8px;
+      }
+      .check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 9px 12px;
+        cursor: pointer;
+      }
+      .check input {
+        width: 16px;
+        height: 16px;
+        flex: 0 0 16px;
+        accent-color: var(--accent);
+        margin: 0;
+      }
+      .check:has(input:checked) {
+        background: #ebf0e7;
+        border-color: #9fb3a3;
+      }
+      .settings-divider {
+        border-top: 1px solid var(--line);
+        padding-top: 16px;
+        margin-top: 16px;
+      }
+      #settings-status {
+        min-height: 1.55em;
+        overflow-wrap: anywhere;
+      }
+      #settings-status[data-warning] {
+        color: var(--red);
+      }
+      #delivery-status {
+        white-space: pre-wrap;
+      }
+      dialog {
+        width: min(760px, calc(100% - 32px));
+        max-height: 85vh;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 22px;
+        background: var(--card);
+        color: var(--ink);
+      }
+      dialog::backdrop {
+        background: #153c3966;
+      }
+      #record-content {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        margin-top: 16px;
+      }
+      #record-job {
+        flex: 1;
+        width: auto;
+      }
+      #rotation {
+        overflow-wrap: anywhere;
+      }
+      #notice {
+        pointer-events: none;
+        position: sticky;
+        bottom: 12px;
+        background: var(--ink);
+        color: white;
+        border-radius: 8px;
+        padding: 12px 16px;
+        box-shadow: 0 4px 20px #153c3922;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+        z-index: 4;
+      }
+      #notice:empty {
+        display: none;
+      }
+      #notice[data-connected] {
+        position: static;
+        background: none;
+        color: var(--muted);
+        box-shadow: none;
+        padding: 0;
+        font-size: 13px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      footer {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 32px;
+        border-top: 1px solid var(--line);
+        padding-top: 16px;
+      }
+      @media (max-width: 720px) {
+        main {
+          padding: 22px 16px 48px;
+        }
+        .layout {
+          grid-template-columns: 1fr;
+        }
+        .stat {
+          padding: 9px 13px;
+        }
+        nav button {
+          padding: 10px 14px;
+        }
+        .card,
+        .formbox {
+          padding: 15px;
+        }
+        .heading {
+          margin-top: 22px;
+        }
+        header {
+          gap: 10px;
+        }
+        .filter select {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true">N</span><span class="eyebrow">青鸟 · News</span>
+          </div>
+          <h1 class="spaced">调研与简报</h1>
+          <p class="sub">管理兴趣、委托调研，持续追踪证据。</p>
+        </div>
+        <a class="button" href="archive/index.html" target="_blank" rel="noopener">打开简报归档 ↗</a>
+      </header>
+      <div class="stats">
+        <div class="stat"><strong id="interest-count">—</strong><span>活跃兴趣</span></div>
+        <div class="stat"><strong id="active-count">—</strong><span>调研中</span></div>
+        <div class="stat"><strong id="unread-count">—</strong><span>终端未读简报</span></div>
+        <div class="stat"><strong id="report-count">—</strong><span>累计简报</span></div>
+      </div>
+      <nav aria-label="News 页面">
+        <button data-tab="interests" aria-selected="true">兴趣</button
+        ><button data-tab="research" aria-selected="false">调研</button
+        ><button data-tab="schedules" aria-selected="false">定时计划</button
+        ><button data-tab="reports" aria-selected="false">简报</button
+        ><button data-tab="settings" aria-selected="false">设置</button>
+      </nav>
+      <section id="interests">
+        <div class="heading">
+          <h2>我的兴趣</h2>
+          <span class="muted">保存兴趣后，可在需要时委托一次调研。</span>
+        </div>
+        <div class="layout">
+          <div>
+            <form id="interest-form" class="formbox">
+              <label for="interest-topic">添加兴趣</label
+              ><input id="interest-topic" maxlength="256" required placeholder="例如：人形机器人" /><button
+                class="primary spaced"
+                type="submit"
+              >
+                保存兴趣
+              </button>
+              <p class="muted spaced">保存兴趣不会触发检索。</p>
+            </form>
+            <div class="sourcebox spaced" id="sources">正在连接青鸟…</div>
+          </div>
+          <div class="list" id="interest-list"></div>
+        </div>
+      </section>
+      <section id="research" hidden>
+        <div class="heading">
+          <h2>委托调研</h2>
+          <span class="muted">每次委托生成独立任务号。</span>
+        </div>
+        <div class="layout">
+          <div>
+            <form id="research-form" class="formbox">
+              <label for="research-topic">想了解的主题</label
+              ><input id="research-topic" maxlength="256" required placeholder="例如：新一代电池的实验证据" />
+              <p id="research-source" class="muted spaced"></p>
+              <button class="primary spaced" id="research-submit" type="submit">核对并委托</button>
+            </form>
+            <div class="formbox spaced" id="rotation">正在读取兴趣…</div>
+            <div class="block">
+              <h3>跟进建议</h3>
+              <div id="suggestions" class="list spaced"></div>
+            </div>
+          </div>
+          <div>
+            <h3>最近任务</h3>
+            <form id="record-form" class="spaced">
+              <label for="record-job">按任务号查看完整调研记录</label>
+              <div class="actions">
+                <input
+                  id="record-job"
+                  inputmode="numeric"
+                  pattern="[1-9][0-9]{0,14}"
+                  maxlength="15"
+                  required
+                  placeholder="任务号"
+                />
+                <button type="submit">查看</button>
+              </div>
+            </form>
+            <div id="runs" class="list spaced"></div>
+          </div>
+        </div>
+      </section>
+      <section id="schedules" hidden>
+        <div class="heading">
+          <h2>定时计划</h2>
+          <span class="muted">所有时段共享所属授权的剩余轮数。</span>
+        </div>
+        <div class="sourcebox">
+          新增授权、扩大兴趣范围或增加轮数请回到青鸟 TUI，使用 <code>/aoa:goals grant G1 news 7 3 1 flex</code>（目标 G1，7 天内最多 3 轮，兴趣 1）。自定义时段需已有 flex
+          授权。
+          撤回授权请使用 <code>/aoa:goals revoke G1 news</code>。
+        </div>
+        <div class="layout spaced">
+          <form id="schedule-form" class="formbox">
+            <h3 id="schedule-heading">新增时段</h3>
+            <label class="spaced" for="grant-select">所属授权</label
+            ><select id="grant-select" required></select
+            ><label for="schedule-rule">运行时段</label
+            ><input id="schedule-rule" maxlength="256" required placeholder="daily 09:00,17:00" />
+            <p class="muted spaced">
+              每天 daily 09:00,17:00<br />工作日 weekdays 08:00-17:00 30m<br />每两小时 every 2h
+            </p>
+            <div class="actions spaced">
+              <button id="schedule-submit" class="primary" type="submit">保存时段</button
+              ><button id="cancel-edit" type="button" hidden>取消调整</button>
+            </div>
+          </form>
+          <div class="list" id="grants"></div>
+        </div>
+      </section>
+      <section id="reports" hidden>
+        <div class="heading">
+          <h2>简报档案</h2>
+          <span class="muted">查看引用、历史简报和朗读。终端未读状态保持不变。</span>
+        </div>
+        <div class="filter">
+          <input
+            type="search"
+            id="report-query"
+            aria-label="搜索简报"
+            placeholder="按主题、摘要、报告号搜索"
+          /><select id="report-topic" aria-label="按主题筛选">
+            <option value="">所有主题</option></select
+          ><a class="button primary" href="archive/index.html" target="_blank" rel="noopener"
+            >全文搜索与连播 ↗</a
+          >
+        </div>
+        <div id="report-list" class="list spaced"></div>
+      </section>
+      <section id="settings" hidden>
+        <div class="heading">
+          <h2>News 设置</h2>
+          <span class="muted">保存本机配置，重启青鸟后生效。</span>
+        </div>
+        <div class="layout">
+          <form id="settings-form" class="formbox">
+            <fieldset id="settings-fields" class="settings-fields" disabled>
+              <h3>检索方式</h3>
+              <label class="spaced" for="settings-engine">检索引擎</label>
+              <select id="settings-engine">
+                <option value="last30days">last30days · 最近 30 天</option>
+                <option value="native">native · 内置检索</option>
+              </select>
+              <fieldset class="source-options">
+                <legend>公开数据源</legend>
+                <div class="check-grid">
+                  <label class="check"><input type="checkbox" name="news-source" value="hn" /> Hacker News</label>
+                  <label class="check"><input type="checkbox" name="news-source" value="devto" /> DEV</label>
+                  <label class="check"><input type="checkbox" name="news-source" value="v2ex" /> V2EX</label>
+                  <label class="check"><input type="checkbox" name="news-source" value="juejin" /> 掘金</label>
+                </div>
+              </fieldset>
+              <div class="spaced">
+                <label class="check"><input type="checkbox" id="settings-agent" /> 使用 Agent Reach</label>
+              </div>
+              <p class="muted spaced">调研会向所选公开数据源发送检索词。Agent Reach 启用时，会通过本机工具把检索词发送至 Exa 公开搜索。</p>
+              <div class="settings-divider">
+                <h3>简报语音</h3>
+                <div class="spaced">
+                  <label class="check"><input type="checkbox" id="settings-tts" /> 启用 Microsoft Edge TTS</label>
+                </div>
+                <label class="spaced" for="settings-voice">朗读音色</label>
+                <input
+                  id="settings-voice"
+                  required
+                  maxlength="100"
+                  placeholder="zh-CN-XiaoxiaoNeural"
+                  pattern="[a-z]{2,3}-[A-Z]{2}-(?:[a-z]+-)?[A-Z][A-Za-z0-9]*Neural"
+                />
+                <p class="muted spaced">启用后，简报朗读文本会发送到 Microsoft 在线语音服务合成。</p>
+              </div>
+            </fieldset>
+            <div class="settings-divider">
+              <div class="actions">
+                <button id="settings-save" type="submit" class="primary" disabled>保存配置</button>
+                <button id="settings-reset" type="button" disabled>重新载入</button>
+              </div>
+              <p id="settings-status" class="muted spaced" role="status">正在读取配置…</p>
+            </div>
+          </form>
+          <div class="list">
+            <article class="card">
+              <h3>当前运行状态</h3>
+              <p class="meta">数据源</p>
+              <p id="settings-source">—</p>
+              <p class="meta">主模型</p>
+              <p id="settings-model">—</p>
+              <p id="settings-blocked" class="muted" hidden></p>
+              <div class="settings-divider">
+                <h3>简报交付</h3>
+                <p id="delivery-status">—</p>
+              </div>
+            </article>
+            <article class="card">
+              <h3>配置说明</h3>
+              <p id="settings-new-only" class="muted">—</p>
+              <p id="settings-overrides" class="muted"></p>
+              <p class="muted">数据源变更会影响现有调研授权，请在青鸟 TUI 核对授权。</p>
+            </article>
+          </div>
+        </div>
+      </section>
+      <footer>本机 News 管理 · 在青鸟 TUI 使用 <code>/aoa:inbox 任务号</code> 回查来源和模型调用。</footer>
+      <dialog id="run-record" aria-labelledby="record-heading">
+        <div class="row">
+          <h2 id="record-heading">完整调研记录</h2>
+          <button id="record-close" type="button">关闭</button>
+        </div>
+        <div id="record-content" aria-live="polite"></div>
+      </dialog>
+      <div id="notice" role="status"></div>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const esc = (value) =>
+        String(value ?? "").replace(
+          /[&<>"']/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+        );
+      const date = (value) =>
+        value ? new Date(value).toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short" }) : "—";
+      const empty = (text) => '<p class="empty">' + esc(text) + "</p>";
+      const button = (action, id, text, css = "", disabled = false) =>
+        '<button class="' +
+        css +
+        '" data-action="' +
+        action +
+        '" data-id="' +
+        id +
+        '"' +
+        (disabled ? " disabled" : "") +
+        ">" +
+        esc(text) +
+        "</button>";
+      const pill = (text, css = "") => '<span class="pill ' + css + '">' + esc(text) + "</span>";
+      const archive = (id) =>
+        '<a class="button" target="_blank" rel="noopener" href="archive/' +
+        id +
+        '.html">阅读 R' +
+        id +
+        " ↗</a>";
+      const stage = { search: "检索", pick: "选题", check: "补充核对", write: "撰写" };
+      const states = {
+        pending: "等待执行",
+        running: "调研中",
+        done: "已完成",
+        failed: "失败",
+        cancelled: "已停止",
+        unknown: "结果待核对",
+        resolved: "已核对",
+        report: "有报告",
+        quiet: "没有新证据",
+      };
+      let state, edit, settingsBase;
+      let settingsSaving = false;
+      let recordRequest = 0;
+      const htmlCache = new Map();
+      function patch(id, html) {
+        if (htmlCache.get(id) === html) return;
+        htmlCache.set(id, html);
+        const el = $(id),
+          active = document.activeElement;
+        const focus =
+          el.contains(active) && active.dataset.action ? [active.dataset.action, active.dataset.id] : null;
+        const opened = new Set([...el.querySelectorAll("details[open]")].map((d) => d.dataset.job));
+        el.innerHTML = html;
+        for (const d of el.querySelectorAll("details")) d.open = opened.has(d.dataset.job);
+        if (focus) {
+          const next = [...el.querySelectorAll("[data-action]")].find(
+            (b) => b.dataset.action === focus[0] && b.dataset.id === focus[1],
+          );
+          if (next && !next.disabled) next.focus({ preventScroll: true });
+        }
+      }
+      function show(tab) {
+        sessionStorage.setItem(location.pathname, tab);
+        for (const b of document.querySelectorAll("nav button")) {
+          const selected = b.dataset.tab === tab;
+          b.setAttribute("aria-selected", String(selected));
+          $(b.dataset.tab).hidden = !selected;
+        }
+      }
+      function researchConfirm(topic, interest) {
+        return confirm(
+          "主题：" +
+            topic +
+            "\n数据源：" +
+            state.adapter.source +
+            "\n主模型：" +
+            (state.adapter.model || "已配置主模型") +
+            "\n" +
+            (interest ? "每源最多检索 2 次，选题和撰写各 1 次。" : "每源最多检索 1 次，撰写 1 次。") +
+            "\n确认一次委托？",
+        );
+      }
+      function renderInterests() {
+        const blocked = !!state.adapter.blocked;
+        patch(
+          "sources",
+          "<strong>当前数据源</strong><p>" +
+            esc(state.adapter.source || "未配置") +
+            '</p><p class="muted">' +
+            esc(state.adapter.blocked || "主模型 " + (state.adapter.model || "已配置")) +
+            "</p>",
+        );
+        patch(
+          "interest-list",
+          state.interests
+            .map(
+              (i) =>
+                '<article class="card"><div class="row"><h3>' +
+                esc(i.name) +
+                "</h3>" +
+                pill(i.state === "paused" ? "暂停" : "活跃", i.state === "paused" ? "warn" : "") +
+                '</div><p class="meta">兴趣 ' +
+                i.id +
+                '</p><div class="actions spaced">' +
+                button("research-interest", i.id, "委托一次", "primary", blocked || i.state !== "active") +
+                button(
+                  i.state === "paused" ? "interest-resume" : "interest-pause",
+                  i.id,
+                  i.state === "paused" ? "恢复" : "暂停",
+                ) +
+                button("interest-remove", i.id, "移除", "danger") +
+                "</div></article>",
+            )
+            .join("") || empty("还没有兴趣。添加一个主题开始。"),
+        );
+      }
+      function renderResearch() {
+        $("research-source").textContent =
+          state.adapter.blocked ||
+          "发送主题及公开标题词至 " +
+            state.adapter.source +
+            "，材料与主题交给 " +
+            (state.adapter.model || "主模型") +
+            "。";
+        $("research-submit").disabled = !!state.adapter.blocked;
+        const next = state.nextInterest;
+        patch(
+          "rotation",
+          "<h3>轮换兴趣调研</h3>" +
+            (next
+              ? '<p class="spaced">下一项兴趣 · ' +
+                esc(next.name) +
+                '（' +
+                next.id +
+                '）</p><div class="actions spaced">' +
+                button("research-rotate", next.id, "核对并委托下一项", "primary", !!state.adapter.blocked) +
+                "</div>"
+              : '<p class="muted spaced">暂无活跃兴趣。请先添加或恢复兴趣。</p>'),
+        );
+        patch(
+          "suggestions",
+          state.suggestions
+            .map(
+              (q) =>
+                '<article class="card"><div class="row"><h3>' +
+                esc(q.question) +
+                "</h3>" +
+                pill(q.state === "waiting" ? "授权跟踪" : "建议") +
+                "</div><p>等待 " +
+                esc(q.needed) +
+                '</p><p class="meta">Q' +
+                q.id +
+                " · 来自 #" +
+                q.job_id +
+                " · 最早 " +
+                date(q.earliest) +
+                "</p>" +
+                (q.state === "suggested"
+                  ? button("research-follow", q.id, "跟进一次", "primary", !!state.adapter.blocked)
+                  : "") +
+                "</article>",
+            )
+            .join("") || empty("暂无跟进建议。"),
+        );
+        patch(
+          "runs",
+          state.runs
+            .map((r) => {
+              const outcome = r.outcome || r.status;
+              const active = !r.outcome;
+              const css =
+                outcome === "failed"
+                  ? "fail"
+                  : ["unknown", "cancelled", "quiet", "running"].includes(outcome)
+                    ? "warn"
+                    : "";
+              const steps = r.steps
+                .map(
+                  (s) =>
+                    '<span class="step ' +
+                    esc(s.state) +
+                    '">' +
+                    esc(stage[s.stage] || s.stage) +
+                    " · " +
+                    esc(states[s.state] || s.state) +
+                    "</span>",
+                )
+                .join("");
+              const fetches = r.fetches
+                .map(
+                  (f) =>
+                    "<li>" +
+                    esc(stage[f.stage] || f.stage) +
+                    " · " +
+                    esc(f.source) +
+                    " · " +
+                    esc(states[f.state] || f.state) +
+                    " " +
+                    esc(f.detail || "") +
+                    "</li>",
+                )
+                .join("");
+              const materials = r.sources
+                .map(
+                  (s) =>
+                    "<li>" +
+                    esc(s.id) +
+                    " · " +
+                    esc(s.title) +
+                    " · " +
+                    esc(s.published || "日期未知") +
+                    "<br><small>" +
+                    esc(s.url) +
+                    "</small></li>",
+                )
+                .join("");
+              const next = active ? r.stage || r.next : null;
+              return (
+                '<article class="card"><div class="row"><h3>' +
+                esc(r.topic) +
+                "</h3>" +
+                pill(states[outcome] || outcome, css) +
+                '</div><p class="meta">#' +
+                r.job_id +
+                " · " +
+                esc(r.source) +
+                " · " +
+                date(r.created) +
+                (r.grant_id ? " · 授权 N" + r.grant_id : " · 一次委托") +
+                "</p>" +
+                (next ? "<p>当前阶段 " + esc(stage[next] || next) + "</p>" : "") +
+                (r.reason ? "<p>" + esc(r.reason) + "</p>" : "") +
+                '<div class="actions spaced">' +
+                (active ? button("research-stop", r.job_id, "停止任务", "danger") : "") +
+                (r.report ? archive(r.report) : "") +
+                '</div><details data-job="' +
+                r.job_id +
+                '" class="details"><summary>检索与执行记录</summary><div class="steps">' +
+                (steps || "<small>尚未执行</small>") +
+                "</div>" +
+                (fetches ? "<ul>" + fetches + "</ul>" : "") +
+                (materials ? "<ul>" + materials + "</ul>" : "") +
+                button("research-record", r.job_id, "查看完整记录") +
+                '<p class="muted">TUI /aoa:inbox ' +
+                r.job_id +
+                (outcome === "unknown" ? " · 核对完成后 /aoa:inbox resolve " + r.job_id + " confirm" : "") +
+                "</p></details></article>"
+              );
+            })
+            .join("") || empty("暂无调研任务。"),
+        );
+      }
+      function renderSchedules() {
+        const available = state.grants.filter((g) => g.state === "有效" && g.flex);
+        const select = $("grant-select"),
+          old = select.value;
+        const options =
+          '<option value="">选择授权</option>' +
+          available
+            .map(
+              (g) =>
+                '<option value="' +
+                g.id +
+                '">N' +
+                g.id +
+                " · G" +
+                g.goal +
+                " " +
+                esc(g.objective) +
+                "</option>",
+            )
+            .join("");
+        patch("grant-select", options);
+        select.value = edit ? String(edit.grant_id) : old;
+        if (!select.value) select.value = "";
+        select.disabled = !!edit;
+        $("schedule-submit").disabled =
+          !available.length || (edit && !available.some((g) => g.id === edit.grant_id));
+        patch(
+          "grants",
+          state.grants
+            .map((g) => {
+              const valid = g.state === "有效";
+              const schedules = state.schedules
+                .filter((s) => s.grant_id === g.id)
+                .map(
+                  (s) =>
+                    '<div class="schedule"><div class="row"><strong>' +
+                    esc(s.rule) +
+                    "</strong>" +
+                    pill(s.state === "paused" ? "已暂停" : "启用", s.state === "paused" ? "warn" : "") +
+                    '</div><p class="meta">时段 ' +
+                    s.id +
+                    (s.telegram ? " · Telegram" : "") +
+                    " · " +
+                    (valid && s.state === "active" && s.due < g.expires
+                      ? "下次 " + date(s.due)
+                      : "无可执行时段") +
+                    '</p><div class="actions">' +
+                    button("schedule-edit", s.id, "调整", "", !valid) +
+                    button(
+                      s.state === "paused" ? "schedule-resume" : "schedule-pause",
+                      s.id,
+                      s.state === "paused" ? "恢复" : "暂停",
+                      "",
+                      s.state === "paused" && !valid,
+                    ) +
+                    button("schedule-remove", s.id, "移除", "danger") +
+                    "</div></div>",
+                )
+                .join("");
+              const due = valid && g.due < g.expires ? "下次 " + date(g.due) : "无可执行时段";
+              return (
+                '<article class="card grant ' +
+                (valid ? "" : "inactive") +
+                '"><div class="row"><h3>G' +
+                g.goal +
+                " · " +
+                esc(g.objective) +
+                "</h3>" +
+                pill(g.state, valid ? "" : "warn") +
+                '</div><p class="meta">授权 N' +
+                g.id +
+                " · " +
+                esc(g.source) +
+                "</p><p><strong>剩余 " +
+                (g.rounds - g.used) +
+                " / " +
+                g.rounds +
+                " 轮</strong> · " +
+                (g.flex ? "自定义时段" : "每日 09:00") +
+                '</p><p class="muted">到期 ' +
+                date(g.expires) +
+                " · " +
+                due +
+                "</p><p>兴趣 " +
+                g.interests
+                  .map(
+                    (i) =>
+                      esc(i.name) +
+                      (i.state === "active" ? "" : "（" + (i.state === "paused" ? "暂停" : "移除") + "）"),
+                  )
+                  .join("、") +
+                "</p>" +
+                (g.skip ? '<p class="muted">上次跳过 ' + esc(g.skip) + "</p>" : "") +
+                schedules +
+                "</article>"
+              );
+            })
+            .join("") || empty("暂无 News 授权。请在青鸟 TUI 设置长期目标并授权。"),
+        );
+      }
+      function renderReports() {
+        const select = $("report-topic"),
+          old = select.value;
+        const topics = [...new Set(state.reports.map((r) => r.topic))];
+        patch(
+          "report-topic",
+          '<option value="">所有主题</option>' +
+            topics.map((t) => '<option value="' + esc(t) + '">' + esc(t) + "</option>").join(""),
+        );
+        select.value = topics.includes(old) ? old : "";
+        const query = $("report-query").value.trim().toLowerCase();
+        const matching = state.reports.filter(
+          (r) =>
+            (!select.value || r.topic === select.value) &&
+            [r.topic, r.summary, r.source, "R" + r.id, "#" + r.job_id].some((s) =>
+              String(s).toLowerCase().includes(query),
+            ),
+        );
+        patch(
+          "report-list",
+          matching
+            .map(
+              (r) =>
+                '<article class="card"><div class="row"><h3>' +
+                esc(r.topic) +
+                "</h3>" +
+                pill("R" + r.id) +
+                '</div><p class="meta">' +
+                date(r.updated) +
+                " · #" +
+                r.job_id +
+                " · " +
+                esc(r.source) +
+                " · " +
+                r.citations +
+                " 份引用</p><p>" +
+                esc(r.summary) +
+                '</p><div class="actions spaced">' +
+                archive(r.id) +
+                button("report-export", r.id, "导出 Markdown") +
+                (r.previous
+                  ? '<a href="archive/' +
+                    r.previous +
+                    '.html" target="_blank" rel="noopener">上份 R' +
+                    r.previous +
+                    " ↗</a>"
+                  : "") +
+                "</div></article>",
+            )
+            .join("") || empty("没有匹配的简报。"),
+        );
+      }
+      function settingsDraft() {
+        return {
+          engine: $("settings-engine").value,
+          sources: [...$("settings-form").querySelectorAll('[name="news-source"]:checked')].map((s) => s.value),
+          agentReach: $("settings-agent").checked,
+          enabled: $("settings-tts").checked,
+          voice: $("settings-voice").value,
+        };
+      }
+      function settingsDirty() {
+        if (!settingsBase) return false;
+        const draft = settingsDraft();
+        return (
+          draft.engine !== settingsBase.engine ||
+          draft.sources.length !== settingsBase.sources.length ||
+          draft.sources.some((source) => !settingsBase.sources.includes(source)) ||
+          draft.agentReach !== settingsBase.agentReach ||
+          draft.enabled !== settingsBase.enabled ||
+          draft.voice !== settingsBase.voice
+        );
+      }
+      function loadSettings(saved) {
+        settingsBase = saved;
+        $("settings-engine").value = saved.engine;
+        for (const source of $("settings-form").querySelectorAll('[name="news-source"]'))
+          source.checked = saved.sources.includes(source.value);
+        $("settings-agent").checked = saved.agentReach;
+        $("settings-tts").checked = saved.enabled;
+        $("settings-voice").value = saved.voice;
+      }
+      function renderSettings() {
+        const saved = state.settings;
+        const error = saved ? saved.error : "正在读取配置…";
+        const valid = !!saved && !error;
+        if (valid && !settingsDirty() && settingsBase?.revision !== saved.revision) loadSettings(saved);
+        const dirty = settingsDirty();
+        const stale = valid && dirty && settingsBase.revision !== saved.revision;
+        const noSources = !settingsDraft().sources.length;
+        $("settings-fields").disabled = !valid || settingsSaving;
+        $("settings-save").disabled = !valid || !dirty || stale || noSources || settingsSaving;
+        $("settings-reset").disabled = !valid || !dirty || settingsSaving;
+        $("settings-reset").textContent = stale ? "载入最新配置" : "放弃修改";
+        const status = $("settings-status");
+        status.toggleAttribute("data-warning", !!error || stale || (valid && noSources));
+        status.textContent =
+          error ||
+          (settingsSaving
+            ? "正在保存配置…"
+            : stale
+              ? "配置已在其他位置修改。当前编辑已保留，请载入最新配置后重新修改。"
+              : noSources
+                ? "至少选择一个公开数据源。"
+                : dirty
+                  ? "有未保存的修改。"
+                  : "配置已载入。保存后需重启青鸟。");
+        $("settings-source").textContent = state.adapter.source || "未配置";
+        $("settings-model").textContent = state.adapter.model || "已配置主模型";
+        $("settings-blocked").textContent = state.adapter.blocked || "";
+        $("settings-blocked").hidden = !state.adapter.blocked;
+        $("delivery-status").textContent = state.delivery || "暂无交付状态";
+        $("settings-new-only").textContent = valid
+          ? saved.newOnly
+            ? "当前配置仅为新生成的简报合成音频。"
+            : "当前配置包含历史简报的音频补全。"
+          : "无法读取音频范围设置。";
+        const overrides = valid ? saved.overrides : [];
+        $("settings-overrides").textContent = "环境变量优先生效：" + overrides.join("、");
+        $("settings-overrides").hidden = !overrides.length;
+      }
+      $("settings-form").oninput = () => state && renderSettings();
+      $("settings-reset").onclick = () => {
+        if (state?.settings && !state.settings.error) {
+          loadSettings(state.settings);
+          renderSettings();
+        }
+      };
+      $("settings-form").onsubmit = async (e) => {
+        e.preventDefault();
+        if ($("settings-save").disabled) return;
+        const draft = { revision: settingsBase.revision, ...settingsDraft() };
+        settingsSaving = true;
+        renderSettings();
+        const ok = await aoa.act("settings-save", "local", draft);
+        settingsSaving = false;
+        if (ok && state?.settings && !state.settings.error) loadSettings(state.settings);
+        renderSettings();
+      };
+      function resetEdit() {
+        edit = undefined;
+        $("schedule-form").reset();
+        $("schedule-heading").textContent = "新增时段";
+        $("cancel-edit").hidden = true;
+        if (state) renderSchedules();
+      }
+      $("cancel-edit").onclick = resetEdit;
+      $("interest-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const field = $("interest-topic"),
+          topic = field.value.trim();
+        if ((await aoa.act("interest-add", "new", { topic })) && field.value.trim() === topic)
+          field.value = "";
+      };
+      $("research-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const field = $("research-topic"),
+          topic = field.value.trim();
+        if (
+          state &&
+          researchConfirm(topic, false) &&
+          (await aoa.act("research-topic", "new", { topic, source: state.adapter.source })) &&
+          field.value.trim() === topic
+        )
+          field.value = "";
+      };
+      $("schedule-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const rule = $("schedule-rule").value;
+        const ok = edit
+          ? await aoa.act("schedule-edit", String(edit.id), { rule, previousRule: edit.rule })
+          : await aoa.act("schedule-add", $("grant-select").value, { rule });
+        if (ok && $("schedule-rule").value === rule) resetEdit();
+      };
+      async function openRecord(id) {
+        const dialog = $("run-record");
+        const request = ++recordRequest;
+        $("record-heading").textContent = "完整调研记录 #" + id;
+        $("record-content").textContent = "正在读取…";
+        dialog.showModal();
+        let text;
+        try {
+          text = await aoa.read("research", id);
+        } catch (error) {
+          text = error.message || "读取失败，请检查连接后重新查看。";
+        }
+        if (dialog.open && request === recordRequest) $("record-content").textContent = text;
+      }
+      $("record-close").onclick = () => $("run-record").close();
+      $("record-form").onsubmit = (e) => {
+        e.preventDefault();
+        openRecord($("record-job").value);
+      };
+      $("report-query").oninput = () => state && renderReports();
+      $("report-topic").onchange = () => state && renderReports();
+      document.addEventListener("click", async (e) => {
+        const tab = e.target.closest("[data-tab]");
+        if (tab) {
+          show(tab.dataset.tab);
+          return;
+        }
+        const b = e.target.closest("[data-action]");
+        if (!b || !state) return;
+        const action = b.dataset.action,
+          id = Number(b.dataset.id);
+        if (action === "schedule-edit") {
+          edit = state.schedules.find((s) => s.id === id);
+          if (!edit) return;
+          $("schedule-heading").textContent = "调整时段 " + id;
+          $("schedule-rule").value = edit.rule;
+          $("cancel-edit").hidden = false;
+          renderSchedules();
+          $("schedule-rule").focus();
+          return;
+        }
+        if (action === "research-record") {
+          await openRecord(String(id));
+          return;
+        }
+        if (action === "research-rotate" || action === "research-interest" || action === "research-follow") {
+          const topic =
+            action === "research-interest"
+              ? state.interests.find((i) => i.id === id)?.name
+              : action === "research-rotate"
+                ? state.nextInterest?.id === id && state.nextInterest.name
+                : state.suggestions.find((q) => q.id === id)?.question;
+          if (
+            topic &&
+            researchConfirm(topic, action !== "research-follow") &&
+            (await aoa.act(action, String(id), { topic, source: state.adapter.source }))
+          )
+            show("research");
+          return;
+        }
+        if (
+          (action === "interest-remove" || action === "schedule-remove" || action === "research-stop") &&
+          !confirm("确认" + b.textContent + "？")
+        )
+          return;
+        await aoa.act(action, String(id));
+      });
+      aoa.watch((next) => {
+        if (!state) show(sessionStorage.getItem(location.pathname) || "interests");
+        state = next;
+        $("interest-count").textContent = state.interests.filter((i) => i.state === "active").length;
+        $("active-count").textContent = state.active;
+        $("unread-count").textContent = state.unread;
+        $("report-count").textContent = state.reports.length;
+        renderInterests();
+        renderResearch();
+        renderSchedules();
+        renderReports();
+        renderSettings();
+      });
+    </script>
+  </body>
+</html>

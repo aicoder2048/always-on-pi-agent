@@ -1,0 +1,20 @@
+import type { DatabaseSync } from "node:sqlite";
+export function notes(db: DatabaseSync): Record<string, string> {
+  const rows = db.prepare("SELECT key, value FROM notes WHERE app='core' ORDER BY key").all();
+  return Object.fromEntries(
+    rows.map((row) => [String(row.key).replace(/^core\.memory\./, ""), String(row.value)]),
+  );
+}
+
+export function remember(db: DatabaseSync, key: string, value: string): void {
+  if (/^(core|words|news)\./i.test(key)) throw new Error("不能覆盖应用的记忆。");
+  const result = db
+    .prepare(
+      `
+    INSERT INTO notes (app,key, value, updated) VALUES ('core',?, ?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated = excluded.updated WHERE notes.app='core'
+  `,
+    )
+    .run(key === "name" ? key : "core.memory." + key, value, Date.now());
+  if (!result.changes) throw new Error("此名称已被应用使用，请选择其他记忆名称。");
+}

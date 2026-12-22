@@ -1,0 +1,27 @@
+{
+  "interest": "机器人",
+  "first": {
+    "title": "仓库机械臂演示抓取包裹",
+    "url": "https://lab.example/video/arm",
+    "origin": "https://lab.example/video/arm",
+    "excerpt": "仓库机械臂在固定照明下抓取成功 96 次，共试 100 次。视频只展示一种光照，实验室预告明天发布同一批包裹在不同光照下的对照测试。"
+  },
+  "reprint": {
+    "title": "物流现场传来机械臂新进展",
+    "url": "https://press.example/warehouse",
+    "origin": "https://lab.example/video/arm",
+    "excerpt": "仓库机械臂在固定照明下抓取成功 96 次，共试 100 次。视频只展示一种光照，实验室预告明天发布同一批包裹在不同光照下的对照测试。"
+  },
+  "update": {
+    "title": "同一台仓库机械臂的分光照抓取记录",
+    "url": "https://lab.example/results/arm",
+    "origin": "https://lab.example/results/arm",
+    "excerpt": "对同一台机械臂和同一批包裹进行分光照测试。正常照明成功 96/100，弱光仅 62/100。未测试其他仓库。"
+  },
+  "other": {
+    "title": "本周城市绿道开放",
+    "url": "https://park.example/open",
+    "origin": "https://park.example/open",
+    "excerpt": "公园本周延长开放时间，新增游船码头和步行路线。"
+  }
+}

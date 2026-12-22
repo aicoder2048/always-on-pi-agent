@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["extensions", "just", "tests"]
+  "include": ["extensions", "core", "runtime", "apps", "channels", "services", "just", "tests"]
 }

@@ -1,0 +1,568 @@
+import assert from "node:assert/strict";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
+import { spawnSync } from "node:child_process";
+import { test, type TestContext } from "node:test";
+import { pathToFileURL } from "node:url";
+import { openDb, enqueue, mail, updateJob } from "../runtime/db.ts";
+import { migrateFiles } from "../runtime/migrate.ts";
+import { visibleWidth } from "@earendil-works/pi-tui";
+import { openApp, type App } from "../runtime/capabilities.ts";
+
+function copyWorkspace(t: TestContext) {
+  const root = mkdtempSync(join(tmpdir(), "aoa-v212-"));
+  const cwd = process.cwd();
+  const env = process.env;
+  t.after(() => {
+    process.env = env;
+    process.chdir(cwd);
+    rmSync(root, { recursive: true, force: true });
+  });
+  for (const part of [
+    "runtime",
+    "extensions",
+    "apps",
+    "core",
+    "services",
+    "channels",
+    "just",
+    "justfile",
+    "package.json",
+    "context/identity.example.md",
+  ])
+    cpSync(part, join(root, part), { recursive: true });
+  symlinkSync(resolve("node_modules"), join(root, "node_modules"));
+  process.chdir(root);
+  process.env = {
+    ...env,
+    AOA_SESSIONS: "on",
+    AOA_WEB: "on",
+    AOA_IDENTITY: "create",
+    AOA_UNIT: "day",
+    AOA_NEWS_TELEGRAM: "off",
+    AOA_NEWS_TTS: "off",
+  };
+  writeFileSync("context/words.txt", "apple: 苹果\nwalk: 走\n");
+  return root;
+}
+
+async function boot(t: TestContext, mode = "print") {
+  const { mountHost } = await import(pathToFileURL(resolve("extensions/main.ts")).href);
+  const commands = new Map<string, { handler(args: string): Promise<void> }>();
+  const events = new Map<string, (event: unknown, ctx?: unknown) => Promise<void>>();
+  const log: string[] = [];
+  const unexpected = () => {
+    throw new Error("不应发起外部调用");
+  };
+  const pi = {
+    registerCommand(name: string, spec: { handler(args: string): Promise<void> }) {
+      assert.ok(!commands.has(name), name);
+      commands.set(name, spec);
+    },
+    on(name: string, callback: (event: unknown) => Promise<void>) {
+      events.set(name, callback);
+    },
+    getThinkingLevel: () => "off",
+    getSessionName: () => "test",
+    registerEntryRenderer() {},
+    registerMessageRenderer() {},
+    appendEntry(_: string, content: unknown) {
+      log.push(JSON.stringify(content));
+    },
+  };
+  let url: URL;
+  mountHost(
+    pi,
+    {
+      name: "example.org",
+      model: "offline",
+      search: unexpected,
+      pick: unexpected,
+      write: unexpected,
+    },
+    async (path: string) => {
+      url = new URL(path);
+    },
+  );
+  const errors: string[] = [];
+  type Factory = (tui: unknown, theme: unknown) => { render(width: number): string[] };
+  let header: Factory;
+  let footer: Factory;
+  let dashboard: Factory;
+  await events.get("session_start")!(
+    {},
+    {
+      mode,
+      isIdle: () => true,
+      model: { provider: "local", id: "test" },
+      ui: {
+        setWidget(name: string, view: Factory) {
+          if (name === "console") dashboard = view;
+        },
+        setHeader(view: Factory) {
+          header = view;
+        },
+        setFooter(view: Factory) {
+          footer = view;
+        },
+        setEditorComponent() {},
+        onTerminalInput() {},
+        getEditorText: () => "",
+        notify(text: string) {
+          errors.push(text);
+        },
+      },
+      shutdown() {
+        assert.fail(errors.join("\n"));
+      },
+    },
+  );
+  const close = async () => {
+    await events.get("session_shutdown")!({});
+  };
+  t.after(close);
+  assert.deepEqual(errors, []);
+  return {
+    close,
+    commands,
+    async answer(text: string) {
+      await commands.get("aoa:words")!.handler("open");
+      const headers = { origin: url.origin, "content-type": "application/json", cookie: "" };
+      const post = (target: string, body: object) =>
+        fetch(new URL(target, url), { method: "POST", headers, body: JSON.stringify(body) });
+      const session = await post("session", { ticket: url.hash.slice(1) });
+      headers.cookie = session.headers.get("set-cookie")!.split(";")[0];
+      const {
+        state: { quiz },
+      } = await (await fetch(new URL("state", url), { headers })).json();
+      const response = await post("action", {
+        app: "words",
+        action: "answer",
+        objectId: String(quiz.id),
+        requestId: "answer",
+        args: { revision: quiz.revision, answer: text },
+      });
+      assert.equal(response.status, 200);
+    },
+    render(width: number, rows = 36) {
+      const tui = { terminal: { rows }, requestRender() {} };
+      const theme = { appearance: "dark", style: (text: string) => text, bold: (text: string) => text };
+      const render = (factory: Factory) => factory(tui, theme).render(width);
+      return { header: render(header), dashboard: render(dashboard), footer: render(footer) };
+    },
+    input: (text: string) => events.get("input")!({ text }),
+    async run(name: string, args = "") {
+      assert.ok(commands.has("aoa:" + name), name);
+      const before = log.length;
+      await commands.get("aoa:" + name)!.handler(args);
+      assert.deepEqual(errors, []);
+      return log.slice(before).join("\n");
+    },
+  };
+}
+
+for (const words of [false, true])
+  for (const news of [false, true]) {
+    test(`独立启动 Words=${words} News=${news}，移除未用的整个目录`, async (t) => {
+      copyWorkspace(t);
+      for (const [id, on] of [
+        ["words", words],
+        ["news", news],
+      ] as const) {
+        if (!on) renameSync("apps/" + id, id + ".absent");
+      }
+      if (!words) rmSync("context/words.txt");
+      process.env.AOA_WORDS = "on";
+      process.env.AOA_NEWS = "on";
+      const check = spawnSync("node", ["just/preflight.ts"], { encoding: "utf8" });
+      assert.equal(check.status, 0, check.stderr);
+      const h = await boot(t);
+      const apps = await h.run("app");
+      assert.equal(apps.match(/不可用 · 未安装/g)?.length ?? 0, 2 - Number(words) - Number(news));
+      assert.equal(h.commands.has("aoa:words"), words);
+      assert.equal(h.commands.has("aoa:quiz"), false);
+      assert.equal(h.commands.has("aoa:news"), news);
+      assert.equal(h.commands.has("interest"), false);
+      assert.equal(h.commands.has("aoa:outbox"), true);
+      assert.equal(h.commands.has("aoa:timer"), true);
+      if (news) assert.match(await h.run("news"), /0 项调研中/);
+      if (words) assert.match(await h.run("words"), /学习概览/);
+      const identity = await h.run("identity");
+      await h.run("goals", "new 观察候鸟");
+      await h.run("thread", "new 昨天的聊天");
+      await h.close();
+      const again = await boot(t);
+      assert.match(await again.run("thread"), /昨天的聊天/);
+      assert.match(await again.run("goals"), /观察候鸟/);
+      assert.ok((await again.run("identity")).includes(identity.match(/[a-f0-9-]{36}/)![0]));
+      const db = new DatabaseSync("context/memory.db", { readOnly: true });
+      try {
+        assert.equal(db.prepare("SELECT count(*) n FROM model_calls").get()?.n, 0);
+        for (const [table, active] of [
+          ["progress", words],
+          ["news_runs", news],
+        ])
+          assert.equal(!!db.prepare("SELECT 1 FROM sqlite_schema WHERE name=?").get(String(table)), active);
+        assert.equal(db.prepare("SELECT pid FROM heartbeat").get()?.pid, process.pid);
+      } finally {
+        db.close();
+      }
+    });
+  }
+
+function addApp(command = "hello", allow = ["jobs", "mail"]) {
+  const file = "apps/installed.json";
+  const entries = JSON.parse(readFileSync(file, "utf8"));
+  entries.push({ id: "hello", enabled: true, allow });
+  writeFileSync(file, JSON.stringify(entries));
+  mkdirSync("apps/hello");
+  writeFileSync(
+    "apps/hello/index.ts",
+    `
+    export const id="hello", version=1, channels=["tui"], capabilities=["jobs","mail"];
+    export const commands={${command}:(_,api)=>"任务 #"+api.submit("greet","")};
+    export const tasks={greet:()=>"固定回执"};
+    export const summary=()=>"问候服务准备就绪";
+  `,
+  );
+}
+
+test("只加目录与登记，第三个应用通过宿主命令、任务和 Outbox 返回文本", async (t) => {
+  copyWorkspace(t);
+  process.env.AOA_WORDS = process.env.AOA_NEWS = "off";
+  addApp();
+  const h = await boot(t, "tui");
+  assert.match(h.render(80).dashboard.join("\n"), /hello.*问候服务准备就绪/);
+  const listing = await h.run("app");
+  assert.match(listing, /问候服务准备就绪.*\/aoa:hello/);
+  assert.match(await h.run("hello"), /任务 #1/);
+  const db = new DatabaseSync("context/memory.db", { readOnly: true });
+  t.after(() => db.close());
+  await t.waitFor(
+    () => assert.equal(db.prepare("SELECT status FROM inbox WHERE app='hello'").get()?.status, "done"),
+    { timeout: 5000 },
+  );
+  assert.match(await h.run("outbox"), /固定回执/);
+  assert.equal(db.prepare("SELECT status FROM outbox").get()?.status, "read");
+});
+
+for (const duplicate of [true, false])
+  test(duplicate ? "拒绝覆盖已有命令" : "安装登记未准许的能力不可用", async (t) => {
+    copyWorkspace(t);
+    process.env.AOA_WORDS = process.env.AOA_NEWS = "off";
+    if (duplicate) addApp("identity");
+    else addApp("hello", ["mail"]);
+    await assert.rejects(boot(t), duplicate ? /重复.*identity/ : /未获准.*jobs/);
+  });
+
+test("同名任务、表、文件、未读和未声明能力互相隔离", async (t) => {
+  copyWorkspace(t);
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  const abort = new AbortController();
+  const app: App = {
+    id: "hello",
+    version: 1,
+    channels: ["tui"],
+    capabilities: ["jobs", "mail", "storage", "files"],
+    commands: {},
+    tasks: { news: () => "hello" },
+  };
+  const runner = openApp(db, app, abort.signal);
+  const other = openApp(db, { ...app, id: "other", capabilities: ["storage"] }, abort.signal);
+  const job = enqueue(db, { kind: "news" }, 1, "news");
+  mail(db, job, "news", "未读", "news");
+  assert.throws(() => updateJob(db, "hello", job, "done", null, 1));
+  assert.throws(() => runner.api.take(1));
+  assert.throws(() => runner.api.submit("grade", ""));
+  assert.throws(() => other.api.submit("news", ""));
+  assert.equal("prepare" in runner.api, false);
+  assert.equal("exec" in runner.api, false);
+  other.api.put("secret", "other");
+  assert.equal(runner.api.get("secret"), undefined);
+  mkdirSync("context/apps/hello", { recursive: true });
+  symlinkSync(resolve("context"), "context/apps/hello/link");
+  for (const path of ["../news/file", "../../memory.db", "link/words.txt", "/etc/hosts"])
+    assert.throws(() => runner.api.read(path), /非法|符号链接/);
+  runner.api.submit("news", "test");
+  await runner.poll();
+  assert.equal(db.prepare("SELECT attempts FROM inbox WHERE app='news'").get()?.attempts, 0);
+  assert.equal(db.prepare("SELECT status FROM outbox WHERE app='news'").get()?.status, "unread");
+  assert.equal(runner.api.take(2), "hello");
+  abort.abort();
+  assert.throws(() => runner.api.submit("news", ""));
+});
+
+test("冲突保留两份文件，修复后迁移一次，后续修改不被旧文件覆盖", (t) => {
+  copyWorkspace(t);
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  const file = "context/apps/words/words.txt";
+  mkdirSync("context/apps/words", { recursive: true });
+  writeFileSync(file, "冲突");
+  const migrate = () => migrateFiles(db, "words", { "context/words.txt": "words.txt" });
+  assert.throws(migrate, /冲突/);
+  assert.equal(readFileSync(file, "utf8"), "冲突");
+  assert.match(readFileSync("context/words.txt", "utf8"), /apple/);
+  rmSync(file);
+  migrate();
+  assert.match(readFileSync(file, "utf8"), /apple/);
+  writeFileSync(file, "新词表");
+  migrate();
+  assert.equal(readFileSync(file, "utf8"), "新词表");
+});
+
+test("V2.1.1 旧库停用撤权、恢复第二题、交卷一次、重复迁移和整套回退", async (t) => {
+  const sql = readFileSync("tests/fixtures/v211.sql", "utf8");
+  const root = copyWorkspace(t);
+  cpSync("context/identity.example.md", "context/identity.md");
+  mkdirSync("context/reports/audio", { recursive: true });
+  writeFileSync("context/reports/audio/1.mp3", "sample mp3");
+  mkdirSync("context/.audio");
+  writeFileSync("context/.audio/apple.mp3", "apple audio");
+  writeFileSync("context/last-prompt.md", "旧提示");
+  const old = new DatabaseSync("context/memory.db");
+  old.exec(sql);
+  const identity = String(old.prepare("SELECT agent_id FROM agent_identity").get()?.agent_id);
+  old.close();
+  cpSync("context", "before", { recursive: true });
+  process.env.AOA_NEWS = process.env.AOA_WORDS = "off";
+  const alone = await boot(t);
+  assert.match(await alone.run("thread"), /练习只读/);
+  assert.match(await alone.run("goals", "G1"), /已暂停/);
+  await alone.run("goals", "revoke G1 news");
+  await alone.run("goals", "resume G1");
+  assert.match(await alone.run("goals", "history"), /撤回 news/);
+  assert.ok((await alone.run("identity")).includes(identity));
+  await alone.close();
+  assert.equal(existsSync("context/apps"), false);
+  process.env.AOA_NEWS = "on";
+  const news = await boot(t);
+  assert.match(await news.run("goals", "G1"), /已撤回/);
+  assert.match(await news.run("outbox", "list"), /简报/);
+  assert.ok(existsSync("context/apps/news/reports/1.html"));
+  assert.equal(readFileSync("context/apps/news/reports/audio/1.mp3", "utf8"), "sample mp3");
+  await news.close();
+  process.env.AOA_NEWS = "off";
+  process.env.AOA_WORDS = "on";
+  const coach = await boot(t, "tui");
+  assert.match(await coach.run("thread"), /第 2\/2 题/);
+  assert.equal(readFileSync("context/apps/words/audio/apple.mp3", "utf8"), "apple audio");
+  assert.equal(readFileSync("context/apps/words/last-prompt.md", "utf8"), "旧提示");
+  assert.match(await coach.run("goals", "G1"), /规划剩余 2\/2/);
+  const script = resolve("apps/words/tests/fixtures/pi.mjs");
+  writeFileSync("pi", `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o700 });
+  process.env.STUB_PI = "grade";
+  process.env.PATH = root;
+  await coach.answer("walk");
+  const db = new DatabaseSync("context/memory.db", { readOnly: true });
+  t.after(() => {
+    if (db.isOpen) db.close();
+  });
+  await t.waitFor(
+    () => assert.equal(db.prepare("SELECT status FROM inbox WHERE id=4").get()?.status, "done"),
+    { timeout: 8000 },
+  );
+  assert.equal(
+    JSON.parse(String(db.prepare("SELECT payload FROM inbox WHERE id=4").get()!.payload)).answer,
+    "1. apple\n2. walk",
+  );
+  await coach.close();
+  process.env.AOA_NEWS = "on";
+  for (let i = 0; i < 2; i++) {
+    const both = await boot(t);
+    assert.ok((await both.run("identity")).includes(identity));
+    await both.close();
+    assert.equal(db.prepare("SELECT count(*) n FROM marks").get()?.n, 3);
+    assert.equal(db.prepare("SELECT stage FROM progress WHERE word='apple'").get()?.stage, 2);
+    assert.equal(db.prepare("SELECT count(*) n FROM inbox").get()?.n, 4);
+    assert.equal(
+      db.prepare("SELECT count(*) n FROM outbox WHERE app='news' AND status='unread'").get()?.n,
+      1,
+    );
+    assert.equal(db.prepare("SELECT used FROM news_grants WHERE revoked IS NOT NULL").get()?.used, 1);
+    assert.equal(db.prepare("SELECT cursor FROM news_telegram_offsets").get()?.cursor, 123);
+  }
+  db.close();
+  renameSync("context", "upgraded");
+  renameSync("before", "context");
+  const restored = new DatabaseSync("context/memory.db", { readOnly: true });
+  try {
+    assert.equal(restored.prepare("SELECT agent_id FROM agent_identity").get()?.agent_id, identity);
+    assert.equal(restored.prepare("SELECT count(*) n FROM marks").get()?.n, 1);
+    assert.equal(restored.prepare("SELECT count(*) n FROM outbox WHERE status='unread'").get()?.n, 1);
+    assert.equal(
+      restored.prepare("SELECT count(*) n FROM pragma_table_info('inbox') WHERE name='app'").get()?.n,
+      0,
+    );
+    assert.equal(readFileSync("context/.audio/apple.mp3", "utf8"), "apple audio");
+  } finally {
+    restored.close();
+  }
+});
+
+test("Pi 扩展加载器与两个应用共享同一份宿主数据库句柄", async (t) => {
+  const root = copyWorkspace(t);
+  process.env.AOA_WORDS = process.env.AOA_NEWS = "on";
+  process.env.AOA_NEWS_SOURCE = "hn";
+  const { discoverAndLoadExtensions } = await import("@earendil-works/pi-coding-agent");
+  const { extensions, errors, runtime } = await discoverAndLoadExtensions(
+    [join(root, "extensions/main.ts")],
+    root,
+    join(root, "empty-agent"),
+  );
+  assert.deepEqual(errors, []);
+  assert.equal(extensions.length, 1);
+  const { handlers, commands } = extensions[0];
+  runtime.getThinkingLevel = () => "off";
+  runtime.appendEntry = () => {};
+  const notices: string[] = [];
+  const ctx = {
+    mode: "print",
+    ui: {
+      setWidget() {},
+      notify(message: string) {
+        notices.push(message);
+      },
+    },
+    shutdown() {
+      assert.fail(notices.join("\n"));
+    },
+  };
+  t.after(async () => {
+    for (const close of handlers.get("session_shutdown") ?? []) await close({}, ctx);
+  });
+  for (const start of handlers.get("session_start")!) await start({}, ctx);
+  assert.deepEqual(notices, []);
+  for (const name of ["identity", "goals", "app", "news", "words"])
+    assert.ok(commands.has("aoa:" + name), name);
+  const db = new DatabaseSync("context/memory.db", { readOnly: true });
+  try {
+    assert.equal(db.prepare("SELECT pid FROM heartbeat").get()?.pid, process.pid);
+    assert.equal(db.prepare("SELECT count(*) n FROM model_calls").get()?.n, 0);
+  } finally {
+    db.close();
+  }
+});
+
+for (const words of [false, true])
+  for (const news of [false, true]) {
+    test(`控制台宽窄屏与应用独立 · Words=${words} News=${news}`, async (t) => {
+      copyWorkspace(t);
+      process.env.AOA_WORDS = words ? "on" : "off";
+      process.env.AOA_NEWS = news ? "on" : "off";
+      const h = await boot(t, "tui");
+      for (const width of [36, 64, 110, 180]) {
+        const { header, dashboard, footer } = h.render(width);
+        assert.ok([...header, ...dashboard, ...footer].every((line) => visibleWidth(line) <= width));
+        assert.match(header.join(""), /青鸟.*心跳.*运行.*长期目标/);
+        for (const label of ["Permissions", "待审批", "Outbox", "未读", "Inbox", "Timer", "Memory"])
+          assert.ok(dashboard.join("").includes(label));
+        assert.match(footer.join(""), /输入 → 聊天.*会话.*主模型 local\/test:off/);
+        assert.equal(dashboard.join("").includes("words"), words);
+        assert.equal(dashboard.join("").includes("news"), news);
+        if (!words)
+          assert.doesNotMatch([...header, ...dashboard, ...footer].join(""), /Words|单词|教练|复习|\/quiz/);
+      }
+      const apps = await h.run("app");
+      assert.doesNotMatch(apps, /\/quiz|\/aoa:quiz/);
+      assert.doesNotMatch(apps, /\/interest|\/reports|\/app open news/);
+      assert.equal(apps.includes("/aoa:words open"), words);
+      assert.equal(apps.includes("/aoa:news open"), news);
+      process.env.AOA_WEB = "off";
+      assert.doesNotMatch(await h.run("app"), /words open|news open/);
+      if (news) assert.match(await h.run("news", "open"), /已关闭/);
+      if (words) assert.match(await h.run("words", "open"), /已关闭/);
+      await h.run("thread", "new 聊天主题");
+      assert.match(h.render(36, 18).footer.join(""), /输入 → 聊天.*聊天主题/);
+    });
+  }
+
+test("答题时到达简报，控制台输入去向不变，回查任务不消费未读", async (t) => {
+  copyWorkspace(t);
+  process.env.AOA_WORDS = process.env.AOA_NEWS = "on";
+  const h = await boot(t, "tui");
+  const db = new DatabaseSync("context/memory.db");
+  t.after(() => db.close());
+  const { reviews } = await import(pathToFileURL(resolve("apps/words/database/memory.ts")).href);
+  const quiz = enqueue(db, { kind: "quiz", words: reviews(db), source: "command" });
+  db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(quiz);
+  mail(db, quiz, "quiz", "1 | 中译英 | 苹果 | 水果\n2 | 中译英 | 走 | 动词");
+  await h.run("outbox");
+  const before = h.render(80).footer;
+  assert.ok(h.render(80).dashboard.join("").includes(`/aoa:inbox ${quiz}`));
+  assert.match(before.join(""), /输入 → 聊天/);
+  const job = enqueue(db, { kind: "news" }, Date.now(), "news");
+  db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(job);
+  mail(db, job, "news", "简报", "news");
+  await h.run("inbox", String(job));
+  assert.deepEqual(h.render(80).footer, before);
+  assert.match(h.render(36, 18).dashboard.join(""), /Outbox 1 项未读/);
+  for (const [width, height] of [
+    [36, 18],
+    [64, 24],
+    [80, 24],
+    [110, 32],
+    [160, 48],
+  ]) {
+    const { dashboard, footer } = h.render(width, height);
+    const panel = dashboard.join("\n");
+    assert.ok(panel.includes(`/aoa:inbox ${job}`), panel);
+    assert.match(panel, /已完成/);
+    assert.match(panel, /\/aoa:words open/);
+    assert.match(panel, /\/aoa:news/);
+    assert.match(panel, /\/aoa:outbox list/);
+    assert.ok(dashboard.length <= (height < 24 ? 7 : 10), panel);
+    assert.ok(
+      [...dashboard, ...footer].every((line) => visibleWidth(line) <= width),
+      panel,
+    );
+    if (width >= 110) {
+      assert.match(panel, /任务追踪.*待处理.*定时与记忆/);
+      assert.match(panel, /应用入口/);
+      assert.match(panel, new RegExp(`words .*#${quiz} .*已完成`));
+      assert.match(panel, new RegExp(`news .*#${job} .*已完成`));
+      assert.match(panel, /\/aoa:news open/);
+      assert.doesNotMatch(panel, /\/reports|\/interest|\/app open news/);
+    }
+  }
+  assert.equal(db.prepare("SELECT count(*) AS n FROM model_calls").get()?.n, 0);
+  assert.equal(db.prepare("SELECT status FROM outbox WHERE app='news'").get()?.status, "unread");
+  await h.answer("apple");
+  assert.match(h.render(80).footer.join(""), /输入 → 聊天/);
+  assert.equal(db.prepare("SELECT status FROM outbox WHERE app='news'").get()?.status, "unread");
+});
+
+test("控制台只显示已启用应用的任务，窄屏优先显示审批操作", async (t) => {
+  copyWorkspace(t);
+  process.env.AOA_WORDS = "on";
+  process.env.AOA_NEWS = process.env.AOA_WEB = "off";
+  const h = await boot(t, "tui");
+  const db = new DatabaseSync("context/memory.db");
+  t.after(() => db.close());
+  const visible = enqueue(db, { kind: "quiz" });
+  updateJob(db, "words", visible, "waiting", null, Date.now());
+  const hidden = enqueue(db, { kind: "news" }, Date.now(), "news");
+  updateJob(db, "news", hidden, "done", null, Date.now());
+  await h.run("heartbeat");
+  for (const width of [36, 64, 80, 110, 160]) {
+    const { dashboard, footer } = h.render(width, 18);
+    const text = dashboard.join("\n");
+    assert.match(text, /1 项待审批.*\/aoa:approvals/);
+    assert.ok(text.includes(`/aoa:inbox ${visible}`));
+    assert.doesNotMatch(text, /news|\/app open/);
+    assert.ok([...dashboard, ...footer].every((line) => visibleWidth(line) <= width));
+  }
+});

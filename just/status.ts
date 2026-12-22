@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { heartbeat, heartbeatTimeoutMs, state } from "../extensions/dashboard.ts";
+import { heartbeat, heartbeatTimeoutMs, state } from "../runtime/heartbeat.ts";
 
 const path = "context/memory.db";
 if (!existsSync(path)) {

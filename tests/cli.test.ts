@@ -20,17 +20,18 @@ function classroom(t: TestContext) {
   for (const path of [
     "justfile",
     "just",
-    "data",
-    "models",
-    "prompts",
-    "tools",
+    "apps",
+    "runtime",
+    "core",
+    "channels",
+    "services",
     "extensions",
     "package.json",
   ]) {
     cpSync(path, join(cwd, path), { recursive: true });
   }
-  mkdirSync(join(cwd, "context"));
-  const words = join(cwd, "context/words.txt");
+  mkdirSync(join(cwd, "context/apps/words"), { recursive: true });
+  const words = join(cwd, "context/apps/words/words.txt");
   writeFileSync(words, "hello: 你好");
   writeFileSync(join(cwd, "caffeinate"), '#!/bin/sh\nprintf "%s\\n" "$AOA_UNIT" "$AOA_SESSIONS" "$@"\n', {
     mode: 0o700,
@@ -73,15 +74,15 @@ test("just list 和 just words 列出可执行命令，选词表仍需确认", (
   assert.doesNotMatch(list, /^\s*just (?:demo|json-demo)\b/m);
   const choices = just(["words"]);
   assert.match(choices, /just words cet4 demo/);
-  for (const file of readdirSync("data/wordlists")) {
+  for (const file of readdirSync("apps/words/data/wordlists")) {
     assert.ok(choices.includes("just words " + file.replace(/\.txt$/, "") + " [demo]"));
   }
   assert.match(just(["words", "grade3"], "n\n"), /grade3.*完整版.*\d+ 个词[\s\S]*替换/);
   assert.equal(readFileSync(words, "utf8"), "hello: 你好");
   just(["words", "cet6"], "y\n");
-  assert.equal(readFileSync(words, "utf8"), readFileSync("data/wordlists/cet6.txt", "utf8"));
+  assert.equal(readFileSync(words, "utf8"), readFileSync("apps/words/data/wordlists/cet6.txt", "utf8"));
   assert.match(just(["words", "cet6", "demo"], "y\n"), /cet6.*演示版.*20 个词[\s\S]*替换/);
-  assert.equal(readFileSync(words, "utf8"), readFileSync("data/demo/cet6.txt", "utf8"));
+  assert.equal(readFileSync(words, "utf8"), readFileSync("apps/words/data/demo/cet6.txt", "utf8"));
 });
 
 test("默认按天，demo 按分钟，只有后续参数传给 Pi", (t) => {
@@ -136,7 +137,7 @@ test("默认导出 AOA_SESSIONS=on，显式关闭时恢复旧工具和提示词"
     assert.deepEqual(flags.slice(-2), ["--model", "有 空格"]);
     for (const flag of ["--no-session", "--no-mcp", "--no-extensions"]) assert.ok(flags.includes(flag), flag);
     assert.equal(flags.includes("--no-tools"), sessions !== "off");
-    for (const flag of ["--tools", "enqueue_task", "--system-prompt", "prompts/main-agent.system.md"])
+    for (const flag of ["--tools", "enqueue_task", "--system-prompt", "core/prompts/main-agent.system.md"])
       assert.equal(flags.includes(flag), sessions === "off", flag);
   }
   const invalid = run(["aoa"], "", "", "of");
@@ -147,8 +148,8 @@ test("默认导出 AOA_SESSIONS=on，显式关闭时恢复旧工具和提示词"
 
 test("分别查看和切换主、子模型，切回后文件完全一致", (t) => {
   const { cwd, just } = classroom(t);
-  const main = join(cwd, "models/main-agent.md");
-  const worker = join(cwd, "models/worker-subagent.md");
+  const main = join(cwd, "core/models/main-agent.md");
+  const worker = join(cwd, "apps/words/models/worker-subagent.md");
   for (const [command, path, other] of [
     ["main-model", main, worker],
     ["worker-model", worker, main],
@@ -173,7 +174,7 @@ test("分别查看和切换主、子模型，切回后文件完全一致", (t) =
 
 test("保留自定义模型、级别、行内注释、缩进和换行", (t) => {
   const { cwd, just } = classroom(t);
-  const path = join(cwd, "models/main-agent.md");
+  const path = join(cwd, "core/models/main-agent.md");
   const original = "# 说明\r\n  deepseek/custom:low  # 主\r\n\t# openai-codex/team/v2:max\t# 备用  ";
   writeFileSync(path, original);
   assert.equal(just(["main-model", "openai-codex"]), "openai-codex/team/v2:max\n");
@@ -188,7 +189,7 @@ test("保留自定义模型、级别、行内注释、缩进和换行", (t) => {
 
 test("未知服务商、缺失、重复或无效的模型配置均不改文件", (t) => {
   const { cwd, run } = classroom(t);
-  const path = join(cwd, "models/main-agent.md");
+  const path = join(cwd, "core/models/main-agent.md");
   const active = "deepseek/a:high";
   const preset = "openai-codex/b:medium";
   const valid = active + "\n# " + preset;
@@ -212,10 +213,14 @@ test("未知服务商、缺失、重复或无效的模型配置均不改文件",
 
 test("仅青鸟只检查主模型，拒绝不支持的会话组合", (t) => {
   const { words, cwd, just, run } = classroom(t);
-  for (const file of [words, join(cwd, "models/worker-subagent.md"), join(cwd, "tools")])
+  for (const file of [
+    words,
+    join(cwd, "apps/words/models/worker-subagent.md"),
+    join(cwd, "apps/words/tools"),
+  ])
     rmSync(file, { recursive: true });
-  for (const file of readdirSync(join(cwd, "prompts")))
-    if (file.startsWith("worker")) rmSync(join(cwd, "prompts", file));
+  for (const file of readdirSync(join(cwd, "apps/words/prompts")))
+    if (file.startsWith("worker")) rmSync(join(cwd, "apps/words/prompts", file));
   process.env.AOA_WORDS = "off";
   t.after(() => {
     delete process.env.AOA_WORDS;
@@ -228,5 +233,23 @@ test("仅青鸟只检查主模型，拒绝不支持的会话组合", (t) => {
   assert.match(run(["aoa"]).stderr, /AOA_WORDS.*on.*off/);
   process.env.AOA_WORDS = "on";
   assert.notEqual(run(["aoa"]).status, 0);
-  assert.deepEqual(readdirSync(join(cwd, "context")), []);
+  assert.deepEqual(readdirSync(join(cwd, "context/apps/words")), []);
+});
+
+test("just aoa 保留登记表的停用选择，不强制启用 Words", (t) => {
+  const { cwd, just } = classroom(t);
+  const file = join(cwd, "apps/installed.json");
+  const entries = JSON.parse(readFileSync(file, "utf8"));
+  entries.find((app: { id: string }) => app.id === "words").enabled = false;
+  writeFileSync(file, JSON.stringify(entries));
+  rmSync(join(cwd, "apps/words/models"), { recursive: true });
+  const env = process.env;
+  t.after(() => {
+    process.env = env;
+  });
+  process.env = { ...env };
+  delete process.env.AOA_WORDS;
+  assert.match(just(["aoa"]), /extensions\/main.ts/);
+  process.env.AOA_WORDS = "on";
+  assert.throws(() => just(["aoa"]), /worker-subagent/);
 });

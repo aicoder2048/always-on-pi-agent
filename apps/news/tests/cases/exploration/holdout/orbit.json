@@ -1,0 +1,27 @@
+{
+  "interest": "航天",
+  "first": {
+    "title": "小卫星地面通信演示",
+    "url": "https://mission.example/relay",
+    "origin": "https://mission.example/relay",
+    "excerpt": "小卫星中继链路在地面演示中连续传输 20 分钟。团队尚未发布在轨数据，计划次日披露同一设备首轮在轨通信测试。"
+  },
+  "reprint": {
+    "title": "卫星团队公布传输演示",
+    "url": "https://wire.example/relay",
+    "origin": "https://mission.example/relay",
+    "excerpt": "小卫星中继链路在地面演示中连续传输 20 分钟。团队尚未发布在轨数据，计划次日披露同一设备首轮在轨通信测试。"
+  },
+  "update": {
+    "title": "卫星中继首次在轨测试记录",
+    "url": "https://mission.example/relay",
+    "origin": "https://mission.example/relay",
+    "excerpt": "团队补充在轨通信记录。同一设备在首轮过境时连续传输了 13 分钟，此后信号中断，原因未定。"
+  },
+  "other": {
+    "title": "合唱节发布日程",
+    "url": "https://festival.example/choir",
+    "origin": "https://festival.example/choir",
+    "excerpt": "今年合唱节周五开幕，现场将提供字幕。"
+  }
+}

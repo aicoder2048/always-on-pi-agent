@@ -1,0 +1,40 @@
+# 安装一个受信任的应用
+
+宿主按 [installed.json](installed.json) 中的 `enabled` 启动应用，环境变量 `AOA_<大写标识>=on|off` 可覆盖默认值。缺少入口时，`/aoa:app` 显示未安装。退出 Pi 后再停用或移走应用，保留 `context/`。
+
+## 固定回执示例
+
+新建 `apps/hello/index.ts`。
+
+```ts
+import type { AppApi } from "../../runtime/capabilities.ts";
+
+export const id = "hello";
+export const version = 1;
+export const channels = ["tui"];
+export const capabilities = ["jobs", "mail"];
+export const summary = () => "问候服务准备就绪";
+export const commands = {
+  hello: (_: string, api: AppApi) => "任务 #" + api.submit("greet", ""),
+};
+export const tasks = { greet: () => "固定回执" };
+```
+
+在安装清单数组中追加一项。
+
+```json
+{ "id": "hello", "enabled": true, "allow": ["jobs", "mail"] }
+```
+
+重启后在控制台或 `/aoa:app` 查看摘要，输入 `/aoa:hello`，稍等一秒用 `/aoa:outbox` 读取回执。[集成测试](../tests/app-boundaries.test.ts) 会在副本中自动完成这一步，另测重复命令和越权声明。
+
+控制台接受纯文本摘要，或返回 `{ text, shortcuts, timers }`。例如 `{ text: "问候服务准备就绪", shortcuts: ["/aoa:hello"] }`。快捷命令必须由该应用注册，省略时取前两条。应用自行管理定时器时，可通过 `timers: { active, paused }` 补充宿主未统计的数量。
+
+## 数据和能力
+
+- `version` 为正整数。应用声明的能力须在安装清单允许范围内。普通应用通过 [AppApi](../runtime/capabilities.ts) 使用 `jobs` 的 `submit`、`mail` 的 `take`、`storage` 的 `get/put` 和 `files` 的 `read`。文件路径相对 `context/apps/<id>/`。
+- 可选的 `summary` 返回简短文字，可按已获能力调用 `get` 和 `read`。宿主会在刷新时调用它，避免写入或发起任务。
+- 任务只接收本次输入和取消信号。宿主在任务仍有效时提交结果。命令需声明 `tui`，由宿主统一登记为 `/aoa:` 加上命令名。Telegram 的私聊与管理权限需要专门接入，登记命令不会自动对外开放。
+- [Words](words/README.md) 与 [News](news/README.md) 的专用数据库适配器还负责旧表迁移和事务。所有应用共用一个进程和 `context/memory.db`，只安装受信任的代码。依赖检查和应用接口提供逻辑隔离，无法沙箱化任意 Node.js 代码。
+
+[内置应用的课堂操作](../docs/v2.1.5-quickstart.md)

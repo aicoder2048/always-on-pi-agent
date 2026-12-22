@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
-import { renderCard, type Palette } from "../extensions/cards.ts";
-import { heartbeatCard } from "../extensions/dashboard.ts";
-import { openDb } from "../extensions/db.ts";
+import { renderCard, type Palette } from "../channels/tui/cards.ts";
+import { heartbeatCard } from "../runtime/heartbeat.ts";
+import { openWordsDb as openDb } from "../apps/words/database/words-db.ts";
+
 
 test("心跳快照只读，超过 12 秒才超时", (t) => {
   const db = openDb(":memory:");

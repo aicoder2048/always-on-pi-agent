@@ -5,8 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
-import { openDb } from "../extensions/db.ts";
-import { checkIdentityChoice, inspectIdentity, openIdentity } from "../extensions/identity.ts";
+import { openWordsDb as openDb } from "../apps/words/database/words-db.ts";
+
+import { checkIdentityChoice, inspectIdentity, openIdentity } from "../core/identity.ts";
 
 const memory = "context/memory.db";
 const profile = "context/identity.md";
@@ -22,7 +23,7 @@ function workspace(t: TestContext) {
 }
 
 function child(code: string) {
-  const module = new URL("../extensions/identity.ts", import.meta.url).href;
+  const module = new URL("../core/identity.ts", import.meta.url).href;
   return spawnSync(process.execPath, [
     "--input-type=module", "-e",
     `import { openIdentity } from "${module}"; import { DatabaseSync } from "node:sqlite"; ${code}`,
@@ -50,10 +51,10 @@ test("V1 数据备份确认后登记，保留未读、历史和进度。修改�
   mkdirSync("context/sessions", { recursive: true });
   const db = openDb();
   db.exec(`
-    INSERT INTO notes VALUES ('name','同学',1);
+    INSERT INTO notes(key,value,updated,app) VALUES ('name','同学',1,'core');
     INSERT INTO progress(word,due,updated) VALUES ('launch',10,5);
     INSERT INTO inbox(id,kind,payload,status,created,updated) VALUES (42,'quiz','{}','done',0,1);
-    INSERT INTO outbox VALUES(6,42,'quiz','原题','unread',2);
+    INSERT INTO outbox VALUES(6,42,'quiz','原题','unread',2,'words');
   `);
   db.close();
   assert.equal(inspectIdentity(), "adopt");
@@ -84,7 +85,7 @@ test("宿主独占调度，Worker 和只读检查仍可进入。关闭后另一�
   assert.notEqual(other.status, 0);
   assert.match(other.stderr, /工作区已被占用/);
   const worker = openDb();
-  worker.exec("INSERT INTO notes VALUES ('likes','昆虫',1)");
+  worker.exec("INSERT INTO notes VALUES ('likes','昆虫',1,'words')");
   worker.close();
   first.close();
   const next = child('console.log(openIdentity("").identity.agentId)');

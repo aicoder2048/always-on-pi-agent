@@ -2,14 +2,14 @@ import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { test, type TestContext } from "node:test";
-import { callHistory } from "../extensions/calls.ts";
-import { enqueue, takeMail } from "../extensions/db.ts";
-import { history } from "../extensions/goals.ts";
-import { reviews } from "../extensions/memory.ts";
-import { enqueueTool } from "../extensions/main.ts";
-import { openSessionHost, type HostOptions } from "../extensions/session-host.ts";
-import { loadCases } from "./fixtures/autonomy-cases.ts";
-import { offlinePlanner, openClassroom, verifyAutonomy } from "./fixtures/autonomy.ts";
+import { callHistory } from "../runtime/calls.ts";
+import { enqueue, takeMail } from "../runtime/db.ts";
+import { history } from "../core/goals.ts";
+import { reviews } from "../apps/words/database/memory.ts";
+import { enqueueTool } from "../apps/words/index.ts";
+import { openSessionHost, type HostOptions } from "../runtime/session-host.ts";
+import { loadCases } from "../apps/words/tests/fixtures/autonomy-cases.ts";
+import { offlinePlanner, openClassroom, verifyAutonomy } from "../apps/words/tests/fixtures/autonomy.ts";
 
 const launch = loadCases()[0];
 
@@ -31,7 +31,7 @@ for (const decision of ["允许", "暂停", "取消"] as const) {
     const { db, goal, due, run, grade, restart, first } = await scenario(t);
     if (decision === "暂停") await goal("pause G2");
     if (decision === "取消") await goal("cancel G2 confirm");
-    writeFileSync("models/main-agent.md", "example/next:off");
+    writeFileSync("core/models/main-agent.md", "example/next:off");
     restart(false);
     due();
     await run();
@@ -46,7 +46,7 @@ for (const decision of ["允许", "暂停", "取消"] as const) {
     assert.equal(rows.length, 1);
     const active = decision === "允许";
     assert.equal(String(rows[0].body).includes(launch.hint), !active);
-    assert.equal(readFileSync("context/last-prompt.md", "utf8").includes("只去掉短提示"), active);
+    assert.equal(readFileSync("context/apps/words/last-prompt.md", "utf8").includes("只去掉短提示"), active);
     assert.equal(callHistory(db(), String(rows[0].job_id)).includes("P1"), active);
     assert.match(await goal("G1"), active ? /1\/1/ : /0\/1/);
     const second = await grade();
@@ -125,12 +125,9 @@ test("豆芽保留了提示时不算有效试验，原任务仅投递一份普�
   assert.match(history(db(), "E1"), /未按计划执行/);
 });
 
-test("打开试验题后退出，保留已出题事实并结束等待批改", async (t) => {
-  const { db, due, run, restart } = await scenario(t);
-  due();
-  await run();
-  const host = await openSessionHost({
-    db: db(),
+function practiceHost(db: HostOptions["db"]) {
+  return openSessionHost({
+    db,
     unit: "minute",
     pi: {} as HostOptions["pi"],
     ctx: { ui: { setWidget() {} } } as unknown as HostOptions["ctx"],
@@ -150,6 +147,30 @@ test("打开试验题后退出，保留已出题事实并结束等待批改", as
       },
     },
   });
+}
+
+test("网页打开未读题单前授权到期，恢复原提示后再答，不重发出题请求", async (t) => {
+  const { db, due, run } = await scenario(t);
+  due();
+  await run();
+  const host = await practiceHost(db());
+  try {
+    const quiz = host.web!.snapshot().available!;
+    db().exec("UPDATE goal_grants SET expires=0 WHERE app='words'");
+    host.web!.act({ action: "open-quiz", objectId: String(quiz.id), requestId: "open", args: {} });
+    assert.equal(host.web!.snapshot().quiz?.question?.hint, launch.hint);
+    assert.match(history(db(), "E1"), /已停止/);
+    assert.equal(db().prepare("SELECT attempts FROM inbox WHERE id=?").get(quiz.job_id)?.attempts, 1);
+  } finally {
+    await host.close();
+  }
+});
+
+test("打开试验题后退出，保留已出题事实并结束等待批改", async (t) => {
+  const { db, due, run, restart } = await scenario(t);
+  due();
+  await run();
+  const host = await practiceHost(db());
   try {
     host.outbox("");
     assert.equal(host.round()?.sheet.index, 0);
@@ -185,17 +206,17 @@ test("宿主在绑定后崩溃，恢复只提示核对，绝不重领原任务",
   const { db, due, restart, run, goal, close } = await scenario(t);
   due();
   close();
-  const url = (path: string) => new URL("../extensions/" + path + ".ts", import.meta.url).href;
+  const url = (path: string) => new URL("../" + path + ".ts", import.meta.url).href;
   const child = spawnSync(
     process.execPath,
     [
       "--input-type=module",
       "-e",
       `
-    import { openIdentity } from "${url("identity")}";
-    import { queueQuiz } from "${url("loop")}";
-    import { claim, transaction } from "${url("db")}";
-    import { bindReview } from "${url("review-trial")}";
+    import { openIdentity } from "${url("core/identity")}";
+    import { queueQuiz } from "${url("apps/words/loop")}";
+    import { claim, transaction } from "${url("runtime/db")}";
+    import { bindReview } from "${url("apps/words/review-trial")}";
     const {db} = openIdentity();
     queueQuiz(db, "timer");
     transaction(db,()=>{

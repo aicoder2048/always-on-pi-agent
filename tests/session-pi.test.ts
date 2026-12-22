@@ -13,10 +13,11 @@ import {
 } from "@earendil-works/pi-ai";
 import { defineTool, ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { openDb } from "../extensions/db.ts";
-import { callHistory, startCall } from "../extensions/calls.ts";
-import { createPiRuntime } from "../extensions/sessions/pi-runtime.ts";
-import type { FileRef, Run } from "../extensions/sessions/types.ts";
+import { openWordsDb as openDb } from "../apps/words/database/words-db.ts";
+
+import { callHistory, startCall } from "../runtime/calls.ts";
+import { createPiRuntime } from "../runtime/sessions/pi-runtime.ts";
+import type { FileRef, Run } from "../runtime/sessions/types.ts";
 
 async function fixture(t: TestContext) {
   const cwd = mkdtempSync(join(tmpdir(), "session-pi-"));
@@ -189,7 +190,7 @@ test("Pi SDK 拒绝路径逃逸、文件替换和截断历史，预留阶段不�
 });
 
 test("已派单后模型报错则暂停，不把工具结果当成成功回复", async (t) => {
-  const { root, files, tasks, faux, run, runtime, db } = await fixture(t);
+  const { root, files, tasks, faux, run, runtime } = await fixture(t);
   faux.setResponses([
     fauxAssistantMessage(fauxToolCall("enqueue_task", { request: "study" }, { id: "call-2" }), {
       stopReason: "toolUse",

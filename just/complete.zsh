@@ -5,7 +5,7 @@ fi
 source <(just --completions zsh)
 
 _aoa_just() {
-  if [[ ! -f just/words.just || $words[2] == -* ]]; then
+  if [[ ! -f apps/words/just/words.just || $words[2] == -* ]]; then
     _clap_dynamic_completer_just "$@"
     return
   fi
@@ -23,7 +23,7 @@ _aoa_just() {
       choices+=("${line%% *}:${line#*\# }")
     done
     _describe '选择词表' choices
-  elif (( CURRENT == 4 )) && [[ $words[2] == words && -f "data/demo/${words[3]}.txt" ]]; then
+  elif (( CURRENT == 4 )) && [[ $words[2] == words && -f "apps/words/data/demo/${words[3]}.txt" ]]; then
     choices=('demo:选择 20 词演示版（默认正式词库）')
     _describe '词表版本' choices
   elif (( CURRENT == 3 )) && [[ $words[2] == aoa || $words[2] == always-on-agent ]]; then

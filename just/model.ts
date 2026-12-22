@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { content, modelPattern, readModel, readText } from "../extensions/config.ts";
+import { content, modelPattern, readModel, readText } from "../core/config.ts";
 
 const providers = ["deepseek", "openai-codex"];
 
@@ -43,7 +43,14 @@ try {
   if ((role !== "main-agent" && role !== "worker-subagent") || extra.length) {
     throw new Error("用法 just main-model 或 just worker-model，可选服务商 deepseek 或 openai-codex。");
   }
-  console.log(provider ? selectModel(`models/${role}.md`, provider) : readModel(role));
+  console.log(
+    provider
+      ? selectModel(
+          role === "main-agent" ? "core/models/main-agent.md" : "apps/words/models/worker-subagent.md",
+          provider,
+        )
+      : readModel(role),
+  );
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;

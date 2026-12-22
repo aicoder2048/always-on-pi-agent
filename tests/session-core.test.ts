@@ -13,7 +13,7 @@ import {
   type Notice,
   type Run,
   type Runtime,
-} from "../extensions/sessions/index.ts";
+} from "../runtime/sessions/index.ts";
 
 function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), "session-core-"));
@@ -59,7 +59,7 @@ const input = (id: number, text: string) => ({ id, text, key: text, kind: "input
 
 test("核心复制到空目录后无需安装 Pi 或业务模块", (t) => {
   const { root } = fixture(t);
-  cpSync("extensions/sessions", join(root, "sessions"), { recursive: true });
+  cpSync("runtime/sessions", join(root, "sessions"), { recursive: true });
   const result = spawnSync(
     process.execPath,
     [

@@ -7,3 +7,6 @@ context/.audio/
 context/sessions/
 context/identity.md
 context/host.lock*
+context/reports/
+context/channels.json
+context/apps/

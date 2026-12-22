@@ -1,0 +1,11 @@
+{
+  "engine": "last30days",
+  "sources": ["hn", "devto", "v2ex", "juejin"],
+  "agentReach": false,
+  "tts": {
+    "enabled": true,
+    "engine": "edge-tts",
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "newOnly": true
+  }
+}

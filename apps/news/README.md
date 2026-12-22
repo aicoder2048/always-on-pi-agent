@@ -1,0 +1,70 @@
+# News 调研与简报
+
+默认的多会话模式同时启用 Words 和 News。准备 Python 3.10 或以上版本和[主模型凭据](../../README.md#启动)，运行 `just aoa`。只开 News 用 `AOA_WORDS=off just aoa`，停用 News 用 `AOA_NEWS=off just aoa`。
+
+## 立即调研
+
+在 Pi 中输入 `/aoa:news` 查看调研统计，输入 `/aoa:news open` 打开本机管理网页。
+
+- 「兴趣」页保存“人形机器人”等兴趣，也可以暂停、恢复、移除。保存兴趣不会发起调研。
+- 「调研」页可填主题并点「核对并委托」，或轮换下一项已保存的兴趣、跟进已有建议。核对公开来源和主题后确认提交，每次委托生成独立任务号。可在「最近任务」查看检索、模型执行记录、任务结果并停止尚未完成的调研。
+- TUI 用 `/aoa:inbox 12` 回查任务 12 的检索结果和模型调用。任务结束后控制台的排队和执行数会归零，`/aoa:inbox` 保留最近八项任务。没有新证据时，调研页会展示静默原因。
+- 「简报」页管理历史简报、引用、朗读和归档。网页阅读保留终端未读状态。
+- `just verify-news-skills` 在临时工作区运行离线验收。四个来源运行实际 Python 解析，网络、模型和 Agent Reach CLI 由测试模拟。
+
+## 定时调研
+
+先在 News 网页添加兴趣，记下兴趣编号。在 TUI 输入 `/aoa:goals new 关注人形机器人` 创建长期目标，查看 `/aoa:goals` 确认目标编号后，用 `/aoa:goals grant G1 news 7 3 1 flex` 授权目标 G1 在 7 天内最多调研 3 轮兴趣 1。示例中的目标、兴趣、期限和轮数可按实际情况调整。撤权用 `/aoa:goals revoke G1 news`。
+
+回到 News 网页「定时计划」，选择有效的 flex 授权，填写时段后点「保存时段」。例如 `daily 09:00,17:00` 为每天两个时段，`weekdays 08:00-17:00 30m` 为工作日每半小时，`every 2h` 为每两小时。可调整、暂停、恢复、移除时段。同一授权的各时段共享剩余轮数。TUI 的 `/aoa:timer` 查看全局定时计划。
+
+## 检索和语音配置
+
+News 网页的「设置」可调整检索引擎、公开数据源、Agent Reach、语音开关与音色，保存后重启青鸟生效。该页还可查看当前来源、主模型、配置问题和交付状态。
+
+[应用默认配置](config.json) 随项目提供。优先级从高到低为环境变量、本机 `context/apps/news/config.json`、应用 `apps/news/config.json`。字段逐项覆盖，`sources` 数组整体替换。旧版三字段配置仍可用。修改后重启 Pi。
+
+```json
+{
+  "engine": "last30days",
+  "sources": ["hn", "devto", "v2ex", "juejin"],
+  "agentReach": false,
+  "tts": {
+    "enabled": true,
+    "engine": "edge-tts",
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "newOnly": true
+  }
+}
+```
+
+- [last30days](skills/last30days/SKILL.md) 使用原项目的四源搜索与解析代码。只使用 Python 标准库，每源查询一页，选取最近 30 天的材料。来源可选 Hacker News、DEV、V2EX 的 SOV2EX 索引和掘金的任意非空子集。
+- 将 `agentReach` 设为 `true`，会额外把检索词交给本机 [Agent Reach](skills/agent-reach/SKILL.md) 的 Exa 公开搜索。需要 PATH 中可用的 `agent-reach`。日期未知的材料会明确标注。未启用付费后备服务。某一路限流时，其他来源仍可用于简报。
+- `engine` 设为 `native` 可使用原有 TypeScript 直连接口。旧环境变量 `AOA_NEWS_SOURCE=hn` 等优先于两个文件，指定直连来源并关闭 Agent Reach。若以前导出过，运行 `unset AOA_NEWS_SOURCE` 后重启即可使用文件配置。显式空值或非法配置会阻止检索。
+- 主题和补查用的公开标题词会发往所选来源。指定主题每源查询一次，兴趣调研每源最多两次。每阶段合计最多选入八条。目标、材料和历史判断按任务发送给主模型，选题和撰写各最多一次。News 的技能只由 News 调用。
+
+## 文章和卡片
+
+文章按概览、热点、观点与争议、新进展、值得关注和讨论范围组织。没有依据的栏目可省略。卡片模式按正文要点编号，点「要点速览」跳到相应段落。点文中的材料编号可打开对应出处，文末可展开引用材料。浏览器会记住阅读模式。旧版简报保留原文与已有音频。
+
+## 简报朗读
+
+本机文件只需填写想调整的字段。例如只改音色时，保留其他配置并合并下面一项。
+
+```json
+{ "tts": { "voice": "zh-CN-XiaoxiaoNeural" } }
+```
+
+`enabled` 控制在线合成，`engine` 当前只支持 `edge-tts`。`newOnly` 默认是 `true`，切换音色不会替换已有的完整录音。改为 `false` 也会处理符合条件的历史简报，可能重新合成与当前音色不同的录音。
+
+`just aoa` 默认用 Microsoft Edge TTS 晓晓（`zh-CN-XiaoxiaoNeural`）。需要 `uvx`。新简报的朗读文本会发送给微软，生成的 MP3 和 SRT 保存在本机。在 News 网页「设置」查看简报交付状态，在「简报」页打开报告后点「Edge · 晓晓」。如果提前打开，点「合成中 · 刷新」。失败一小时后重试，期间可以手动选择浏览器朗读。
+
+`AOA_NEWS_TTS=off just aoa` 关闭合成并保留已有录音。重新启用时只处理新简报。需要补录历史时显式设置 `AOA_NEWS_TTS_BACKFILL=on`，仍会检查来源和授权。`AOA_NEWS_VOICE` 可覆盖默认音色。
+
+## 旧授权和数据
+
+启动会恢复有效计划。授权绑定检索方式、来源、兴趣、期限和轮数。切换检索方式或增加 Agent Reach 后，旧授权不会自动扩大。在 News 网页「定时计划」核对授权，在 TUI 用 `/aoa:goals revoke G1 news` 撤回原授权，再按[定时调研](#定时调研)重新授权。将 G1 换成实际目标号。News 停用时也可用 `/aoa:goals pause G1` 或 `/aoa:goals revoke G1 news`。
+
+首次启用从旧路径复制网页和音频到 `context/apps/news/reports/`，保留报告号和相对链接。私有站点和 Telegram 均需另外启用。普通私聊不能管理时段。
+
+[课堂操作](../../docs/v2.1.5-quickstart.md) · [渠道配置](../../docs/v2.1.1-quickstart.md) · [配置样例](../../channels/telegram/channels.example.json) · [数据库与迁移](database/)

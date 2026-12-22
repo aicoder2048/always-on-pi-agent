@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join, normalize } from "node:path";
+import { test } from "node:test";
+import ts from "typescript";
+import { openDb, enqueue, claim } from "../runtime/db.ts";
+import { authorize } from "../runtime/permissions.ts";
+import { scopedDatabase } from "../runtime/storage.ts";
+import { queries } from "../apps/words/database/queries.ts";
+import { claim as claimWords } from "../apps/words/database/access.ts";
+import { notes, remember } from "../apps/words/database/memory.ts";
+
+function violations(path: string, source: string) {
+  const app = /^apps\/([^/]+)\//.exec(path)?.[1];
+  const business = app && !path.startsWith("apps/" + app + "/database/");
+  const errors: string[] = [];
+  function check(target: string, dynamic = false) {
+    const ref = target.startsWith(".") ? normalize(join(dirname(path), target)) : target;
+    const other = /^apps\/([^/]+)/.exec(ref)?.[1];
+    if (other && (app ? app !== other : !dynamic)) errors.push(ref);
+    if (business && /^(node:sqlite|sqlite|runtime\/(storage|db)\.ts)$/.test(ref)) errors.push(ref);
+  }
+  function visit(node: ts.Node) {
+    if (ts.isImportDeclaration(node)) {
+      const clause = node.importClause;
+      const named = clause?.namedBindings;
+      if (
+        clause?.isTypeOnly ||
+        (!clause?.name &&
+          named &&
+          ts.isNamedImports(named) &&
+          named.elements.length &&
+          named.elements.every((e) => e.isTypeOnly))
+      )
+        return;
+      if (ts.isStringLiteral(node.moduleSpecifier)) check(node.moduleSpecifier.text);
+    }
+    if (
+      ts.isExportDeclaration(node) &&
+      !node.isTypeOnly &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    )
+      check(node.moduleSpecifier.text);
+    if (ts.isCallExpression(node)) {
+      const fn = node.expression;
+      const arg = node.arguments[0];
+      if (
+        (fn.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(fn) && fn.text === "require")) &&
+        arg &&
+        ts.isStringLiteralLike(arg)
+      )
+        check(arg.text, fn.kind === ts.SyntaxKind.ImportKeyword);
+      if (business && ts.isPropertyAccessExpression(fn) && fn.name.text === "prepare") errors.push("SQL");
+    }
+    if (ts.isStringLiteralLike(node)) {
+      if (app && node.text.startsWith("context/apps/") && !node.text.startsWith("context/apps/" + app + "/"))
+        errors.push(node.text);
+      if (
+        /^context\/(reports|words\.txt|\.audio|last-prompt\.md)(\/|$)/.test(node.text) &&
+        !["apps/words/preflight.ts", "apps/words/database/access.ts", "apps/news/database/start.ts"].includes(
+          path,
+        )
+      )
+        errors.push(node.text);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(ts.createSourceFile(path, source, ts.ScriptTarget.Latest));
+  return errors;
+}
+
+test("生产依赖不跨应用，公共入口不静态装载应用，业务层不执行 SQL", () => {
+  assert.equal(
+    violations(
+      "apps/news/page.ts",
+      `import "../words/index.ts"; import("node:sqlite"); db.prepare("DELETE"); read("context/apps/words/words.txt")`,
+    ).length,
+    4,
+  );
+  assert.equal(violations("runtime/main.ts", 'export * from "../apps/news/index.ts"').length, 1);
+  for (const root of ["core", "runtime", "extensions", "channels", "services", "apps"]) {
+    for (const file of readdirSync(root, { recursive: true, withFileTypes: true })) {
+      const path = join(file.parentPath, file.name);
+      if (!file.isFile() || !path.endsWith(".ts") || /\/(tests|just)\//.test(path)) continue;
+      assert.deepEqual(violations(path, readFileSync(path, "utf8")), [], path);
+    }
+  }
+});
+
+test("伪造的应用句柄、未登记任务、其他应用的记忆和过期审批均不可用", (t) => {
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  const news = scopedDatabase(db, "news");
+  assert.throws(() => queries.payload(news as never, 1), /不属于/);
+  assert.throws(() => queries.payload({ app: "words" }, 1), /不属于/);
+  db.exec("INSERT INTO notes VALUES('news.topic','private',1,'news')");
+  assert.equal(notes(db)["news.topic"], undefined);
+  assert.throws(() => remember(db, "news.topic", "changed"));
+  assert.equal(db.prepare("SELECT value FROM notes").get()?.value, "private");
+  enqueue(db, { kind: "unknown" }, 1, "words");
+  assert.equal(claimWords(db), undefined);
+  const id = enqueue(db, { kind: "chat_task" }, 1, "words");
+  const action = { tool: "delete_word", input: { word: "apple" } };
+  db.prepare("UPDATE inbox SET grants=? WHERE id=?").run(JSON.stringify([action]), id);
+  const job = claim(db, "words", "chat_task")!;
+  const check = (app: string, attempt: number, input = action) =>
+    authorize(db, app, id, attempt, "chat_task", input, "ask");
+  assert.equal(check("words", job.attempts), "allow");
+  assert.equal(check("news", job.attempts), "deny");
+  assert.equal(check("words", job.attempts + 1), "deny");
+  assert.equal(check("words", job.attempts, { ...action, input: { word: "walk" } }), "ask");
+  db.prepare("UPDATE inbox SET status='cancelled' WHERE id=?").run(id);
+  assert.equal(check("words", job.attempts), "deny");
+});

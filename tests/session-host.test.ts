@@ -14,21 +14,31 @@ import {
   type TranscriptContext,
 } from "@earendil-works/pi-ai";
 import { ModelRuntime, type ExtensionContext, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { agentCard } from "../extensions/agent.ts";
-import { configureIdentity } from "../extensions/config.ts";
-import { enqueueTool } from "../extensions/main.ts";
-import { decide, enqueue, mail, openDb } from "../extensions/db.ts";
-import { reviews } from "../extensions/memory.ts";
-import { initialize } from "../extensions/loop.ts";
-import { assertCanDisable, openSessionHost, type HostOptions } from "../extensions/session-host.ts";
+import { agentCard } from "../core/agent.ts";
+import { configureIdentity } from "../core/config.ts";
+import { enqueueTool } from "../apps/words/index.ts";
+import { openWordsDb as openDb } from "../apps/words/database/words-db.ts";
+import { decide, enqueue, mail } from "../runtime/db.ts";
+import { reviews } from "../apps/words/database/memory.ts";
+import { initialize } from "../apps/words/loop.ts";
+import { assertCanDisable, openSessionHost, type HostOptions } from "../runtime/session-host.ts";
 
-async function classroom(t: TestContext) {
+function disableWords(t: TestContext) {
+  const previous = process.env.AOA_WORDS;
+  process.env.AOA_WORDS = "off";
+  t.after(() => {
+    if (previous === undefined) delete process.env.AOA_WORDS;
+    else process.env.AOA_WORDS = previous;
+  });
+}
+
+async function classroom(t: TestContext, mailApps?: string[], webOnly = false) {
   const cwd = process.cwd();
   const dir = mkdtempSync(join(tmpdir(), "aoa-host-"));
-  mkdirSync(join(dir, "context"));
-  cpSync("prompts", join(dir, "prompts"), { recursive: true });
+  mkdirSync(join(dir, "context/apps/words"), {recursive:true});
+  for(const part of ["core/prompts","apps/words/prompts"]) cpSync(part,join(dir,part),{recursive:true});
   process.chdir(dir);
-  writeFileSync("context/words.txt", "apple: 苹果\nwalk: 步行");
+  writeFileSync("context/apps/words/words.txt", "apple: 苹果\nwalk: 步行");
   let host: Awaited<ReturnType<typeof openSessionHost>>;
   const db = openDb();
   t.after(async () => {
@@ -60,6 +70,8 @@ async function classroom(t: TestContext) {
   const busy = { typing: false, failRender: false };
   const options: HostOptions = {
     db,
+    mailApps,
+    webOnly,
     unit: "day",
     modelRuntime,
     ctx: {
@@ -92,8 +104,9 @@ async function classroom(t: TestContext) {
       });
     },
   };
-  async function restart() {
+  async function restart(webOnly = options.webOnly) {
     await host?.close();
+    options.webOnly = webOnly;
     initialize(db, "day");
     host = await openSessionHost(options);
     host.start();
@@ -157,7 +170,7 @@ test("练习跨会话恢复原题和词表，交卷去重，追问包含原题�
   assert.match(String(host.quiz()), /会话 2/);
   await host.close();
   assert.throws(() => assertCanDisable(db), /会话 2/);
-  writeFileSync("context/words.txt", "run: 跑步");
+  writeFileSync("context/apps/words/words.txt", "run: 跑步");
   host = await c.restart();
   host.thread("open 2");
   assert.equal(host.round()?.sheet.index, 1);
@@ -413,7 +426,13 @@ test("在另一会话拒绝任务只留下原会话的回执", async (t) => {
   assert.equal(JSON.stringify(c.requests[0]).match(/没有执行/g)?.length, 1);
 });
 
-test("停用 Words 保留未交题单与审批，普通聊天不收作答案，重新启用回到原题", async (t) => {
+test("两个应用都停用时保留未交题单与审批，普通聊天不收作答案，重新启用 Words 回到原题", async (t) => {
+  const previous = process.env.AOA_NEWS;
+  process.env.AOA_NEWS = "off";
+  t.after(() => {
+    if (previous === undefined) delete process.env.AOA_NEWS;
+    else process.env.AOA_NEWS = previous;
+  });
   const c = await classroom(t);
   const { host, db, finish, display } = c;
   host.quiz();
@@ -430,11 +449,8 @@ test("停用 Words 保留未交题单与审批，普通聊天不收作答案，�
     mail: db.prepare("SELECT * FROM outbox").all(),
   });
   const before = snapshot();
-  rmSync("context/words.txt");
-  process.env.AOA_WORDS = "off";
-  t.after(() => {
-    delete process.env.AOA_WORDS;
-  });
+  rmSync("context/apps/words/words.txt");
+  disableWords(t);
   const alone = await c.restart();
   assert.match(display.at(-1)!, /练习只读/);
   assert.match(JSON.stringify(alone.thread("")), /练习只读/);
@@ -455,7 +471,7 @@ test("停用 Words 保留未交题单与审批，普通聊天不收作答案，�
   await alone.close();
   assert.deepEqual(snapshot(), before);
   process.env.AOA_WORDS = "on";
-  writeFileSync("context/words.txt", "apple: 苹果\nwalk: 步行");
+  writeFileSync("context/apps/words/words.txt", "apple: 苹果\nwalk: 步行");
   const back = await c.restart();
   assert.equal(back.round()?.sheet.index, 1);
   assert.deepEqual(back.round()?.sheet.answers, ["apple"]);
@@ -485,10 +501,7 @@ test("主模型实际请求和查看器使用同一身份，修改关系和原�
   assert.doesNotMatch(JSON.stringify(c.requests[0]), /先问清目标/);
   assert.ok(getCurrentSystemPrompt(c.requests[1].messages).includes(family));
   assert.doesNotMatch(getCurrentSystemPrompt(c.requests[1].messages), /先核对事实/);
-  process.env.AOA_WORDS = "off";
-  t.after(() => {
-    delete process.env.AOA_WORDS;
-  });
+  disableWords(t);
   const alone = await c.restart();
   c.responses(fauxAssistantMessage("Words 已停用"));
   alone.input("出一道题");
@@ -496,4 +509,195 @@ test("主模型实际请求和查看器使用同一身份，修改关系和原�
   assert.equal(getCurrentTools(c.requests[2].messages).length, 0);
   assert.ok(getCurrentSystemPrompt(c.requests[2].messages).includes(family));
   assert.doesNotMatch(getCurrentSystemPrompt(c.requests[2].messages), /enqueue_task|豆芽/);
+});
+
+test("会话按应用筛选未读，相同输出类型不能让其他应用的内容进入对话", async (t) => {
+  const { db, host, finish, display } = await classroom(t);
+  const id = enqueue(db, { kind: "chat_task", request: "查词" });
+  db.exec(`
+    INSERT INTO inbox(app, kind, payload, status, created, updated) VALUES ('other','notice','{}','done',1,1);
+    INSERT INTO outbox(app, job_id, kind, body, status, created)
+      VALUES ('other', last_insert_rowid(), 'info', '另一应用的输出', 'unread', 1)
+  `);
+  finish(id, "info", "查词结果");
+  assert.equal(host.outbox("open 1"), "没有这项未读输出。");
+  host.outbox("");
+  assert.match(display.at(-1)!, /查词结果/);
+  assert.equal(db.prepare("SELECT status FROM outbox WHERE app='other'").get()?.status, "unread");
+});
+
+test("缺席的应用独自升级数据格式，不阻塞主会话继续聊天", async (t) => {
+  const c = await classroom(t);
+  c.host.quiz();
+  c.finish(1, "quiz", "整组作答");
+  c.host.outbox("");
+  await c.host.close();
+  c.db.exec("UPDATE coach_rounds SET sheet='新版格式'");
+  disableWords(t);
+  const host = await c.restart();
+  c.responses(fauxAssistantMessage("继续聊天"));
+  host.input("聊聊蝴蝶");
+  await c.idle();
+  assert.match(c.display.at(-1)!, /继续聊天/);
+  assert.equal(c.db.prepare("SELECT sheet FROM coach_rounds").get()?.sheet, "新版格式");
+});
+
+test("第三个应用使用 Outbox 时只能手动打开，不能抢走练习输入", async (t) => {
+  const { db, host, finish, display } = await classroom(t, ["notice"]);
+  host.quiz();
+  finish(1, "quiz", "1 | 翻译 | 苹果 | a\n2 | 翻译 | 步行 | w");
+  host.outbox("");
+  host.input("apple");
+  db.exec(`
+    INSERT INTO inbox(app, kind, payload, status, created, updated) VALUES ('notice','notice','{}','done',1,1);
+    INSERT INTO outbox(app, job_id, kind, body, status, created)
+      VALUES ('notice', last_insert_rowid(), 'info', '另一应用的输出', 'unread', 1)
+  `);
+  host.deliver();
+  assert.doesNotMatch(display.join(""), /另一应用的输出/);
+  assert.match(JSON.stringify(host.outbox("list")), /notice/);
+  host.outbox("");
+  assert.match(display.at(-1)!, /另一应用的输出/);
+  assert.equal(db.prepare("SELECT status FROM outbox WHERE app='notice'").get()?.status, "read");
+  assert.equal(host.round()?.sheet.index, 1);
+  host.input("walk");
+  assert.equal(db.prepare("SELECT count(*) n FROM inbox WHERE app='words' AND kind='grade'").get()?.n, 1);
+});
+
+test("停用应用只提示仍在作答的会话，已退出题单不能误报为可继续练习", async (t) => {
+  const c = await classroom(t);
+  c.host.quiz();
+  c.finish(1, "quiz", "整组作答");
+  c.host.outbox("");
+  c.host.done();
+  await c.host.close();
+  disableWords(t);
+  const host = await c.restart();
+  assert.doesNotMatch(host.status(), /练习只读/);
+  assert.doesNotMatch(JSON.stringify(host.thread("")), /练习只读/);
+});
+
+test("Web 专属练习通过聊天派单，Outbox 不抢会话，重启后 TUI 输入仍用于聊天", async (t) => {
+  const c = await classroom(t, undefined, true);
+  let host = c.host;
+  const { db, display, finish } = c;
+  host.thread("new 聊天");
+  c.responses(
+    fauxAssistantMessage(fauxToolCall("enqueue_task", { request: "练习单词", quiz: true }, { id: "quiz" }), {
+      stopReason: "toolUse",
+    }),
+    fauxAssistantMessage("收到，准备出题"),
+  );
+  host.input("帮我练习单词");
+  await c.idle();
+  finish(1, "quiz", "1 | 翻译 | 苹果 | a\n2 | 翻译 | 步行 | w");
+  host.deliver();
+  assert.match(c.notifications.at(-1)!, /\/aoa:words open.*练习/);
+  host.thread("new 故事");
+  host.outbox("");
+  assert.equal(host.status(), "2 · 故事");
+  assert.match(display.at(-1)!, /\/aoa:words open.*练习/);
+  assert.equal(host.web?.snapshot().quiz?.id, 1);
+  assert.equal(host.round(), undefined);
+  host.thread("open 1");
+  assert.equal(host.round(), undefined);
+  assert.match(JSON.stringify(host.thread("")), /第 1\/2 题/);
+  c.responses(
+    fauxAssistantMessage(fauxToolCall("enqueue_task", { request: "查询单词" }, { id: "query" }), {
+      stopReason: "toolUse",
+    }),
+    fauxAssistantMessage("正在查询"),
+  );
+  host.input("查询单词");
+  await c.idle();
+  assert.match(JSON.stringify(c.requests.at(-1)), /查询单词/);
+  assert.deepEqual(host.web?.snapshot().quiz?.sheet.answers, []);
+  finish(2, "info", "查询结果");
+  host.deliver();
+  assert.match(display.at(-1)!, /查询结果/);
+  const pending = enqueue(db, { kind: "quiz", source: "timer", words: reviews(db) });
+  finish(pending, "quiz", "整组作答");
+  host.outbox("open 3");
+  assert.match(display.at(-1)!, /\/aoa:words open.*练习/);
+  assert.equal(db.prepare("SELECT status FROM outbox WHERE id=3").get()?.status, "unread");
+  const info = enqueue(db, { kind: "chat_task", request: "另一个任务" });
+  finish(info, "info", "另一个结果");
+  host.outbox("");
+  assert.match(display.at(-1)!, /另一个结果/);
+  const round = host.web!.snapshot().quiz!;
+  host.web!.act({
+    action: "answer",
+    objectId: String(round.id),
+    args: { revision: round.revision, answer: "apple" },
+    requestId: "answer",
+  });
+  host = await c.restart();
+  host.thread("open 1");
+  const restarted = host.web!.snapshot().quiz!;
+  assert.deepEqual(restarted.sheet.answers, ["apple"]);
+  assert.equal(host.round(), undefined);
+  c.responses(fauxAssistantMessage("普通聊天回复"));
+  const offset = display.length;
+  host.input("我喜欢蝴蝶");
+  await c.idle();
+  assert.deepEqual(host.web!.snapshot().quiz!.sheet.answers, ["apple"]);
+  assert.match(display.at(-1)!, /普通聊天回复/);
+  assert.doesNotMatch(display.slice(offset).join(""), /第 2 \/ 2 题/);
+  const quiz = host.web!.snapshot().quiz!;
+  host.web!.act({
+    action: "answer",
+    objectId: String(quiz.id),
+    args: { revision: quiz.revision, answer: "walk" },
+    requestId: "submit",
+  });
+  const grading = host.web!.snapshot().quiz!;
+  host.thread("open 2");
+  const exit = (revision: number, requestId: string) => host.web!.act({
+    action: "finish",
+    objectId: String(quiz.id),
+    args: { revision, confirm: true },
+    requestId,
+  });
+  assert.throws(() => exit(quiz.revision, "stale-exit"), /题单已更新/);
+  assert.match(exit(grading.revision, "exit"), /已退出/);
+  assert.equal(host.status(), "2 · 故事");
+  host.thread("open 1");
+  finish(grading.gradeId!, "feedback", "批改反馈");
+  host.deliver();
+  assert.equal(host.activity().answering, false);
+  assert.doesNotMatch(display.at(-1)!, /批改反馈/);
+  assert.match(String(host.web!.snapshot().feedback[0].body), /批改反馈/);
+  host.outbox("open 5");
+  assert.match(display.at(-1)!, /批改反馈/);
+  host.outbox("open 3");
+  assert.equal(host.web!.snapshot().quiz?.id, pending);
+});
+
+test("已由嵌入式宿主保存的练习在 Web 专属宿主恢复为普通聊天", async (t) => {
+  const c = await classroom(t);
+  c.host.quiz();
+  c.finish(1, "quiz", "1 | 翻译 | 苹果 | a\n2 | 翻译 | 步行 | w");
+  c.host.outbox("");
+  c.host.input("apple");
+  const offset = c.display.length;
+  const host = await c.restart(true);
+  assert.equal(host.round(), undefined);
+  assert.equal(host.activity().answering, true);
+  assert.doesNotMatch(c.display.slice(offset).join(""), /第 2 \/ 2 题/);
+  c.responses(fauxAssistantMessage("聊天回答"));
+  host.input("你好");
+  await c.idle();
+  assert.match(c.display.at(-1)!, /聊天回答/);
+  const round = host.web!.snapshot().quiz!;
+  assert.deepEqual(round.sheet.answers, ["apple"]);
+  host.thread("new 新话题");
+  host.web!.act({
+    action: "finish",
+    objectId: String(round.id),
+    args: { revision: round.revision, confirm: true },
+    requestId: "abandon",
+  });
+  assert.equal(host.web?.snapshot().quiz, undefined);
+  assert.equal(host.activity().answering, false);
+  assert.equal(c.db.prepare("SELECT status FROM coach_rounds WHERE quiz_id=1").get()?.status, "abandoned");
 });

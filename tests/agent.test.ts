@@ -4,16 +4,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { CombinedAutocompleteProvider } from "@earendil-works/pi-tui";
-import { openDb } from "../extensions/db.ts";
-import { completeAgent, agentCard, inspectCommand } from "../extensions/agent.ts";
-import { remember } from "../extensions/memory.ts";
+import { openWordsDb as openDb } from "../apps/words/database/words-db.ts";
+
+import { completeAgent, agentCard, inspectCommand } from "../core/agent.ts";
+import { remember } from "../apps/words/database/memory.ts";
 
 test("Pi 补全先选角色，再补齐整条命令的第二个参数", async (t) => {
   const provider = new CombinedAutocompleteProvider(
-    [{ name: inspectCommand, getArgumentCompletions: completeAgent }],
+    [{ name: "aoa:" + inspectCommand, getArgumentCompletions: completeAgent }],
     process.cwd(),
   );
-  const command = "/" + inspectCommand + " ";
+  const command = "/aoa:" + inspectCommand + " ";
   async function apply(line: string) {
     const result = await provider.getSuggestions([line], 0, line.length, { signal: t.signal });
     assert.ok(result);
@@ -39,16 +40,16 @@ test("四大基石分角色展示模型、实际提示词、上下文和工具�
     rmSync(dir, { recursive: true });
   });
   process.chdir(dir);
-  for (const name of ["context", "models", "prompts", "tools"]) mkdirSync(name);
-  writeFileSync("models/worker-subagent.md", "example/coach:low");
-  writeFileSync("prompts/main-agent.system.md", "你好，{学生名字}。我是{智能体名字}，搭档是{教练名字}。\n负责前台。");
-  writeFileSync("prompts/worker-subagent.system.md", "我是{教练名字}，搭档是{智能体名字}。\n\n帮学生批改。");
-  writeFileSync("context/words.txt", "elephant: 大象\nvolcano: 火山\n");
+  for (const name of ["context/apps/words","core/models","core/prompts","apps/words/models","apps/words/prompts","apps/words/tools"]) mkdirSync(name,{recursive:true});
+  writeFileSync("apps/words/models/worker-subagent.md", "example/coach:low");
+  writeFileSync("core/prompts/main-agent.system.md", "你好，{学生名字}。我是{智能体名字}，搭档是{教练名字}。\n负责前台。");
+  writeFileSync("apps/words/prompts/worker-subagent.system.md", "我是{教练名字}，搭档是{智能体名字}。\n\n帮学生批改。");
+  writeFileSync("context/apps/words/words.txt", "elephant: 大象\nvolcano: 火山\n");
   writeFileSync(
-    "tools/builtin.md",
+    "apps/words/tools/builtin.md",
     "read: deny\nbash: deny\npowershell: deny\nedit: deny\nwrite: deny\ngrep: deny\nfind: ask\nls: allow\n",
   );
-  writeFileSync("tools/custom.md", "mark_word: allow\ndelete_word: ask\n");
+  writeFileSync("apps/words/tools/custom.md", "mark_word: allow\ndelete_word: ask\n");
   db.exec("INSERT INTO progress(word,due,mastered,updated) VALUES ('volcano',0,1,0)");
   remember(db, "name", "小明");
   remember(db, "likes", "大象");

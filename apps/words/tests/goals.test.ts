@@ -1,0 +1,249 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { openWordsDb as openDb } from "../database/words-db.ts";
+import { enqueue, mail, transaction } from "../../../runtime/db.ts";
+import {
+  finishTrial,
+  installWordsGoals,
+  endTrial,
+  reserveTrial,
+  trialActive,
+} from "../database/words-goals.ts";
+import { goalsCommand, history, installGoals } from "../../../core/goals.ts";
+
+const words = [
+  { word: "launch", meanings: ["发射", "推出"], due: 1, stage: 1, mastered: false, last_mistake: null },
+];
+const question = "1 | 中译英 | 请拼写表示「发射」的动词 | ";
+const candidate = {
+  objective: "检验例句是否暗示了答案",
+  action: { app: "words", kind: "reduceHint", word: "launch", sense: "发射" },
+  expected: "观察能否独立回忆",
+  stopWhen: "试一次后停止",
+};
+const feedback = "feedback G1 1 launch 我看到火箭就猜到了";
+const grant = "grant G1 2 1";
+
+async function setup(t: TestContext) {
+  const dir = mkdtempSync(join(tmpdir(), "goals-"));
+  const file = join(dir, "memory.db");
+  let db = openDb(file);
+  t.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true });
+  });
+  installGoals(db, "bird");
+  installWordsGoals(db);
+  const grade = enqueue(db, { kind: "grade", words, quiz: question + "rocket", answer: "1. launch" });
+  db.prepare("INSERT INTO marks VALUES(?, 'launch', 1)").run(grade);
+  db.exec("UPDATE inbox SET status='done'");
+  const requests: string[] = [];
+  const planner = async (prompt: string) => {
+    requests.push(prompt);
+    return JSON.stringify(candidate);
+  };
+  const run = (args: string, enabled = true) => goalsCommand(db, args, planner, enabled);
+  await run("new 帮我记住英语单词");
+  return {
+    run,
+    requests,
+    get db() {
+      return db;
+    },
+    restart() {
+      db.close();
+      db = openDb(file);
+      installGoals(db, "bird");
+      installWordsGoals(db);
+    },
+    queue() {
+      return enqueue(db, { kind: "quiz", source: "timer", words });
+    },
+    reserve(job: number) {
+      return transaction(db, () => reserveTrial(db, job, words));
+    },
+  };
+}
+
+test("无授权或未启用时只保存。重复反馈及重启不再次规划，相同题位只用一次", async (t) => {
+  const h = await setup(t);
+  assert.match(await h.run(feedback), /已保存/);
+  assert.match(await h.run("G1"), /监护人提出.*未授权.*用户 · E1 反馈/s);
+  assert.equal(h.requests.length, 0);
+  await h.run(grant);
+  assert.match(await h.run("G1"), /监护人授权 · Words.reduceHint 试用 0\/1/);
+  assert.match(await h.run("plan E1", false), /未规划/);
+  assert.equal(h.requests.length, 0);
+  assert.match(await h.run(feedback), /G2.*E1.*检验例句/);
+  await h.run(feedback);
+  h.restart();
+  await h.run("plan E1");
+  await h.run(feedback + "，下次呢");
+  assert.equal(h.requests.length, 1);
+  assert.match(h.requests[0], /rocket.*1. launch.*看到火箭/);
+  const job = h.queue();
+  assert.equal(reserveTrial(h.db, job, [{ ...words[0], due: Date.now() + 10000 }]), undefined);
+  assert.equal(reserveTrial(h.db, job, [{ ...words[0], meanings: ["推出"] }]), undefined);
+  assert.equal(h.reserve(job)?.text, "请拼写表示「发射」的动词");
+  assert.equal(h.reserve(job)?.planId, 1);
+  assert.equal(h.reserve(h.queue()), undefined);
+  assert.match(await h.run("G2"), /试用 1\/1/);
+  assert.equal(finishTrial(h.db, job, "shown"), true);
+  mail(h.db, job, "quiz", question);
+  const grade = enqueue(h.db, { kind: "grade", words, quiz: question, answer: "1. lanch" });
+  h.db.prepare("INSERT INTO marks VALUES(?,'launch',0)").run(grade);
+  h.db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(grade);
+  endTrial(h.db, job, "graded", grade);
+  h.restart();
+  h.db.exec("PRAGMA query_only=ON");
+  assert.match(history(h.db, "E1"), /答对.*实际出题 #2.*无提示.*实际批改 #4 · 答错/s);
+  assert.match(await h.run("G2"), /一次观察不足/);
+});
+
+test("暂停、恢复和取消在重启后生效。父目标恢复不改变子目标原有的暂停决定", async (t) => {
+  const h = await setup(t);
+  await h.run(grant);
+  await h.run(feedback);
+  await h.run("pause G1");
+  h.restart();
+  const job = h.queue();
+  assert.match(await h.run("G2"), /父目标已暂停/);
+  assert.equal(h.reserve(job), undefined);
+  await h.run("pause G2");
+  await h.run("resume G1");
+  assert.equal(h.reserve(job), undefined);
+  assert.match(await h.run("G2"), /试用 0\/1/);
+  await h.run("resume G2");
+  assert.match(await h.run("G2", false), /等待 Words/);
+  assert.match(await h.run("cancel G1"), /confirm/);
+  assert.ok(h.reserve(job));
+  await h.run("pause G1");
+  await h.run("resume G1");
+  assert.equal(trialActive(h.db, job), false);
+  assert.equal(finishTrial(h.db, job, "shown"), true);
+  assert.match(history(h.db, "E1"), /已停止/);
+  await h.run("cancel G1 confirm");
+  h.restart();
+  await assert.rejects(h.run("resume G1"), /已取消/);
+  assert.equal(h.reserve(h.queue()), undefined);
+});
+
+test("撤回授权、重新授权或授权过期都不能恢复旧计划", async (t) => {
+  const h = await setup(t);
+  await h.run(grant);
+  await h.run(feedback);
+  await h.run("revoke G1");
+  await h.run(grant);
+  h.restart();
+  assert.match(await h.run("G2"), /授权已撤回/);
+  assert.equal(h.reserve(h.queue()), undefined);
+  await h.run(feedback + "！");
+  t.mock.method(Date, "now", () => Date.UTC(2300, 0, 1));
+  assert.equal(h.reserve(h.queue()), undefined);
+  assert.match(await h.run("G3"), /授权已到期/);
+});
+
+test("同一反馈的并发规划只有一次，暂停期间的迟到结果不能创建计划", async (t) => {
+  const h = await setup(t);
+  await h.run(grant);
+  let reply!: (text: string) => void;
+  const pending = new Promise<string>((resolve) => {
+    reply = resolve;
+  });
+  const running = goalsCommand(h.db, feedback, () => pending, true);
+  assert.match(await h.run(feedback), /规划中/);
+  await h.run("pause G1");
+  await h.run("resume G1");
+  reply(JSON.stringify(candidate));
+  assert.match(await running, /已停止/);
+  assert.equal(h.requests.length, 0);
+  assert.equal(h.reserve(h.queue()), undefined);
+});
+
+test("中断的规划与试用均须人工核对，核对后不重发", async (t) => {
+  const h = await setup(t);
+  await h.run("grant G1 2 2");
+  let reply!: (text: string) => void;
+  const pending = new Promise<string>((resolve) => {
+    reply = resolve;
+  });
+  const running = goalsCommand(h.db, feedback, () => pending, true);
+  installGoals(h.db, "bird");
+  installWordsGoals(h.db);
+  reply(JSON.stringify(candidate));
+  assert.match(await running, /待核对/);
+  await h.run("resolve E1 confirm");
+  await h.run(feedback);
+  assert.equal(h.requests.length, 0);
+  await h.run(feedback + "！");
+  const job = h.queue();
+  assert.ok(h.reserve(job));
+  finishTrial(h.db, job, "unknown");
+  h.db.prepare("UPDATE inbox SET status='unknown' WHERE id=?").run(job);
+  h.restart();
+  assert.match(history(h.db, "E2"), /待核对/);
+  assert.match(await h.run("resolve E2 confirm"), /不再重试/);
+  assert.equal(h.db.prepare("SELECT status FROM inbox WHERE id=?").get(job)?.status, "failed");
+  assert.equal(h.reserve(job), undefined);
+  assert.equal(h.reserve(h.queue()), undefined);
+});
+
+test("修订保留关系并停止使用旧推断，撤回删除原话", async (t) => {
+  const h = await setup(t);
+  await h.run("grant G1 2 2");
+  await h.run(feedback);
+  await h.run("correct E1 我就是不会");
+  assert.match(history(h.db, "E1"), /已修订为 E2/);
+  assert.equal(h.reserve(h.queue()), undefined);
+  assert.match(history(h.db, "E2"), /修订自 E1/);
+  await h.run("retract E2 confirm");
+  assert.doesNotMatch(history(h.db, "E2"), /我就是不会/);
+  assert.equal(h.requests.length, 1);
+});
+
+test("模型只能在原词义上减少提示，不能改题、加工具或自授额度", async (t) => {
+  const h = await setup(t);
+  await h.run("grant G1 2 5");
+  const answers = [
+    null,
+    { ...candidate, calls: 2 },
+    ...[{ sense: "推出" }, { kind: "delete_word" }, { app: "news" }].map((change) => ({
+      ...candidate,
+      action: { ...candidate.action, ...change },
+    })),
+  ];
+  for (const [i, result] of answers.entries()) {
+    const reply = await goalsCommand(h.db, feedback + i, async () => JSON.stringify(result), true);
+    assert.match(reply, i === 0 ? /证据不足/ : /不符合约束/);
+  }
+  assert.equal(h.reserve(h.queue()), undefined);
+  assert.match(await h.run("G1"), /规划剩余 0\/5/);
+  assert.throws(() => installGoals(h.db, "other"), /身份不匹配/);
+});
+
+for (const action of ["accept", "reject"]) {
+  test("采纳不授权，拒绝后不能换个说法重复提议 · " + action, async (t) => {
+    const h = await setup(t);
+    await h.run("grant G1 2 2");
+    const suggest = (label: string) =>
+      goalsCommand(
+        h.db,
+        feedback + label,
+        async () => JSON.stringify({ proposal: label, reason: "改进教学" }),
+        true,
+      );
+    await suggest("学习教学法");
+    assert.match(await h.run("G2"), /待采纳/);
+    await assert.rejects(h.run("grant G2 2 2"));
+    await h.run(action + " G2");
+    if (action === "accept") assert.match(await h.run("G2"), /监护人 · 采纳，未授权/);
+    else {
+      await suggest("学习如何教学");
+      await assert.rejects(h.run("G3"));
+      await assert.rejects(h.run("accept G2"));
+    }
+  });
+}

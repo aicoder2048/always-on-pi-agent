@@ -16,13 +16,12 @@ always-on-agent *args:
         *) export AOA_UNIT="${AOA_UNIT:-day}" ;;
     esac
     export AOA_SESSIONS="${AOA_SESSIONS:-on}"
-    export AOA_WORDS="${AOA_WORDS:-on}"
     model="$(node just/preflight.ts)"
     case "$AOA_SESSIONS" in
         on) set -- --no-tools "$@" ;;
         off)
-            if [ -f context/memory.db ]; then node extensions/session-host.ts; fi
-            set -- --system-prompt prompts/main-agent.system.md --tools enqueue_task "$@" ;;
+            if [ -f context/memory.db ]; then node runtime/session-host.ts; fi
+            set -- --system-prompt core/prompts/main-agent.system.md --tools enqueue_task "$@" ;;
         *) echo 'AOA_SESSIONS 只能设置为 on 或 off。' >&2; exit 1 ;;
     esac
     set -- --no-session --no-extensions --no-skills --no-context-files \
@@ -38,11 +37,11 @@ worker-model provider='':
     @node just/model.ts worker-subagent "$1"
 
 # 选择词表。运行 just words 查看年级、考试和专题
-mod words 'just/words.just'
+mod? words 'apps/words/just/words.just'
 
 # 查看最近一次交给教练的提示词
 prompt:
-    @cat context/last-prompt.md
+    @cat context/apps/words/last-prompt.md
 
 # 查看心跳和当前状态
 status:
@@ -56,13 +55,32 @@ freeze:
 verify-v2 target='all' example='':
     #!/bin/sh
     set -eu
-    unset AOA_IDENTITY AOA_SESSIONS AOA_WORDS AOA_DAILY_NEW STUB_PI
+    unset AOA_IDENTITY AOA_SESSIONS AOA_WORDS AOA_NEWS AOA_NEWS_SOURCE AOA_DAILY_NEW STUB_PI
     case "$1" in
         all)
             if [ -n "$2" ]; then echo '指定案例请用 just verify-v2 autonomy 或 autonomy-offline' >&2; exit 2; fi
-            exec node --test tests/identity.test.ts tests/session-entry.test.ts tests/session-host.test.ts tests/goals.test.ts tests/v2.test.ts tests/autonomy-cases.test.ts ;;
+            exec node --test tests/identity.test.ts tests/session-entry.test.ts tests/session-host.test.ts apps/words/tests/goals.test.ts tests/v2.test.ts apps/words/tests/autonomy-cases.test.ts ;;
         autonomy|autonomy-offline) exec node just/verify-autonomy.ts "$1" ${2:+"$2"} ;;
         *) echo '用法  just verify-v2 [autonomy | autonomy-offline] [案例名 | list | random | all | holdout]' >&2; exit 2 ;;
+    esac
+
+# V2.1 默认离线。coexist 验证并发，exploration 使用主模型，live 使用联网数据源与主模型
+verify-v21 target='all' example='':
+    #!/bin/sh
+    set -eu
+    unset AOA_IDENTITY AOA_SESSIONS AOA_WORDS AOA_NEWS AOA_DAILY_NEW STUB_PI
+    exec node just/verify-v21.ts "$1" ${2:+"$2"}
+
+# V2.1.1 离线验收。demo 创建独立样例网页，在 macOS 上用本机语音制作样例音频
+verify-v211 target='all':
+    #!/bin/sh
+    set -eu
+    unset AOA_IDENTITY AOA_SESSIONS AOA_WORDS AOA_NEWS AOA_NEWS_SOURCE AOA_DAILY_NEW STUB_PI
+    unset AOA_NEWS_TTS AOA_NEWS_TTS_BACKFILL AOA_NEWS_TELEGRAM TELEGRAM_BOT_TOKEN
+    case "$1" in
+        all) exec node --test tests/news-*.test.ts apps/news/tests/news-*.test.ts ;;
+        demo) exec node apps/news/just/news-demo.ts ;;
+        *) echo '用法  just verify-v211 [demo]' >&2; exit 2 ;;
     esac
 
 # 运行离线测试
@@ -72,3 +90,40 @@ test:
 # 检查 TypeScript 类型
 check:
     @node_modules/.bin/tsc --noEmit
+
+# 在 macOS 钥匙串中保存或更新已绑定机器人的 Token
+telegram-token:
+    #!/bin/sh
+    set -eu
+    bot_id=$(/usr/bin/plutil -extract telegram.keychainBotId raw -o - "${AOA_NEWS_CHANNELS:-context/channels.json}")
+    case "$bot_id" in
+        ""|0*|*[!0-9]*) echo "请检查渠道配置中的 telegram.keychainBotId" >&2; exit 1 ;;
+    esac
+    exec /usr/bin/security add-generic-password -U -s AlwaysOnAgent.Telegram -a "$bot_id" -w
+
+# V2.1.2 离线验收。用临时工作区移除应用，复测授权、恢复、并发与投递
+verify-v212:
+    #!/bin/sh
+    set -eu
+    unset AOA_IDENTITY AOA_WORDS AOA_NEWS AOA_NEWS_SOURCE AOA_DAILY_NEW STUB_PI
+    unset AOA_NEWS_TTS AOA_NEWS_TTS_BACKFILL AOA_NEWS_TELEGRAM TELEGRAM_BOT_TOKEN
+    export AOA_SESSIONS=on
+    exec node --test tests/app-boundaries.test.ts tests/dependencies.test.ts tests/cli.test.ts tests/goals-boundary.test.ts tests/heartbeat.test.ts \
+        tests/news-coexist.test.ts tests/news-host.test.ts tests/session-host.test.ts tests/v2.test.ts \
+        apps/news/tests/news-boundaries.test.ts apps/news/tests/news-site.test.ts apps/news/tests/news-delivery.test.ts apps/news/tests/news-telegram.test.ts apps/words/tests/pronunciation.test.ts
+
+# V2.1.3 离线验收。青鸟控制台、窄屏、四种启用组合和第三个应用
+verify-v213:
+    @env -u AOA_IDENTITY -u AOA_DAILY_NEW -u AOA_NEWS_SOURCE -u AOA_WEB -u STUB_PI AOA_SESSIONS=on AOA_NEWS=off AOA_WORDS=on AOA_NEWS_TELEGRAM=off AOA_NEWS_TTS=off node --test tests/app-boundaries.test.ts tests/heartbeat.test.ts tests/agent.test.ts tests/command-editor.test.ts tests/session-entry.test.ts
+
+# V2.1.4 离线验收。网页会话、跨端续答、批改去重、删词审批和到期授权
+verify-v214:
+    @env -u AOA_IDENTITY -u AOA_DAILY_NEW -u AOA_NEWS_SOURCE -u AOA_WEB -u STUB_PI AOA_SESSIONS=on AOA_NEWS=off AOA_WORDS=on AOA_NEWS_TELEGRAM=off AOA_NEWS_TTS=off node --test tests/web-local.test.ts apps/words/tests/web.test.ts tests/v2.test.ts
+
+# News 技能离线验收。运行真实 Python 四源解析，模拟网络、Agent Reach CLI 和模型
+verify-news-skills:
+    @env -u AOA_NEWS_SOURCE -u AOA_NEWS -u AOA_IDENTITY AOA_SESSIONS=on AOA_NEWS_TELEGRAM=off AOA_NEWS_TTS=off node --test apps/news/tests/news-skills.test.ts apps/news/tests/news-agent-reach.test.ts apps/news/tests/news-last30days.test.ts apps/news/tests/news-sources.test.ts
+
+# V2.1.5 离线验收。含控制台和 Words，另测调研并发、时段授权与只读简报
+verify-v215: verify-v213 verify-v214
+    @env -u AOA_IDENTITY -u AOA_DAILY_NEW -u AOA_NEWS_SOURCE -u AOA_WEB -u STUB_PI AOA_SESSIONS=on AOA_NEWS=off AOA_WORDS=on AOA_NEWS_TELEGRAM=off AOA_NEWS_TTS=off node --test tests/news-host.test.ts apps/news/tests/news-skills.test.ts apps/news/tests/news-agent-reach.test.ts apps/news/tests/news-last30days.test.ts apps/news/tests/news-provider.test.ts apps/news/tests/news-web.test.ts apps/news/tests/news-settings.test.ts apps/news/tests/news-site.test.ts apps/news/tests/news-telegram.test.ts
