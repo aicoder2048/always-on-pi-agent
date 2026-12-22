@@ -143,6 +143,7 @@ function classroom(t: TestContext, fail = false) {
       registerEntryRenderer() {},
       registerMessageRenderer() {},
       appendEntry(_: string, entry: unknown) {
+        if (editor.fail) throw new Error("模拟显示失败");
         log.push(JSON.stringify(entry));
       },
       getThinkingLevel: () => "off",
@@ -351,7 +352,9 @@ for (const outcome of ["交付", "失败", "停止", "撤权", "关停"]) {
     c.editor.fail = false;
     c.editor.text = "重启后的草稿";
     await again.command("outbox", `open ${output}`);
-    assert.match(c.panels.at(-1)!, /抓取十次/);
+    assert.match(c.log.at(-1)!, /抓取十次/);
+    assert.match(c.log.at(-1)!, /\/aoa:news open/);
+    assert.equal(c.panels.length, 0);
     assert.equal(unread(), 0);
     assert.equal(selected(), before.selected);
     assert.equal(c.editor.text, "重启后的草稿");
@@ -406,7 +409,9 @@ test("News 独立启动，停用时不消费简报，旧模式拒绝启用", asy
   await again.command("outbox", "list");
   assert.match(c.log.at(-1)!, /News/);
   await again.command("outbox");
-  assert.match(c.panels.at(-1)!, /抓取十次/);
+  assert.match(c.log.at(-1)!, /抓取十次/);
+  assert.match(c.log.at(-1)!, /\/aoa:news open/);
+  assert.equal(c.panels.length, 0);
   assert.equal(c.requests.length, 1);
 });
 

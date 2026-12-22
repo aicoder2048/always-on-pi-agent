@@ -5,27 +5,39 @@ export type Palette = Pick<Theme, "bold" | "appearance" | "style">;
 
 const dark = {
   text: "#eef5ff",
-  muted: "#9db2c9",
-  mint: "#62e3c3",
-  amber: "#ffc672",
-  red: "#ff9089",
-  panel: "#152131",
-  live: "#153935",
-  track: "#33465c",
+  muted: "#91a8c0",
+  brand: "#5bd3ff",
+  mint: "#5ce1be",
+  amber: "#ffc66d",
+  red: "#ff8b85",
+  cmd: "#96b8ff",
+  panel: "#142130",
+  live: "#143934",
+  alert: "#3d2d14",
+  danger: "#3d191c",
+  chip: "#1a2b40",
+  track: "#33475e",
   ink: "#0c2a26",
 };
+
 const light: typeof dark = {
-  text: "#132b41",
-  muted: "#4d6578",
-  mint: "#006950",
-  amber: "#93500c",
-  red: "#b62b2b",
-  panel: "#edf3f7",
-  live: "#d4f3ea",
-  track: "#c3d4df",
+  text: "#143038",
+  muted: "#52686e",
+  brand: "#0c6282",
+  mint: "#0d6c58",
+  amber: "#965812",
+  red: "#b0322b",
+  cmd: "#2e5599",
+  panel: "#edf3f2",
+  live: "#d7f2ea",
+  alert: "#f9ebd2",
+  danger: "#fae2df",
+  chip: "#e2edf6",
+  track: "#bdd0d4",
   ink: "#ffffff",
 };
-type Tone = keyof typeof dark;
+
+export type Tone = keyof typeof dark;
 
 export function brush(theme: Palette) {
   const colors = theme.appearance === "light" ? light : dark;
@@ -35,4 +47,8 @@ export function brush(theme: Palette) {
       bg: bg && parseColor(colors[bg]),
       bold,
     });
+}
+
+export function pill(theme: Palette, text: string, fg: Tone, bg: Tone) {
+  return brush(theme)(" " + text + " ", fg, true, bg);
 }

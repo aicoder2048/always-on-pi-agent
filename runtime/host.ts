@@ -3,10 +3,10 @@ import { scopedDatabase } from "./storage.ts";
 import type { Provider } from "../apps/news/types.ts";
 import { openIdentity } from "../core/identity.ts";
 import { goalsCommand, history, installGoals, goalSummary } from "../core/goals.ts";
-import { heartbeatMs, heartbeatCard, origin, setHeartbeatState } from "./heartbeat.ts";
+import { heartbeatMs, heartbeatCard, setHeartbeatState } from "./heartbeat.ts";
 import { notes, remember } from "../core/notes.ts";
 import { enabled, installed, loadApp } from "./registry.ts";
-import { transaction, version } from "./db.ts";
+import { mail, transaction, version, type Action } from "./db.ts";
 import { complete, type Command, type Display, type Host } from "./bridge.ts";
 import { openApp, type AppSummary } from "./capabilities.ts";
 import { callHistory, startCall } from "./calls.ts";
@@ -24,6 +24,22 @@ import {
   renderConsoleFooter,
   type ConsoleApp,
 } from "../channels/tui/console.ts";
+import { openInspector } from "../channels/tui/inspector.ts";
+import {
+  appHubCard,
+  appStatsCard,
+  approvalsCard,
+  callAuditCard,
+  formatGoalsCard,
+  hostPermissionsCard,
+  identityCard,
+  inboxListCard,
+  memoryCard,
+  newsOutboxCard,
+  parseIdentitySections,
+  type InboxJobRow,
+  type WaitingApprovalRow,
+} from "../channels/tui/views.ts";
 
 import type { WebApp } from "../channels/web/app.ts";
 import { launchBrowser, localWeb } from "../channels/web/local.ts";
@@ -37,6 +53,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     if (ready && process.env.AOA_WEB !== "off" && enabled(id)) return pages.get(id);
   }
   const registered = new Set<string>();
+  const commandRunners = new Map<string, (args: string) => Promise<void>>();
   const appActions = new Map<string, string[]>();
   const entries = installed();
   const wordModule = wordsEnabled() ? loadApp("words") : undefined;
@@ -74,6 +91,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   let pulse: NodeJS.Timeout;
   let refresh: NodeJS.Timeout;
   let reading = false;
+  let inspecting = false;
   let lastError = "";
   let redraw: (() => void) | undefined;
 
@@ -104,17 +122,40 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         web: page(id) ? `/aoa:${id} open` : undefined,
       }));
   }
+  function activeGrantsCount(now = Date.now()) {
+    if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='goal_grants'").get()) return 0;
+    const row = db
+      .prepare(
+        `
+      SELECT count(*) AS n FROM goal_grants a JOIN goals g ON a.goal=g.id
+      WHERE a.revoked IS NULL AND a.expires>? AND g.state='active'
+    `,
+      )
+      .get(now);
+    return Number(row?.n ?? 0);
+  }
   function paint() {
     const session = "currentSession" in host ? host.currentSession() : "Pi 单会话";
     const input = coach?.inputTarget() ?? ("destination" in host ? host.destination() : undefined) ?? "聊天";
     target = session + " · 输入 → " + input;
     coach?.refresh();
+    const model = host.model();
+    const nickname = notes(db).name;
     const snapshot = consoleSnapshot(db, {
       identity: agentName,
       agentId: workspace.identity.agentId,
+      identityVersion: workspace.identity.version,
+      nickname,
       session,
       input,
-      model: host.model(),
+      model,
+      pillars: {
+        model,
+        prompt: `身份 v${workspace.identity.version.slice(0, 8)}`,
+        context: session.startsWith("/aoa:thread") ? "新会话待启" : session,
+        tools: words ? "enqueue_task" : "无工具",
+        roles: words ? "main + worker" : "main",
+      },
       apps: appViews(),
       telegram: telegram?.status(),
       commands: registered,
@@ -136,7 +177,42 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
               : "待命";
     if (snapshot.status !== status) setHeartbeatState(db, status, "");
     consoleView = { ...snapshot, status: snapshot.overdue ? snapshot.status : status };
+    const titleBadge = consoleView.inbox.waiting
+      ? `${consoleView.inbox.waiting} 项待审批`
+      : consoleView.status;
+    ctx.ui.setTitle?.(`${agentName} · ${titleBadge}`);
     redraw?.();
+  }
+  function inspectorData() {
+    const sections = parseIdentitySections(workspace.identity.document);
+    const mission = sections.find((s) => s.heading === "使命")?.body.split(/\r?\n/)[0];
+    const principles = sections
+      .find((s) => s.heading === "原则")
+      ?.body.split(/\r?\n/)
+      .map((line) => line.replace(/^[-•*]\s*/, "").trim())
+      .filter(Boolean);
+    return {
+      snapshot: consoleView,
+      mission,
+      principles,
+      hasWorker: words,
+      entries,
+    };
+  }
+  async function launchInspector() {
+    if (reading || inspecting || ctx.mode !== "tui") return;
+    inspecting = true;
+    try {
+      const action = await openInspector(ctx, inspectorData);
+      if (!ready || !action) return;
+      if (action.kind === "prefill") {
+        ctx.ui.setEditorText?.(action.text);
+      } else {
+        await commandRunners.get(action.command)?.(action.args ?? "");
+      }
+    } finally {
+      inspecting = false;
+    }
   }
   function mountDashboard() {
     ctx.ui.setEditorComponent(
@@ -159,16 +235,10 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     }));
   }
   async function readBrief(title: string, text: string) {
-    if (ctx.mode !== "tui") return show({ title, rows: [{ text: clean(text) }] });
-    reading = true;
-    try {
-      await newsModule!.briefPanel(ctx, title, text);
-    } finally {
-      reading = false;
-    }
+    show(newsOutboxCard(title, clean(text), !!page("news")));
   }
   function busy() {
-    return reading || ctx.mode !== "tui" || !ctx.isIdle() || !!ctx.ui.getEditorText().trim();
+    return reading || inspecting || ctx.mode !== "tui" || !ctx.isIdle() || !!ctx.ui.getEditorText().trim();
   }
   function report(error: unknown) {
     const message = String(error);
@@ -287,12 +357,16 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     paint();
     if (ctx.mode === "tui") {
       mountDashboard();
-      if ("cancel" in host) {
-        const stopRun = host.cancel;
-        detach = ctx.ui.onTerminalInput((data) => {
-          if (!reading && data === "\x1b" && stopRun()) return { consume: true };
-        });
-      }
+      const stopRun = "cancel" in host ? host.cancel : undefined;
+      detach = ctx.ui.onTerminalInput((data) => {
+        if (!reading && !inspecting && data === "\x1b" && stopRun?.()) return { consume: true };
+        const isF2 = data === "\x1bOQ" || data === "\x1b[12~";
+        const isEmptyCtrlK = data === "\x0b" && !ctx.ui.getEditorText();
+        if (!reading && !inspecting && (isF2 || isEmptyCtrlK)) {
+          void launchInspector();
+          return { consume: true };
+        }
+      });
     }
     refresh = setInterval(poll, 1000);
     host.start();
@@ -343,7 +417,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     pi.on("session_before_tree", keepHost);
     command(
       "thread",
-      "列出会话 · new 新建 · open 切换 · stop 停止 · resolve 确认中断",
+      "[机制] 会话管理 · new 新建 · open 切换 · stop 停止 · resolve 确认中断",
       (args) => {
         if ("thread" in host) return host.thread(args);
       },
@@ -386,36 +460,37 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   ) {
     if (registered.has(name)) throw new Error("命令重复 /aoa:" + name);
     registered.add(name);
+    const handler = async (args: string) => {
+      if (!ready) return;
+      try {
+        const result = await run(args.trim());
+        if (!ready) return;
+        if (result !== undefined) show(result);
+        paint();
+      } catch (error) {
+        ctx.ui.notify(String(error), "error");
+      }
+    };
+    commandRunners.set(name, handler);
     pi.registerCommand("aoa:" + name, {
       description,
       getArgumentCompletions,
-      async handler(args) {
-        if (!ready) return;
-        try {
-          const result = await run(args.trim());
-          if (!ready) return;
-          if (result !== undefined) show(result);
-          paint();
-        } catch (error) {
-          ctx.ui.notify(String(error), "error");
-        }
-      },
+      handler,
     });
   }
-  command("identity", "查看本地身份、登记方式和生效版本", () => {
-    const { agentId, registeredAt, origin, document, version } = workspace.identity;
-    return [
-      agentId,
-      `${origin === "created" ? "新建" : "V1 首次登记"} · ${new Date(registeredAt).toLocaleString("zh-CN")}`,
-      `上次心跳 ${lastBeat} · 身份版本 ${version}`,
-      document,
-      goalSummary(db),
-    ].join("\n");
-  });
+  command("identity", "[本体] 查看本地身份、使命原则、登记版本与目标摘要", () =>
+    identityCard({
+      identity: workspace.identity,
+      lastBeat,
+      goals: goalSummary(db),
+      nickname: notes(db).name,
+      activeGrants: activeGrantsCount(),
+    }),
+  );
   command(
     "goals",
     [
-      "目标与历史 · new / pause / resume / cancel / history",
+      "[本体] 长期目标与授权 · new / pause / resume / cancel / history",
       words && "Words 授权 grant / revoke",
       useNews && "News 授权 grant G1 news 天数 轮数 兴趣编号 [flex]",
     ]
@@ -423,9 +498,9 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
       .join(" · "),
     async (args) => {
       const events = /^history(?:\s+(.+))?$/.exec(args);
-      if (events) return history(db, events[1] ?? "");
+      if (events) return formatGoalsCard(history(db, events[1] ?? ""), args);
       const grant = /^grant\s+(G[1-9]\d{0,14})\s+news(?:\s+(.*))?$/i.exec(args);
-      if (grant) return news ? news.grant(grant[1], grant[2] ?? "") : "请先启用 News。";
+      if (grant) return formatGoalsCard(news ? news.grant(grant[1], grant[2] ?? "") : "请先启用 News。", args);
       const work = goalsCommand(
         db,
         args,
@@ -459,29 +534,52 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         news?.interrupt();
 
         coach?.interrupt(planning);
-        return await work;
+        return formatGoalsCard(await work, args);
       } finally {
         pending.delete(work);
       }
     },
-    (prefix) =>
-      complete(
-        [
-          "new ",
-          "history",
-          "pause ",
-          "resume ",
-          "cancel ",
-          "grant ",
-          "revoke ",
-          "accept ",
-          "reject ",
-          ...(words ? ["feedback ", "plan ", "correct ", "retract ", "resolve "] : []),
-        ],
-        prefix,
-      ),
+    (prefix) => {
+      const rows = ready
+        ? (db.prepare("SELECT id, objective, state FROM goals ORDER BY id DESC LIMIT 12").all() as {
+            id: number;
+            objective: string;
+            state: string;
+          }[])
+        : [];
+      const refVerbs = ["pause", "resume", "cancel", "grant", "revoke", "accept", "reject"];
+      const trimmed = prefix.trimStart();
+      const [firstWord, secondWord] = trimmed.split(/\s+/);
+      if (trimmed.includes(" ") && refVerbs.includes(firstWord)) {
+        const argPrefix = (secondWord ?? "").toUpperCase();
+        const items = rows.flatMap((row) => {
+          const ref = "G" + row.id;
+          if (!ref.startsWith(argPrefix)) return [];
+          const base = { value: `${firstWord} ${ref}`, label: ref, description: row.objective };
+          if (firstWord === "revoke" && useNews) {
+            return [base, { value: `revoke ${ref} news`, label: `${ref} news`, description: `撤回 News 授权 · ${row.objective}` }];
+          }
+          return [base];
+        });
+        return items.length ? items : null;
+      }
+      const base = [
+        "new ",
+        "history",
+        ...rows.map((r) => "G" + r.id),
+        "pause ",
+        "resume ",
+        "cancel ",
+        "grant ",
+        "revoke ",
+        "accept ",
+        "reject ",
+        ...(words ? ["feedback ", "plan ", "correct ", "retract ", "resolve "] : []),
+      ];
+      return complete(base, prefix);
+    },
   );
-  command("heartbeat", "心跳概览 · 活性、频率与超时规则", () => heartbeatCard(db));
+  command("heartbeat", "[本体] 心跳概览 · 活性、频率与超时规则", () => heartbeatCard(db));
   async function openWeb(id: string) {
     const entry = installed().find((entry) => entry.id === id);
     if (!entry?.available) return id + " 未安装。";
@@ -503,9 +601,12 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   function appEntry(id: string, stats: () => Display) {
     appCommand(id)(
       id,
-      `查看统计 · /aoa:${id} open 打开网页`,
+      `[应用] 查看统计 · /aoa:${id} open 打开网页`,
       (args) => {
-        if (!args) return stats();
+        if (!args) {
+          const view = stats();
+          return typeof view === "string" ? appStatsCard(id, view, !!page(id)) : view;
+        }
         if (args === "open") return openWeb(id);
         if (!sessions && id === "words" && coach) {
           if (args === "quiz") return coach.legacy.quiz();
@@ -521,40 +622,71 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   }
   if (coach) appEntry("words", coach.stats);
   if (news) appEntry("news", news.stats);
-  command("app", "查看安装状态、应用统计和网页入口", () => {
+  command("app", "[应用] 查看安装状态、渠道连接、应用统计和网页入口", () => {
     const views = new Map(appViews().map((app) => [app.id, app]));
-    return {
-      title: "应用与能力",
-      rows: [
-        { label: agentName, text: "直接聊天 · 会话 · 心跳" },
-        { label: "渠道", text: telegram?.status() ?? "Telegram 已关闭" },
-        ...entries.map(({ id, available, active }) => {
-          const app = views.get(id);
-          return {
-            label: id[0].toUpperCase() + id.slice(1),
-            text: !available ? "不可用 · 未安装" : active ? "已安装 · 已启用" : "已安装 · 已停用，数据保留",
-            detail: app
-              ? [
-                  typeof app.summary === "string" ? app.summary : app.summary.text,
-                  [...app.actions, app.web].filter(Boolean).join("    "),
-                ]
-                  .filter(Boolean)
-                  .join("\n")
-              : undefined,
-          };
-        }),
-      ],
-      hint: "退出后调整 AOA_应用名=on 或 off，历史数据保留。",
-    };
+    return appHubCard({
+      agentName,
+      telegram: telegram?.status() ?? "Telegram 已关闭",
+      entries,
+      views,
+    });
   });
-  command("permissions", "查看本次可用的工具权限", () =>
-    words
-      ? wordModule!.permissionCard(scopedDatabase(db, "words"))
-      : "主 Agent 无工具。应用工具已停用，原审批保留。",
-  );
+  function waitingApprovals() {
+    return db
+      .prepare("SELECT id, app, kind, pending_action FROM inbox WHERE status='waiting' ORDER BY id")
+      .all() as WaitingApprovalRow[];
+  }
+  function decideHostApproval(id: number, approve: boolean) {
+    const row = db
+      .prepare("SELECT app, pending_action, grants FROM inbox WHERE id=? AND status='waiting'")
+      .get(id) as { app: string; pending_action: string | null; grants: string } | undefined;
+    if (!row) throw new Error("找不到这个等待批准的任务，请用 /aoa:approvals 查看编号。");
+    if (row.app === "words" && coach) return coach.decide(id, approve);
+    transaction(db, () => {
+      const grants: Action[] = JSON.parse(row.grants || "[]");
+      if (approve && row.pending_action) {
+        try {
+          grants.push(JSON.parse(row.pending_action) as Action);
+        } catch {
+          // Keep existing grants if pending_action is not a structured Action
+        }
+      }
+      db.prepare("UPDATE inbox SET status=?, grants=?, pending_action=NULL, updated=? WHERE id=?").run(
+        approve ? "pending" : "denied",
+        JSON.stringify(grants),
+        Date.now(),
+        id,
+      );
+      db.prepare("UPDATE outbox SET status='read' WHERE app=? AND job_id=? AND kind='approval'").run(row.app, id);
+      db.prepare(
+        "UPDATE model_calls SET events=events||? WHERE id=(SELECT max(id) FROM model_calls WHERE ref=?)",
+      ).run(approve ? " · 监护人批准" : " · 监护人拒绝", String(id));
+      if (!approve) mail(db, id, "info", `任务 #${id} 已拒绝，没有执行这次操作。`, row.app || "core");
+    });
+    return approve ? `已批准，任务 #${id} 重新排队。` : `已拒绝，任务 #${id} 不会执行。`;
+  }
+  command("permissions", "[机制] 查看主 Agent 与已启用应用的工具权限边界", () => {
+    const waitingCount = waitingApprovals().length;
+    const appSections: { title: string; rows: Card["rows"] }[] = [];
+    if (words && wordModule) {
+      const card = wordModule.permissionCard(scopedDatabase(db, "words"));
+      appSections.push({ title: "应用工具规则 · Words", rows: card.rows });
+    }
+    for (const app of addons) {
+      appSections.push({
+        title: `应用能力 · ${app.id}`,
+        rows: [{ label: "声明能力", text: app.capabilities.join(" · ") || "无" }],
+      });
+    }
+    return hostPermissionsCard({
+      mainTools: words ? "enqueue_task（仅派单至 Inbox）" : "主 Agent 无工具。应用工具已停用，原审批保留。",
+      waitingCount,
+      appSections,
+    });
+  });
   command(
     "memory",
-    "查看长期记忆 · set 键 内容",
+    "[机制] 查看长期记忆 · set 键 内容",
     (args) => {
       if (args) {
         const entry = /^set\s+([^\s]{1,80})\s+(.{1,2000})$/u.exec(args);
@@ -570,35 +702,36 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         }
         return `已记住 ${key} = ${value}`;
       }
-      const rows = Object.entries(notes(db)).map(([label, text]) => ({ label, text }));
+      const coreNotes = notes(db);
+      const appNotes: { label: string; text: string }[] = [];
       if (wordModule) {
         const store = scopedDatabase(db, "words");
         const preferences = wordModule.preferences(store);
-        for (const [key, text] of Object.entries(preferences)) rows.push({ label: "words." + key, text });
+        for (const [key, text] of Object.entries(preferences)) appNotes.push({ label: "words." + key, text });
       }
-      return {
-        title: "Memory · 长期记忆",
-        rows: rows.length ? rows : [{ label: "记忆", text: "暂无记忆笔记。" }],
-        hint: "/aoa:memory set 键 内容",
-      };
+      return memoryCard(coreNotes, appNotes);
     },
     (prefix) => complete(["set "], prefix),
   );
   command(
     "approvals",
-    "查看待审批操作 · approve 或 deny 任务号",
+    "[机制] 宿主待审批操作 · approve 或 deny 任务号",
     (args) => {
-      if (!coach) return "当前没有启用需要审批的应用。已停用应用的审批保留。";
-      if (!args) return coach.approvals();
+      if (!args) {
+        const jobs = waitingApprovals();
+        if (!jobs.length) return coach ? "没有待批准的任务。" : "暂无待审批任务。";
+        return approvalsCard(jobs);
+      }
       const decision = /^(approve|deny)\s+([1-9]\d{0,14})$/.exec(args);
       if (!decision) return "用法 /aoa:approvals approve 任务号 或 /aoa:approvals deny 任务号";
-      return coach.decide(Number(decision[2]), decision[1] === "approve");
+      return decideHostApproval(Number(decision[2]), decision[1] === "approve");
     },
     (prefix) => {
-      if (!ready || !coach) return null;
+      if (!ready) return null;
       const verbs = ["approve ", "deny "];
+      const waiting = waitingApprovals();
       return complete(
-        prefix.includes(" ") ? verbs.flatMap((verb) => coach.waiting().map((job) => verb + job.id)) : verbs,
+        prefix.includes(" ") ? verbs.flatMap((verb) => waiting.map((job) => verb + job.id)) : verbs,
         prefix,
       );
     },
@@ -612,14 +745,14 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   }
   command(
     "outbox",
-    "打开下一项输出 · list 只看未读清单",
+    "[机制] 打开下一项输出 · list 只看未读清单",
     (args) => {
       if (words && args !== "list") coach?.restore();
       return host.outbox(args);
     },
     (prefix) => (ready ? host.completeOutbox(prefix) : null),
   );
-  command("timer", "查看所有启用应用的定时计划", (args) => {
+  command("timer", "[机制] 查看所有启用应用的定时计划（只读概览）", (args) => {
     if (args) return "计时器为只读概览，请在应用网页调整时段。";
     const rows = [];
     if (wordModule) {
@@ -632,7 +765,9 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     if (news) rows.push({ label: "News · 调研", text: news.timerSummary() });
     return {
       title: "Timer · 定时计划",
-      rows: rows.length ? rows : [{ text: "暂无启用的计划。" }],
+      badge: `${rows.length} 项计划`,
+      badgeTone: rows.length ? "brand" : "muted",
+      rows: rows.length ? rows : [{ text: "暂无启用的计划。", tone: "muted" }],
       hint: [page("words") && "/aoa:words open → 设置", page("news") && "/aoa:news open → 定时计划"]
         .filter(Boolean)
         .join("    "),
@@ -640,7 +775,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   });
   command(
     inspectCommand,
-    "智能体 · 选择 main 或 worker 查看四大基石",
+    "[基石] 四大基石 · 选择 main 或 worker 查看 Model / Prompt / Context / Tools",
     (args) => {
       const card = agentCard(db, host.model(), args);
       if (target && /^main\s+context$/i.test(args))
@@ -649,38 +784,55 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     },
     completeAgent,
   );
-  command("inbox", "查看任务 · 任务号、main 或 E1 回查实际调用", (args) => {
-    const resolve = args.match(/^resolve (\d+) confirm$/);
-    if (resolve && news && db.prepare("SELECT 1 FROM inbox WHERE id=? AND app='news'").get(resolve[1]))
-      return news.resolve(resolve[1]);
-    if (resolve && words) {
-      const result = db
+  command(
+    "inbox",
+    "[机制] 任务追踪 · 任务号、main 或 E1 回查实际四大基石调用",
+    (args) => {
+      const resolve = args.match(/^resolve (\d+) confirm$/);
+      if (resolve && news && db.prepare("SELECT 1 FROM inbox WHERE id=? AND app='news'").get(resolve[1]))
+        return news.resolve(resolve[1]);
+      if (resolve && words) {
+        const result = db
+          .prepare(
+            "UPDATE inbox SET status='failed',error='监护人已核对，不再重试',updated=? WHERE app='words' AND id=? AND kind='chat_task' AND status='unknown'",
+          )
+          .run(Date.now(), resolve[1]);
+        return result.changes ? "已核对，不再重试。" : "没有这项待核对的操作。";
+      }
+      if (args) return callAuditCard(args, callHistory(db, args));
+      const jobs = db
         .prepare(
-          "UPDATE inbox SET status='failed',error='监护人已核对，不再重试',updated=? WHERE app='words' AND id=? AND kind='chat_task' AND status='unknown'",
+          `
+        SELECT id, kind, json_extract(payload, '$.source') AS source, status, attempts, error
+        FROM inbox ORDER BY id DESC LIMIT 8
+      `,
         )
-        .run(Date.now(), resolve[1]);
-      return result.changes ? "已核对，不再重试。" : "没有这项待核对的操作。";
-    }
-    if (args) return callHistory(db, args);
-    const jobs = db
-      .prepare(
-        `
-      SELECT id, kind, json_extract(payload, '$.source') AS source, status, attempts, error
-      FROM inbox ORDER BY id DESC LIMIT 8
-    `,
-      )
-      .all();
-    if (!jobs.length) return "Inbox 暂无记录。";
-    return {
-      title: "Inbox · 任务记录",
-      badge: "最新在前",
-      rows: jobs.map((job) => ({
-        label: `#${job.id}`,
-        text: `${origin(String(job.kind), String(job.source))} · ${job.kind} · ${job.status} · ${job.attempts} 次`,
-        tone: job.status === "failed" ? "error" : job.status === "waiting" ? "warning" : undefined,
-        detail: job.status === "unknown" ? String(job.error) : undefined,
-      })),
-      hint: "/aoa:inbox 任务号 回查实际使用的模型、提示词和上下文。",
-    };
-  });
+        .all() as InboxJobRow[];
+      if (!jobs.length) return "Inbox 暂无记录。";
+      return inboxListCard(jobs);
+    },
+    (prefix) => {
+      if (!ready) return null;
+      const recent = db
+        .prepare("SELECT id, kind, status FROM inbox ORDER BY id DESC LIMIT 8")
+        .all() as { id: number; kind: string; status: string }[];
+      const trimmed = prefix.trimStart();
+      const items = [
+        { value: "main", label: "main", description: "回查主会话实际调用" },
+        ...recent.map((job) => ({
+          value: String(job.id),
+          label: String(job.id),
+          description: `${job.kind} · ${job.status}`,
+        })),
+        ...recent
+          .filter((job) => job.status === "unknown")
+          .map((job) => ({
+            value: `resolve ${job.id} confirm`,
+            label: `resolve ${job.id} confirm`,
+            description: "核对结果未知的任务",
+          })),
+      ].filter((item) => item.value.startsWith(trimmed) && item.value !== prefix.trim());
+      return items.length ? items : null;
+    },
+  );
 }

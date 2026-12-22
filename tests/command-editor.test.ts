@@ -29,6 +29,17 @@ function setup() {
         { name: "aoa:" + inspectCommand, getArgumentCompletions: completeAgent },
         { name: "aoa:words", getArgumentCompletions: (p) => complete(["open"], p) },
         { name: "aoa:news", getArgumentCompletions: (p) => complete(["open"], p) },
+        { name: "aoa:inbox", getArgumentCompletions: (p) => complete(["main", "12", "11"], p) },
+        {
+          name: "aoa:goals",
+          getArgumentCompletions: (p) =>
+            p.startsWith("pause ")
+              ? [
+                  { value: "pause G1", label: "G1", description: "长期目标 1" },
+                  { value: "pause G2", label: "G2", description: "长期目标 2" },
+                ]
+              : complete(["new ", "pause ", "G1"], p),
+        },
       ],
       process.cwd(),
     ),
@@ -80,4 +91,13 @@ test("两个应用都只补全 open，手打完整命令时回车执行", async 
     await type("\r");
     assert.equal(submitted, command + "open");
   }
+});
+
+test("手打空格自动补全 inbox 和 goals 二级参数", async () => {
+  const { type } = setup();
+  assert.deepEqual(await type("/aoa:inbox "), ["main", "12", "11"]);
+  const second = setup();
+  assert.deepEqual(await second.type("/aoa:goals "), ["new", "pause", "G1"]);
+  await second.type("\x1b");
+  assert.deepEqual(await second.type("pause "), ["G1", "G2"]);
 });

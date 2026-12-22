@@ -9,7 +9,7 @@ export class CommandEditor extends CustomEditor {
     const text = this.getText();
     if (text === before || this.getCursor().col !== text.length) return;
     if (
-      /^\/aoa:(?:agent(?: (?:main|worker))?|words|news|goals|memory|thread|approvals(?: (?:approve|deny))?|outbox) $/.test(
+      /^\/aoa:(?:agent(?: (?:main|worker))?|words|news|goals(?: (?:pause|resume|cancel|grant|revoke|accept|reject))?|memory|thread|inbox|approvals(?: (?:approve|deny))?|outbox) $/.test(
         text,
       )
     )

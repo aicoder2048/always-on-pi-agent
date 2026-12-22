@@ -1,0 +1,423 @@
+import type { Identity } from "../../core/identity.ts";
+import { origin } from "../../runtime/heartbeat.ts";
+import type { Card, CardTone, Row } from "./cards.ts";
+import type { ConsoleApp } from "./console.ts";
+
+export function parseIdentitySections(document: string): { heading: string; body: string }[] {
+  const parts = document.trim().split(/^##[ \t]+/m).slice(1);
+  return parts
+    .map((section) => {
+      const [heading, ...rest] = section.split(/\r?\n/);
+      const body = rest
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .join("\n");
+      return { heading: heading.trim(), body };
+    })
+    .filter((item) => item.heading && item.body);
+}
+
+export function identityCard(params: {
+  identity: Identity;
+  lastBeat: string;
+  goals: string;
+  nickname?: string;
+  activeGrants: number;
+}): Card {
+  const { identity, lastBeat, goals, nickname, activeGrants } = params;
+  const registered = `${identity.origin === "created" ? "新建" : "V1 首次登记"} · ${new Date(identity.registeredAt).toLocaleString("zh-CN")}`;
+  const sections = parseIdentitySections(identity.document);
+  const rows: Row[] = [
+    { label: "身份编号", text: identity.agentId, tone: "brand" },
+    { label: "登记方式", text: registered },
+    { label: "运行活性", text: `上次心跳 ${lastBeat} · 身份版本 ${identity.version}` },
+    ...(nickname ? [{ label: "当前昵称", text: nickname, tone: "accent" as const }] : []),
+    {
+      label: "目标与授权",
+      text: activeGrants > 0 ? `${goals} · 有效授权 ${activeGrants} 项` : goals,
+      tone: activeGrants > 0 ? "success" : undefined,
+    },
+  ];
+  if (sections.length) {
+    rows.push({ divider: true, label: "身份文档 · context/identity.md", text: "" });
+    for (const section of sections) {
+      rows.push({ label: section.heading, text: section.body });
+    }
+  } else {
+    rows.push({ label: "身份文档", text: identity.document });
+  }
+  return {
+    title: `本体身份 · ${identity.name}`,
+    badge: `v${identity.version}`,
+    badgeTone: "brand",
+    collapsible: true,
+    rows,
+    hint: "/aoa:goals 管理目标与授权    编辑 context/identity.md 重启后生效",
+  };
+}
+
+function goalTone(line: string): CardTone | undefined {
+  if (line.includes("进行中") || line.includes("有效") || line.includes("规划剩余")) return "success";
+  if (line.includes("待采纳") || line.includes("待核对") || line.includes("等待启用") || line.includes("取消将永久"))
+    return "warning";
+  if (line.includes("已取消") || line.includes("已拒绝") || line.includes("已撤回") || line.includes("已到期"))
+    return "error";
+  if (line.includes("已暂停") || line.includes("已结束")) return "muted";
+  return undefined;
+}
+
+export function formatGoalsCard(raw: string, args: string): Card {
+  const lines = raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const trimmed = args.trim();
+  const isHistory = /^history\b/i.test(trimmed);
+  const singleRef = /^(?:G\d+|new\b|pause\b|resume\b|accept\b|reject\b|cancel\b|grant\b|revoke\b)/i.test(trimmed);
+
+  if (isHistory) {
+    return {
+      title: "目标与试验历史",
+      badge: trimmed.slice(7).trim() || "最近记录",
+      badgeTone: "brand",
+      rows: lines.map((line, index) => {
+        const match = /^(G\d+|E\d+)\s*·\s*(.+)$/.exec(line);
+        if (match) return { label: match[1], text: match[2], tone: goalTone(match[2]) };
+        return { label: String(index + 1).padStart(2, "0"), text: line, tone: goalTone(line) };
+      }),
+      hint: "/aoa:goals 查看全部目标    /aoa:goals G1 查看单项详情",
+    };
+  }
+
+  if (!trimmed) {
+    const summary = lines[0]?.startsWith("长期目标") ? lines[0] : undefined;
+    const body = summary ? lines.slice(1) : lines;
+    const usageLines = body.filter((line) => line.startsWith("/aoa:goals"));
+    const goalLines = body.filter((line) => !line.startsWith("/aoa:goals"));
+    const coreGoals = goalLines.filter((line) => !line.includes("父目标"));
+    const childTrials = goalLines.filter((line) => line.includes("父目标"));
+    const rows: Row[] = [];
+    if (coreGoals.length) {
+      if (childTrials.length) rows.push({ divider: true, label: "本体长期目标", text: "" });
+      for (const line of coreGoals) {
+        const match = /^(G\d+)\s*·\s*(.+)$/.exec(line);
+        rows.push(match ? { label: match[1], text: match[2], tone: goalTone(match[2]) } : { text: line, tone: goalTone(line) });
+      }
+    }
+    if (childTrials.length) {
+      rows.push({ divider: true, label: "应用自主试验", text: "" });
+      for (const line of childTrials) {
+        const match = /^(G\d+)\s*·\s*(.+)$/.exec(line);
+        rows.push(
+          match
+            ? { label: "└ " + match[1], text: match[2], tone: goalTone(match[2]) }
+            : { text: line, tone: goalTone(line) },
+        );
+      }
+    }
+    if (!rows.length) {
+      rows.push({ label: "目标", text: "暂无目标。用 /aoa:goals new <目标> 创建长期目标。", tone: "muted" });
+    }
+    return {
+      title: "长期目标与授权",
+      badge: summary,
+      badgeTone: "brand",
+      rows,
+      hint: usageLines.join("    ") || "/aoa:goals new 目标    /aoa:goals G1    /aoa:goals history",
+    };
+  }
+
+  if (lines.length === 1 && !/^G\d+\s*·/.test(lines[0])) {
+    return {
+      title: "目标与授权",
+      rows: [{ text: lines[0], tone: goalTone(lines[0]) ?? "accent" }],
+      hint: "/aoa:goals 查看全部目标",
+    };
+  }
+
+  const headerGoal = /^(G\d+)\s*·\s*(.+)$/.exec(lines[0] ?? "");
+  const coreRows: Row[] = [];
+  const grantRows: Row[] = [];
+  const eventRows: Row[] = [];
+  for (const [index, line] of lines.entries()) {
+    const match = /^(G\d+)\s*·\s*(.+)$/.exec(line);
+    if (match) {
+      if (index === 0) coreRows.push({ label: match[1], text: match[2], tone: goalTone(match[2]) });
+      else eventRows.push({ label: "└ " + match[1], text: match[2], tone: goalTone(match[2]) });
+    } else if (/^\d{4}\//.test(line)) {
+      eventRows.push({ label: "记录", text: line, tone: "muted" });
+    } else if (/^(Words|News|[A-Z][a-z]+)\./.test(line) || line.includes("规划剩余") || line.includes("授权")) {
+      grantRows.push({ label: "授权", text: line, tone: goalTone(line) ?? "accent" });
+    } else {
+      coreRows.push({ label: index === 1 ? "说明" : "详情", text: line, tone: goalTone(line) });
+    }
+  }
+  const rows: Row[] = [...coreRows];
+  if (grantRows.length) {
+    rows.push({ divider: true, label: "应用授权边界", text: "" }, ...grantRows);
+  }
+  if (eventRows.length) {
+    rows.push({ divider: true, label: "子目标与变更记录", text: "" }, ...eventRows);
+  }
+  return {
+    title: headerGoal ? `目标详情 · ${headerGoal[1]}` : singleRef ? "目标与授权" : "目标命令用法",
+    badge: headerGoal ? undefined : trimmed.split(/\s+/)[0],
+    badgeTone: "brand",
+    rows,
+    hint: "/aoa:goals pause|resume|cancel|grant|revoke G1    /aoa:goals history",
+  };
+}
+
+export type InboxJobRow = {
+  id: number;
+  kind: string;
+  source: string | null;
+  status: string;
+  attempts: number;
+  error: string | null;
+};
+
+const inboxStatusMeta: Record<string, { badge: string; tone?: CardTone }> = {
+  pending: { badge: "○ 排队中", tone: "brand" },
+  running: { badge: "● 执行中", tone: "success" },
+  waiting: { badge: "◐ 待审批", tone: "warning" },
+  unknown: { badge: "⚠ 待核对", tone: "warning" },
+  done: { badge: "✓ 已完成", tone: "muted" },
+  failed: { badge: "✕ 失败", tone: "error" },
+  denied: { badge: "✕ 已拒绝", tone: "muted" },
+  cancelled: { badge: "✕ 已取消", tone: "muted" },
+};
+
+export function inboxListCard(jobs: InboxJobRow[]): Card {
+  return {
+    title: "Inbox · 任务追踪",
+    badge: `最新 ${jobs.length} 项`,
+    badgeTone: "brand",
+    rows: jobs.map((job) => {
+      const meta = inboxStatusMeta[job.status] ?? { badge: job.status };
+      return {
+        label: `#${job.id}`,
+        text: `${meta.badge} · ${origin(String(job.kind), String(job.source ?? ""))} · ${job.kind} · ${job.status} · ${job.attempts} 次`,
+        tone: meta.tone,
+        detail: job.status === "unknown" && job.error ? String(job.error) : undefined,
+      };
+    }),
+    hint: "/aoa:inbox 任务号 回查模型、提示词、上下文与工具    /aoa:inbox main 回查主会话",
+  };
+}
+
+export function callAuditCard(args: string, raw: string): Card {
+  const lines = raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length <= 1) {
+    return {
+      title: `Inbox · 回查 ${args}`,
+      rows: [{ text: raw, tone: raw.startsWith("用法") ? "muted" : "warning" }],
+      hint: "/aoa:inbox 查看最近任务    /aoa:inbox main 回查主会话",
+    };
+  }
+  const rows: Row[] = [];
+  for (const line of lines) {
+    if (line.startsWith("调用 ")) {
+      rows.push({ divider: true, label: line, text: "", tone: "brand" });
+    } else if (line.startsWith("系统提示词 ")) {
+      rows.push({ label: "Prompt", text: line });
+    } else if (line.startsWith("上下文 ")) {
+      rows.push({ label: "Context", text: line });
+    } else if (line.startsWith("工具 ")) {
+      rows.push({ label: "Tools", text: line, tone: "accent" });
+    } else if (line.startsWith("#")) {
+      rows.push({ label: "任务", text: line, tone: "brand" });
+    } else if (line.startsWith("会话 ") || line.startsWith("Outbox")) {
+      rows.push({ label: "投递", text: line, tone: "muted" });
+    } else {
+      rows.push({ label: "记录", text: line });
+    }
+  }
+  return {
+    title: `调用回查 · ${args}`,
+    badge: "实际四大基石",
+    badgeTone: "brand",
+    rows,
+    hint: "对照下次配置用 /aoa:agent main 或 /aoa:agent worker",
+  };
+}
+
+export function appHubCard(params: {
+  agentName: string;
+  telegram: string;
+  entries: readonly { id: string; available: boolean; active: boolean }[];
+  views: ReadonlyMap<string, ConsoleApp>;
+}): Card {
+  const { agentName, telegram, entries, views } = params;
+  const activeCount = entries.filter((e) => e.active).length;
+  const tgOn = telegram !== "Telegram 已关闭" && !telegram.includes("未启动");
+  const rows: Row[] = [
+    { label: agentName, text: "本体对话 · 身份 · 目标 · 多会话 · 心跳", tone: "brand" },
+    { label: "渠道", text: telegram, tone: tgOn ? "success" : "muted" },
+    { divider: true, label: "已登记应用", text: "" },
+    ...entries.map(({ id, available, active }) => {
+      const app = views.get(id);
+      const label = id[0].toUpperCase() + id.slice(1);
+      const text = !available
+        ? "✕ 不可用 · 未安装"
+        : active
+          ? "● 已安装 · 已启用"
+          : "○ 已安装 · 已停用，数据保留";
+      const tone: CardTone = !available ? "warning" : active ? "success" : "muted";
+      const detail = app
+        ? [
+            typeof app.summary === "string" ? app.summary : app.summary.text,
+            [...app.actions, app.web].filter(Boolean).join("    "),
+          ]
+            .filter(Boolean)
+            .join("\n")
+        : undefined;
+      return { label, text, tone, detail };
+    }),
+  ];
+  return {
+    title: "应用与渠道总览",
+    badge: `${activeCount}/${entries.length} 已启用`,
+    badgeTone: activeCount > 0 ? "success" : "muted",
+    rows,
+    hint: "网页打开用 /aoa:<应用> open    退出后调整 AOA_应用名=on|off，历史数据保留。",
+  };
+}
+
+export type WaitingApprovalRow = {
+  id: number;
+  app: string;
+  kind: string;
+  pending_action: string | null;
+};
+
+export function approvalsCard(jobs: readonly WaitingApprovalRow[]): Card {
+  return {
+    title: "Permissions · 待审批操作",
+    badge: `${jobs.length} 项待审批`,
+    badgeTone: "warning",
+    rows: jobs.map((job) => {
+      let actionSummary = job.kind;
+      if (job.pending_action) {
+        try {
+          const parsed = JSON.parse(job.pending_action) as { tool?: string; input?: unknown };
+          actionSummary = parsed.tool
+            ? `${parsed.tool}  ${JSON.stringify(parsed.input ?? {})}`
+            : job.pending_action;
+        } catch {
+          actionSummary = job.pending_action;
+        }
+      }
+      const source = job.app ? `[${job.app}] ` : "";
+      return {
+        label: `#${job.id}`,
+        text: `${source}${actionSummary}`,
+        tone: "warning",
+        detail: `/aoa:approvals approve ${job.id} 批准    /aoa:approvals deny ${job.id} 拒绝`,
+      };
+    }),
+    hint: "本机逐次核对。批准仅放行本次任务中参数完全相同的动作。",
+  };
+}
+
+export function hostPermissionsCard(params: {
+  mainTools: string;
+  waitingCount: number;
+  appSections?: readonly { title: string; rows: Row[] }[];
+}): Card {
+  const { mainTools, waitingCount, appSections = [] } = params;
+  const rows: Row[] = [
+    { divider: true, label: "本体权限边界", text: "" },
+    { label: "主 Agent", text: mainTools, tone: mainTools.includes("无工具") ? "muted" : "accent" },
+    {
+      label: "待审批队列",
+      text: waitingCount > 0 ? `${waitingCount} 项待审批（/aoa:approvals 核对）` : "0 项待审批",
+      tone: waitingCount > 0 ? "warning" : "success",
+    },
+  ];
+  for (const section of appSections) {
+    rows.push({ divider: true, label: section.title, text: "" }, ...section.rows);
+  }
+  return {
+    title: "Permissions · 工具权限与审批",
+    badge: waitingCount > 0 ? `${waitingCount} 项待审批` : "规则生效",
+    badgeTone: waitingCount > 0 ? "warning" : "brand",
+    rows,
+    hint: "/aoa:approvals 核对待审批动作    /aoa:goals 查看长期授权",
+  };
+}
+
+export function appStatsCard(id: string, raw: string, hasWeb: boolean): Card {
+  const name = id[0].toUpperCase() + id.slice(1);
+  const lines = raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return {
+    title: `${name} · 状态概览`,
+    badge: hasWeb ? "网页可用" : "统计概览",
+    badgeTone: hasWeb ? "success" : "brand",
+    rows: lines.length
+      ? lines.map((text, index) => ({
+          label: index === 0 ? "状态" : "详情",
+          text,
+          tone: index === 0 ? "accent" : undefined,
+        }))
+      : [{ label: "状态", text: "暂无统计数据。", tone: "muted" }],
+    hint: hasWeb ? `/aoa:${id} open 打开 ${name} 应用网页` : `/aoa:app 查看全部应用与渠道`,
+  };
+}
+
+export function newsOutboxCard(title: string, text: string, hasWeb: boolean): Card {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const preview = lines.slice(0, 4).join("\n") || text;
+  const rows: Row[] = [{ label: "简报摘要", text: preview }];
+  if (lines.length > 4) {
+    rows.push({
+      label: "完整阅读",
+      text: hasWeb
+        ? "完整正文、来源引用与语音朗读请在 News 网页查看。"
+        : "完整简报请启用本机网页或归档站查看。",
+      tone: "muted",
+    });
+  }
+  return {
+    title,
+    badge: "Outbox 通知",
+    badgeTone: "brand",
+    collapsible: true,
+    rows,
+    hint: hasWeb ? "/aoa:news open 打开 News 网页阅读与收听" : "/aoa:news 查看调研统计",
+  };
+}
+
+export function memoryCard(coreNotes: Record<string, string>, appNotes: { label: string; text: string }[]): Card {
+  const coreRows: Row[] = Object.entries(coreNotes).map(([label, text]) => ({
+    label,
+    text,
+    tone: label === "name" ? "brand" : undefined,
+  }));
+  const rows: Row[] = [];
+  if (coreRows.length) {
+    rows.push({ divider: true, label: "本体长期记忆", text: "" }, ...coreRows);
+  }
+  if (appNotes.length) {
+    rows.push({ divider: true, label: "应用偏好（推荐在应用网页管理）", text: "" }, ...appNotes);
+  }
+  if (!rows.length) {
+    rows.push({ label: "记忆", text: "暂无记忆笔记。", tone: "muted" });
+  }
+  return {
+    title: "Memory · 长期记忆",
+    badge: `${coreRows.length + appNotes.length} 条`,
+    badgeTone: "brand",
+    rows,
+    hint: "/name 设置共享昵称    /aoa:memory set 键 内容",
+  };
+}

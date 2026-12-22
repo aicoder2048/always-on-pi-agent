@@ -1,0 +1,273 @@
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { clean, fit } from "./cards.ts";
+import type { ConsoleSnapshot } from "./console.ts";
+import { brush, pill, type Palette } from "./theme.ts";
+
+export type InspectorAction =
+  | { kind: "run"; command: string; args?: string }
+  | { kind: "prefill"; text: string };
+
+export type InspectorItem = {
+  label: string;
+  detail: string;
+  action: InspectorAction;
+  alert?: boolean;
+};
+
+export type InspectorData = {
+  snapshot: ConsoleSnapshot;
+  mission?: string;
+  principles?: readonly string[];
+  hasWorker: boolean;
+  entries: readonly { id: string; available: boolean; active: boolean }[];
+};
+
+const tabs = [
+  { key: "1", title: "本体身份" },
+  { key: "2", title: "四大基石" },
+  { key: "3", title: "五大机制" },
+  { key: "4", title: "应用与渠道" },
+] as const;
+
+export function buildInspectorTab(data: InspectorData, tab: number): {
+  summary: { label: string; value: string; alert?: boolean }[];
+  items: InspectorItem[];
+} {
+  const { snapshot: d } = data;
+  if (tab === 0) {
+    return {
+      summary: [
+        { label: "身份", value: `${d.identity} · ${d.agentId.slice(0, 8)} · v${(d.identityVersion ?? "—").slice(0, 8)}` },
+        { label: "活性", value: `${d.status} · 心跳 ${d.pulse} · 运行 ${d.uptime}`, alert: d.overdue },
+        { label: "目标", value: `${d.goals}${d.activeGrants ? ` · 有效授权 ${d.activeGrants} 项` : ""}` },
+        ...(data.mission ? [{ label: "使命", value: data.mission }] : []),
+        ...(data.principles?.length
+          ? [{ label: "原则", value: `${data.principles.length} 条生效准则（查看 /aoa:identity）` }]
+          : []),
+      ],
+      items: [
+        { label: "查看完整身份与原则", detail: "/aoa:identity", action: { kind: "run", command: "identity" } },
+        { label: "查看长期目标与授权", detail: "/aoa:goals", action: { kind: "run", command: "goals" } },
+        { label: "新建长期目标…", detail: "预填 /aoa:goals new ", action: { kind: "prefill", text: "/aoa:goals new " } },
+        { label: "查看目标与试验历史", detail: "/aoa:goals history", action: { kind: "run", command: "goals", args: "history" } },
+        { label: "查看心跳快照", detail: "/aoa:heartbeat", action: { kind: "run", command: "heartbeat" } },
+      ],
+    };
+  }
+  if (tab === 1) {
+    return {
+      summary: [
+        { label: "Model", value: d.pillars.model },
+        { label: "Prompt", value: d.pillars.prompt },
+        { label: "Context", value: d.pillars.context },
+        { label: "Tools", value: d.pillars.tools },
+      ],
+      items: [
+        { label: "主 Agent 四大基石总览", detail: "/aoa:agent main", action: { kind: "run", command: "agent", args: "main" } },
+        { label: "模型配置 (Model)", detail: "/aoa:agent main model", action: { kind: "run", command: "agent", args: "main model" } },
+        { label: "系统提示词 (Prompt)", detail: "/aoa:agent main prompt", action: { kind: "run", command: "agent", args: "main prompt" } },
+        { label: "上下文装配 (Context)", detail: "/aoa:agent main context", action: { kind: "run", command: "agent", args: "main context" } },
+        { label: "工具权限 (Tools)", detail: "/aoa:agent main tools", action: { kind: "run", command: "agent", args: "main tools" } },
+        ...(data.hasWorker
+          ? [
+              {
+                label: "子 Agent 四大基石",
+                detail: "/aoa:agent worker",
+                action: { kind: "run" as const, command: "agent", args: "worker" },
+              },
+            ]
+          : []),
+        { label: "回查主会话实际调用", detail: "/aoa:inbox main", action: { kind: "run", command: "inbox", args: "main" } },
+      ],
+    };
+  }
+  if (tab === 2) {
+    const items: InspectorItem[] = [];
+    if (d.inbox.waiting > 0) {
+      items.push({
+        label: `核对待审批操作 (${d.inbox.waiting} 项)`,
+        detail: "/aoa:approvals",
+        action: { kind: "run", command: "approvals" },
+        alert: true,
+      });
+    }
+    if (d.unread > 0) {
+      items.push({
+        label: `预览未读输出 (${d.unread} 项)`,
+        detail: "/aoa:outbox list",
+        action: { kind: "run", command: "outbox", args: "list" },
+        alert: true,
+      });
+    }
+    items.push(
+      { label: "Inbox · 最近任务追踪", detail: "/aoa:inbox", action: { kind: "run", command: "inbox" } },
+      { label: "Timer · 定时计划总览", detail: "/aoa:timer", action: { kind: "run", command: "timer" } },
+      { label: "Memory · 查看长期记忆", detail: "/aoa:memory", action: { kind: "run", command: "memory" } },
+      { label: "Permissions · 查看工具规则", detail: "/aoa:permissions", action: { kind: "run", command: "permissions" } },
+      { label: "Approvals · 查看审批列表", detail: "/aoa:approvals", action: { kind: "run", command: "approvals" } },
+      { label: "Outbox · 打开下一项输出", detail: "/aoa:outbox", action: { kind: "run", command: "outbox" } },
+      ...(d.commands.has("thread")
+        ? [{ label: "Thread · 管理聊天会话", detail: "/aoa:thread", action: { kind: "run" as const, command: "thread" } }]
+        : []),
+    );
+    return {
+      summary: [
+        {
+          label: "Inbox",
+          value: `排队 ${d.inbox.pending} · 执行 ${d.inbox.running}${d.inbox.unknown ? ` · 待核对 ${d.inbox.unknown}` : ""}`,
+          alert: d.inbox.unknown > 0,
+        },
+        { label: "Timer", value: `运行 ${d.timers.active} · 暂停 ${d.timers.paused}` },
+        { label: "Memory", value: `${d.memory} 条笔记` },
+        { label: "Permissions", value: `${d.inbox.waiting} 项待审批`, alert: d.inbox.waiting > 0 },
+        { label: "Outbox", value: `${d.unread} 项未读`, alert: d.unread > 0 },
+      ],
+      items,
+    };
+  }
+  const appItems: InspectorItem[] = [];
+  for (const app of d.apps) {
+    if (app.web && d.commands.has(app.id)) {
+      appItems.push({
+        label: `打开 ${app.id} 网页界面`,
+        detail: `/aoa:${app.id} open`,
+        action: { kind: "run", command: app.id, args: "open" },
+      });
+    }
+    if (d.commands.has(app.id)) {
+      appItems.push({
+        label: `查看 ${app.id} 状态统计`,
+        detail: `/aoa:${app.id}`,
+        action: { kind: "run", command: app.id },
+      });
+    }
+  }
+  appItems.push({
+    label: "查看全部应用与渠道状态",
+    detail: "/aoa:app",
+    action: { kind: "run", command: "app" },
+  });
+  return {
+    summary: [
+      { label: "外部渠道", value: d.telegram ?? "Telegram 已关闭" },
+      ...data.entries.map((entry) => {
+        const live = d.apps.find((a) => a.id === entry.id);
+        const text = live
+          ? typeof live.summary === "string"
+            ? live.summary
+            : live.summary.text
+          : !entry.available
+            ? "未安装"
+            : "已停用（数据保留）";
+        return { label: entry.id, value: `${entry.active ? "● 已启用" : entry.available ? "○ 已停用" : "✕ 未安装"} · ${text}` };
+      }),
+    ],
+    items: appItems,
+  };
+}
+
+export function renderInspector(
+  data: InspectorData,
+  tab: number,
+  selected: number,
+  theme: Palette,
+  width: number,
+  maxHeight = 24,
+) {
+  const paint = brush(theme);
+  const inner = Math.max(24, width - 6);
+  const border = (s: string) => paint(s, "track");
+  const lines: string[] = [];
+  const boxLine = (body: string) => {
+    lines.push(" " + border("│") + " " + fit(body, inner) + " " + border("│"));
+  };
+  lines.push(" " + border("╭" + "─".repeat(inner + 2) + "╮"));
+
+  const title = paint(`◆ ${clean(data.snapshot.identity)} · 控制台总览`, "brand", true);
+  const hint = paint("1-4 切页 · ↑↓ 选择 · Enter 执行 · Esc 关闭", "muted");
+  const gap = inner - visibleWidth(title) - visibleWidth(hint);
+  boxLine(gap >= 2 ? title + " ".repeat(gap) + hint : title);
+
+  const tabBar = tabs
+    .map((t, i) =>
+      i === tab
+        ? pill(theme, `${t.key} ${t.title}`, "brand", "chip")
+        : paint(` ${t.key} ${t.title} `, "muted"),
+    )
+    .join(" ");
+  boxLine(tabBar);
+  lines.push(" " + border("├" + "─".repeat(inner + 2) + "┤"));
+
+  const view = buildInspectorTab(data, tab);
+  for (const row of view.summary) {
+    const k = paint(fit(row.label, 12), "brand", true);
+    const v = paint(clean(row.value), row.alert ? "amber" : "text", !!row.alert);
+    boxLine(`${k}  ${v}`);
+  }
+  lines.push(" " + border("├" + "─".repeat(inner + 2) + "┤"));
+
+  const room = Math.max(3, maxHeight - lines.length - 2);
+  const clamped = Math.max(0, Math.min(selected, Math.max(0, view.items.length - 1)));
+  const start = Math.max(0, Math.min(clamped - room + 1, Math.max(0, view.items.length - room)));
+  const visible = view.items.slice(start, start + room);
+  for (const [offset, item] of visible.entries()) {
+    const active = start + offset === clamped;
+    const prefix = active ? paint("▸ ", "mint", true) : "  ";
+    const label = active
+      ? paint(clean(item.label), item.alert ? "amber" : "mint", true)
+      : paint(clean(item.label), item.alert ? "amber" : "text", !!item.alert);
+    const detail = paint(clean(item.detail), "cmd");
+    const space = inner - visibleWidth(prefix + label) - visibleWidth(detail);
+    boxLine(space >= 2 ? prefix + label + " ".repeat(space) + detail : prefix + label);
+  }
+  lines.push(" " + border("╰" + "─".repeat(inner + 2) + "╯"));
+  return lines.map((line) => truncateToWidth(line, width, ""));
+}
+
+export async function openInspector(
+  ctx: ExtensionContext,
+  getData: () => InspectorData,
+): Promise<InspectorAction | undefined> {
+  if (typeof ctx.ui.custom !== "function") return undefined;
+  return ctx.ui.custom<InspectorAction | undefined>(
+    (tui, theme, _kb, done) => {
+      let tab = 0;
+      let selected = 0;
+      return {
+        render(width) {
+          return renderInspector(getData(), tab, selected, theme, width, Math.max(14, tui.terminal.rows - 4));
+        },
+        handleInput(input) {
+          if (matchesKey(input, "escape") || matchesKey(input, "ctrl+c") || input === "q") {
+            done(undefined);
+            return;
+          }
+          if (input >= "1" && input <= "4") {
+            tab = Number(input) - 1;
+            selected = 0;
+          } else if (matchesKey(input, "tab") || matchesKey(input, "right") || input === "l") {
+            tab = (tab + 1) % tabs.length;
+            selected = 0;
+          } else if (matchesKey(input, "left") || input === "h") {
+            tab = (tab + tabs.length - 1) % tabs.length;
+            selected = 0;
+          } else if (matchesKey(input, "up") || input === "k") {
+            selected = Math.max(0, selected - 1);
+          } else if (matchesKey(input, "down") || input === "j") {
+            const count = buildInspectorTab(getData(), tab).items.length;
+            selected = Math.min(Math.max(0, count - 1), selected + 1);
+          } else if (matchesKey(input, "enter") || input === "\r" || input === "\n") {
+            const items = buildInspectorTab(getData(), tab).items;
+            const pick = items[Math.max(0, Math.min(selected, items.length - 1))];
+            done(pick?.action);
+            return;
+          }
+          tui.requestRender();
+        },
+        invalidate() {},
+      };
+    },
+    { overlay: true, overlayOptions: { width: "92%", maxHeight: "88%" } },
+  );
+}

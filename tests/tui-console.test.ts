@@ -1,0 +1,448 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { test, type TestContext } from "node:test";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { visibleWidth } from "@earendil-works/pi-tui";
+import main from "../extensions/main.ts";
+import { openDb } from "../runtime/db.ts";
+import { installGoals } from "../core/goals.ts";
+import { renderCard, type Palette } from "../channels/tui/cards.ts";
+import {
+  consoleSnapshot,
+  renderConsoleDashboard,
+  renderConsoleFooter,
+  renderConsoleHeader,
+} from "../channels/tui/console.ts";
+import { buildInspectorTab, openInspector, renderInspector } from "../channels/tui/inspector.ts";
+import {
+  appHubCard,
+  appStatsCard,
+  approvalsCard,
+  callAuditCard,
+  formatGoalsCard,
+  hostPermissionsCard,
+  identityCard,
+  inboxListCard,
+  memoryCard,
+  newsOutboxCard,
+} from "../channels/tui/views.ts";
+
+const darkTheme: Palette = {
+  appearance: "dark",
+  style: (text) => text,
+  bold: (text) => text,
+};
+
+const lightTheme: Palette = {
+  appearance: "light",
+  style: (text) => text,
+  bold: (text) => text,
+};
+
+const baseCommands = new Set([
+  "identity",
+  "agent",
+  "heartbeat",
+  "thread",
+  "inbox",
+  "outbox",
+  "timer",
+  "memory",
+  "goals",
+  "permissions",
+  "approvals",
+  "app",
+]);
+
+test("控制台三段布局清晰呈现本体身份、四大基石、五大机制与应用入口（明暗主题与全宽屏）", (t) => {
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  installGoals(db, "00000000-0000-4000-8000-000000000001");
+  const now = Date.now();
+  db.prepare("INSERT INTO heartbeat VALUES ('main', 123, '待命', '', ?, 42, ?)").run(now, now - 65_000);
+  db.prepare("INSERT INTO goals(parent,objective,state,reason) VALUES (NULL,'持续研究 AI','active','长期目标')").run();
+  db.prepare("INSERT INTO goal_grants(goal,expires,calls,app,action,scope) VALUES (1,?,5,'news','research','hn#1')").run(
+    now + 86_400_000,
+  );
+
+  const snapshot = consoleSnapshot(
+    db,
+    {
+      identity: "青鸟",
+      agentId: "00000000-0000-4000-8000-000000000001",
+      identityVersion: "abcdef123456",
+      nickname: "爸爸",
+      session: "1 · 日常对话",
+      input: "聊天",
+      model: "deepseek/deepseek-flash:high",
+      pillars: {
+        model: "deepseek/deepseek-flash:high",
+        prompt: "身份 vabcdef12",
+        context: "1 · 日常对话",
+        tools: "无工具",
+      },
+      apps: [],
+      telegram: "Telegram 收件与回执已开启",
+      commands: baseCommands,
+    },
+    now,
+  );
+  assert.equal(snapshot.activeGrants, 1);
+
+  for (const theme of [darkTheme, lightTheme]) {
+    for (const width of [36, 64, 80, 110, 160]) {
+      const header = renderConsoleHeader(snapshot, theme, width);
+      const dashboard = renderConsoleDashboard(snapshot, theme, width, 32);
+      const footer = renderConsoleFooter(snapshot, theme, width);
+      const all = [...header, ...dashboard, ...footer];
+      assert.ok(all.every((line) => visibleWidth(line) <= width), `width ${width} overflow`);
+      assert.match(header.join(" "), /青鸟.*心跳.*运行.*长期目标/);
+      if (width >= 110) {
+        const panel = dashboard.join("\n");
+        assert.match(panel, /四大基石.*\/aoa:agent/);
+        assert.match(panel, /Model deepseek-flash:high.*Prompt 身份 vabcdef12.*Context 1 · 日常对话.*Tools 无工具/);
+        assert.match(panel, /五大机制 · 常驻运行/);
+        for (const mech of ["Inbox", "Timer", "Memory", "Permissions", "Outbox"]) {
+          assert.ok(panel.includes(mech), `missing ${mech}`);
+        }
+        assert.match(panel, /\/aoa:permissions/);
+        assert.match(panel, /应用与渠道 · Telegram 收件与回执已开启/);
+        assert.match(panel, /纯本体模式/);
+        assert.doesNotMatch(panel, /Words|单词|教练|复习|enqueue_task/);
+      }
+    }
+  }
+});
+
+test("结构化视图卡片渲染：身份、目标、调用回查、应用总览、权限与记忆", () => {
+  const doc = `# 青鸟\n\n## 使命\n陪伴家人和学习伙伴。\n\n## 原则\n- 诚实说明依据。\n- 不越权行动。\n\n## 称呼与约定\n默认用「你」。`;
+  const idCard = identityCard({
+    identity: {
+      agentId: "11111111-1111-4111-8111-111111111111",
+      registeredAt: Date.UTC(2026, 11, 20),
+      origin: "created",
+      name: "青鸟",
+      version: "1234567890ab",
+      document: doc,
+    },
+    lastBeat: "2026/12/21 10:00:00",
+    goals: "长期目标 1 · 自主试验 0 · 暂停 0 · 待采纳 0",
+    nickname: "小明",
+    activeGrants: 2,
+  });
+  const renderedId = renderCard(idCard, darkTheme, 100, true).join("\n");
+  assert.match(renderedId, /本体身份 · 青鸟.*v1234567890ab/);
+  assert.match(renderedId, /11111111-1111-4111-8111-111111111111/);
+  assert.match(renderedId, /有效授权 2 项/);
+  assert.match(renderedId, /使命.*陪伴家人和学习伙伴/);
+  assert.match(renderedId, /原则.*诚实说明依据/);
+
+  const goalsList = formatGoalsCard(
+    [
+      "长期目标 1 · 自主试验 1 · 暂停 0 · 待采纳 0",
+      "G1 · 进行中 · 长期目标 · 学好英语",
+      "G2 · 待采纳 · 内部试验 · 父目标 G1 · E1 · 减少例句提示",
+      "/aoa:goals new 目标 · /aoa:goals G1",
+    ].join("\n"),
+    "",
+  );
+  const renderedGoals = renderCard(goalsList, darkTheme, 100).join("\n");
+  assert.match(renderedGoals, /长期目标与授权/);
+  assert.match(renderedGoals, /G1.*学好英语/);
+  assert.match(renderedGoals, /└ G2.*减少例句提示/);
+
+  const audit = callAuditCard(
+    "42",
+    [
+      "#42 · news · done · 1 次",
+      "Outbox · news unread",
+      "调用 7 · main · deepseek/deepseek-flash:high · 完成 · 2026/12/21 12:00:00",
+      "系统提示词 abcd1234 · 身份 1234567890ab",
+      "上下文 会话 1 · 输入 2",
+      "工具 无",
+    ].join("\n"),
+  );
+  const renderedAudit = renderCard(audit, darkTheme, 100).join("\n");
+  assert.match(renderedAudit, /调用回查 · 42.*实际四大基石/);
+  assert.match(renderedAudit, /Prompt.*系统提示词 abcd1234/);
+  assert.match(renderedAudit, /Context.*上下文 会话 1/);
+  assert.match(renderedAudit, /Tools.*工具 无/);
+
+  const inbox = inboxListCard([
+    { id: 5, kind: "news", source: "command", status: "running", attempts: 1, error: null },
+  ]);
+  assert.match(renderCard(inbox, darkTheme, 100).join("\n"), /Inbox · 任务追踪.*#5.*执行中/s);
+
+  const hub = appHubCard({
+    agentName: "青鸟",
+    telegram: "Telegram 已关闭",
+    entries: [
+      { id: "words", available: false, active: false },
+      { id: "hello", available: true, active: true },
+    ],
+    views: new Map([["hello", { id: "hello", summary: "问候服务", actions: ["/aoa:hello"] }]]),
+  });
+  const renderedHub = renderCard(hub, darkTheme, 100).join("\n");
+  assert.match(renderedHub, /应用与渠道总览.*1\/2 已启用/);
+  assert.match(renderedHub, /Words.*不可用 · 未安装/);
+  assert.match(renderedHub, /Hello.*已安装 · 已启用/);
+
+  const perms = hostPermissionsCard({
+    mainTools: "主 Agent 无工具。应用工具已停用，原审批保留。",
+    waitingCount: 1,
+  });
+  assert.match(renderCard(perms, darkTheme, 90).join("\n"), /主 Agent 无工具.*1 项待审批/s);
+
+  const approvals = approvalsCard([
+    {
+      id: 9,
+      app: "custom",
+      kind: "action",
+      pending_action: JSON.stringify({ tool: "send_note", input: { to: "demo" } }),
+    },
+  ]);
+  assert.match(renderCard(approvals, darkTheme, 100).join("\n"), /Permissions · 待审批操作.*#9.*\[custom\] send_note/s);
+
+  const stats = appStatsCard("news", "0 项调研中 · 1 份未读\n2 个兴趣", true);
+  assert.match(renderCard(stats, darkTheme, 100).join("\n"), /News · 状态概览.*0 项调研中.*\/aoa:news open/s);
+
+  const newsCard = newsOutboxCard("News · 简报通知 · 输出 #3", "标题\n要点一\n要点二\n要点三\n要点四\n要点五", true);
+  assert.match(renderCard(newsCard, darkTheme, 100).join("\n"), /News · 简报通知.*\/aoa:news open/s);
+
+  const mem = memoryCard({ name: "小明", likes: "天文" }, [{ label: "words.likes", text: "恐龙" }]);
+  const renderedMem = renderCard(mem, lightTheme, 90).join("\n");
+  assert.match(renderedMem, /本体长期记忆.*天文/s);
+  assert.match(renderedMem, /应用偏好.*words\.likes.*恐龙/s);
+});
+
+test("交互式控制台总览覆盖 4 个架构页签并遵守无应用隔离", async (t) => {
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  installGoals(db, "22222222-2222-4222-8222-222222222222");
+  const snapshot = consoleSnapshot(db, {
+    identity: "青鸟",
+    agentId: "22222222-2222-4222-8222-222222222222",
+    identityVersion: "fedcba987654",
+    session: "1 · 聊天",
+    input: "聊天",
+    model: "local/test:off",
+    pillars: {
+      model: "local/test:off",
+      prompt: "身份 vfedcba98",
+      context: "1 · 聊天",
+      tools: "无工具",
+    },
+    apps: [{ id: "hello", summary: "第三方应用", actions: ["/aoa:hello"], web: "/aoa:hello open" }],
+    commands: new Set([...baseCommands, "hello"]),
+  });
+  const data = {
+    snapshot,
+    mission: "陪伴与探索",
+    principles: ["诚实", "守边界"],
+    hasWorker: false,
+    entries: [{ id: "hello", available: true, active: true }],
+  };
+
+  for (let tab = 0; tab < 4; tab++) {
+    const view = buildInspectorTab(data, tab);
+    assert.ok(view.summary.length > 0);
+    assert.ok(view.items.length > 0);
+    for (const width of [60, 100]) {
+      const lines = renderInspector(data, tab, 0, darkTheme, width, 22);
+      assert.ok(lines.every((line) => visibleWidth(line) <= width), `tab ${tab} width ${width} overflow`);
+      const text = lines.join("\n");
+      assert.match(text, /青鸟 · 控制台总览/);
+      assert.doesNotMatch(text, /Words|单词|教练|News/);
+    }
+  }
+  const appTab = buildInspectorTab(data, 3);
+  assert.ok(appTab.items.some((item) => item.detail === "/aoa:hello open"));
+
+  let rendered = 0;
+  const ctx = {
+    ui: {
+      async custom(factory: (tui: unknown, theme: unknown, kb: unknown, done: (r: unknown) => void) => {
+        render(width: number): string[];
+        handleInput(data: string): void;
+      }) {
+        return new Promise((resolve) => {
+          const component = factory(
+            { terminal: { rows: 28 }, requestRender: () => rendered++ },
+            darkTheme,
+            undefined,
+            resolve,
+          );
+          assert.ok(component.render(96).length > 5);
+          component.handleInput("4");
+          component.handleInput("\r");
+        });
+      },
+    },
+  };
+  const chosen = await openInspector(ctx as never, () => data);
+  assert.deepEqual(chosen, { kind: "run", command: "hello", args: "open" });
+  assert.ok(rendered >= 1);
+
+  const cancelled = await openInspector(
+    {
+      ui: {
+        async custom(factory: (tui: unknown, theme: unknown, kb: unknown, done: (r: unknown) => void) => {
+          handleInput(data: string): void;
+        }) {
+          return new Promise((resolve) => {
+            const component = factory({ terminal: { rows: 28 }, requestRender() {} }, darkTheme, undefined, resolve);
+            component.handleInput("2");
+            component.handleInput("j");
+            component.handleInput("q");
+          });
+        },
+      },
+    } as never,
+    () => data,
+  );
+  assert.equal(cancelled, undefined);
+});
+
+test("停用 Words 后，宿主 /aoa:approvals 仍可查看、批准和拒绝待审批任务，News Outbox 展示通知卡片", async (t: TestContext) => {
+  const prevCwd = process.cwd();
+  const prevEnv = process.env;
+  const dir = mkdtempSync(join(tmpdir(), "aoa-host-approvals-"));
+  t.after(() => {
+    process.env = prevEnv;
+    process.chdir(prevCwd);
+    rmSync(dir, { recursive: true, force: true });
+  });
+  process.chdir(dir);
+  mkdirSync("context", { recursive: true });
+  writeFileSync(
+    "context/identity.example.md",
+    "# 青鸟\n\n## 使命\n陪伴学习。\n\n## 原则\n- 守边界。\n\n## 称呼与约定\n默认用「你」。\n",
+  );
+  process.env = {
+    ...prevEnv,
+    AOA_SESSIONS: "on",
+    AOA_IDENTITY: "create",
+    AOA_WORDS: "off",
+    AOA_NEWS: "on",
+    AOA_TELEGRAM: "off",
+    AOA_NEWS_TELEGRAM: "off",
+    AOA_NEWS_TTS: "off",
+  };
+
+  const handlers = new Map<string, (event: unknown, ctx?: unknown) => Promise<void>>();
+  const commands = new Map<
+    string,
+    {
+      handler(args: string): Promise<void>;
+      getArgumentCompletions?(prefix: string): { value: string; label: string }[] | null;
+    }
+  >();
+  const log: string[] = [];
+  const titles: string[] = [];
+  const pi = {
+    on(name: string, listener: (event: unknown, ctx?: unknown) => Promise<void>) {
+      handlers.set(name, listener);
+    },
+    registerCommand(
+      name: string,
+      spec: {
+        handler(args: string): Promise<void>;
+        getArgumentCompletions?(prefix: string): { value: string; label: string }[] | null;
+      },
+    ) {
+      commands.set(name, spec);
+    },
+    registerEntryRenderer() {},
+    registerMessageRenderer() {},
+    appendEntry(_: string, value: unknown) {
+      log.push(JSON.stringify(value));
+    },
+    getThinkingLevel: () => "off",
+    getSessionName: () => "test",
+    setSessionName() {},
+  };
+  main(pi as unknown as ExtensionAPI);
+  const ctx = {
+    mode: "tui",
+    isIdle: () => true,
+    model: { provider: "local", id: "test" },
+    shutdown() {
+      assert.fail("不应退出");
+    },
+    ui: {
+      setWidget() {},
+      setHeader() {},
+      setFooter() {},
+      setEditorComponent() {},
+      onTerminalInput() {
+        return () => {};
+      },
+      getEditorText: () => "",
+      setTitle(title: string) {
+        titles.push(title);
+      },
+      notify(text: string) {
+        assert.fail(text);
+      },
+    },
+  };
+  t.after(async () => {
+    await handlers.get("session_shutdown")!({});
+  });
+  await handlers.get("session_start")!({}, ctx);
+
+  // Empty approvals when Words is off
+  await commands.get("aoa:approvals")!.handler("");
+  assert.match(log.at(-1)!, /暂无待审批任务/);
+
+  // Insert two waiting tasks (one legacy words task, one custom app task)
+  const db = new DatabaseSync("context/memory.db");
+  t.after(() => db.close());
+  const action1 = JSON.stringify({ tool: "delete_word", input: { word: "apple" } });
+  const action2 = JSON.stringify({ tool: "publish_note", input: { id: 7 } });
+  db.prepare(
+    "INSERT INTO inbox(app,kind,payload,status,pending_action,created,updated) VALUES ('words','chat_task','{}','waiting',?,1,1)",
+  ).run(action1);
+  db.prepare(
+    "INSERT INTO inbox(app,kind,payload,status,pending_action,created,updated) VALUES ('custom','op','{}','waiting',?,1,1)",
+  ).run(action2);
+
+  // Completions work without Words enabled
+  const completions = commands.get("aoa:approvals")!.getArgumentCompletions?.("approve ") ?? [];
+  assert.deepEqual(
+    completions.map((c) => c.value),
+    ["approve 1", "approve 2"],
+  );
+
+  // Listing shows both tasks
+  await commands.get("aoa:approvals")!.handler("");
+  assert.match(log.at(-1)!, /delete_word.*publish_note/s);
+
+  // Approve #1 & deny #2 directly via host
+  await commands.get("aoa:approvals")!.handler("approve 1");
+  assert.match(log.at(-1)!, /已批准.*#1/);
+  await commands.get("aoa:approvals")!.handler("deny 2");
+  assert.match(log.at(-1)!, /已拒绝.*#2/);
+
+  assert.equal(db.prepare("SELECT status FROM inbox WHERE id=1").get()?.status, "pending");
+  assert.equal(db.prepare("SELECT status FROM inbox WHERE id=2").get()?.status, "denied");
+  assert.match(String(db.prepare("SELECT grants FROM inbox WHERE id=1").get()?.grants), /delete_word/);
+
+  // News stats returns a structured Card, and News Outbox shows a notification Card (no fullscreen overlay)
+  await commands.get("aoa:news")!.handler("");
+  assert.match(log.at(-1)!, /News · 状态概览.*0 项调研中/);
+
+  db.prepare(
+    "INSERT INTO inbox(app,kind,payload,status,created,updated) VALUES ('news','news','{}','done',1,1)",
+  ).run();
+  db.prepare(
+    "INSERT INTO outbox(app,job_id,kind,body,status,created) VALUES ('news',3,'news','第一行\n第二行\n第三行\n第四行\n第五行','unread',1)",
+  ).run();
+  await commands.get("aoa:outbox")!.handler("");
+  assert.match(log.at(-1)!, /Outbox 通知.*\/aoa:news open/);
+  assert.equal(db.prepare("SELECT status FROM outbox WHERE job_id=3").get()?.status, "read");
+  assert.ok(titles.some((t) => t.startsWith("青鸟 · ")));
+});

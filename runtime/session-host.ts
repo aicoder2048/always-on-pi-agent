@@ -299,11 +299,13 @@ export async function openSessionHost(opts: HostOptions) {
     if (args === "list") {
       return {
         title: "Outbox · 待查看",
+        badge: `${items.length} 项未读`,
+        badgeTone: "warning",
         rows: items.map((m) => {
           const label = `#${m.id}`;
           if (m.app === "words") return { label, ...words!.describe(m) };
           const name = m.app === "news" ? "News · 简报通知" : m.app;
-          return { label, text: `${name} · 任务 #${m.job_id}` };
+          return { label, text: `${name} · 任务 #${m.job_id}`, tone: "accent" };
         }),
         hint: "/aoa:outbox open 输出编号    /aoa:outbox 打开下一项",
       };
@@ -330,23 +332,37 @@ export async function openSessionHost(opts: HostOptions) {
     const detail = words?.detail();
     return {
       title: "会话 · ▶ 当前",
+      badge: sessions.length ? `${sessions.length} 个会话` : "暂无会话",
+      badgeTone: "brand",
       rows: sessions.length
         ? sessions.map((s) => {
+            const unreadCount = s.unread + (counts.get(s.id) ?? 0);
             const parts = [
               new Date(s.updatedAt).toLocaleString("zh-CN"),
-              `${s.unread + (counts.get(s.id) ?? 0)} 项未读`,
+              `${unreadCount} 项未读`,
             ];
             if (s.storage === "unavailable") parts.push("历史不可用，请恢复备份或新建会话");
             if (s.interrupted) parts.push(`中断 · 请检查后 /aoa:thread resolve ${s.interrupted}`);
             if (detail?.session === s.id) parts.push(detail.text);
             if (readOnly === s.id) parts.push("练习只读");
+            const tone =
+              s.storage === "unavailable"
+                ? ("error" as const)
+                : s.interrupted
+                  ? ("warning" as const)
+                  : s.id === selectedId
+                    ? ("brand" as const)
+                    : unreadCount > 0
+                      ? ("accent" as const)
+                      : undefined;
             return {
               label: `${s.id === selectedId ? "▶ " : ""}${s.id}`,
               text: s.title,
+              tone,
               detail: parts.join(" · "),
             };
           })
-        : [{ text: words ? "输入消息或用 /aoa:words open 开始练习。" : "输入消息开始聊天。" }],
+        : [{ text: words ? "输入消息或用 /aoa:words open 开始练习。" : "输入消息开始聊天。", tone: "muted" }],
       hint: "/aoa:thread new [标题]    /aoa:thread open 编号    /aoa:thread stop",
     };
   }
@@ -368,14 +384,14 @@ export async function openSessionHost(opts: HostOptions) {
   function renderStream() {
     ctx.ui.setWidget(
       "thread-stream",
-      stream?.visible ? [`${agentName} · ${clean(stream.text) || "思考中…"}`] : undefined,
+      stream?.visible ? [`◆ ${agentName} · ${clean(stream.text) || "思考中…"}`] : undefined,
     );
   }
   function divider() {
     target = undefined;
     if (stream) stream.visible = stream.sessionId === selected();
     renderStream();
-    show(`━━━━  ${status()}  ━━━━`);
+    show(`── ◆ ${status()} ──`);
   }
   function displayHistory(id: number, preview: Preview[]) {
     for (const item of preview) {
