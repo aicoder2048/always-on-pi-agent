@@ -1,6 +1,6 @@
 # 应用解耦：让青鸟不认识任何一个应用
 
-**状态**　设计已确认，Stage 1 完成，Stage 2 待开始　｜　**日期**　2026-12-22　｜　**代码基线**　`ec96cb4` 加工作区未提交改动
+**状态**　设计已确认，Stage 1 完成，Stage 2 待开始　｜　**日期**　2026-12-22　｜　**代码基线**　`681eaba`（Stage 1 完成后）
 
 **目标**　宿主只认一份应用契约。装上、停用、移走或换成第三方应用，都不改宿主代码。Words 和 News 与示例应用走同一条路。
 
@@ -230,6 +230,7 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 **Success Criteria**: 工作区没有未提交的 News 改动；`runtime/` 与 `apps/words/` 中不再有单会话、`webOnly` 和仅 News 使用 Telegram 的分支。
 **Tests**: 在副本中同时停掉单会话、终端作答和停用检查后，330 项测试有 26 项失败：`session-host` 19 项、`cli` 3 项、`session-entry` 2 项、`news-host` 与 `v2` 各 1 项。其中单会话入口本身只影响 2 项，其余多数借用旧路径验证恢复、去重和审批，要改从网页入口验证，不能直接删除。只验证单会话的用例才删除。`news-skills` 中切换 `AOA_SESSIONS` 的用例和 `telegram-host` 的仅 News 用例不在这 26 项里，也要改。保留「旧单会话留下的任务由多会话接管」用例。
 **Status**: Complete（2026-12-22）
+**遗留**: `apps/words/ui/dashboard.ts` 的 `dashboard()` 与 `dashboard-view.ts` 的旧面板在控制台改版后只剩测试使用，仍含 `/skip`、`/done` 等旧提示，用户看不到。Stage 3 迁移 Words 展示时一并删除，保留仍在使用的 `statsSnapshot` 与 `renderStats`。
 
 ### Stage 2: 目标系统通用化
 

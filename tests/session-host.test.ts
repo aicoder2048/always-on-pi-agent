@@ -335,6 +335,30 @@ test("定时练习交付才建会话，不抢焦点", async (t) => {
   assert.equal(next.status(), "1 · 原话题");
 });
 
+test("单会话时期的旧库没有任何会话表，启动后接管未读回复和题单，题单可在网页作答", async (t) => {
+  const { db, host, restart, finish, display } = await classroom(t);
+  await host.close();
+  db.exec("PRAGMA foreign_keys=OFF");
+  const tables = db
+    .prepare("SELECT name FROM sqlite_schema WHERE type='table' AND (name LIKE 'sm\\_%' ESCAPE '\\' OR name LIKE 'coach\\_%' ESCAPE '\\')")
+    .all();
+  assert.ok(tables.length > 4);
+  for (const { name } of tables) db.exec(`DROP TABLE ${name}`);
+  db.exec("PRAGMA foreign_keys=ON");
+  finish(enqueue(db, { kind: "chat_task", request: "查进度" }), "info", "旧回复");
+  finish(enqueue(db, { kind: "quiz", words: reviews(db) }), "quiz", "1 | 翻译 | 苹果 | a\n2 | 翻译 | 步行 | w");
+  const next = await restart();
+  assert.equal(next.web!.snapshot().quiz, undefined);
+  next.outbox("open 1");
+  assert.match(display.at(-1)!, /旧回复/);
+  next.outbox("open 2");
+  assert.equal(sheet(next)?.index, 0);
+  act(next, "answer", { answer: "apple" });
+  act(next, "answer", { answer: "walk" });
+  assert.equal(db.prepare("SELECT count(*) n FROM inbox WHERE kind='grade'").get()?.n, 1);
+  assert.equal(db.prepare("SELECT count(*) n FROM outbox WHERE status='unread'").get()?.n, 0);
+});
+
 test("前一会话的未读输出不会挡住当前会话，重画失败也不丢已投递的内容", async (t) => {
   const c = await classroom(t);
   for (const label of ["A", "B"])
