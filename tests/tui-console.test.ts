@@ -189,6 +189,13 @@ test("结构化视图卡片渲染：身份、目标、调用回查、应用总�
   assert.match(renderedHub, /应用与渠道总览.*1\/2 已启用/);
   assert.match(renderedHub, /Words.*不可用 · 未安装/);
   assert.match(renderedHub, /Hello.*已安装 · 已启用/);
+  const unconfiguredHub = appHubCard({
+    agentName: "青鸟",
+    telegram: "Telegram 未配置",
+    entries: [],
+    views: new Map(),
+  });
+  assert.equal(unconfiguredHub.rows.find((row) => row.label === "渠道")?.tone, "muted");
 
   const perms = hostPermissionsCard({
     mainTools: "主 Agent 无工具。应用工具已停用，原审批保留。",

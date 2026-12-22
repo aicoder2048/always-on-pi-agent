@@ -1,5 +1,7 @@
 {
   "telegram": {
+    "enabled": true,
+    "chat": true,
     "chatIds": ["123456789"],
     "interestChatId": "123456789",
     "keychainBotId": "987654321",

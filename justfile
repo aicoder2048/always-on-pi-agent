@@ -11,7 +11,8 @@ always-on-agent *args:
     set -eu
     umask 077
     case "${1:-}" in
-        demo|minute) export AOA_UNIT=minute; shift ;;
+        demo) export AOA_UNIT=minute; export AOA_TELEGRAM="${AOA_TELEGRAM:-off}"; shift ;;
+        minute) export AOA_UNIT=minute; shift ;;
         day) export AOA_UNIT=day; shift ;;
         *) export AOA_UNIT="${AOA_UNIT:-day}" ;;
     esac

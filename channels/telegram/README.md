@@ -10,18 +10,18 @@ Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动�
 2. **两级自然语言路由**：
    - **一级确定性规则路由**（0 延迟、0 Token、离线可测）：直接匹配清晰的中英文请求并提取参数；对模糊请求（如同时启用 Words 和 News 时发「看看进度」）给出内联按钮消歧；对高风险写操作（如自然语言「删除兴趣 2」「每 2 小时调研一次」）要求一键确认或回复「确认/取消」。
    - **二级可选模型分类器**（`IntentClassifier`，异步非阻塞、无工具权限）：仅从当前已启用应用的动作清单中选择候选动作，结果仍须经过同一套权限、参数与确认校验。
-3. **隔离对话兜底**：开启 `AOA_TELEGRAM_CHAT=on` 后，未命中结构化动作的日常对话进入独立的远程私聊会话（`tools: []`，与本机 TUI 话题隔离）。未知斜杠命令和本机独占审批命令绝不进入模型对话。
+3. **隔离对话兜底**：配置启用后默认开启远程对话（`chat: true`），未命中结构化动作的日常对话进入独立的远程私聊会话（`tools: []`，与本机 TUI 话题隔离）；可通过配置文件 `"chat": false` 或 `AOA_TELEGRAM_CHAT=off` 关闭。未知斜杠命令和本机独占审批命令绝不进入模型对话。
 
 ## 已有机器人
 
 先退出使用同一个机器人的其他程序，并确认机器人未使用 Webhook。一个 Bot 只由一个宿主轮询。升级前在停机状态下备份工作区的 `context/`。
 
 1. 将原来的 `channels.json` 放在项目的 `context/channels.json`，或用 `AOA_CHANNELS` 指定路径。保留原 macOS 钥匙串项目，无需重复录入 Token。
-2. 在项目目录执行 `AOA_TELEGRAM=on just aoa`。
+2. 在项目目录直接执行 `just aoa`：只要配置文件存在且未设置 `"enabled": false`，宿主会自动开启 Telegram 渠道与管理私聊对话（若需本次临时关闭，运行 `AOA_TELEGRAM=off just aoa`；课堂演示 `just aoa demo` 默认设置 `AOA_TELEGRAM=off` 以免争抢线上 Bot 轮询）。
 3. 在终端输入 `/aoa:app`。等渠道显示「Telegram 收件与回执已开启」，宿主会自动同步当前启用能力的 Bot 命令菜单（设置 `AOA_TELEGRAM_MENU=off` 可关闭自动同步）。再从管理私聊发 `/help`、`状态怎么样` 或 `/apps`。首次接入新工作区会跳过积压消息。
-4. 要单独验证宿主，退出 Pi 后运行 `AOA_TELEGRAM=on AOA_NEWS=off AOA_WORDS=off just aoa`。此时 `/apps` 回复「暂无启用的应用」，`/help` 和 Bot 菜单仅包含宿主功能，已停用应用的自然语言和命令均不可用。
+4. 要单独验证宿主，退出 Pi 后运行 `AOA_NEWS=off AOA_WORDS=off just aoa`（若配置里写了 `"enabled": false`，可加 `AOA_TELEGRAM=on` 覆盖）。此时 `/apps` 回复「暂无启用的应用」，`/help` 和 Bot 菜单仅包含宿主功能，已停用应用的自然语言和命令均不可用。
 
-**开启文字对话**　运行 `AOA_TELEGRAM=on AOA_TELEGRAM_CHAT=on just aoa`，使用默认多会话模式。管理员发出的明确指令仍优先由规范动作层直接执行，其余自由对话交给主模型并经 Telegram 发回原私聊。本机用 `/aoa:thread` 查找「远程私聊」，再用 `/aoa:thread open 编号` 只读预览，终端继续向原话题发送输入。远程聊天不开放模型工具。
+**管理私聊文字对话**　配置启用后默认开启（使用默认多会话模式）。管理员发出的明确指令仍优先由规范动作层直接执行，其余自由对话交给主模型并经 Telegram 发回原私聊。本机用 `/aoa:thread` 查找「远程私聊」，再用 `/aoa:thread open 编号` 只读预览，终端继续向原话题发送输入。远程聊天不开放模型工具。若只想保留宿主命令而不开启自由对话，可在 `channels.json` 中设置 `"chat": false` 或运行时加 `AOA_TELEGRAM_CHAT=off`；设了 `"chat": false` 时也可用 `AOA_TELEGRAM_CHAT=on` 临时开启。
 
 ## 命令与自然语言示例
 
@@ -53,6 +53,8 @@ Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动�
 
 把 [示例](channels.example.json) 复制到 `context/channels.json`，仅允许本机账户读写。不要提交此文件或把 Token 写入文件。所有编号都用带引号的数字。
 
+- `enabled`：可选布尔值，默认 `true`。设为 `false` 时保留配置但静默关闭 Telegram（不读取钥匙串、不联网）；可用 `AOA_TELEGRAM=on` 临时覆盖。
+- `chat`：可选布尔值，默认 `true`。设为 `false` 时仅提供宿主与应用命令，不开启自由文字对话；可用 `AOA_TELEGRAM_CHAT=on|off` 覆盖。
 - `chatIds`：允许使用机器人的私聊账号列表，只接受本人直接发送的私聊文本或本人点击的内联按钮。
 - `interestChatId`：管理者账号，必须在白名单内。单账号时可省略；多账号未指定时无管理者。
 - `notify: true`：开启回执、通知、命令菜单与管理权限；省略或设为 `false` 时仅接收白名单的主题调研，不回信。
@@ -61,6 +63,11 @@ Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动�
 
 ## 兼容和排查
 
-默认关闭。显式 `AOA_TELEGRAM=off` 可覆盖旧开关。只设置旧 `AOA_NEWS_TELEGRAM=on` 时保持仅 News 模式与原有权限范围。文件查找顺序为 `AOA_CHANNELS`、`AOA_NEWS_CHANNELS`、`context/channels.json`。
+按配置自动启用，并支持环境变量覆盖：
+
+- `AOA_TELEGRAM=off` 优先级最高，直接关闭 Telegram（同时覆盖 `context/channels.json` 和旧开关 `AOA_NEWS_TELEGRAM=on`）。
+- 仅设置旧开关 `AOA_NEWS_TELEGRAM=on`（且未设置 `AOA_TELEGRAM`）时，保持仅 News 模式与原有权限范围，不开启远程私聊。
+- 常规宿主模式下，按 `AOA_CHANNELS` → `AOA_NEWS_CHANNELS` → `context/channels.json` 查找配置文件：文件不存在且未显式设 `AOA_TELEGRAM=on` 时静默未配置；文件存在且 `enabled !== false`（或显式设 `AOA_TELEGRAM=on`）时自动连接。
+- `just aoa demo` 默认导出 `AOA_TELEGRAM=off`，防止演示实例抢占线上 Bot 轮询；需要时可显式传入 `AOA_TELEGRAM=on just aoa demo`。
 
 运行 `just verify-telegram` 可使用模拟 Bot 离线验证路由、自然语言解析、权限边界、旧表迁移与收发去重。

@@ -2,7 +2,7 @@
 
 青鸟在终端里接收请求、管理会话和审批。打开 Words 网页继续练习，或在 News 网页委托调研。豆芽批卷时，你仍可与青鸟聊天。
 
-**Telegram 渠道**　用 `AOA_TELEGRAM=on just aoa` 启动，在 `/aoa:app` 查看渠道状态，从管理私聊发 `/help`。停用 News 后仍可使用宿主。详见[配置、远程聊天与验收](channels/telegram/README.md)。
+**Telegram 渠道**　配置好 `context/channels.json` 后直接运行 `just aoa` 即可自动开启（含管理私聊对话），临时关闭用 `AOA_TELEGRAM=off just aoa`，`just aoa demo` 默认关闭。在 `/aoa:app` 查看渠道状态，从管理私聊发 `/help`。停用 News 后仍可使用宿主。详见[配置、远程聊天与验收](channels/telegram/README.md)。
 
 **News 调研技能**　`just aoa` 默认启用两个应用。输入 `/aoa:news open`，在调研页轮换已保存的兴趣，或填写“人形机器人”等主题委托一次调研。默认用 last30days 检索四个公开来源，需要 Python 3.10+。Agent Reach 按需开启。新简报默认用 `uvx edge-tts` 将朗读文本交给微软晓晓合成。可用 `AOA_NEWS_TTS=off just aoa` 关闭。运行 `just verify-news-skills` 离线验证。[使用指南和授权迁移](apps/news/README.md)
 

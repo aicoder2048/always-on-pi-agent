@@ -5,6 +5,8 @@ import { Value } from "typebox/value";
 const id = Type.String({ pattern: "^[1-9]\\d{0,15}$" });
 const schema = Type.Object(
   {
+    enabled: Type.Optional(Type.Boolean()),
+    chat: Type.Optional(Type.Boolean()),
     chatIds: Type.Array(id, { minItems: 1, uniqueItems: true }),
     notify: Type.Optional(Type.Boolean()),
     interestChatId: Type.Optional(id),
@@ -23,7 +25,12 @@ export function parseTelegram(value: unknown) {
     (value.interestChatId && !value.chatIds.includes(value.interestChatId))
   )
     throw new Error("Telegram 配置无效，请核对私聊白名单、管理账号和私有域名。");
-  return { ...value, notify: value.notify ?? false };
+  return {
+    ...value,
+    enabled: value.enabled ?? true,
+    chat: value.chat ?? true,
+    notify: value.notify ?? false,
+  };
 }
 
 export type TelegramConfig = ReturnType<typeof parseTelegram>;

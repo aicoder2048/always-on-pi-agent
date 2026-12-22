@@ -308,3 +308,46 @@ test("Telegram 由宿主轮询，两应用都停用仍可查状态，停用和�
     db.close();
   }
 });
+
+test("未设 Telegram 环境变量时，无配置静默未配置，放好 context/channels.json 自动开启宿主与远程私聊", async (t) => {
+  workspace(t);
+  const original = process.env;
+  process.env = {
+    ...original,
+    TELEGRAM_BOT_TOKEN: "123:stub",
+    AOA_WORDS: "off",
+    AOA_NEWS: "off",
+  };
+  delete process.env.AOA_TELEGRAM;
+  delete process.env.AOA_TELEGRAM_CHAT;
+  delete process.env.AOA_NEWS_TELEGRAM;
+  delete process.env.AOA_CHANNELS;
+  delete process.env.AOA_NEWS_CHANNELS;
+  t.after(() => {
+    process.env = original;
+  });
+  let polls = 0;
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    if (url.endsWith("/setMyCommands")) return Response.json({ ok: true, result: true });
+    polls++;
+    return Response.json({ ok: true, result: [] });
+  });
+  const unconfigured = await boot(t, true);
+  assert.doesNotMatch(unconfigured.log.join("\n"), /Telegram/);
+  await unconfigured.command("app");
+  assert.match(unconfigured.log.at(-1)!, /Telegram 未配置/);
+  assert.equal(polls, 0);
+  await unconfigured.close();
+
+  writeFileSync("context/channels.json", JSON.stringify({ telegram: { chatIds: ["7"], notify: true } }));
+  const auto = await boot(t, true);
+  await t.waitFor(
+    async () => {
+      await auto.command("app");
+      assert.match(auto.log.at(-1)!, /Telegram 收件与回执已开启 · 管理私聊已开启/);
+    },
+    { timeout: 4000 },
+  );
+  assert.ok(polls >= 1);
+  await auto.close();
+});

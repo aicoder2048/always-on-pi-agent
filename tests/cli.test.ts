@@ -253,3 +253,28 @@ test("just aoa 保留登记表的停用选择，不强制启用 Words", (t) => {
   process.env.AOA_WORDS = "on";
   assert.throws(() => just(["aoa"]), /worker-subagent/);
 });
+
+test("just aoa demo 默认关闭 Telegram，显式 AOA_TELEGRAM=on 可覆盖，正常 just aoa 不强行关闭", (t) => {
+  const { cwd } = classroom(t);
+  writeFileSync(
+    join(cwd, "caffeinate"),
+    '#!/bin/sh\nprintf "unit=%s tg=%s\\n" "$AOA_UNIT" "${AOA_TELEGRAM-<unset>}"\n',
+    { mode: 0o700 },
+  );
+  const runAoA = (args: string[], extra: NodeJS.ProcessEnv = {}) => {
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      AOA_IDENTITY: "create",
+      PATH: cwd + ":" + process.env.PATH,
+      ...extra,
+    };
+    if (!("AOA_TELEGRAM" in extra)) delete env.AOA_TELEGRAM;
+    const result = spawnSync("just", args, { cwd, encoding: "utf8", env });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  assert.equal(runAoA(["aoa"]), "unit=day tg=<unset>");
+  assert.equal(runAoA(["aoa", "demo"]), "unit=minute tg=off");
+  assert.equal(runAoA(["aoa", "demo"], { AOA_TELEGRAM: "on" }), "unit=minute tg=on");
+  assert.equal(runAoA(["aoa"], { AOA_TELEGRAM: "off" }), "unit=day tg=off");
+});

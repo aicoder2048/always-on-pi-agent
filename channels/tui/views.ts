@@ -253,7 +253,10 @@ export function appHubCard(params: {
 }): Card {
   const { agentName, telegram, entries, views } = params;
   const activeCount = entries.filter((e) => e.active).length;
-  const tgOn = telegram !== "Telegram 已关闭" && !telegram.includes("未启动");
+  const tgOn =
+    telegram !== "Telegram 已关闭" &&
+    telegram !== "Telegram 未配置" &&
+    !telegram.includes("未启动");
   const rows: Row[] = [
     { label: agentName, text: "本体对话 · 身份 · 目标 · 多会话 · 心跳", tone: "brand" },
     { label: "渠道", text: telegram, tone: tgOn ? "success" : "muted" },

@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import childProcess from "node:child_process";
 import { test, type TestContext } from "node:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { parseTelegram } from "../channels/telegram/config.ts";
 import { connectTelegram, addonReceiver } from "../runtime/telegram.ts";
 import { openDb } from "../runtime/db.ts";
 import { openApp, type App } from "../runtime/capabilities.ts";
@@ -210,4 +212,140 @@ test("应用已提交任务但回执被限流，重启只补回执，不重复�
   );
   assert.equal(db.prepare("SELECT count(*) n FROM inbox").get()?.n, 1);
   await second.close();
+});
+
+test("配置解析支持 enabled/chat 默认值、校验样例并拒绝非法布尔字段", () => {
+  const example = JSON.parse(readFileSync("channels/telegram/channels.example.json", "utf8"));
+  assert.deepEqual(parseTelegram(example.telegram), {
+    enabled: true,
+    chat: true,
+    chatIds: ["123456789"],
+    interestChatId: "123456789",
+    keychainBotId: "987654321",
+    notify: true,
+  });
+  const minimal = parseTelegram({ chatIds: ["10"] });
+  assert.equal(minimal.enabled, true);
+  assert.equal(minimal.chat, true);
+  assert.equal(minimal.notify, false);
+  for (const invalid of [{ enabled: "true" }, { chat: 1 }]) {
+    assert.throws(() => parseTelegram({ chatIds: ["10"], ...invalid }));
+  }
+});
+
+test("按配置自动启用 Telegram 与管理私聊，并遵守文件字段与环境变量覆盖", async (t) => {
+  const { path, db, warnings, sent, connect, poll } = fixture(t);
+  const received: string[][] = [];
+  const remote = {
+    submit: (...args: string[]) => received.push(args),
+    finished: () => true,
+    result: (event: number) => "回复 " + event,
+  };
+  let keychainCalls = 0;
+  t.mock.method(childProcess, "execFileSync", () => {
+    keychainCalls++;
+    throw new Error("should not call keychain");
+  });
+
+  // 1. 缺失配置文件且未设环境变量 → 静默未配置，无告警、不读钥匙串
+  const missing = connect([], { AOA_CHANNELS: path + ".missing" }, remote);
+  assert.equal(missing.status(), "Telegram 未配置");
+  assert.deepEqual(warnings, []);
+  assert.equal(keychainCalls, 0);
+  await missing.close();
+
+  // 2. 存在配置文件且未设 AOA_TELEGRAM / AOA_TELEGRAM_CHAT → 自动连接宿主并开启远程私聊
+  const auto = connect([], { AOA_CHANNELS: path }, remote);
+  assert.match(auto.status(), /管理私聊已开启/);
+  await poll(auto);
+  await poll(auto, [10, "早上好"]);
+  await poll(auto);
+  assert.deepEqual(received, [["telegram:123:10", "telegram:123:10:1", "早上好"]]);
+  assert.equal(sent.at(-1)!.text, "回复 1");
+  await auto.close();
+
+  // 3. AOA_TELEGRAM_CHAT=off 关闭自由对话，仅保留宿主命令
+  const chatOff = connect([], { AOA_CHANNELS: path, AOA_TELEGRAM_CHAT: "off" }, remote);
+  assert.match(chatOff.status(), /宿主命令/);
+  await poll(chatOff, [10, "不应进聊天"], [10, "/apps"]);
+  assert.equal(received.length, 1);
+  assert.match(sent.at(-1)!.text, /暂无/);
+  await chatOff.close();
+
+  // 4. 配置 enabled: false → 静默关闭且不触发钥匙串；AOA_TELEGRAM=on 可覆盖
+  const disabledPath = path + ".disabled.json";
+  writeFileSync(
+    disabledPath,
+    JSON.stringify({
+      telegram: { enabled: false, chatIds: ["10"], keychainBotId: "123", notify: true },
+    }),
+  );
+  const configDisabled = connect([], { AOA_CHANNELS: disabledPath }, remote);
+  assert.equal(configDisabled.status(), "Telegram 已关闭");
+  assert.deepEqual(warnings, []);
+  assert.equal(keychainCalls, 0);
+  await configDisabled.close();
+
+  const overridePath = path + ".override.json";
+  writeFileSync(
+    overridePath,
+    JSON.stringify({
+      telegram: { enabled: false, chatIds: ["10"], notify: true },
+    }),
+  );
+  const envOverrideOn = connect([], { AOA_TELEGRAM: "on", AOA_CHANNELS: overridePath }, remote);
+  assert.match(envOverrideOn.status(), /管理私聊已开启/);
+  await envOverrideOn.close();
+
+  // 5. 配置 chat: false → 仅宿主命令；AOA_TELEGRAM_CHAT=on 可覆盖
+  const noChatPath = path + ".nochat.json";
+  writeFileSync(
+    noChatPath,
+    JSON.stringify({
+      telegram: { chat: false, chatIds: ["10"], notify: true },
+    }),
+  );
+  const noChat = connect([], { AOA_CHANNELS: noChatPath }, remote);
+  assert.match(noChat.status(), /宿主命令/);
+  await poll(noChat, [10, "还是不进聊天"]);
+  assert.equal(received.length, 1);
+  await noChat.close();
+
+  const forceChat = connect([], { AOA_CHANNELS: noChatPath, AOA_TELEGRAM_CHAT: "on" }, remote);
+  assert.match(forceChat.status(), /管理私聊已开启/);
+  await poll(forceChat, [10, "强制聊天"]);
+  await poll(forceChat);
+  assert.equal(received.length, 2);
+  assert.equal(received[1][2], "强制聊天");
+  await forceChat.close();
+
+  // 6. AOA_TELEGRAM=off 覆盖配置文件及 AOA_NEWS_TELEGRAM=on
+  const news: Receiver = {
+    app: "news",
+    accept: () => undefined,
+    finished: () => false,
+    scheduled: () => [],
+    message: () => false,
+  };
+  assert.equal(
+    connect([news], { AOA_TELEGRAM: "off", AOA_CHANNELS: path }, remote).status(),
+    "Telegram 已关闭",
+  );
+  assert.equal(
+    connect(
+      [news],
+      { AOA_TELEGRAM: "off", AOA_NEWS_TELEGRAM: "on", AOA_NEWS_CHANNELS: path },
+      remote,
+    ).status(),
+    "Telegram 已关闭",
+  );
+
+  // 7. 旧开关 AOA_NEWS_TELEGRAM=on 保持仅 News 模式且不开启远程私聊
+  const legacy = connect([news], { AOA_NEWS_TELEGRAM: "on", AOA_NEWS_CHANNELS: path }, remote);
+  assert.match(legacy.status(), /仅 News/);
+  await poll(legacy, [10, "旧模式不聊天"]);
+  assert.equal(received.length, 2);
+  await legacy.close();
+  assert.deepEqual(warnings, []);
+  assert.equal(db.prepare("SELECT count(*) n FROM inbox").get()?.n, 0);
 });

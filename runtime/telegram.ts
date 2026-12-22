@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { parseTelegram } from "../channels/telegram/config.ts";
 import {
@@ -638,8 +638,6 @@ export function connectTelegram(
   env: NodeJS.ProcessEnv = process.env,
 ) {
   const { receivers, remote, warn } = options;
-  const legacy = env.AOA_TELEGRAM === undefined && env.AOA_NEWS_TELEGRAM === "on";
-  const routes = legacy ? receivers.filter((r) => r.app === "news") : receivers;
   const disabled = (message: string) => ({
     status: () => message,
     poll() {},
@@ -649,11 +647,23 @@ export function connectTelegram(
     async close() {},
     async idle() {},
   });
-  if (legacy ? !routes.length : env.AOA_TELEGRAM !== "on") return disabled("Telegram 已关闭");
+  if (env.AOA_TELEGRAM === "off") return disabled("Telegram 已关闭");
+  const legacy = env.AOA_TELEGRAM === undefined && env.AOA_NEWS_TELEGRAM === "on";
+  const routes = legacy ? receivers.filter((r) => r.app === "news") : receivers;
+  if (legacy && !routes.length) return disabled("Telegram 已关闭");
+  const path = env.AOA_CHANNELS || env.AOA_NEWS_CHANNELS || "context/channels.json";
+  if (!legacy && env.AOA_TELEGRAM !== "on" && !existsSync(path)) {
+    return disabled("Telegram 未配置");
+  }
   try {
-    const path = env.AOA_CHANNELS || env.AOA_NEWS_CHANNELS || "context/channels.json";
     const config = parseTelegram(JSON.parse(readFileSync(path, "utf8")).telegram);
-    const chat = env.AOA_TELEGRAM_CHAT === "on" && !legacy ? remote : undefined;
+    if (!legacy && env.AOA_TELEGRAM !== "on" && config.enabled === false) {
+      return disabled("Telegram 已关闭");
+    }
+    const chatEnabled =
+      !legacy &&
+      (env.AOA_TELEGRAM_CHAT === "on" || (env.AOA_TELEGRAM_CHAT !== "off" && config.chat !== false));
+    const chat = chatEnabled ? remote : undefined;
     let channel: ReturnType<typeof openTelegram>;
     if (legacy) {
       channel = openTelegram(db, config, routes);

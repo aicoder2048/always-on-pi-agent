@@ -398,7 +398,10 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
   }
 
   if (!compact || inner >= 104) {
-    const channel = d.telegram && d.telegram !== "Telegram 已关闭" ? d.telegram.split(" · ")[0] : "";
+    const channel =
+      d.telegram && d.telegram !== "Telegram 已关闭" && d.telegram !== "Telegram 未配置"
+        ? d.telegram.split(" · ")[0]
+        : "";
     const title =
       channel && visibleWidth(channel) + 28 <= inner ? "应用与渠道 · " + channel : "应用与渠道";
     lines.push(heading(title, inner, d.commands.has("app") ? "/aoa:app" : ""));
