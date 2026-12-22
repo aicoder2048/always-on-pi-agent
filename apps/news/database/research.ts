@@ -13,8 +13,8 @@ import {
 
 export type ResearchStore = ReturnType<typeof openResearch>;
 
-export function openResearch(db: DatabaseSync) {
-  installNews(db);
+export function openResearch(db: DatabaseSync, grant?: (goal: number, args: string[]) => string) {
+  installNews(db, grant);
   // Only new or unfinished requests can produce a notification in this session.
   const previous = Number(db.prepare("SELECT coalesce(max(job_id),0) id FROM news_runs").get()!.id);
   const pending = new Set(

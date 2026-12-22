@@ -32,7 +32,7 @@ just list
 
 首次启动会提示选择。新目录用 `AOA_IDENTITY=create just aoa`。已有 V1 数据时，先退出 Pi 并备份完整的 `context/` 和模型配置，再用 `AOA_IDENTITY=adopt just aoa`。登记中断时按提示核对文档，用 `AOA_IDENTITY=resume just aoa` 继续。此后运行 `just aoa`。身份文档 `context/identity.md` 可编辑，重启后生效。
 
-恢复备份时先停机，保留原目录，在原路径还原整套文件。用 `AOA_WORDS=off AOA_NEWS=off just aoa` 核对上次心跳、`/aoa:goals` 和 `/aoa:inbox`，必要时用 `/aoa:goals revoke G1` 撤权，再启用 Words。完整旧备份会带回当时的授权。只运行一份活动副本，跨机器没有互斥。
+恢复备份时先停机，保留原目录，在原路径还原整套文件。用 `AOA_WORDS=off AOA_NEWS=off just aoa` 核对上次心跳、`/aoa:goals` 和 `/aoa:inbox`，必要时用 `/aoa:goals revoke G1 words` 撤权，再启用 Words。完整旧备份会带回当时的授权。只运行一份活动副本，跨机器没有互斥。
 
 Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需联网并使用订阅额度。身份文档、所选反馈及相关目标、名字、学习特点、相关词汇和答案会按任务发给所选模型，课堂上用昵称和虚构例子。
 

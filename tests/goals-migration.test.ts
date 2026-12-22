@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
-import { addGoal, installGoals } from "../core/goals.ts";
+import { addGoal, goalsCommand, installGoals } from "../core/goals.ts";
 import { installWordsGoals } from "../apps/words/database/words-goals.ts";
 import { installNews } from "../apps/news/database/schema.ts";
 import { openDb } from "../runtime/db.ts";
-import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -167,8 +166,7 @@ test("撤回迁移前的反馈时，两张表里的原话都被清空", async (t
   const db = legacy(t)();
   installGoals(db, owner);
   installWordsGoals(db);
-  const { goalsCommand } = await import("../core/goals.ts");
-  await goalsCommand(db, "retract E9 confirm", async () => assert.fail("不应规划"), true);
+  await goalsCommand(db, "retract E9 confirm");
   for (const table of ["goal_evidence", "goal_feedback"])
     assert.equal(db.prepare(`SELECT body FROM ${table} WHERE id=9`).get()?.body, null, table);
   assert.equal(db.prepare("SELECT body FROM goal_evidence WHERE id=7").get()?.body, "看图猜的");

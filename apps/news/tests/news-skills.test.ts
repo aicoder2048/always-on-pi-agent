@@ -172,7 +172,7 @@ test("补充来源成功时参与去重、选材和引用，缺失日期如实�
 
 test("切换技能或增加外发渠道不会继承已有定时授权或待发任务", async (t) => {
   const { db, start, requests, advance } = await workspace(t);
-  await goalsCommand(db, "new 研究机械臂", async () => "", false);
+  await goalsCommand(db, "new 研究机械臂");
   process.env.AOA_NEWS_SOURCE = "hn";
   const legacy = start();
   assert.equal(legacy.adapter.source, "hn");

@@ -11,6 +11,7 @@ import {
   endTrial,
   reserveTrial,
   trialActive,
+  type Planner,
 } from "../database/words-goals.ts";
 import { goalsCommand, history, installGoals } from "../../../core/goals.ts";
 
@@ -24,8 +25,8 @@ const candidate = {
   expected: "观察能否独立回忆",
   stopWhen: "试一次后停止",
 };
-const feedback = "feedback G1 1 launch 我看到火箭就猜到了";
-const grant = "grant G1 2 1";
+const feedback = "feedback words G1 1 launch 我看到火箭就猜到了";
+const grant = "grant G1 words 2 1";
 
 async function setup(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "goals-"));
@@ -35,29 +36,36 @@ async function setup(t: TestContext) {
     db.close();
     rmSync(dir, { recursive: true });
   });
-  installGoals(db, "bird");
-  installWordsGoals(db);
-  const grade = enqueue(db, { kind: "grade", words, quiz: question + "rocket", answer: "1. launch" });
-  db.prepare("INSERT INTO marks VALUES(?, 'launch', 1)").run(grade);
-  db.exec("UPDATE inbox SET status='done'");
   const requests: string[] = [];
-  const planner = async (prompt: string) => {
+  let planner: Planner = async (prompt) => {
     requests.push(prompt);
     return JSON.stringify(candidate);
   };
-  const run = (args: string, enabled = true) => goalsCommand(db, args, planner, enabled);
+  const boot = () => {
+    installGoals(db, "bird");
+    installWordsGoals(db, (prompt, id) => planner(prompt, id));
+  };
+  boot();
+  const grade = enqueue(db, { kind: "grade", words, quiz: question + "rocket", answer: "1. launch" });
+  db.prepare("INSERT INTO marks VALUES(?, 'launch', 1)").run(grade);
+  db.exec("UPDATE inbox SET status='done'");
+  const run = (args: string) => goalsCommand(db, args);
   await run("new 帮我记住英语单词");
   return {
     run,
     requests,
+    boot,
+    planWith(next: Planner) {
+      planner = next;
+    },
     get db() {
       return db;
     },
-    restart() {
+    restart(enabled = true) {
       db.close();
       db = openDb(file);
-      installGoals(db, "bird");
-      installWordsGoals(db);
+      if (enabled) boot();
+      else installGoals(db, "bird");
     },
     queue() {
       return enqueue(db, { kind: "quiz", source: "timer", words });
@@ -75,7 +83,12 @@ test("无授权或未启用时只保存。重复反馈及重启不再次规划�
   assert.equal(h.requests.length, 0);
   await h.run(grant);
   assert.match(await h.run("G1"), /监护人授权 · Words.reduceHint 试用 0\/1/);
-  assert.match(await h.run("plan E1", false), /未规划/);
+  h.restart(false);
+  await assert.rejects(h.run("plan E1"), /words 未启用/);
+  h.restart();
+  installWordsGoals(h.db);
+  assert.match(await h.run("plan E1"), /未规划/);
+  h.restart();
   assert.equal(h.requests.length, 0);
   assert.match(await h.run(feedback), /G2.*E1.*检验例句/);
   await h.run(feedback);
@@ -117,7 +130,10 @@ test("暂停、恢复和取消在重启后生效。父目标恢复不改变子�
   assert.equal(h.reserve(job), undefined);
   assert.match(await h.run("G2"), /试用 0\/1/);
   await h.run("resume G2");
-  assert.match(await h.run("G2", false), /等待 Words/);
+  h.restart(false);
+  assert.match(await h.run("G1"), /Words.reduceHint · 等待启用/);
+  assert.match(await h.run("G2"), /进行中 · 内部试验/);
+  h.restart();
   assert.match(await h.run("cancel G1"), /confirm/);
   assert.ok(h.reserve(job));
   await h.run("pause G1");
@@ -135,7 +151,7 @@ test("撤回授权、重新授权或授权过期都不能恢复旧计划", async
   const h = await setup(t);
   await h.run(grant);
   await h.run(feedback);
-  await h.run("revoke G1");
+  await h.run("revoke G1 words");
   await h.run(grant);
   h.restart();
   assert.match(await h.run("G2"), /授权已撤回/);
@@ -153,7 +169,8 @@ test("同一反馈的并发规划只有一次，暂停期间的迟到结果不�
   const pending = new Promise<string>((resolve) => {
     reply = resolve;
   });
-  const running = goalsCommand(h.db, feedback, () => pending, true);
+  h.planWith(() => pending);
+  const running = h.run(feedback);
   assert.match(await h.run(feedback), /规划中/);
   await h.run("pause G1");
   await h.run("resume G1");
@@ -165,19 +182,20 @@ test("同一反馈的并发规划只有一次，暂停期间的迟到结果不�
 
 test("中断的规划与试用均须人工核对，核对后不重发", async (t) => {
   const h = await setup(t);
-  await h.run("grant G1 2 2");
+  await h.run("grant G1 words 2 2");
   let reply!: (text: string) => void;
   const pending = new Promise<string>((resolve) => {
     reply = resolve;
   });
-  const running = goalsCommand(h.db, feedback, () => pending, true);
-  installGoals(h.db, "bird");
-  installWordsGoals(h.db);
+  h.planWith(() => pending);
+  const running = h.run(feedback);
+  h.boot();
   reply(JSON.stringify(candidate));
   assert.match(await running, /待核对/);
   await h.run("resolve E1 confirm");
   await h.run(feedback);
   assert.equal(h.requests.length, 0);
+  h.planWith(async () => JSON.stringify(candidate));
   await h.run(feedback + "！");
   const job = h.queue();
   assert.ok(h.reserve(job));
@@ -193,7 +211,7 @@ test("中断的规划与试用均须人工核对，核对后不重发", async (t
 
 test("修订保留关系并停止使用旧推断，撤回删除原话", async (t) => {
   const h = await setup(t);
-  await h.run("grant G1 2 2");
+  await h.run("grant G1 words 2 2");
   await h.run(feedback);
   await h.run("correct E1 我就是不会");
   assert.match(history(h.db, "E1"), /已修订为 E2/);
@@ -206,7 +224,7 @@ test("修订保留关系并停止使用旧推断，撤回删除原话", async (t
 
 test("模型只能在原词义上减少提示，不能改题、加工具或自授额度", async (t) => {
   const h = await setup(t);
-  await h.run("grant G1 2 5");
+  await h.run("grant G1 words 2 5");
   const answers = [
     null,
     { ...candidate, calls: 2 },
@@ -216,7 +234,8 @@ test("模型只能在原词义上减少提示，不能改题、加工具或自�
     })),
   ];
   for (const [i, result] of answers.entries()) {
-    const reply = await goalsCommand(h.db, feedback + i, async () => JSON.stringify(result), true);
+    h.planWith(async () => JSON.stringify(result));
+    const reply = await h.run(feedback + i);
     assert.match(reply, i === 0 ? /证据不足/ : /不符合约束/);
   }
   assert.equal(h.reserve(h.queue()), undefined);
@@ -227,17 +246,14 @@ test("模型只能在原词义上减少提示，不能改题、加工具或自�
 for (const action of ["accept", "reject"]) {
   test("采纳不授权，拒绝后不能换个说法重复提议 · " + action, async (t) => {
     const h = await setup(t);
-    await h.run("grant G1 2 2");
-    const suggest = (label: string) =>
-      goalsCommand(
-        h.db,
-        feedback + label,
-        async () => JSON.stringify({ proposal: label, reason: "改进教学" }),
-        true,
-      );
+    await h.run("grant G1 words 2 2");
+    const suggest = (label: string) => {
+      h.planWith(async () => JSON.stringify({ proposal: label, reason: "改进教学" }));
+      return h.run(feedback + label);
+    };
     await suggest("学习教学法");
     assert.match(await h.run("G2"), /待采纳/);
-    await assert.rejects(h.run("grant G2 2 2"));
+    await assert.rejects(h.run("grant G2 words 2 2"));
     await h.run(action + " G2");
     if (action === "accept") assert.match(await h.run("G2"), /监护人 · 采纳，未授权/);
     else {

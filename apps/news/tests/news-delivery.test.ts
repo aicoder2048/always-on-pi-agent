@@ -25,7 +25,7 @@ test("模拟 Telegram 管理私聊 → 本地授权 → 定时选题 → 网页�
   let now = Date.now();
   setNewsClock(db, () => now);
   installGoals(db, "demo");
-  await goalsCommand(db, "new 跟踪机器人", async () => "", false);
+  await goalsCommand(db, "new 跟踪机器人");
   const news = createNews(db, "test", {
     name: "mock",
     model: "stub",

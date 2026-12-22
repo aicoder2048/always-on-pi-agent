@@ -119,7 +119,6 @@ export function mount() {
       news?.poll();
       delivery?.poll();
     },
-    grant: (goal: string, scope: string) => news!.command("news", `grant ${goal} ${scope}`),
     resolve: (job: string) => news!.command("news", `resolve ${job} confirm`),
     interrupt: () => news?.interrupt(),
     close: () => Promise.all([news?.close(), delivery?.close()]),

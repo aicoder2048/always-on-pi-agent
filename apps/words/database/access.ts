@@ -57,14 +57,15 @@ export const preferences = operation(memory.preferences);
 export const notes = operation(memory.notes);
 export const remember = operation(memory.remember);
 export const markWord = operation(memory.markWord);
-export const install = operation((db) => {
+export type { Planner } from "./words-goals.ts";
+export const install = operation((db, planner?: goals.Planner) => {
   migrateFiles(db, "words", {
     "context/words.txt": "words.txt",
     "context/.audio": "audio",
     "context/last-prompt.md": "last-prompt.md",
   });
   installWords(db);
-  goals.installWordsGoals(db);
+  goals.installWordsGoals(db, planner);
 });
 
 export function workerStore(path?: string) {

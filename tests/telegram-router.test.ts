@@ -276,7 +276,7 @@ function createRealNewsReceiver(db: ReturnType<typeof openDb>, site: string) {
 test("青鸟主智能体自然语言与规范斜杠命令共享管线，Outbox 只读不消费未读，内联按钮可触发只读动作", async (t) => {
   const { db, sent, acks, connect, pollMessages, pollCallbacks } = makeFixture(t);
   installGoals(db, "demo-agent-id");
-  await goalsCommand(db, "new 坚持每天读论文", async () => "", false);
+  await goalsCommand(db, "new 坚持每天读论文");
   const now = Date.now();
   db.prepare("INSERT OR REPLACE INTO heartbeat VALUES('main', ?, '待命', '', ?, 12, ?)").run(
     process.pid,
@@ -484,7 +484,7 @@ test("Words 与 News 自然语言端到端：出题完成通知、白名单调�
 test("二级异步模型分类器（mock）：高置信度直行、中置信度确认、消歧、拦截幻觉与未启用动作、异常回落隔离对话", async (t) => {
   const { db, path, site, sent, reactions, actions, connect, pollMessages } = makeFixture(t);
   installGoals(db, "demo-agent-id");
-  await goalsCommand(db, "new 探索聚变能源", async () => "", false);
+  await goalsCommand(db, "new 探索聚变能源");
   const { receiver: news } = createRealNewsReceiver(db, site);
 
   const chatSubmissions: string[][] = [];

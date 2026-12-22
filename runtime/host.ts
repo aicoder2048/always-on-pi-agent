@@ -2,7 +2,15 @@ import { addonReceiver, connectTelegram } from "./telegram.ts";
 import { scopedDatabase } from "./storage.ts";
 import type { Provider } from "../apps/news/types.ts";
 import { openIdentity } from "../core/identity.ts";
-import { goalsCommand, history, installGoals, goalSummary } from "../core/goals.ts";
+import {
+  goalsCommand,
+  goalSummary,
+  goalUsages,
+  grantedApps,
+  history,
+  installGoals,
+  takesEvidence,
+} from "../core/goals.ts";
 import { heartbeatMs, heartbeatCard, setHeartbeatState } from "./heartbeat.ts";
 import { notes, remember } from "../core/notes.ts";
 import { enabled, installed, loadApp } from "./registry.ts";
@@ -10,7 +18,7 @@ import { mail, transaction, version, type Action } from "./db.ts";
 import { complete, type Command, type Display, type Host } from "./bridge.ts";
 import { openSessionHost } from "./session-host.ts";
 import { openApp, type AppSummary } from "./capabilities.ts";
-import { callHistory, startCall } from "./calls.ts";
+import { callHistory } from "./calls.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
@@ -87,7 +95,6 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   if (coach) summaries.set(wordModule!.id, coach.summary);
   if (news) summaries.set(newsModule!.id, news.summary);
   let host: Host;
-  const planning = new Map<number, AbortController>();
   let ctx: ExtensionContext;
   let stop: AbortController;
   let pulse: NodeJS.Timeout;
@@ -275,7 +282,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
       db.exec("UPDATE model_calls SET state='结果未知' WHERE state='调用中'");
       transaction(db, () => {
         for (const app of [wordModule, newsModule]) if (app) version(db, app.id, app.version);
-        coach?.start(scopedDatabase(db, "words"), ctx, stop.signal);
+        coach?.start(scopedDatabase(db, "words"), ctx, stop.signal, workspace.identity);
         news?.start(scopedDatabase(db, "news"), ctx, workspace.identity.version, provider);
       });
       for (const app of addons) {
@@ -496,53 +503,15 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   );
   command(
     "goals",
-    [
-      "[本体] 长期目标与授权 · new / pause / resume / cancel / history",
-      words && "Words 授权 grant / revoke",
-      useNews && "News 授权 grant G1 news 天数 轮数 兴趣编号 [flex]",
-    ]
-      .filter(Boolean)
-      .join(" · "),
+    "[本体] 长期目标与授权 · new / pause / resume / cancel / history · grant G1 应用 / revoke G1 应用",
     async (args) => {
       const events = /^history(?:\s+(.+))?$/.exec(args);
       if (events) return formatGoalsCard(history(db, events[1] ?? ""), args);
-      const grant = /^grant\s+(G[1-9]\d{0,14})\s+news(?:\s+(.*))?$/i.exec(args);
-      if (grant) return formatGoalsCard(news ? news.grant(grant[1], grant[2] ?? "") : "请先启用 News。", args);
-      const work = goalsCommand(
-        db,
-        args,
-        async (prompt, id) => {
-          const abort = new AbortController();
-          planning.set(id, abort);
-          const { document, version } = workspace.identity;
-          try {
-            return await wordModule!.runPlanner(prompt, host.model(), document, {
-              signal: AbortSignal.any([stop.signal, abort.signal]),
-              onRequest: (request) =>
-                startCall(
-                  db,
-                  {
-                    role: "planner",
-                    agent: "planner",
-                    app: "words",
-                    reference: "E" + id,
-                    identity: version,
-                    context: `E${id} · 父目标和该题证据`,
-                  },
-                  request,
-                ),
-            });
-          } finally {
-            planning.delete(id);
-          }
-        },
-        words,
-      );
+      const work = goalsCommand(db, args);
       pending.add(work);
       try {
         news?.interrupt();
-
-        coach?.interrupt(planning);
+        coach?.interrupt();
         return formatGoalsCard(await work, args);
       } finally {
         pending.delete(work);
@@ -558,17 +527,25 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         : [];
       const refVerbs = ["pause", "resume", "cancel", "grant", "revoke", "accept", "reject"];
       const trimmed = prefix.trimStart();
-      const [firstWord, secondWord] = trimmed.split(/\s+/);
+      const [firstWord, secondWord, target = "", ...more] = trimmed.split(/\s+/);
       if (trimmed.includes(" ") && refVerbs.includes(firstWord)) {
+        if (more.length) return null;
         const argPrefix = (secondWord ?? "").toUpperCase();
+        const usages = firstWord === "grant" ? goalUsages(db, "grant") : [];
         const items = rows.flatMap((row) => {
           const ref = "G" + row.id;
           if (!ref.startsWith(argPrefix)) return [];
-          const base = { value: `${firstWord} ${ref}`, label: ref, description: row.objective };
-          if (firstWord === "revoke" && useNews) {
-            return [base, { value: `revoke ${ref} news`, label: `${ref} news`, description: `撤回 News 授权 · ${row.objective}` }];
-          }
-          return [base];
+          const targets =
+            firstWord === "grant"
+              ? usages.map(({ app, usage }) => ({ app, text: usage }))
+              : firstWord === "revoke"
+                ? grantedApps(db, row.id).map((app) => ({ app, text: `撤回 ${app} 授权` }))
+                : [{ app: "", text: "" }];
+          return targets.filter(({ app }) => app.startsWith(target.toLowerCase())).map(({ app, text }) => ({
+            value: [firstWord, ref, app].filter(Boolean).join(" "),
+            label: [ref, app].filter(Boolean).join(" "),
+            description: [text, row.objective].filter(Boolean).join(" · "),
+          }));
         });
         return items.length ? items : null;
       }
@@ -583,7 +560,8 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         "revoke ",
         "accept ",
         "reject ",
-        ...(words ? ["feedback ", "plan ", "correct ", "retract ", "resolve "] : []),
+        ...(ready ? goalUsages(db, "feedback").map(({ app }) => `feedback ${app} `) : []),
+        ...(ready && takesEvidence(db) ? ["plan ", "correct ", "retract ", "resolve "] : []),
       ];
       return complete(base, prefix);
     },

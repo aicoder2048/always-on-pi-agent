@@ -129,14 +129,7 @@ export async function verifyExploration(
   const real = strategy === "real";
   const identity = "v21-classroom";
   const goal = (db: DB, args: string) =>
-    goalsCommand(
-      db,
-      args,
-      async () => {
-        throw new Error("不可调用 Words");
-      },
-      false,
-    );
+    goalsCommand(db, args);
   async function run<T>(
     name: string,
     articles: Article[],

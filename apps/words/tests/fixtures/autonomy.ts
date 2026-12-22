@@ -31,7 +31,7 @@ export function openClassroom(example: AutonomyCase, signal: AbortSignal, planne
     const { db, identity } = workspace;
     configureIdentity(identity);
     installGoals(db, identity.agentId);
-    if (process.env.AOA_WORDS !== "off") {installWords(db);installWordsGoals(db);}
+    if (process.env.AOA_WORDS !== "off") {installWords(db);installWordsGoals(db, plan);}
     initialize(db, "minute");
   }
   function dispose() {
@@ -89,32 +89,29 @@ export function openClassroom(example: AutonomyCase, signal: AbortSignal, planne
       tick(db(), "minute", signal, () => {}, { timeoutMs: mode === "hang" ? 200 : 10000 }),
     );
   }
+  let failure: unknown;
+  async function plan(prompt: string, id: number) {
+    const { document, version } = workspace.identity;
+    const options: Parameters<typeof runPlanner>[3] = {
+      signal,
+      onRequest: (request) =>
+        startCall(
+          db(),
+          { reference: "E" + id, role: "planner", identity: version, context: "指定反馈" },
+          request,
+        ),
+    };
+    if (!planner) return stub("plan", () => runPlanner(prompt, "example/planner:off", document, options));
+    try {
+      return await planner(prompt, document, options);
+    } catch (error) {
+      failure = error;
+      throw error;
+    }
+  }
   async function goal(args: string) {
-    let failure: unknown;
-    const result = await goalsCommand(
-      db(),
-      args,
-      async (prompt, id) => {
-        const { document, version } = workspace.identity;
-        const options: Parameters<typeof runPlanner>[3] = {
-          signal,
-          onRequest: (request) =>
-            startCall(
-              db(),
-              { reference: "E" + id, role: "planner", identity: version, context: "指定反馈" },
-              request,
-            ),
-        };
-        if (!planner) return stub("plan", () => runPlanner(prompt, "example/planner:off", document, options));
-        try {
-          return await planner(prompt, document, options);
-        } catch (error) {
-          failure = error;
-          throw error;
-        }
-      },
-      process.env.AOA_WORDS !== "off",
-    );
+    failure = undefined;
+    const result = await goalsCommand(db(), args);
     if (failure) throw failure;
     return result;
   }
@@ -189,10 +186,10 @@ export async function verifyAutonomy(
       `原题 · ${question.kind} · ${question.text} · 提示「${question.hint}」。批改 #${first} 判 ${word} 正确。`,
     );
 
-    const feedback = (text: string) => goal(`feedback G1 ${first} ${word} ${text}`);
+    const feedback = (text: string) => goal(`feedback words G1 ${first} ${word} ${text}`);
     assert.match(await feedback(independent), /已保存，未规划/);
     assert.equal(calls, 0, "未授权时不应调用规划模型");
-    assert.match(await goal("grant G1 7 2"), /试用 0\/1.*规划剩余 2\/2/);
+    assert.match(await goal("grant G1 words 7 2"), /试用 0\/1.*规划剩余 2\/2/);
     report("授权 · G1 真正记住英语单词。此前只保存反馈，现在允许 7 天内规划两次、试一题。");
 
     const control = await goal("plan E1");

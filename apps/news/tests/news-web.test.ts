@@ -33,7 +33,7 @@ test("网页管理兴趣、一次委托、进度、报告和受限时段使用�
   let now = new Date(2026, 11, 21, 8).getTime();
   setNewsClock(db, () => now);
   installGoals(db, "bird");
-  const goal = (args: string) => goalsCommand(db, args, async () => "", false);
+  const goal = (args: string) => goalsCommand(db, args);
   await goal("new 跟踪机器人");
   let searches = 0,
     release: (() => void) | undefined;

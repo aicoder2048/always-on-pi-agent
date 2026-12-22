@@ -95,7 +95,7 @@ test("更改授权范围不扩大权限，停用期间撤权不补发，恢复�
     rmSync(dir, { recursive: true, force: true });
   });
   let now = Date.now();
-  const goal = (args: string) => goalsCommand(db, args, async () => "", false);
+  const goal = (args: string) => goalsCommand(db, args);
   let calls = 0;
   const provider = {
     name: "hn",

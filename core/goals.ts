@@ -1,5 +1,6 @@
 import type { DatabaseSync as DB, SQLOutputValue } from "node:sqlite";
 import { transaction } from "../runtime/db.ts";
+import { installed } from "../runtime/registry.ts";
 
 export type Goal = {
   id: number;
@@ -10,8 +11,6 @@ export type Goal = {
   reason: string;
 };
 
-export type Planner = (prompt: string, evidenceId: number) => Promise<string>;
-
 const states = {
   proposed: "待采纳",
   active: "进行中",
@@ -21,11 +20,18 @@ const states = {
   completed: "已结束",
 };
 
-type GoalApp = {
+/** 应用接入目标系统的接口。登记后才算启用，参数和业务细节都由应用自己解析。 */
+export type GoalApp = {
   change(goal: number, action: string): void;
-  details(goal: number, enabled: boolean): string | undefined;
-  history?(args: string): string;
-  evidence?(action: string, ref: string, args: string[], planner: Planner, enabled: boolean): Promise<string>;
+  details(goal: number): string | undefined;
+  /** 返回文字则直接显示，否则显示目标详情。 */
+  grant?: { usage: string; run(goal: number, args: string[]): string | void };
+  feedback?: { usage: string; run(args: string[]): string | Promise<string> };
+  evidence?: {
+    summary(id: number): string;
+    history(id: number): string;
+    run(action: string, id: number, args: string[]): string | Promise<string>;
+  };
   usage?: string;
 } & ({ action: string; grants(): Record<string, SQLOutputValue>[] } | { action?: never; grants?: never });
 
@@ -74,7 +80,7 @@ export function installGoals(db: DB, agentId: string) {
   });
 }
 
-/** 版本 2 · 反馈改由公共表发号。旧列 goals.evidence 带着指向 Words 的外键，保留但不再写入。 */
+/** 版本 2 · 反馈改由公共表发号。旧列 goals.evidence 的外键只认首个应用的反馈表，保留但不再写入。 */
 function shareEvidence(db: DB) {
   db.exec(`
     CREATE TABLE goal_evidence(
@@ -94,12 +100,47 @@ function shareEvidence(db: DB) {
   `);
 }
 
+export function longTerm(db: DB, id: number) {
+  const g = goal(db, id);
+  if (g.parent || !["active", "paused"].includes(g.state))
+    throw new Error("请指定已采纳且未终止的长期目标。");
+  return g;
+}
+
 /** 保存一条反馈并发放 E 编号。原话只存在这里，应用按编号保存自己的细节。 */
 export function addEvidence(db: DB, app: string, goal: number, body: string, revision?: number) {
+  longTerm(db, goal);
+  if (
+    revision !== undefined &&
+    !db.prepare("SELECT 1 FROM goal_evidence WHERE id=? AND app=? AND goal=?").get(revision, app, goal)
+  )
+    throw new Error("只能修订同一应用、同一目标的反馈。");
   const row = db
     .prepare("INSERT INTO goal_evidence(app,goal,body,revision,created) VALUES(?,?,?,?,?)")
     .run(app, goal, body, revision ?? null, Date.now());
   return Number(row.lastInsertRowid);
+}
+
+/** 旧列的默认值仍指向首个应用，写入授权只能走这里或 syncGoalGrants，逐项写明应用、动作和范围。 */
+export function addGrant(
+  db: DB,
+  grant: { goal: number; app: string; action: string; scope: string; expires: number; calls: number },
+) {
+  const { goal, app, action, scope, expires, calls } = grant;
+  if (
+    db
+      .prepare("SELECT 1 FROM goal_grants WHERE goal=? AND app=? AND action=? AND revoked IS NULL")
+      .get(goal, app, action)
+  )
+    throw new Error(`请先用 /aoa:goals revoke G${goal} ${app} 撤回原授权。旧计划不会继承新授权。`);
+  db.prepare("INSERT INTO goal_grants(goal,app,action,scope,expires,calls) VALUES(?,?,?,?,?,?)").run(
+    goal,
+    app,
+    action,
+    scope,
+    expires,
+    calls,
+  );
 }
 
 export function eraseEvidence(db: DB, app: string, id: number) {
@@ -223,32 +264,24 @@ export function completeGoal(db: DB, id: number) {
 
 export function decide(db: DB, g: Goal, action: string, args: string[]) {
   const id = g.id;
-  if (action === "grant") {
-    if (g.parent || g.state !== "active") throw new Error("请先启用长期目标。");
-    if (args.length !== 2 || !args.every((a) => /^[1-9]\d{0,3}$/.test(a)))
-      throw new Error("用法 /aoa:goals grant G1 有效天数 规划次数（均为 1 到 9999 的整数）");
-    if (db.prepare("SELECT 1 FROM goal_grants WHERE goal=? AND app='words' AND revoked IS NULL").get(id))
-      throw new Error("请先 revoke 原授权。旧计划不会继承新授权。");
-    const [days, calls] = args.map(Number);
-    db.prepare("INSERT INTO goal_grants(goal,expires,calls) VALUES(?,?,?)").run(
-      id,
-      Date.now() + days * 86400000,
-      calls,
-    );
-    log(db, id, "监护人", `授权 Words，${days} 天，规划 ${calls} 次`);
-    return;
-  }
   if (action === "cancel" && args.join(" ") !== "confirm")
     return `取消将永久终止此目标及子目标。确认请输入 /aoa:goals cancel G${id} confirm`;
   if (action === "revoke") {
-    const app = args[0]?.toLowerCase() ?? "words";
-    if (args.length > 1 || !/^[a-z][a-z0-9-]*$/.test(app))
-      throw new Error("用法 /aoa:goals revoke G1 [应用编号]");
+    const app = args[0]?.toLowerCase();
+    if (args.length !== 1 || !appId.test(app)) {
+      const choices = grantedApps(db, id).map((name) => `/aoa:goals revoke G${id} ${name}`);
+      throw new Error(["请写明应用，格式 /aoa:goals revoke G1 应用。", ...choices].join("\n"));
+    }
     const changed = db
       .prepare("UPDATE goal_grants SET revoked=? WHERE goal=? AND app=? AND revoked IS NULL")
       .run(Date.now(), id, app);
-    const deferUntilGrantImport = app === "news" && !apps.get(db)?.has(app);
-    if (!changed.changes && !deferUntilGrantImport) throw new Error(`没有可撤回的 ${app} 授权。`);
+    if (!changed.changes) {
+      // 升级后从未启用的应用，授权还在它自己的表里。先记下撤权，启用时再核对。
+      const known =
+        apps.get(db)?.has(app) || db.prepare("SELECT 1 FROM goal_grants WHERE app=? LIMIT 1").get(app);
+      if (known) throw new Error(`没有可撤回的 ${app} 授权。`);
+      requireInstalled(app);
+    }
     log(db, id, "监护人", `撤回 ${app} 授权，相关计划停止`, action, app);
   } else {
     if (action !== "cancel" && args.length) throw new Error("多余参数。");
@@ -292,7 +325,7 @@ export function brief(g: Goal) {
   return `G${g.id} · ${states[g.state]} · ${parent}${source} · ${g.objective}`;
 }
 
-function details(db: DB, g: Goal, enabled: boolean) {
+function details(db: DB, g: Goal) {
   const lines = [brief(g), `${g.source ? "智能体" : "监护人"}提出 · ${g.reason}`];
   const registry = apps.get(db);
   for (const grant of db.prepare("SELECT * FROM goal_grants WHERE goal=? ORDER BY id DESC").all(g.id)) {
@@ -304,7 +337,7 @@ function details(db: DB, g: Goal, enabled: boolean) {
     lines.push(`${name}.${grant.action} · ${state} · 截止 ${date(grant.expires)}`);
   }
   for (const hooks of registry?.values() ?? []) {
-    const text = hooks.details(g.id, enabled);
+    const text = hooks.details(g.id);
     if (text) lines.push(text);
   }
   if (g.state === "proposed") lines.push("采纳只登记目标。规划和试用均需另行授权。");
@@ -328,49 +361,136 @@ export function goalSummary(db: DB) {
   return `长期目标 ${counts.active} · 自主试验 ${counts.trials} · 暂停 ${counts.paused} · 待采纳 ${counts.pending}`;
 }
 
+const appId = /^[a-z][a-z0-9_]*$/;
+
+function requireInstalled(app: string) {
+  if (!installed().some((entry) => entry.id === app)) throw new Error(`没有登记应用 ${app}。`);
+}
+
+function requireApp(db: DB, app: string) {
+  const hooks = apps.get(db)?.get(app);
+  if (hooks) return hooks;
+  requireInstalled(app);
+  throw new Error(`${app} 未启用。`);
+}
+
+/** 目标上尚未撤回授权的应用，含已停用或移走的。 */
+export function grantedApps(db: DB, goal: number) {
+  return db
+    .prepare("SELECT DISTINCT app FROM goal_grants WHERE goal=? AND revoked IS NULL ORDER BY app")
+    .all(goal)
+    .map((row) => String(row.app));
+}
+
+/** 已启用应用的授权与反馈写法，供命令补全和提示使用。 */
+export function goalUsages(db: DB, kind: "grant" | "feedback") {
+  return [...(apps.get(db) ?? [])].flatMap(([app, hooks]) => {
+    const usage = hooks[kind]?.usage;
+    return usage ? [{ app, usage }] : [];
+  });
+}
+
+export const takesEvidence = (db: DB) => [...(apps.get(db)?.values() ?? [])].some((hooks) => hooks.evidence);
+
+function missingApp(db: DB, kind: "grant" | "feedback", prefix: string) {
+  const choices = goalUsages(db, kind).map(({ app, usage }) => `/aoa:goals ${prefix} ${app} ${usage}`);
+  const none = `当前没有已启用的应用可以${kind === "grant" ? "授权" : "接收反馈"}。`;
+  return new Error(["请写明应用。", ...(choices.length ? choices : [none])].join("\n"));
+}
+
+function grant(db: DB, g: Goal, args: string[]) {
+  const app = args[0]?.toLowerCase() ?? "";
+  if (!appId.test(app)) throw missingApp(db, "grant", `grant G${g.id}`);
+  const hooks = requireApp(db, app);
+  if (!hooks.grant) throw new Error(`${app} 不接受授权。`);
+  if (g.parent || g.state !== "active") throw new Error("请先启用长期目标。");
+  return hooks.grant.run(g.id, args.slice(1)) ?? undefined;
+}
+
+function feedback(db: DB, args: string[]) {
+  const app = args[0]?.toLowerCase() ?? "";
+  // 旧写法 feedback G1 …
+  if (!appId.test(app) || (/^g\d+$/.test(app) && !apps.get(db)?.has(app)))
+    throw missingApp(db, "feedback", "feedback");
+  const hooks = requireApp(db, app);
+  if (!hooks.feedback) throw new Error(`${app} 不接受反馈。`);
+  return hooks.feedback.run(args.slice(1));
+}
+
+function evidence(db: DB, id: number) {
+  const row = db.prepare("SELECT * FROM goal_evidence WHERE id=?").get(id);
+  if (!row) throw new Error(`找不到 E${id}。`);
+  return { app: String(row.app), goal: Number(row.goal), body: row.body, created: row.created };
+}
+
+function evidenceLine(db: DB, id: number) {
+  const { app, goal } = evidence(db, id);
+  const hooks = apps.get(db)?.get(app)?.evidence;
+  return `E${id} · G${goal} · ${app} · ${hooks ? hooks.summary(id) : "未启用"}`;
+}
+
 export function history(db: DB, args: string) {
-  const app = apps.get(db)?.get("words");
-  if (app?.history) return app.history(args);
-  if (args) return "请启用 Words 查看反馈和试验记录。";
-  return (
-    db
-      .prepare("SELECT * FROM goal_events ORDER BY id DESC LIMIT 20")
-      .all()
-      .map((e) => `G${e.goal} · ${date(e.created)} · ${e.actor} · ${e.detail}`)
-      .join("\n") || "暂无记录。"
-  );
+  if (args) {
+    const id = Number(/^E(\d+)$/i.exec(args)?.[1] ?? NaN);
+    if (Number.isNaN(id)) throw new Error("用法 /aoa:goals history E1");
+    const row = evidence(db, id);
+    const hooks = apps.get(db)?.get(row.app)?.evidence;
+    if (hooks) return hooks.history(id);
+    return [
+      evidenceLine(db, id),
+      `${date(row.created)} · 用户原话 · ${row.body ?? "已删除"}`,
+      `启用 ${row.app} 后可查看完整记录。`,
+    ].join("\n");
+  }
+  const feedbacks = db
+    .prepare("SELECT id FROM goal_evidence ORDER BY id DESC LIMIT 20")
+    .all()
+    .map((row) => evidenceLine(db, Number(row.id)));
+  const events = db
+    .prepare("SELECT * FROM goal_events ORDER BY id DESC LIMIT 20")
+    .all()
+    .map((e) => `G${e.goal} · ${date(e.created)} · ${e.actor} · ${e.detail}`);
+  return [...feedbacks, ...events].join("\n") || "暂无记录。";
 }
 
 const usage = `/aoa:goals new 目标 · /aoa:goals G1 · /aoa:goals pause|resume|accept|reject|cancel G1
-/aoa:goals revoke G1 [应用编号]（默认 Words，撤回 News 用 /aoa:goals revoke G1 news）`;
+/aoa:goals revoke G1 应用 · /aoa:goals history E1`;
 
-export async function goalsCommand(
-  db: DB,
-  args: string,
-  planner: Planner,
-  wordsEnabled: boolean,
-): Promise<string> {
+function usages(db: DB) {
+  return [
+    usage,
+    ...goalUsages(db, "grant").map(({ app, usage }) => `/aoa:goals grant G1 ${app} ${usage}`),
+    ...goalUsages(db, "feedback").map(({ app, usage }) => `/aoa:goals feedback ${app} ${usage}`),
+    ...[...(apps.get(db)?.values() ?? [])].flatMap((hooks) => hooks.usage ?? []),
+  ].join("\n");
+}
+
+export async function goalsCommand(db: DB, args: string): Promise<string> {
   const [action, ref, ...rest] = args.trim().split(/\s+/);
   if (!action) {
     const rows = db.prepare("SELECT * FROM goals ORDER BY id").all() as Goal[];
-    return [goalSummary(db), ...rows.map(brief), usage, apps.get(db)?.get("words")?.usage]
-      .filter(Boolean)
-      .join("\n");
+    return [goalSummary(db), ...rows.map(brief), usages(db)].join("\n");
   }
-  if (/^G\d+$/i.test(action) && !ref) return details(db, goal(db, Number(action.slice(1))), wordsEnabled);
+  if (/^G\d+$/i.test(action) && !ref) return details(db, goal(db, Number(action.slice(1))));
   if (action === "new" && ref) {
     const objective = [ref, ...rest].join(" ");
     if (!sentence(objective)) throw new Error("请把目标写在一行内，最多 500 字。");
     const id = transaction(db, () => addGoal(db, objective, "active", "设定长期目标"));
-    return details(db, goal(db, id), wordsEnabled);
+    return details(db, goal(db, id));
   }
-  if (/^E\d+$/i.test(ref) || action === "feedback") {
-    const app = apps.get(db)?.get("words");
-    if (!app?.evidence) return "请启用 Words 处理反馈。";
-    return app.evidence(action, ref, rest, planner, wordsEnabled);
+  if (action === "feedback") return feedback(db, ref ? [ref, ...rest] : []);
+  if (/^E\d+$/i.test(ref)) {
+    const id = Number(ref.slice(1));
+    const { app } = evidence(db, id);
+    const hooks = apps.get(db)?.get(app)?.evidence;
+    if (!hooks) throw new Error(`E${id} 属于 ${app}，${app} 未启用，请启用后再处理。`);
+    return hooks.run(action, id, rest);
   }
-  if (!/^G\d+$/i.test(ref)) return usage;
+  if (!/^G\d+$/i.test(ref)) return usages(db);
   const id = Number(ref.slice(1));
-  const result = transaction(db, () => decide(db, goal(db, id), action, rest));
-  return result ?? details(db, goal(db, id), wordsEnabled);
+  const result = transaction(db, () => {
+    const g = goal(db, id);
+    return action === "grant" ? grant(db, g, rest) : decide(db, g, action, rest);
+  });
+  return result ?? details(db, goal(db, id));
 }

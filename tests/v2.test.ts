@@ -18,8 +18,8 @@ async function scenario(t: TestContext) {
   t.after(classroom.dispose);
   const { db, goal } = classroom;
   const first = await classroom.start();
-  await goal("grant G1 7 2");
-  const feedback = `feedback G1 ${first} ${launch.word} ${launch.guessed}`;
+  await goal("grant G1 words 7 2");
+  const feedback = `feedback words G1 ${first} ${launch.word} ${launch.guessed}`;
   assert.match(await goal(feedback), /G2.*检验例句/);
   await goal(feedback);
   assert.equal(db().prepare("SELECT count(*) n FROM model_calls WHERE role='planner'").get()?.n, 1);
@@ -104,7 +104,7 @@ test("题单尚未打开时撤权，原题位恢复提示，重启不加题", as
   const { db, goal, due, run, restart } = await scenario(t);
   due();
   await run();
-  await goal("revoke G1");
+  await goal("revoke G1 words");
   restart();
   await run();
   const item = takeMail(db())!;

@@ -41,7 +41,8 @@ export function createNews(
   injected?: Provider,
   registry?: ModelRegistry,
 ) {
-  const store = openResearch(db);
+  // 授权要核对当前来源和配置，由引擎处理，数据库层只负责登记。
+  const store = openResearch(db, (goal, args) => command("news", `grant G${goal} ${args.join(" ")}`));
   const provider = injected ?? createProvider(db, identityVersion, { registry });
   const scope = provider.name;
   const help = [
@@ -89,6 +90,18 @@ export function createNews(
     if (failure) throw failure;
   }
 
+  function command(
+    name: "news" | "interest" | "timer",
+    args: string,
+    requestId: string = randomUUID(),
+    binding?: string,
+  ): string {
+    if (closed) throw new Error("News 已关闭。");
+    const text = store.newsCommand(name, args, requestId, scope, provider.blocked, binding);
+    interrupt();
+    return clean(name === "news" && args.trim().toLowerCase() === "help" ? text + "\n" + help : text);
+  }
+
   return {
     poll,
     canNotify: (job: number) => !closed && !provider.blocked && store.canNotify(job, scope),
@@ -101,17 +114,7 @@ export function createNews(
       model: provider.model,
       blocked: provider.blocked ? "News 配置不可用，请在网页「设置」中核对来源与模型。" : undefined,
     },
-    command(
-      name: "news" | "interest" | "timer",
-      args: string,
-      requestId: string = randomUUID(),
-      binding?: string,
-    ) {
-      if (closed) throw new Error("News 已关闭。");
-      const text = store.newsCommand(name, args, requestId, scope, provider.blocked, binding);
-      interrupt();
-      return clean(name === "news" && args.trim().toLowerCase() === "help" ? text + "\n" + help : text);
-    },
+    command,
     async close() {
       closed = true;
       running?.abort.abort();

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { openDb } from "../../../runtime/db.ts";
-import { installGoals, goalsCommand } from "../../../core/goals.ts";
+import { addGrant, installGoals, goalsCommand } from "../../../core/goals.ts";
 import {
   active,
   failNews,
@@ -44,7 +44,7 @@ async function setup(t: TestContext) {
   let requests = 0;
   const command = (args: string, id = String(++requests)) => newsCommand(db, "news", args, id, "example.org");
   const interest = (args: string) => newsCommand(db, "interest", args, "", "example.org");
-  const goal = (args: string) => goalsCommand(db, args, async () => "", false);
+  const goal = (args: string) => goalsCommand(db, args);
   await goal("new 技术进展");
   interest("add 机器人");
   interest("add 航天");
@@ -182,11 +182,11 @@ test("选题后恢复保留原选择，报告回查和重访静默不重复投�
   assert.equal(db.prepare("SELECT count(*) n FROM outbox WHERE status='unread'").get()?.n, 2);
 });
 
-test("暂停、撤回、取消目标均拦截迟到报告，Words 的撤权不影响 News", async (t) => {
+test("暂停、撤回、取消目标均拦截迟到报告，其他应用的撤权不影响 News", async (t) => {
   const { db, command, goal, interest, advance } = await setup(t);
-  await goal("grant G1 7 1");
+  addGrant(db, { goal: 1, app: "garden", action: "water", scope: "balcony", expires: Date.now() * 2, calls: 1 });
   assert.match(command("grant G1 7 2 1"), /授权 N1/);
-  assert.match(await goal("G1"), /Words.*News 授权 N1/s);
+  assert.match(await goal("G1"), /Garden.*News 授权 N1/s);
   advance(1);
   const r = claimNews(db)!;
   assert.ok(beginStage(db, r, "search"));
@@ -196,7 +196,7 @@ test("暂停、撤回、取消目标均拦截迟到报告，Words 的撤权不�
   assert.ok(beginStage(db, r, "check"));
   saveStage(db, r, "check", []);
   assert.ok(beginStage(db, r, "write"));
-  await goal("revoke G1");
+  await goal("revoke G1 garden");
   assert.ok(active(db, r));
   interest("pause 1");
   interest("resume 1");

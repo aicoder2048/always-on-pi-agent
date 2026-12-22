@@ -15,7 +15,7 @@ async function setup(t: TestContext) {
   installNews(db);
   const run = (name: "news" | "interest" | "timer", args: string, binding?: string) =>
     newsCommand(db, name, args, String(++n), "hn", undefined, binding);
-  const goal = (args: string) => goalsCommand(db, args, async () => "", false);
+  const goal = (args: string) => goalsCommand(db, args);
   await goal("new 技术进展");
   run("interest", "add 机器人");
   const tick = (hours: number) => {

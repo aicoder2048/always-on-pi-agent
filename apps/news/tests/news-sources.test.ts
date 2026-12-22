@@ -280,7 +280,7 @@ test("授权轮最多检索两阶段，每个阶段只访问每个已授权来�
     article: sampleArticle(["S3", "S4"]),
   };
   faux.setResponses([choice, report].map((value) => fauxAssistantMessage(JSON.stringify(value))));
-  await goalsCommand(db, "new 机器人进展", async () => "", false);
+  await goalsCommand(db, "new 机器人进展");
   news.command("interest", "add robot");
   news.command("news", "grant G1 7 1 1");
   t.mock.timers.tick(86400000);

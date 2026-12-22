@@ -4,7 +4,7 @@ import { resumeSchedules } from "./schedules.ts";
 import { registerGoalApp, syncGoalGrants, goalGrantActive } from "../../../core/goals.ts";
 import { enqueue, updateJob, transaction } from "../../../runtime/db.ts";
 
-export function installNews(db: DB) {
+export function installNews(db: DB, grant?: (goal: number, args: string[]) => string) {
   transaction(db, () => {
     if (
       db.prepare("SELECT 1 FROM sqlite_schema WHERE name='news_schema'").get() &&
@@ -88,6 +88,7 @@ export function installNews(db: DB) {
       action: "research",
       change: (goal, action) => onNewsGoal(db, goal, action),
       details: (goal) => grantDetails(db, goal),
+      grant: grant && { usage: "天数 轮数 兴趣编号 [flex]", run: grant },
       grants: () =>
         db
           .prepare(

@@ -88,6 +88,61 @@ test("生产依赖不跨应用，公共入口不静态装载应用，业务层�
   }
 });
 
+// 宿主里还剩多少处写死的应用标识。逐阶段减少，减少后要同步改小这里，不许新增。
+// 清单与去向见 docs/specs/app-decoupling.md 第 6 节。
+const named: Record<string, number> = {
+  "channels/telegram/index.ts": 8,
+  "channels/tui/command-editor.ts": 2,
+  "channels/tui/views.ts": 7,
+  "core/agent.ts": 16,
+  "core/config.ts": 11,
+  "core/goals.ts": 2, // 旧库升级 · 授权列的历史默认值、反馈回填
+  "core/identity.ts": 2,
+  "core/notes.ts": 2,
+  "core/prompts/main-agent.system.md": 1,
+  "runtime/bridge.ts": 1,
+  "runtime/db.ts": 15,
+  "runtime/heartbeat.ts": 8,
+  "runtime/host.ts": 76,
+  "runtime/migrate.ts": 1,
+  "runtime/registry.ts": 4,
+  "runtime/session-host.ts": 51,
+  "runtime/telegram-router.ts": 7,
+  "runtime/telegram.ts": 4,
+};
+
+function hostFiles() {
+  return ["core", "runtime", "channels", "services", "extensions"].flatMap((root) =>
+    readdirSync(root, { recursive: true, withFileTypes: true })
+      .filter((file) => file.isFile() && file.name !== "README.md")
+      .map((file) => join(file.parentPath, file.name)),
+  );
+}
+
+test("宿主写死的应用标识只减不增", () => {
+  const found: Record<string, number> = {};
+  for (const path of hostFiles()) {
+    const count = readFileSync(path, "utf8").match(/(?<![A-Za-z])(?:words|news)|Words|News/g)?.length;
+    if (count) found[path] = count;
+  }
+  assert.deepEqual(found, Object.fromEntries(Object.entries(named).sort()));
+});
+
+test("写入授权时逐项写明应用、动作和范围，不落到旧列的默认值上", () => {
+  const files = readdirSync("apps", { recursive: true, withFileTypes: true })
+    .map((file) => join(file.parentPath, file.name))
+    .filter((path) => path.endsWith(".ts") && !/\/(tests|just)\//.test(path));
+  const writes = [...hostFiles(), ...files].flatMap((path) =>
+    [...readFileSync(path, "utf8").matchAll(/INTO\s+goal_grants\b\s*(\([^)]*\))?/gi)].map((match) => ({
+      path,
+      columns: match[1] ?? "",
+    })),
+  );
+  assert.equal(writes.length, 2);
+  for (const { path, columns } of writes)
+    for (const column of ["app", "action", "scope"]) assert.match(columns, new RegExp(`\\b${column}\\b`), path);
+});
+
 test("伪造的应用句柄、未登记任务、其他应用的记忆和过期审批均不可用", (t) => {
   const db = openDb(":memory:");
   t.after(() => db.close());

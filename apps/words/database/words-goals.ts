@@ -6,11 +6,12 @@ import { dueReview, type Review } from "./memory.ts";
 import type { Task } from "../prompts.ts";
 import {
   type Goal,
-  type Planner,
   registerGoalApp,
   addEvidence,
+  addGrant,
   eraseEvidence,
   goal,
+  longTerm,
   addGoal,
   completeGoal,
   log,
@@ -19,6 +20,9 @@ import {
   date,
   sentence,
 } from "../../../core/goals.ts";
+
+/** 规划由 Words 自己调用模型。没有规划器时只保存反馈。 */
+export type Planner = (prompt: string, evidenceId: number) => Promise<string>;
 
 type Feedback = {
   id: number;
@@ -60,7 +64,7 @@ const outcomes = {
   graded: "已批改，一次观察不足以证明教学效果",
 };
 
-export function installWordsGoals(db: DB) {
+export function installWordsGoals(db: DB, planner?: Planner) {
   transaction(db, () => {
     db.exec(`
       CREATE TABLE IF NOT EXISTS goal_feedback(
@@ -94,9 +98,17 @@ export function installWordsGoals(db: DB) {
     db.exec("UPDATE goal_feedback SET phase='unknown' WHERE phase='planning'");
     registerGoalApp(db, "words", {
       change: (id, action) => change(db, id, action),
-      details: (id, enabled) => details(db, goal(db, id), enabled),
-      history: (args) => history(db, args),
-      evidence: (action, ref, rest, planner, enabled) => command(db, action, ref, rest, planner, enabled),
+      details: (id) => details(db, goal(db, id)),
+      grant: { usage: "有效天数 规划次数", run: (id, args) => grant(db, id, args) },
+      feedback: { usage: "G1 批改编号 单词 反馈", run: (args) => receive(db, args, planner) },
+      evidence: {
+        summary(id) {
+          const f = feedback(db, id);
+          return `#${f.grade} · ${f.word} · ${phases[f.phase]}`;
+        },
+        history: (id) => history(db, id),
+        run: (action, id, args) => act(db, action, id, args, planner),
+      },
       usage,
     });
   });
@@ -131,6 +143,15 @@ function rights(db: DB, id: number) {
     .get(id);
 }
 
+function grant(db: DB, id: number, args: string[]) {
+  if (args.length !== 2 || !args.every((a) => /^[1-9]\d{0,3}$/.test(a)))
+    throw new Error("用法 /aoa:goals grant G1 words 有效天数 规划次数（均为 1 到 9999 的整数）");
+  const [days, calls] = args.map(Number);
+  const expires = Date.now() + days * 86400000;
+  addGrant(db, { goal: id, app: "words", action: "reduceHint", scope: "due-review", expires, calls });
+  log(db, id, "监护人", `授权 Words，${days} 天，规划 ${calls} 次`);
+}
+
 function change(db: DB, id: number, action: string) {
   if (["pause", "cancel", "revoke"].includes(action)) {
     restoreUnreadHints(db);
@@ -153,9 +174,7 @@ function gradeTask(db: DB, grade: number) {
 }
 
 function save(db: DB, parent: number, grade: number, text: string, revision?: Feedback) {
-  const g = goal(db, parent);
-  if (g.parent || !["active", "paused"].includes(g.state))
-    throw new Error("请指定已采纳且未终止的长期目标。");
+  longTerm(db, parent);
   const task = gradeTask(db, grade);
   const item = task.words
     .filter((w) => text.toLowerCase().startsWith(w.word.toLowerCase() + " "))
@@ -327,13 +346,13 @@ function propose(db: DB, f: Feedback, raw: string): Feedback["phase"] {
   return "planned";
 }
 
-async function plan(db: DB, id: number, planner: Planner, enabled: boolean) {
+async function plan(db: DB, id: number, planner?: Planner) {
   const request = transaction(db, () => {
     const f = feedback(db, id);
     if (f.phase !== "saved") return;
     const grant = rights(db, f.goal);
     if (
-      !enabled ||
+      !planner ||
       goal(db, f.goal).state !== "active" ||
       !grant ||
       Number(grant.expires) <= Date.now() ||
@@ -345,7 +364,7 @@ async function plan(db: DB, id: number, planner: Planner, enabled: boolean) {
     log(db, f.goal, "系统", `为 E${id} 预留一次规划`);
     return prompt;
   });
-  if (!request) return history(db, `E${id}`);
+  if (!request || !planner) return history(db, id);
   let raw: string | undefined;
   try {
     raw = await planner(request, id);
@@ -368,7 +387,7 @@ async function plan(db: DB, id: number, planner: Planner, enabled: boolean) {
     db.prepare("UPDATE goal_feedback SET phase=? WHERE id=?").run(phase, id);
     log(db, f.goal, "系统", `E${id} · ${phases[phase]}`);
   });
-  return history(db, `E${id}`);
+  return history(db, id);
 }
 
 export function reserveTrial(db: DB, jobId: number, words: Review[]): Trial | undefined {
@@ -477,7 +496,7 @@ function resolve(db: DB, f: Feedback) {
   return "已核对，额度按已用计，不再重试。";
 }
 
-function details(db: DB, g: Goal, enabled: boolean) {
+function details(db: DB, g: Goal) {
   const lines: string[] = [];
   const grant = g.parent
     ? db
@@ -505,7 +524,7 @@ function details(db: DB, g: Goal, enabled: boolean) {
     const status =
       p.state === "waiting"
         ? p.blocked ||
-          (grant && Number(grant.expires) <= Date.now() ? "授权已到期" : !enabled ? "等待 Words 启用" : null)
+          (grant && Number(grant.expires) <= Date.now() ? "授权已到期" : null)
         : null;
     lines.push(
       `P${p.id} · ${p.word}（${p.sense}）· ${p.kind} · ${status ?? outcomes[p.state as keyof typeof outcomes]}`,
@@ -521,17 +540,8 @@ function details(db: DB, g: Goal, enabled: boolean) {
   return lines.join("\n");
 }
 
-function history(db: DB, args: string) {
-  if (!args) {
-    const rows = db.prepare("SELECT * FROM goal_feedback ORDER BY id DESC LIMIT 20").all() as Feedback[];
-    return (
-      rows.map((f) => `E${f.id} · G${f.goal} · #${f.grade} · ${f.word} · ${phases[f.phase]}`).join("\n") ||
-      "暂无反馈。"
-    );
-  }
-  const match = /^E(\d+)$/i.exec(args);
-  if (!match) throw new Error("用法 /aoa:goals history E1");
-  const f = feedback(db, Number(match[1]));
+function history(db: DB, id: number) {
+  const f = feedback(db, id);
   const source = evidence(db, f);
   const q = source.question;
   const lines = [
@@ -581,32 +591,22 @@ function history(db: DB, args: string) {
   return lines.join("\n");
 }
 
-const usage = `/aoa:goals grant G1 有效天数 规划次数（Words 仅试一题）
-/aoa:goals feedback G1 批改编号 单词 反馈 · /aoa:goals plan E1 · /aoa:goals history E1
-/aoa:goals correct E1 更正内容 · /aoa:goals retract E1 confirm`;
+const usage = `/aoa:goals plan E1 · /aoa:goals correct E1 更正内容 · /aoa:goals retract E1 confirm`;
 
-async function command(
-  db: DB,
-  action: string,
-  ref: string,
-  rest: string[],
-  planner: Planner,
-  enabled: boolean,
-) {
-  if (/^E\d+$/i.test(ref)) {
-    const f = feedback(db, Number(ref.slice(1)));
-    if (action === "plan" && !rest.length) return plan(db, f.id, planner, enabled);
-    if (action === "correct" && rest.length) return transaction(db, () => revise(db, f, rest.join(" ")));
-    if (action === "retract" && rest.join(" ") === "confirm") return transaction(db, () => revise(db, f));
-    if (action === "resolve" && rest.join(" ") === "confirm") return transaction(db, () => resolve(db, f));
-    return usage;
-  }
-  if (!/^G\d+$/i.test(ref)) return usage;
-  const id = Number(ref.slice(1));
-  if (action === "feedback" && /^#?\d+$/.test(rest[0]) && rest.length >= 3) {
-    const grade = Number(rest[0].replace("#", ""));
-    const saved = transaction(db, () => save(db, id, grade, rest.slice(1).join(" ")));
-    return plan(db, saved, planner, enabled);
-  }
+async function act(db: DB, action: string, id: number, rest: string[], planner?: Planner) {
+  const f = feedback(db, id);
+  if (action === "plan" && !rest.length) return plan(db, f.id, planner);
+  if (action === "correct" && rest.length) return transaction(db, () => revise(db, f, rest.join(" ")));
+  if (action === "retract" && rest.join(" ") === "confirm") return transaction(db, () => revise(db, f));
+  if (action === "resolve" && rest.join(" ") === "confirm") return transaction(db, () => resolve(db, f));
   return usage;
+}
+
+async function receive(db: DB, args: string[], planner?: Planner) {
+  const [ref, job, ...text] = args;
+  if (!/^G\d+$/i.test(ref) || !/^#?\d+$/.test(job) || text.length < 2)
+    throw new Error("用法 /aoa:goals feedback words G1 批改编号 单词 反馈");
+  const grade = Number(job.replace("#", ""));
+  const saved = transaction(db, () => save(db, Number(ref.slice(1)), grade, text.join(" ")));
+  return plan(db, saved, planner);
 }

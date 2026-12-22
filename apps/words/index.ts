@@ -9,6 +9,8 @@ import {
   notes,
   remember,
   studyPlan,
+  startCall,
+  type Planner,
 } from "./database/access.ts";
 import { queries } from "./database/queries.ts";
 import type { Words as WordsStore } from "./database/access.ts";
@@ -22,7 +24,7 @@ import { toolRules, permissionCard } from "./ui/inspection.ts";
 import type { Bridge } from "../../runtime/bridge.ts";
 export * as sessions from "./database/words-session.ts";
 export { renderStats } from "./ui/dashboard.ts";
-export { runPlanner, workerTools };
+export { workerTools };
 export { notes, preferences, studyPlan } from "./database/access.ts";
 export { toolRules, permissionCard };
 export { timerState } from "./timers.ts";
@@ -129,6 +131,8 @@ export function mount(bridge: Bridge) {
   let ctx: ExtensionContext;
   let host: ReturnType<Bridge["getHost"]>;
   let signal: AbortSignal;
+  let identity: { document: string; version: string };
+  const planning = new Map<number, AbortController>();
   let trial: { id: number; abort: AbortController } | undefined;
   let tool = "";
   let chatStop = new AbortController();
@@ -147,6 +151,30 @@ export function mount(bridge: Bridge) {
       });
     }
   }
+  const planner: Planner = async (prompt, id) => {
+    const abort = new AbortController();
+    planning.set(id, abort);
+    try {
+      return await runPlanner(prompt, host.model(), identity.document, {
+        signal: AbortSignal.any([signal, abort.signal]),
+        onRequest: (request) =>
+          startCall(
+            db,
+            {
+              role: "planner",
+              agent: "planner",
+              app: "words",
+              reference: "E" + id,
+              identity: identity.version,
+              context: `E${id} · 父目标和该题证据`,
+            },
+            request,
+          ),
+      });
+    } finally {
+      planning.delete(id);
+    }
+  };
   function notifyApproval() {
     const request = queries.latestApproval(db);
     if (Number(request?.id) > lastApproval) {
@@ -213,11 +241,12 @@ export function mount(bridge: Bridge) {
     };
   }
   return {
-    start(database: WordsStore, context: ExtensionContext, abort: AbortSignal) {
+    start(database: WordsStore, context: ExtensionContext, abort: AbortSignal, profile: typeof identity) {
       db = database;
       ctx = context;
       signal = abort;
-      install(db);
+      identity = profile;
+      install(db, planner);
       initialize(db, unit);
     },
     attach() {
@@ -244,7 +273,7 @@ export function mount(bridge: Bridge) {
     remember: (key: string, text: string) => remember(db, key, text),
     hooks: { quizUnavailable, approvals, enqueueTool },
     restore: () => transaction(db, () => restoreUnreadHints(db)),
-    interrupt(planning: Map<number, AbortController>) {
+    interrupt() {
       if (trial && !trialActive(db, trial.id)) trial.abort.abort();
       for (const [id, abort] of planning) {
         if (!planningActive(db, id)) abort.abort();

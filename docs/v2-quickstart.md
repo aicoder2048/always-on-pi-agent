@@ -59,8 +59,8 @@ just verify-v2 autonomy holdout      # 10 道留出题，最多调用主模型 2
 
 ```text
 /aoa:goals resume G1
-/aoa:goals grant G1 7 1
-/aoa:goals feedback G1 2 launch 我看到火箭就猜到了
+/aoa:goals grant G1 words 7 1
+/aoa:goals feedback words G1 2 launch 我看到火箭就猜到了
 /aoa:goals history E1
 ```
 
