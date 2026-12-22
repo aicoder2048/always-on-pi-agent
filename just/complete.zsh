@@ -30,9 +30,9 @@ _aoa_just() {
     choices=('demo:按分钟演示（默认按天复习）')
     _describe '启动模式' choices
   elif (( CURRENT == 3 )) && [[ $words[2] == apps ]]; then
-    choices=('add:随青鸟启动' 'remove:不再启动，保留数据')
+    choices=('list:查看当前选择' 'add:随青鸟启动' 'remove:不再启动，保留数据')
     _describe '增减应用' choices
-  elif (( CURRENT > 3 )) && [[ $words[2] == apps ]]; then
+  elif (( CURRENT > 3 )) && [[ $words[2] == apps && $words[3] == (add|remove) ]]; then
     choices=(${(f)"$(node just/apps.ts ids)"})
     _describe '应用' choices
   elif (( CURRENT == 3 )) && [[ $words[2] == main-model || $words[2] == worker-model ]]; then

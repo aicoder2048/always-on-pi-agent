@@ -31,7 +31,7 @@ always-on-agent *args:
         --no-prompt-templates --no-mcp --offline --no-approve --model "$model" "$@"
     exec caffeinate -i pi -e extensions/main.ts --models "" "$@"
 
-# 查看随青鸟启动的应用，或用 add / remove 增减，如 just apps remove news words
+# 用 list 查看随青鸟启动的应用，用 add / remove 增减，如 just apps remove news words
 apps *args:
     @node just/apps.ts "$@"
 

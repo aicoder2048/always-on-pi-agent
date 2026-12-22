@@ -281,7 +281,8 @@ test("just apps 增减应用后，just aoa 按保存的选择启动", (t) => {
   const { cwd, ok, file } = appChoices(t);
   const manifest = readFileSync(join(cwd, "apps/installed.json"), "utf8");
   assert.equal(ok(["aoa"]), "words=默认 news=默认");
-  assert.match(ok(["apps"]), /words +启用\nnews +启用/);
+  assert.match(ok(["apps", "list"]), /^words +启用\nnews +启用$/);
+  assert.equal(ok(["apps"]), ok(["apps", "list"]));
   assert.equal(existsSync(file), false);
 
   assert.match(ok(["apps", "remove", "news", "words"]), /words +停用\nnews +停用/);
@@ -327,6 +328,7 @@ test("just apps 拒绝未登记、未安装的应用和错误用法，不改动�
     [["add", "news"], /news.*没有安装/],
     [["add"], /用法/],
     [["enable", "news"], /用法/],
+    [["list", "news"], /用法/],
   ] as const) {
     const result = run(["apps", ...args]);
     assert.notEqual(result.status, 0);

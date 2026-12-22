@@ -48,9 +48,10 @@ try {
       if (chosen(entry) !== entry.enabled && !process.env[flag(entry.id)])
         console.log(`export ${flag(entry.id)}=${chosen(entry) ? "on" : "off"}`);
   } else {
-    if (action !== undefined) {
+    const changing = action !== undefined && (action !== "list" || ids.length > 0);
+    if (changing) {
       if ((action !== "add" && action !== "remove") || !ids.length)
-        throw new Error("用法 just apps [add | remove] <应用...>，如 just apps add news words。");
+        throw new Error("用法 just apps [list] 或 just apps <add | remove> <应用...>，如 just apps add news words。");
       for (const id of ids) {
         const entry = entries.find((entry) => entry.id === id);
         if (!entry)
@@ -68,7 +69,7 @@ try {
           (override ? `（当前终端的 ${flag(entry.id)}=${override} 优先）` : ""),
       );
     }
-    if (action) console.log("下次运行 just aoa 生效，应用数据保留。");
+    if (changing) console.log("下次运行 just aoa 生效，应用数据保留。");
   }
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
