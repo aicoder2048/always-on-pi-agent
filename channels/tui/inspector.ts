@@ -1,8 +1,8 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { matchesKey, visibleWidth } from "@earendil-works/pi-tui";
 import { clean, fit } from "./cards.ts";
 import type { ConsoleSnapshot } from "./console.ts";
-import { brush, pill, type Palette } from "./theme.ts";
+import { brush, modalTones, paintPanelLine, panelBg, pill, type Palette } from "./theme.ts";
 
 export type InspectorAction =
   | { kind: "run"; command: string; args?: string }
@@ -227,37 +227,56 @@ export function renderInspector(
   width: number,
   maxHeight = 24,
 ) {
+  const boxWidth = Math.max(0, width);
+  if (boxWidth === 0) return [];
   const paint = brush(theme);
-  const inner = Math.max(24, width - 6);
-  const border = (s: string) => paint(s, "track");
+  const bg = panelBg(theme, modalTones.bg);
+  const headerBg = panelBg(theme, modalTones.headerBg);
+  const selectBg = panelBg(theme, modalTones.selectBg);
+  const framePad = boxWidth >= 30 ? " " : "";
+  const inner = Math.max(1, boxWidth - 4 - framePad.length * 2);
+  const border = (s: string) => paint(s, modalTones.border);
+  const divider = (s: string) => paint(s, modalTones.divider);
   const lines: string[] = [];
-  const boxLine = (body: string) => {
-    lines.push(" " + border("│") + " " + fit(body, inner) + " " + border("│"));
+  const paintFull = (text: string) => paintPanelLine(bg, text, boxWidth);
+  const bandLine = (rowBg: string, body: string) => {
+    const paddedBody = " " + fit(body, inner) + " ";
+    if (!rowBg || rowBg === bg) {
+      return paintFull(framePad + border("│") + paddedBody + border("│") + framePad);
+    }
+    return (
+      paintPanelLine(bg, framePad + border("│"), framePad.length + 1) +
+      paintPanelLine(rowBg, paddedBody, inner + 2) +
+      paintPanelLine(bg, border("│") + framePad, 1 + framePad.length)
+    );
   };
-  lines.push(" " + border("╭" + "─".repeat(inner + 2) + "╮"));
+  const dividerLine = () =>
+    paintFull(framePad + border("├") + divider("─".repeat(inner + 2)) + border("┤") + framePad);
+
+  lines.push(paintFull(framePad + border("╭" + "─".repeat(inner + 2) + "╮") + framePad));
 
   const title = paint(`◆ ${clean(data.snapshot.identity)} · 控制台总览`, "brand", true);
   const hint = paint("1-4 切页 · ↑↓ 选择 · Enter 执行 · Esc 关闭", "muted");
   const gap = inner - visibleWidth(title) - visibleWidth(hint);
-  boxLine(gap >= 2 ? title + " ".repeat(gap) + hint : title);
+  lines.push(bandLine(headerBg, gap >= 2 ? title + " ".repeat(gap) + hint : title));
 
   const tabBar = tabs
     .map((t, i) =>
       i === tab
-        ? pill(theme, `${t.key} ${t.title}`, "brand", "chip")
+        ? pill(theme, `${t.key} ${t.title}`, "brand", modalTones.activeTabBg)
         : paint(` ${t.key} ${t.title} `, "muted"),
     )
     .join(" ");
-  boxLine(tabBar);
-  lines.push(" " + border("├" + "─".repeat(inner + 2) + "┤"));
+  lines.push(bandLine(headerBg, tabBar));
+  lines.push(dividerLine());
 
   const view = buildInspectorTab(data, tab);
   for (const row of view.summary) {
     const k = paint(fit(row.label, 12), "brand", true);
     const v = paint(clean(row.value), row.alert ? "amber" : "text", !!row.alert);
-    boxLine(`${k}  ${v}`);
+    lines.push(bandLine(bg, `${k}  ${v}`));
   }
-  lines.push(" " + border("├" + "─".repeat(inner + 2) + "┤"));
+  lines.push(dividerLine());
 
   const room = Math.max(3, maxHeight - lines.length - 2);
   const clamped = Math.max(0, Math.min(selected, Math.max(0, view.items.length - 1)));
@@ -269,12 +288,12 @@ export function renderInspector(
     const label = active
       ? paint(clean(item.label), item.alert ? "amber" : "mint", true)
       : paint(clean(item.label), item.alert ? "amber" : "text", !!item.alert);
-    const detail = paint(clean(item.detail), "cmd");
+    const detail = paint(clean(item.detail), active ? "brand" : "cmd", active);
     const space = inner - visibleWidth(prefix + label) - visibleWidth(detail);
-    boxLine(space >= 2 ? prefix + label + " ".repeat(space) + detail : prefix + label);
+    lines.push(bandLine(active ? selectBg : bg, space >= 2 ? prefix + label + " ".repeat(space) + detail : prefix + label));
   }
-  lines.push(" " + border("╰" + "─".repeat(inner + 2) + "╯"));
-  return lines.map((line) => truncateToWidth(line, width, ""));
+  lines.push(paintFull(framePad + border("╰" + "─".repeat(inner + 2) + "╯") + framePad));
+  return lines;
 }
 
 export async function openInspector(
@@ -320,6 +339,15 @@ export async function openInspector(
         invalidate() {},
       };
     },
-    { overlay: true, overlayOptions: { width: "92%", maxHeight: "88%" } },
+    {
+      overlay: true,
+      overlayOptions: {
+        anchor: "center",
+        width: "86%",
+        minWidth: 60,
+        maxHeight: "86%",
+        margin: 1,
+      },
+    },
   );
 }

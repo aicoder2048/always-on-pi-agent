@@ -70,6 +70,12 @@ const dark = {
   chip: "#1a2b40",
   track: "#33475e",
   ink: "#0c2a26",
+  modalBg: "#1a2334",
+  modalHeaderBg: "#121c2c",
+  modalSelectBg: "#274060",
+  modalActiveTabBg: "#234768",
+  modalBorder: "#5cb2d6",
+  modalDivider: "#3e5c7c",
 };
 
 const light: typeof dark = {
@@ -139,6 +145,12 @@ const light: typeof dark = {
   chip: "#e2edf6",
   track: "#bdd0d4",
   ink: "#ffffff",
+  modalBg: "#fcfbf7",
+  modalHeaderBg: "#ebf2f8",
+  modalSelectBg: "#dae9f8",
+  modalActiveTabBg: "#cfe4f6",
+  modalBorder: "#247694",
+  modalDivider: "#b0c4d2",
 };
 
 export type Tone = keyof typeof dark;
@@ -154,6 +166,26 @@ export type PanelBgTone =
   | "panelPermissionsBg"
   | "panelAppsBg"
   | "panelChannelBg";
+
+export type ModalBgTone = "modalBg" | "modalHeaderBg" | "modalSelectBg" | "modalActiveTabBg";
+
+export type ModalTones = {
+  bg: ModalBgTone;
+  headerBg: ModalBgTone;
+  selectBg: ModalBgTone;
+  activeTabBg: ModalBgTone;
+  border: Tone;
+  divider: Tone;
+};
+
+export const modalTones: ModalTones = {
+  bg: "modalBg",
+  headerBg: "modalHeaderBg",
+  selectBg: "modalSelectBg",
+  activeTabBg: "modalActiveTabBg",
+  border: "modalBorder",
+  divider: "modalDivider",
+};
 
 export type PanelKey =
   | "identity"
@@ -270,7 +302,7 @@ export function pill(theme: Palette, text: string, fg: Tone, bg: Tone) {
   return brush(theme)(" " + text + " ", fg, true, bg);
 }
 
-export function panelBg(theme: Palette, tone: PanelBgTone): string {
+export function panelBg(theme: Palette, tone: PanelBgTone | ModalBgTone): string {
   const colors = theme.appearance === "light" ? light : dark;
   const probe = theme.style("\x00", { bg: parseColor(colors[tone]) });
   const idx = probe.indexOf("\x00");

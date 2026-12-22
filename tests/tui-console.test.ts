@@ -16,7 +16,7 @@ import main from "../extensions/main.ts";
 import { openDb } from "../runtime/db.ts";
 import { installGoals } from "../core/goals.ts";
 import { renderCard, type Palette } from "../channels/tui/cards.ts";
-import { paintPanelLine, panelBg } from "../channels/tui/theme.ts";
+import { modalTones, paintPanelLine, panelBg } from "../channels/tui/theme.ts";
 import {
   consoleSnapshot,
   renderConsoleDashboard,
@@ -801,6 +801,118 @@ test("交互式控制台总览覆盖 4 个架构页签并遵守无应用隔离",
     () => data,
   );
   assert.equal(cancelled, undefined);
+
+  // Opaque elevated modal surface in both dark & light truecolor themes (no transparent holes across inner resets)
+  const makeAnsiTheme = (appearance: "dark" | "light"): Palette => ({
+    appearance,
+    bold: (text) => `\x1b[1m${text}\x1b[22m`,
+    style: (text, options) =>
+      styleTextWithAnsi(
+        text,
+        options.fg && typeof options.fg !== "string" ? foregroundAnsi(options.fg, "truecolor") : undefined,
+        options.bg && typeof options.bg !== "string" ? backgroundAnsi(options.bg, "truecolor") : undefined,
+        options,
+      ),
+  });
+  const modalCases = [
+    {
+      name: "dark",
+      theme: makeAnsiTheme("dark"),
+      bg: "\x1b[48;2;26;35;52m",
+      headerBg: "\x1b[48;2;18;28;44m",
+      selectBg: "\x1b[48;2;39;64;96m",
+      activeTabBg: "\x1b[48;2;35;71;104m",
+      borderFg: "\x1b[38;2;92;178;214m",
+      dividerFg: "\x1b[38;2;62;92;124m",
+    },
+    {
+      name: "light",
+      theme: makeAnsiTheme("light"),
+      bg: "\x1b[48;2;252;251;247m",
+      headerBg: "\x1b[48;2;235;242;248m",
+      selectBg: "\x1b[48;2;218;233;248m",
+      activeTabBg: "\x1b[48;2;207;228;246m",
+      borderFg: "\x1b[38;2;36;118;148m",
+      dividerFg: "\x1b[38;2;176;196;210m",
+    },
+  ] as const;
+
+  for (const tc of modalCases) {
+    assert.equal(panelBg(tc.theme, modalTones.bg), tc.bg);
+    assert.equal(panelBg(tc.theme, modalTones.headerBg), tc.headerBg);
+    assert.equal(panelBg(tc.theme, modalTones.selectBg), tc.selectBg);
+    assert.equal(panelBg(tc.theme, modalTones.activeTabBg), tc.activeTabBg);
+
+    for (const boxWidth of [64, 96]) {
+      for (let tab = 0; tab < 4; tab++) {
+        const lines = renderInspector(data, tab, 1, tc.theme, boxWidth, 24);
+        assert.ok(lines.length >= 8, `${tc.name} tab ${tab} expected full modal`);
+        for (const [idx, line] of lines.entries()) {
+          assert.equal(visibleWidth(line), boxWidth, `${tc.name} tab ${tab} line ${idx} width mismatch`);
+          assert.ok(line.startsWith(tc.bg), `${tc.name} tab ${tab} line ${idx} must start with modal bg`);
+          assert.ok(line.endsWith("\x1b[0m"), `${tc.name} tab ${tab} line ${idx} must end with reset`);
+          // Every inner reset (\x1b[0m or \x1b[...49...m) must immediately re-apply an opaque 48;2; background
+          const body = line.slice(0, -"\x1b[0m".length);
+          const resetRe = /\x1b\[([0-9;]*)m/g;
+          let match: RegExpExecArray | null;
+          while ((match = resetRe.exec(body)) !== null) {
+            const parts = match[1] === "" ? ["0"] : match[1].split(";");
+            if (parts.includes("0") || parts.includes("49")) {
+              const rest = body.slice(match.index + match[0].length);
+              assert.ok(
+                rest.startsWith(tc.bg) || rest.startsWith(tc.headerBg) || rest.startsWith(tc.selectBg),
+                `${tc.name} tab ${tab} line ${idx} transparent hole after ${JSON.stringify(match[0])}`,
+              );
+            }
+          }
+        }
+        // Top & bottom rounded borders on modal bg with crisp border fg
+        assert.ok(lines[0].includes(tc.borderFg + "╭"));
+        assert.ok(lines.at(-1)!.includes(tc.borderFg + "╰"));
+        // Header & tab bar use dedicated headerBg, active tab uses activeTabBg pill
+        assert.ok(lines[1].includes(tc.headerBg), `${tc.name} header missing headerBg`);
+        assert.ok(lines[2].includes(tc.headerBg), `${tc.name} tab bar missing headerBg`);
+        assert.ok(lines[2].includes(tc.activeTabBg), `${tc.name} active tab missing activeTabBg`);
+        // Inner dividers use subtle dividerFg between crisp borderFg junctions
+        assert.ok(lines[3].includes(tc.borderFg + "├") && lines[3].includes(tc.dividerFg + "─"));
+        // Selected action row uses selectBg highlight
+        const selectedLine = lines.find((l) => stripTerminalSequences(l).includes("▸ "));
+        assert.ok(selectedLine && selectedLine.includes(tc.selectBg), `${tc.name} selected row missing selectBg`);
+      }
+    }
+  }
+
+  // openInspector requests centered overlay with sensible sizing
+  let capturedOptions: unknown;
+  await openInspector(
+    {
+      ui: {
+        async custom(
+          factory: (tui: unknown, theme: unknown, kb: unknown, done: (r: unknown) => void) => {
+            handleInput(data: string): void;
+          },
+          options?: unknown,
+        ) {
+          capturedOptions = options;
+          return new Promise((resolve) => {
+            const component = factory({ terminal: { rows: 28 }, requestRender() {} }, darkTheme, undefined, resolve);
+            component.handleInput("q");
+          });
+        },
+      },
+    } as never,
+    () => data,
+  );
+  assert.deepEqual(capturedOptions, {
+    overlay: true,
+    overlayOptions: {
+      anchor: "center",
+      width: "86%",
+      minWidth: 60,
+      maxHeight: "86%",
+      margin: 1,
+    },
+  });
 });
 
 test("停用 Words 后，宿主 /aoa:approvals 仍可查看、批准和拒绝待审批任务，News Outbox 展示通知卡片", async (t: TestContext) => {
