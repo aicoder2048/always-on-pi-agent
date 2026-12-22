@@ -47,7 +47,7 @@ printf '1\\n00:00:00,000 --> 00:00:01,250\\n简报\\n' > "$9"
     ).run(job);
   };
   add();
-  const delivery = runtime.connect(false);
+  const delivery = runtime.connect();
   add();
   delivery.poll();
   const page = (id: number) => readFileSync(`context/apps/news/reports/${id}.html`, "utf8");
@@ -67,7 +67,7 @@ printf '1\\n00:00:00,000 --> 00:00:01,250\\n简报\\n' > "$9"
 
   for (const flag of ["off", "invalid", ""]) {
     process.env.AOA_NEWS_TTS = flag;
-    const disabled = runtime.connect(false);
+    const disabled = runtime.connect();
     assert.match(disabled.status(), /浏览器朗读/);
     if (flag === "off") {
       add();
@@ -78,7 +78,7 @@ printf '1\\n00:00:00,000 --> 00:00:01,250\\n简报\\n' > "$9"
     await disabled.close();
   }
   delete process.env.AOA_NEWS_TTS;
-  const resumed = runtime.connect(false);
+  const resumed = runtime.connect();
   add();
   resumed.poll();
   await resumed.idle();
@@ -87,7 +87,7 @@ printf '1\\n00:00:00,000 --> 00:00:01,250\\n简报\\n' > "$9"
   await resumed.close();
   const local = "context/apps/news/config.json";
   writeFileSync(local, JSON.stringify({ tts: { voice: "zh-CN-YunxiNeural" } }));
-  const changed = runtime.connect(false);
+  const changed = runtime.connect();
   assert.match(changed.status(), /zh-CN-YunxiNeural/);
   add();
   changed.poll();
@@ -97,17 +97,17 @@ printf '1\\n00:00:00,000 --> 00:00:01,250\\n简报\\n' > "$9"
   assert.equal(readFileSync("voices", "utf8").trim().split("\n").length, 3);
   await changed.close();
   writeFileSync(local, JSON.stringify({ tts: { engine: "exec" } }));
-  const invalid = runtime.connect(false);
+  const invalid = runtime.connect();
   assert.match(invalid.error(), /config.json/);
   assert.match(invalid.status(), /浏览器朗读/);
   await invalid.close();
   writeFileSync(local, JSON.stringify({ tts: { enabled: false } }));
-  const disabledByFile = runtime.connect(false);
+  const disabledByFile = runtime.connect();
   assert.match(disabledByFile.status(), /浏览器朗读/);
   await disabledByFile.close();
   process.env.AOA_NEWS_TTS = "on";
   process.env.AOA_NEWS_VOICE = "zh-CN-YunyangNeural";
-  const forced = runtime.connect(false);
+  const forced = runtime.connect();
   assert.match(forced.status(), /zh-CN-YunyangNeural/);
   await forced.close();
   const injected: Provider = {
@@ -119,8 +119,7 @@ printf '1\\n00:00:00,000 --> 00:00:01,250\\n简报\\n' > "$9"
   };
   const offline = startNews(db, "test", injected, models);
   for (const disabled of [
-    runtime.connect(true),
-    offline.connect(false),
+    offline.connect(),
     createDelivery(db, runtime.news, { AOA_NEWS_TTS: "off" }),
   ]) {
     assert.match(disabled.status(), /浏览器朗读/);

@@ -93,16 +93,16 @@ test("生产依赖不跨应用，公共入口不静态装载应用，业务层�
 const named: Record<string, number> = {
   "channels/telegram/index.ts": 8,
   "channels/tui/command-editor.ts": 2,
-  "channels/tui/views.ts": 7,
+  "channels/tui/views.ts": 2,
   "core/goals.ts": 2, // 旧库升级 · 授权列的历史默认值、反馈回填
   "runtime/bridge.ts": 1,
   "runtime/db.ts": 7, // 旧库升级 · 归属回填
-  "runtime/host.ts": 46,
+  "runtime/host.ts": 10,
   "runtime/migrate.ts": 1,
   "runtime/registry.ts": 4,
-  "runtime/session-host.ts": 48,
+  "runtime/session-host.ts": 37,
   "runtime/telegram-router.ts": 7,
-  "runtime/telegram.ts": 4,
+  "runtime/telegram.ts": 3,
 };
 
 function hostFiles() {

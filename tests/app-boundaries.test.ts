@@ -84,14 +84,19 @@ async function boot(t: TestContext, mode = "print") {
   mountHost(
     pi,
     {
-      name: "example.org",
-      model: "offline",
-      search: unexpected,
-      pick: unexpected,
-      write: unexpected,
-    },
-    async (path: string) => {
-      url = new URL(path);
+      telegram: false,
+      doubles: {
+        news: {
+          name: "example.org",
+          model: "offline",
+          search: unexpected,
+          pick: unexpected,
+          write: unexpected,
+        },
+      },
+      async launch(path: string) {
+        url = new URL(path);
+      },
     },
   );
   const errors: string[] = [];

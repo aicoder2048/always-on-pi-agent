@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { mountHost } from "../extensions/main.ts";
+import * as entry from "../extensions/main.ts";
 
 /** 主模型的一次回复。`tool` 为工具名和参数。 */
 export type Reply = string | { tool: string; args: object; id?: string } | { hang: true };
@@ -51,13 +52,31 @@ function stream(reply: Exclude<Reply, { hang: true }>) {
 /**
  * 从扩展入口启动完整宿主。终端命令、本机网页、Telegram 和子智能体进程都走真实路径，
  * 只替换网络另一端：主模型与 Telegram 由内存应答，`pi` 命令换成 fixtures/pi.mjs。
+ * 传入 `apps` 时把代码复制到临时目录，再装上这些应用，宿主代码不改。
  */
-export function workspace(t: TestContext, env: NodeJS.ProcessEnv = {}) {
+export function workspace(
+  t: TestContext,
+  env: NodeJS.ProcessEnv = {},
+  apps?: Record<string, { allow: string[]; source: string }>,
+) {
   const cwd = process.cwd();
   const previous = process.env;
   const dir = mkdtempSync(join(tmpdir(), "aoa-host-entry-"));
   const script = resolve("apps/words/tests/fixtures/pi.mjs");
-  for (const name of ["core/models", "core/prompts", "apps/words/models", "apps/words/prompts", "apps/words/skills", "apps/words/tools"])
+  if (apps) {
+    for (const name of ["runtime", "extensions", "core", "services", "channels", "apps", "package.json"])
+      cpSync(name, join(dir, name), { recursive: true });
+    mkdirSync(join(dir, "context"));
+    cpSync("context/identity.example.md", join(dir, "context/identity.example.md"));
+    symlinkSync(resolve("node_modules"), join(dir, "node_modules"));
+    const list = JSON.parse(readFileSync("apps/installed.json", "utf8"));
+    for (const [id, { allow, source }] of Object.entries(apps)) {
+      list.push({ id, enabled: true, allow });
+      mkdirSync(join(dir, "apps", id));
+      writeFileSync(join(dir, "apps", id, "index.ts"), source);
+    }
+    writeFileSync(join(dir, "apps/installed.json"), JSON.stringify(list));
+  } else for (const name of ["core/models", "core/prompts", "apps/words/models", "apps/words/prompts", "apps/words/skills", "apps/words/tools"])
     cpSync(name, join(dir, name), { recursive: true });
   writeFileSync(join(dir, "pi"), `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o700 });
   process.chdir(dir);
@@ -144,8 +163,13 @@ export function workspace(t: TestContext, env: NodeJS.ProcessEnv = {}) {
       getSessionName: () => "test",
       setSessionName() {},
     };
-    mountHost(pi as unknown as ExtensionAPI, undefined, async (url: string) => {
-      opened = new URL(url);
+    const { mountHost }: typeof entry = apps
+      ? await import(pathToFileURL(resolve("extensions/main.ts")).href)
+      : entry;
+    mountHost(pi as unknown as ExtensionAPI, {
+      async launch(url: string) {
+        opened = new URL(url);
+      },
     });
     let closing: Promise<void> | undefined;
     const close = () => (closing ??= Promise.resolve(hooks.get("session_shutdown")!({ reason: "quit" })) as Promise<void>);
@@ -172,9 +196,9 @@ export function workspace(t: TestContext, env: NodeJS.ProcessEnv = {}) {
         },
       },
     );
-    reader ??= new DatabaseSync("context/memory.db");
+    if (!down) reader ??= new DatabaseSync("context/memory.db");
     return {
-      down,
+      down: () => down,
       close,
       commands,
       input: (text: string) => hooks.get("input")!({ text }),

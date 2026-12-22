@@ -14,7 +14,7 @@ import { systemPrompt } from "../core/agent.ts";
 import { agentName, readModel } from "../core/config.ts";
 import { transaction } from "./db.ts";
 import type { LiveApp } from "./app-api.ts";
-import { enabled, loadApp } from "./registry.ts";
+import { loadApp } from "./registry.ts";
 import type * as WordSessions from "../apps/words/database/words-session.ts";
 import {
   createPiRuntime,
@@ -56,7 +56,6 @@ export type HostOptions = {
   ctx: ExtensionContext;
   pi: ExtensionAPI;
   show(content: Display): void;
-  readBrief?(title: string, text: string): Promise<void>;
   paint(): void;
   busy(): boolean;
   apps?: readonly LiveApp[];
@@ -89,8 +88,7 @@ export async function openSessionHost(opts: HostOptions) {
   const mailApps = new Set(opts.mailApps);
   if (adapter) mailApps.add("words");
   else mailApps.delete("words");
-  if (enabled("news")) mailApps.add("news");
-  else mailApps.delete("news");
+  const appOf = (id: string) => opts.apps?.find((app) => app.id === id);
   const paused = "Words 已停用，练习只读。重新启用后可继续作答。";
   const runtime =
     opts.runtime ??
@@ -240,17 +238,10 @@ export async function openSessionHost(opts: HostOptions) {
   }
   function readMail(mail: SessionMail) {
     if (mail.app === "words") return words!.open(mail, true);
-    const news = mail.app === "news";
-    const title = news ? `News · 简报通知 · 输出 #${mail.id} · /aoa:news open` : `${mail.app} · #${mail.id}`;
-    const text = clean(mail.body);
-    function markRead() {
-      if (!closed) consume(mail.app, mail.id);
-    }
-    if (news && opts.readBrief) return opts.readBrief(title, text).then(markRead);
-    show(card(title, text));
-    markRead();
+    show(appOf(mail.app)?.mail?.card?.(mail) ?? card(`${mail.app} · #${mail.id}`, clean(mail.body)));
+    consume(mail.app, mail.id);
   }
-  function outbox(args: string): Display | void | Promise<void> {
+  function outbox(args: string): Display | void {
     if (!mailApps.size) return "Outbox 暂无输出，应用已停用或未安装。";
     const items = unread();
     if (!items.length) return "Outbox 暂无新输出。用 /aoa:inbox 查看任务。";
@@ -262,8 +253,8 @@ export async function openSessionHost(opts: HostOptions) {
         rows: items.map((m) => {
           const label = `#${m.id}`;
           if (m.app === "words") return { label, ...words!.describe(m) };
-          const name = m.app === "news" ? "News · 简报通知" : m.app;
-          return { label, text: `${name} · 任务 #${m.job_id}`, tone: "accent" };
+          const view = appOf(m.app)?.mail?.describe?.(m) ?? { text: `${m.app} · 任务 #${m.job_id}` };
+          return { label, tone: "accent", ...view };
         }),
         hint: "/aoa:outbox open 输出编号    /aoa:outbox 打开下一项",
       };

@@ -374,7 +374,8 @@ export type ConnectTelegramOptions = {
   receivers: Receiver[];
   remote?: Host["remote"];
   warn(message: string): void;
-  startSite?(domain: string): void;
+  /** 连接成功且能发消息时调用。 */
+  onReady?(config: { tailscaleReports?: string }): void;
   identity?: {
     agentId: string;
     name: string;
@@ -673,8 +674,7 @@ export function connectTelegram(
       syncMenu: env.AOA_TELEGRAM_MENU !== "off",
       menuCommands: registry.menuCommands(),
     });
-    if (receivers.some((r) => r.app === "news") && config.notify && config.tailscaleReports)
-      options.startSite?.(config.tailscaleReports);
+    if (config.notify) options.onReady?.({ tailscaleReports: config.tailscaleReports });
     const scope =
       chat && config.notify && (config.interestChatId || config.chatIds.length === 1)
         ? "管理私聊已开启"

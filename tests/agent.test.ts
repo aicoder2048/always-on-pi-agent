@@ -99,7 +99,7 @@ test("四大基石分角色展示模型、实际提示词、上下文和工具�
 test("动态发现 News 子智能体并支持查看主/子智能体与规划器的最近真实 Prompt", (t) => {
   const db = openDb(":memory:");
   t.after(() => db.close());
-  const apps = [wordsApp(db), { id: news.id, ...news.parts(() => db) }];
+  const apps = [wordsApp(db), { id: news.id, agents: (model: string) => news.agents(db, model) }];
 
   assert.deepEqual(
     completeAgent("", apps)?.map((item) => item.label),

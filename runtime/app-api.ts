@@ -1,13 +1,22 @@
-import type { Row } from "../channels/tui/cards.ts";
+import type { Card, Row } from "../channels/tui/cards.ts";
 import type { AppApi } from "./capabilities.ts";
 import type { Display } from "./bridge.ts";
+import type { GoalApp } from "../core/goals.ts";
+import type { Receiver } from "../channels/telegram/index.ts";
+import type { WebApp } from "../channels/web/app.ts";
+import type { SessionMail } from "./session-host.ts";
+import type { ModelRegistry } from "@earendil-works/pi-coding-agent";
+export type { GoalApp } from "../core/goals.ts";
+export type { Receiver } from "../channels/telegram/index.ts";
+export type { WebApp } from "../channels/web/app.ts";
+export type { SessionMail } from "./session-host.ts";
 export type { Row } from "../channels/tui/cards.ts";
 export type { AppApi } from "./capabilities.ts";
 export type { Display } from "./bridge.ts";
 
 /**
  * 应用与宿主之间的契约，写法见 apps/README.md。
- * 只写已经接通的部分。会话、网页、输出和目标的接口随取消特权通道一起补上，见 docs/specs/app-decoupling.md。
+ * 只写已经接通的部分。会话和工具的接口随取消特权通道一起补上，见 docs/specs/app-decoupling.md。
  */
 export type AppModule = {
   id: string;
@@ -31,13 +40,34 @@ export type AppModule = {
   telegramActions?: readonly AppTelegramAction[];
 };
 
-export type AppHost = { api: AppApi; signal: AbortSignal };
+/** 宿主提供给应用的一切。标明能力的成员，未获准时一取就报错。 */
+export type AppHost<Id extends string = string> = HostContext & {
+  api: AppApi;
+  /** 退出时中止。 */
+  signal: AbortSignal;
+  /** 限定到本应用的数据库句柄。能力 `database`。 */
+  db: Readonly<{ app: Id }>;
+};
+
+export type HostContext = {
+  /** 模型登记，用来自行调用模型。能力 `model`。 */
+  models: ModelRegistry;
+  identityVersion: string;
+  notify(message: string, level?: "info" | "warning" | "error"): void;
+  channelStatus(): string;
+  /** 本机网页现在能否打开。 */
+  hasWeb(): boolean;
+  /** 测试替身，正式启动时没有。 */
+  double?: unknown;
+};
 
 /** `start` 返回普通对象，成员不依赖 `this`。 */
 export type AppRuntime = {
   poll?(): Promise<void> | void;
   close?(): Promise<unknown> | void;
   summary?(): AppSummary;
+  /** `/aoa:<标识>` 的内容，省略时用摘要。 */
+  stats?(): Display;
   run?(command: string, args: string): Display | void | Promise<Display | void>;
   /** 接在主智能体系统提示词里的片段。占位符由应用自己填好。 */
   prompt?(): string;
@@ -45,6 +75,27 @@ export type AppRuntime = {
   timers?(): AppTimer[];
   permissions?(): Row[];
   notes?: { list(): Record<string, string>; set(key: string, value: string): void };
+  /** `/aoa:<标识> open` 打开的本机网页。能力 `web`。 */
+  web?: WebApp;
+  /** 未读输出的展示。能力 `mail`。 */
+  mail?: AppMail;
+  /** 人工核对结果未知的任务，返回给人看的回执。 */
+  resolve?(job: number): string;
+  /** 接入目标授权。能力 `goals`。 */
+  goals?: GoalApp;
+  /** 目标或授权可能变了，重新核对正在运行的任务。 */
+  goalsChanged?(): void;
+  /** 自行收发 Telegram。能力 `telegram`。 */
+  telegram?: Receiver;
+  /** Telegram 已连接且能发消息。 */
+  channelReady?(config: { tailscaleReports?: string }): void;
+};
+
+export type AppMail = {
+  /** 未读清单里的一行。 */
+  describe?(mail: SessionMail): { text: string; detail?: string };
+  /** 打开时显示的卡片。显示成功后由宿主标为已读。 */
+  card?(mail: SessionMail): Card;
 };
 
 /** 已启用的应用。宿主只遍历这些，不问是哪一个。 */

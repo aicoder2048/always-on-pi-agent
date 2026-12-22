@@ -1,7 +1,9 @@
 import type { DatabaseSync as DB } from "node:sqlite";
 import { readFileSync, lstatSync } from "node:fs";
 import { join } from "node:path";
-import type { AppModule, AppRuntime } from "./app-api.ts";
+import type { AppHost, AppModule, AppRuntime, HostContext } from "./app-api.ts";
+import { registerGoalApp } from "../core/goals.ts";
+import { scopedDatabase } from "./storage.ts";
 import { claim, enqueue, mail, transaction, updateJob, version } from "./db.ts";
 
 export type App = AppModule;
@@ -57,15 +59,47 @@ export function capabilities(db: DB, app: App, signal: AbortSignal) {
   });
 }
 
+/** 应用在 `start` 中拿到的宿主接口。需要能力的成员，未获准时一取就报错。 */
+function hostFor(db: DB, app: App, api: AppApi, signal: AbortSignal, context: Partial<HostContext>): AppHost {
+  function need(name: string) {
+    if (!app.capabilities.includes(name)) throw new Error(app.id + " 未获准使用 " + name);
+  }
+  return Object.freeze({
+    identityVersion: "",
+    notify() {},
+    channelStatus: () => "Telegram 已关闭",
+    hasWeb: () => false,
+    double: context.double,
+    ...context,
+    api,
+    signal,
+    get db() {
+      need("database");
+      return scopedDatabase(db, app.id);
+    },
+    get models() {
+      need("model");
+      return context.models!;
+    },
+  });
+}
+
+/** 返回了这些成员，就要声明同名能力。 */
+const guarded = ["web", "mail", "goals", "telegram"] as const;
+
 /** 接上一个应用。只写了命令和任务的简单应用，也得到同样的运行接口。 */
-export function openApp(db: DB, app: App, signal: AbortSignal) {
+export function openApp(db: DB, app: App, signal: AbortSignal, context: Partial<HostContext> = {}) {
   const api = capabilities(db, app, signal);
   version(db, app.id, app.version);
-  db.prepare("UPDATE inbox SET status='unknown' WHERE app=? AND status='running'").run(app.id);
-  const own: AppRuntime = app.start?.({ api, signal }) ?? {};
+  // 由宿主执行的任务由宿主恢复。自己执行任务的应用，在 start 中自己恢复。
+  if (app.tasks) db.prepare("UPDATE inbox SET status='unknown' WHERE app=? AND status='running'").run(app.id);
+  const own: AppRuntime = app.start?.(hostFor(db, app, api, signal, context)) ?? {};
   const proto = Object.getPrototypeOf(own);
   if (proto !== null && Object.getPrototypeOf(proto) !== null)
     throw new Error(app.id + " 的 start 需返回普通对象");
+  for (const name of guarded)
+    if (own[name] && !app.capabilities.includes(name)) throw new Error(app.id + " 未获准使用 " + name);
+  if (own.goals) registerGoalApp(db, app.id, own.goals);
   let running: Promise<void> | undefined;
   let polling: Promise<void> | undefined;
   async function work() {
@@ -95,6 +129,14 @@ export function openApp(db: DB, app: App, signal: AbortSignal) {
   return {
     permissions: () => [{ label: "声明能力", text: app.capabilities.join(" · ") || "无" }],
     summary: () => app.summary?.(Object.freeze({ get: api.get, read: api.read })) ?? "",
+    resolve(job: number) {
+      const result = db
+        .prepare(
+          "UPDATE inbox SET status='failed',error='监护人已核对，不再重试',updated=? WHERE app=? AND id=? AND status='unknown'",
+        )
+        .run(Date.now(), app.id, job);
+      return result.changes ? "已核对，不再重试。" : "没有这项待核对的操作。";
+    },
     ...own,
     id: app.id,
     api,

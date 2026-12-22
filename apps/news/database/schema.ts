@@ -65,8 +65,14 @@ export function installNews(db: DB, grant?: (goal: number, args: string[]) => st
         rule TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'active', binding TEXT, due INTEGER NOT NULL
       );
       CREATE UNIQUE INDEX IF NOT EXISTS distinct_news_schedule ON news_schedules(grant_id,rule) WHERE state!='removed';
-      CREATE UNIQUE INDEX IF NOT EXISTS one_news_delivery ON outbox(job_id) WHERE kind='news';
     `);
+    // 旧索引没有限定应用，会拦下其他应用同名的输出。
+    const index = db.prepare("SELECT sql FROM sqlite_schema WHERE name='one_news_delivery'").get();
+    if (!String(index?.sql).includes("app='news'"))
+      db.exec(`
+        DROP INDEX IF EXISTS one_news_delivery;
+        CREATE UNIQUE INDEX one_news_delivery ON outbox(job_id) WHERE app='news' AND kind='news';
+      `);
 
     if (db.prepare("SELECT version FROM news_schema").get()?.version === 1)
       db.exec(`

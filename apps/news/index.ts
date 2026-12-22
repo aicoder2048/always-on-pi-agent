@@ -1,20 +1,16 @@
-import { createDelivery } from "./delivery.ts";
-import type { createNews } from "./engine.ts";
 import type { Provider } from "./types.ts";
-import { briefPanel } from "./brief-panel.ts";
-import { startNews, type NewsRuntime } from "./database/start.ts";
+import { outboxCard } from "./ui.ts";
+import { startNews } from "./database/start.ts";
 import { agentStats, timerSummary, type NewsStore } from "./database/access.ts";
 import { loadRetrieval } from "./retrieval.ts";
 import { agentName, fillTemplate, readModel, readText } from "../../core/config.ts";
-import type { AppRuntime, SubAgentSpec } from "../../runtime/app-api.ts";
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { AppHost, AppRuntime, SubAgentSpec } from "../../runtime/app-api.ts";
 
 export const id = "news";
 export const version = 2;
-export const capabilities = ["jobs", "mail", "files", "tts", "model", "telegram", "web"];
+export const capabilities = ["database", "goals", "jobs", "mail", "files", "tts", "model", "telegram", "web"];
 export const channels = ["tui", "telegram", "web"];
 export const jobKinds = ["news"];
-export { briefPanel };
 
 export const jobLabels = { news: "News · 调研" };
 
@@ -23,7 +19,7 @@ const toolRows: SubAgentSpec["toolsRows"] = [
   { label: "检索边界", text: "联网检索由 News 引擎按白名单源和授权额度代为执行。" },
 ];
 
-function agents(store: NewsStore, mainModel: string): SubAgentSpec[] {
+export function agents(store: NewsStore, mainModel: string): SubAgentSpec[] {
   let model = mainModel;
   try {
     model = readModel();
@@ -85,60 +81,59 @@ function agents(store: NewsStore, mainModel: string): SubAgentSpec[] {
     },
   ];
 }
-/** 提供给宿主的只读信息。数据库在启动后才有，所以用时再取。 */
-export function parts(store: () => NewsStore) {
+
+export function start({
+  db: store,
+  models,
+  identityVersion,
+  notify,
+  channelStatus,
+  hasWeb,
+  double,
+}: AppHost<"news">): AppRuntime {
+  const runtime = startNews(store, identityVersion, double as Provider | undefined, models);
+  const { news } = runtime;
+  const delivery = runtime.connect(channelStatus, (message) => notify(message, "warning"));
+  if (delivery.error()) notify(delivery.error(), "warning");
   return {
-    agents: (mainModel: string) => agents(store(), mainModel),
-    timers: () => [{ label: "News · 调研", text: timerSummary(store()), page: "定时计划" }],
+    agents: (mainModel) => agents(store, mainModel),
+    timers: () => [{ label: "News · 调研", text: timerSummary(store), page: "定时计划" }],
     permissions: () => [...toolRows],
-  } satisfies AppRuntime;
-}
-
-export function mount() {
-  let store: NewsRuntime;
-  let runtime: ReturnType<typeof startNews>;
-  let delivery: ReturnType<typeof createDelivery> | undefined;
-  let news: ReturnType<typeof createNews> | undefined;
-  function stats() {
-    const { active, unread, reports, interests, timers } = runtime.panel();
-    return [
-      `News · ${active} 项调研中 · ${unread} 份未读 · ${reports} 份简报`,
-      `${interests} 个活跃兴趣 · ${timers.active} 个时段运行中 · ${timers.paused} 个暂停`,
-      news!.adapter.blocked,
-    ]
-      .filter(Boolean)
-      .join("\n");
-  }
-
-  return {
-    ...parts(() => store),
-    stats,
-    start(database: NewsRuntime, ctx: ExtensionContext, version: string, provider?: Provider) {
-      store = database;
-      runtime = startNews(database, version, provider, ctx.modelRegistry);
-      news = runtime.news;
+    stats() {
+      const { active, unread, reports, interests, timers } = runtime.panel();
+      return [
+          `News · ${active} 项调研中 · ${unread} 份未读 · ${reports} 份简报`,
+          `${interests} 个活跃兴趣 · ${timers.active} 个时段运行中 · ${timers.paused} 个暂停`,
+          news.adapter.blocked,
+        ]
+          .filter(Boolean)
+          .join("\n");
     },
-    connect(ctx: ExtensionContext, offline: boolean, channelStatus?: () => string) {
-      delivery = runtime.connect(offline, channelStatus, (message) => ctx.ui.notify(message, "warning"));
-      if (delivery.error()) ctx.ui.notify(delivery.error(), "warning");
-    },
-    telegram: () => delivery!.telegram,
-    startSite: (domain: string) => delivery!.startSite(domain),
-    poll() {
-      news?.poll();
-      delivery?.poll();
-    },
-    resolve: (job: string) => news!.command("news", `resolve ${job} confirm`),
-    interrupt: () => news?.interrupt(),
-    close: () => Promise.all([news?.close(), delivery?.close()]),
-    web: () => runtime.web(delivery!.archive, delivery!.status),
     summary() {
       const { active, unread, timers } = runtime.panel();
-      const blocked = news!.adapter.blocked;
       return {
-        text: `${active} 项调研中 · ${unread} 份未读${blocked ? " · 配置待核对" : ""}`,
+        text: `${active} 项调研中 · ${unread} 份未读${news.adapter.blocked ? " · 配置待核对" : ""}`,
         timers,
       };
     },
+    web: runtime.web(delivery.archive, delivery.status),
+    mail: {
+      describe: ({ job_id }) => ({ text: `News · 简报通知 · 任务 #${job_id}` }),
+      card: ({ id, body }) => outboxCard(`News · 简报通知 · 输出 #${id} · /aoa:news open`, body, hasWeb()),
+    },
+    telegram: delivery.telegram,
+    channelReady({ tailscaleReports }) {
+      if (tailscaleReports) delivery.startSite(tailscaleReports);
+    },
+    resolve: (job) => news.command("news", `resolve ${job} confirm`),
+    goalsChanged: news.interrupt,
+    poll() {
+      try {
+        news.poll();
+      } finally {
+        delivery.poll();
+      }
+    },
+    close: () => Promise.all([news.close(), delivery.close()]),
   };
 }

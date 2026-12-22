@@ -70,7 +70,7 @@ function fixture(t: TestContext) {
         receivers,
         remote,
         warn: (text) => warnings.push(text),
-        startSite: (domain) => sites.push(domain),
+        onReady: ({ tailscaleReports }) => tailscaleReports && sites.push(tailscaleReports),
       },
       env,
     );

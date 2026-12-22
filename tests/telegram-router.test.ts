@@ -91,7 +91,7 @@ function makeFixture(t: TestContext) {
         apps: opts.apps ?? receivers.map((r) => r.app),
         receivers,
         warn: opts.warn ?? (() => {}),
-        startSite: opts.startSite,
+        onReady: opts.onReady,
         remote: opts.remote,
         identity: opts.identity,
         summaries: opts.summaries,

@@ -36,8 +36,8 @@ import {
   identityCard,
   inboxListCard,
   memoryCard,
-  newsOutboxCard,
 } from "../channels/tui/views.ts";
+import { outboxCard } from "../apps/news/ui.ts";
 
 const darkTheme: Palette = {
   appearance: "dark",
@@ -661,7 +661,7 @@ test("结构化视图卡片渲染：身份、目标、调用回查、应用总�
   const stats = appStatsCard("news", "0 项调研中 · 1 份未读\n2 个兴趣", true);
   assert.match(renderCard(stats, darkTheme, 100).join("\n"), /News · 状态概览.*0 项调研中.*\/aoa:news open/s);
 
-  const newsCard = newsOutboxCard("News · 简报通知 · 输出 #3", "标题\n要点一\n要点二\n要点三\n要点四\n要点五", true);
+  const newsCard = outboxCard("News · 简报通知 · 输出 #3", "标题\n要点一\n要点二\n要点三\n要点四\n要点五", true);
   assert.match(renderCard(newsCard, darkTheme, 100).join("\n"), /News · 简报通知.*\/aoa:news open/s);
 
   const mem = memoryCard({ name: "小明", likes: "天文" }, [{ label: "words.likes", text: "恐龙" }]);
