@@ -155,6 +155,21 @@ test("数据库与身份文档不配套或只剩会话时，不补建缺失文�
   assert.equal(existsSync(profile), false);
 });
 
+test("首次启动前选好词库或写好应用配置不算残留历史，应用留下的记录仍会拦住新建", (t) => {
+  workspace(t);
+  for (const app of ["words", "garden"]) mkdirSync("context/apps/" + app, { recursive: true });
+  writeFileSync("context/apps/words/words.txt", "apple: 苹果");
+  writeFileSync("context/apps/garden/settings.json", "{}");
+  assert.equal(inspectIdentity(), "create");
+  for (const path of ["news/reports", "garden/photos"]) {
+    mkdirSync("context/apps/" + path, { recursive: true });
+    assert.throws(() => inspectIdentity(), /缺少.*memory\.db.*仍有本地记录/);
+    rmSync("context/apps/" + path, { recursive: true });
+  }
+  writeFileSync("context/apps/words/last-prompt.md", "旧提示");
+  assert.throws(() => inspectIdentity(), /仍有本地记录/);
+});
+
 test("无法识别的数据库拒绝登记并提示恢复", (t) => {
   workspace(t);
   mkdirSync("context");

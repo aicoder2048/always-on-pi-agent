@@ -95,7 +95,6 @@ const named: Record<string, number> = {
   "channels/tui/command-editor.ts": 2,
   "channels/tui/views.ts": 7,
   "core/goals.ts": 2, // 旧库升级 · 授权列的历史默认值、反馈回填
-  "core/identity.ts": 2,
   "runtime/bridge.ts": 1,
   "runtime/db.ts": 7, // 旧库升级 · 归属回填
   "runtime/host.ts": 46,

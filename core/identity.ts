@@ -84,11 +84,23 @@ function registration(db: DatabaseSync): Pick<Identity, "agentId" | "registeredA
   return { agentId: row.agent_id, registeredAt: row.registered_at, origin: row.origin };
 }
 
+/** 用户可以在首次启动前放好应用的配置文件。子目录和最近提示词只会由运行过的应用留下。 */
+function appHistory() {
+  const root = "context/apps";
+  if (!existsSync(root)) return false;
+  return readdirSync(root, { withFileTypes: true }).some(
+    (app) =>
+      app.isDirectory() &&
+      readdirSync(`${root}/${app.name}`, { withFileTypes: true }).some(
+        (entry) => entry.isDirectory() || entry.name === "last-prompt.md",
+      ),
+  );
+}
+
 function inspectWorkspace(): keyof typeof choices | "ready" {
   if (!existsSync(memory)) {
     if (
-      existsSync("context/apps/words/last-prompt.md") ||
-      existsSync("context/apps/news/reports") ||
+      appHistory() ||
       (existsSync("context") &&
         readdirSync("context").some(
           (name) =>
