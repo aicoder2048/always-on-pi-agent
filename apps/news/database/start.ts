@@ -22,8 +22,13 @@ export function startNews(
   registerJobDetails(db, "news", (ref, status) => jobDetails(db, ref, status));
   return {
     news,
-    connect(offline: boolean) {
-      return createDelivery(store, news, offline || provider ? { AOA_NEWS_TTS: "off" } : process.env);
+    connect(offline: boolean, channelStatus?: () => string) {
+      return createDelivery(
+        store,
+        news,
+        offline || provider ? { AOA_NEWS_TTS: "off" } : process.env,
+        channelStatus,
+      );
     },
     panel: () => panel(db),
     timerSummary: () => timerSummary(db),

@@ -1,3 +1,4 @@
+import { addonReceiver, connectTelegram } from "./telegram.ts";
 import { scopedDatabase } from "./storage.ts";
 import type { Provider } from "../apps/news/types.ts";
 import { openIdentity } from "../core/identity.ts";
@@ -30,6 +31,7 @@ import { webActions } from "./web-actions.ts";
 
 export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launchBrowser) {
   const pages = new Map<string, WebApp>();
+  let telegram: ReturnType<typeof connectTelegram> | undefined;
   let web: ReturnType<typeof localWeb> | undefined;
   function page(id: string) {
     if (ready && process.env.AOA_WEB !== "off" && enabled(id)) return pages.get(id);
@@ -114,6 +116,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
       input,
       model: host.model(),
       apps: appViews(),
+      telegram: telegram?.status(),
       commands: registered,
     });
     const round = host.round();
@@ -173,6 +176,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     lastError = message;
   }
   function poll() {
+    telegram?.poll();
     try {
       news?.poll();
     } catch (error) {
@@ -232,12 +236,29 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         });
       } else host = coach!.legacy;
       coach?.attach();
-      news?.connect(ctx, !!provider);
+      news?.connect(ctx, !!provider, () => telegram?.status() ?? "Telegram 已关闭");
+      if (!provider) {
+        const receivers = [];
+        if (news) receivers.push(news.telegram());
+        if ("telegram" in host && host.telegram) receivers.push(host.telegram);
+        for (const app of addons) {
+          const route = addonReceiver(db, app, extra.get(app.id)!.api);
+          if (route) receivers.push(route);
+        }
+        telegram = connectTelegram(db, {
+          receivers,
+          apps: entries.filter((e) => e.active).map((e) => e.id),
+          remote: "remote" in host ? host.remote : undefined,
+          warn: (text) => ctx.ui.notify(text, "warning"),
+          startSite: news?.startSite,
+        });
+      }
       if (ctx.mode === "tui" && process.env.AOA_WEB !== "off") {
         if ("web" in host && host.web) pages.set("words", host.web);
         if (news) pages.set("news", news.web());
       }
     } catch (error) {
+      await telegram?.close();
       await news?.close();
       workspace?.close();
       configureIdentity(undefined);
@@ -291,6 +312,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     try {
       const tasks = await Promise.allSettled([
         closingWeb,
+        telegram?.close(),
         news?.close(),
         host.close(),
         coach?.close(),
@@ -505,6 +527,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
       title: "应用与能力",
       rows: [
         { label: agentName, text: "直接聊天 · 会话 · 心跳" },
+        { label: "渠道", text: telegram?.status() ?? "Telegram 已关闭" },
         ...entries.map(({ id, available, active }) => {
           const app = views.get(id);
           return {

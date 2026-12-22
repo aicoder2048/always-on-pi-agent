@@ -701,3 +701,64 @@ test("已由嵌入式宿主保存的练习在 Web 专属宿主恢复为普通聊
   assert.equal(host.activity().answering, false);
   assert.equal(c.db.prepare("SELECT status FROM coach_rounds WHERE quiz_id=1").get()?.status, "abandoned");
 });
+
+test("Telegram 管理私聊独立排队，重启仍按原输入回查，不切换本地话题或开放工具", async (t) => {
+  const c = await classroom(t, [], true);
+  c.host.thread("new 本地");
+  const selected = () => c.db.prepare("SELECT selected_id AS id FROM sm_selection").get()?.id;
+  const local = selected();
+  c.responses(fauxAssistantMessage("第一次回答"), fauxAssistantMessage("第二次回答"));
+  const chat = c.host.remote;
+  const first = chat.submit("telegram:123:11", "telegram:123:11:1", "你好");
+  const second = chat.submit("telegram:123:11", "telegram:123:11:2", "再说一次");
+  assert.equal(chat.submit("telegram:123:11", "telegram:123:11:1", "你好"), first);
+  await c.idle();
+  assert.equal(selected(), local);
+  assert.equal(c.requests.length, 2);
+  assert.equal(getCurrentTools(c.requests[0].messages).length, 0);
+  assert.equal(chat.result(second), "第二次回答");
+  const reboot = await c.restart();
+  assert.equal(reboot.remote.result(first), "第一次回答");
+  const remoteId = c.db.prepare("SELECT id FROM sm_sessions WHERE kind='remote'").get()!.id;
+  reboot.thread("open " + remoteId);
+  assert.equal(selected(), local);
+  assert.match(c.display.slice(-6).join(" "), /远程私聊.*只读/);
+  c.responses(fauxAssistantMessage("本地回复"), fauxAssistantMessage("远程回复"));
+  reboot.input("只给本机看的文字");
+  await c.idle();
+  const third = reboot.remote.submit("telegram:123:11", "telegram:123:11:3", "继续");
+  await c.idle();
+  assert.equal(reboot.remote.result(third), "远程回复");
+  assert.doesNotMatch(JSON.stringify(c.requests.at(-1)!.messages), /只给本机看的文字|本地回复/);
+  assert.equal(getCurrentTools(c.requests.at(-1)!.messages).length, 0);
+  assert.equal(selected(), local);
+});
+
+test("Telegram 只给管理私聊出题和回执，网页作答，Outbox 和本地话题保持不变", async (t) => {
+  const c = await classroom(t, [], true);
+  c.host.thread("new 课堂");
+  const selected = () => c.db.prepare("SELECT selected_id AS id FROM sm_selection").get()?.id;
+  const local = selected();
+  const route = c.host.telegram!;
+  const input = {
+    binding: "telegram:123:10",
+    chat: "10",
+    manager: false,
+    key: "telegram:123:10:1",
+    text: "/quiz",
+  };
+  assert.equal(route.accept(input), undefined);
+  assert.equal(c.db.prepare("SELECT count(*) n FROM inbox").get()?.n, 0);
+  const answer = route.accept({ ...input, manager: true })!;
+  assert.ok(answer.job);
+  assert.equal(route.finished(answer.job), false);
+  assert.equal(selected(), local);
+  c.finish(answer.job, "quiz", "1 | apple | 苹果");
+  assert.equal(route.finished(answer.job), true);
+  const notification = route.message({ kind: "done", job: answer.job, manager: true, body: "" });
+  assert.ok(notification);
+  assert.match(notification.text, /已就绪/);
+  assert.doesNotMatch(notification.text, /apple/);
+  assert.equal(c.db.prepare("SELECT status FROM outbox WHERE job_id=?").get(answer.job)?.status, "unread");
+  assert.equal(selected(), local);
+});

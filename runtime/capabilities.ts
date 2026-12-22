@@ -14,6 +14,7 @@ export type App = {
   capabilities: readonly string[];
   channels: readonly string[];
   commands: Record<string, Command>;
+  telegram?(args: string, api: AppApi): string;
   tasks: Record<string, Task>;
   summary?: (api: Pick<AppApi, "get" | "read">) => AppSummary;
 };

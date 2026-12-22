@@ -3,7 +3,8 @@ import childProcess from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { parseTelegram } from "../../../channels/telegram/config.ts";
-import { createTelegram } from "../telegram.ts";
+import { openTelegram } from "../../../channels/telegram/index.ts";
+import { telegramReceiver } from "../telegram.ts";
 
 const site = "mac.private.ts.net";
 const config = { chatIds: ["11", "22"], interestChatId: "11", notify: true, tailscaleReports: site };
@@ -45,22 +46,24 @@ function fixture(t: TestContext) {
     return Response.json({ ok: settings.fail !== "rejected" });
   });
   const start = (params: unknown = config) =>
-    createTelegram(db, parseTelegram(params), {
-      command(name, args, key, binding) {
-        commands.push([name, args, key, ...(binding ? [binding] : [])]);
-        if (name === "news") {
-          const id = db
-            .prepare("INSERT INTO news_runs(request_id,topic) VALUES(?,?)")
-            .run(key, args.replace(/^topic /, "") || "机器人").lastInsertRowid;
-          db.prepare("INSERT INTO inbox(id,updated) VALUES(?,?)").run(id, Date.now());
-          if (settings.rollback) throw new Error("模拟入队中断");
-        }
-        return `已受理 ${name} ${args}`;
-      },
-      canNotify: () => settings.allowed,
-      origin: () => settings.origin,
-      audioPending: () => settings.pending,
-    });
+    openTelegram(db, parseTelegram(params), [
+      telegramReceiver(db, {
+        command(name, args, key, binding) {
+          commands.push([name, args, key, ...(binding ? [binding] : [])]);
+          if (name === "news") {
+            const id = db
+              .prepare("INSERT INTO news_runs(request_id,topic) VALUES(?,?)")
+              .run(key, args.replace(/^topic /, "") || "机器人").lastInsertRowid;
+            db.prepare("INSERT INTO inbox(id,updated) VALUES(?,?)").run(id, Date.now());
+            if (settings.rollback) throw new Error("模拟入队中断");
+          }
+          return `已受理 ${name} ${args}`;
+        },
+        canNotify: () => settings.allowed,
+        origin: () => settings.origin,
+        audioPending: () => settings.pending,
+      }),
+    ]);
   async function poll(client: ReturnType<typeof start>, ...batch: unknown[]) {
     updates = batch.map((message) => ({ update_id: ++counter, message }));
     client.poll();
@@ -243,7 +246,7 @@ test("明确拒绝时重试，发送中断后不自动重发，状态不含令�
   await poll(client, message(1, "/news test"));
   await poll(client);
   assert.equal(sent.length, 1);
-  db.exec("UPDATE news_telegram SET due=0");
+  db.exec("UPDATE telegram_events SET due=0");
   settings.fail = "network";
   await poll(client);
   assert.doesNotMatch(client.status(), /123:fake/);
@@ -274,9 +277,9 @@ test("旧渠道游标原地迁移，授权撤回后不补发积压通知", async
   const client = start();
   await poll(client);
   assert.equal(offsets[0], 40);
-  assert.equal(db.prepare("SELECT state FROM news_telegram WHERE event='stale'").get()?.state, "silent");
+  assert.equal(db.prepare("SELECT state FROM telegram_events WHERE event='stale'").get()?.state, "silent");
   assert.equal(sent.length, 0);
-  assert.equal(db.prepare("SELECT state FROM news_telegram WHERE event='done:1'").get()?.state, "silent");
+  assert.equal(db.prepare("SELECT state FROM telegram_events WHERE event='done:1'").get()?.state, "silent");
   settings.allowed = true;
   await poll(client, message(2, "/news 新委托"));
   assert.equal(sent.length, 1);

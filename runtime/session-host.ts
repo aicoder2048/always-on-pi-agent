@@ -157,7 +157,7 @@ export async function openSessionHost(opts: HostOptions) {
           model: ctx.model,
           thinkingLevel: pi.getThinkingLevel(),
           systemPrompt: mainPrompt(readText("core/prompts/main-agent.system.md"), notes(db).name),
-          tools: words?.tools(attempt) ?? [],
+          tools: remoteSession(attempt.sessionId) ? [] : (words?.tools(attempt) ?? []),
         };
       },
     }));
@@ -166,6 +166,46 @@ export async function openSessionHost(opts: HostOptions) {
   let target: number | undefined;
   let stream: (Attempt & { text: string; visible: boolean }) | undefined;
   let closed: Promise<void> | undefined;
+
+  function remoteSession(id: number) {
+    return !!db.prepare("SELECT 1 FROM sm_sessions WHERE id=? AND kind='remote'").get(id);
+  }
+  function remoteEvent(eventId: number) {
+    return db
+      .prepare(
+        `
+      SELECT e.session_id, e.status FROM sm_events e JOIN sm_sessions s ON s.id=e.session_id
+      WHERE e.id=? AND e.kind='input' AND s.kind='remote' AND e.source_key LIKE 'remote:%'
+    `,
+      )
+      .get(eventId);
+  }
+  const remote = {
+    submit(binding: string, key: string, text: string) {
+      return transaction(db, () => {
+        const id = sm.ensure("remote:" + binding, "远程私聊", "remote");
+        return sm.accept({ id, key: "remote:" + key, kind: "input", text });
+      });
+    },
+    finished(event: number) {
+      const row = remoteEvent(event);
+      return !!row && !["queued", "running"].includes(String(row.status));
+    },
+    result(event: number) {
+      const row = remoteEvent(event);
+      if (!row) return;
+      const id = Number(row.session_id);
+      if (row.status === "completed") {
+        try {
+          const text = sm.reply(id, event);
+          if (text) return text;
+        } catch {
+          return "无法读取回复，请在本机检查会话 #" + id + "。";
+        }
+      }
+      return "本次对话未完成，请在本机检查会话 #" + id + "。";
+    },
+  };
 
   function selected() {
     return sm.snapshot().selectedId;
@@ -351,8 +391,16 @@ export async function openSessionHost(opts: HostOptions) {
       );
     }
   }
+  let reviewedRemoteEvent: number | undefined;
   function restore(id: number) {
     const preview = sm.preview(id);
+    reviewedRemoteEvent = undefined;
+    if (remoteSession(id)) {
+      show("远程私聊 #" + id + " · 只读预览，终端输入仍发往原话题。");
+      displayHistory(id, preview);
+      reviewedRemoteEvent = sm.snapshot().sessions.find((s) => s.id === id)?.interrupted;
+      return;
+    }
     sm.select(id);
     divider();
     displayHistory(id, preview);
@@ -383,9 +431,13 @@ export async function openSessionHost(opts: HostOptions) {
     if (resume) {
       const event = Number(resume[1]);
       const { selectedId, sessions } = sm.snapshot();
-      if (!sessions.some((s) => s.id === selectedId && s.interrupted === event))
+      if (
+        event !== reviewedRemoteEvent &&
+        !sessions.some((s) => s.id === selectedId && s.interrupted === event)
+      )
         return "请先打开中断的会话，检查已有结果。";
       sm.resolve(event);
+      reviewedRemoteEvent = undefined;
       return "已解除暂停。原请求不会自动重试。";
     }
     return "用法 /aoa:thread new [标题]、/aoa:thread open 编号、/aoa:thread stop [编号]、/aoa:thread resolve 事件编号";
@@ -418,6 +470,8 @@ export async function openSessionHost(opts: HostOptions) {
     if (stream.visible) renderStream();
   });
   return {
+    remote,
+    telegram: words?.telegram,
     web: words?.web,
     destination: () => (target ? status() : undefined),
     currentSession: () => status(true),

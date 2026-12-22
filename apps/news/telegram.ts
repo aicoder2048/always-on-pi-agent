@@ -1,14 +1,14 @@
 import { notices } from "./database/access.ts";
 import type { NewsStore } from "./database/access.ts";
-import type { TelegramConfig } from "../../channels/telegram/config.ts";
-import { telegram as openTelegram } from "./database/access.ts";
+import type { Receiver } from "../../channels/telegram/index.ts";
 import { accept, type Hooks } from "./telegram/commands.ts";
 import { completion } from "./telegram/completion.ts";
 
-export function createTelegram(db: NewsStore, config: TelegramConfig, hooks: Hooks) {
+export function telegramReceiver(db: NewsStore, hooks: Hooks): Receiver {
   const store = notices(db);
-  return openTelegram(db, config, {
+  return {
     app: "news",
+    help: "News · /news 主题 · /interest list · /timer list · /reports · /status",
     origin: hooks.origin,
     accept: (input) => accept(store, hooks, input),
     finished: store.finished,
@@ -23,5 +23,5 @@ export function createTelegram(db: NewsStore, config: TelegramConfig, hooks: Hoo
       if (kind === "reply") return { text: body };
       return false;
     },
-  });
+  };
 }

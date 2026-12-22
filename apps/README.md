@@ -38,3 +38,15 @@ export const tasks = { greet: () => "固定回执" };
 - [Words](words/README.md) 与 [News](news/README.md) 的专用数据库适配器还负责旧表迁移和事务。所有应用共用一个进程和 `context/memory.db`，只安装受信任的代码。依赖检查和应用接口提供逻辑隔离，无法沙箱化任意 Node.js 代码。
 
 [内置应用的课堂操作](../docs/v2.1.5-quickstart.md)
+
+## 接入 Telegram
+
+在应用的 `channels`、`capabilities` 和安装清单的 `allow` 中都加入 `"telegram"`。例如让上面的 hello 应用响应管理员私聊的 `/hello 早上好`，再在入口导出以下函数。
+
+```ts
+export function telegram(args: string, api: AppApi): string {
+  return "任务 #" + api.submit("greet", args);
+}
+```
+
+宿主只传入 `/应用标识` 后的参数和该应用的 API。函数在收件事务内同步返回非空回执，耗时操作交给任务。普通私聊、自由对话和其他应用的命令不会进入此函数。宿主和内置应用已使用的命令保留。见[渠道配置](../channels/telegram/README.md)。

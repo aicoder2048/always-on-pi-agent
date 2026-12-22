@@ -1,3 +1,4 @@
+import type { Receiver } from "../../../channels/telegram/index.ts";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { Attempt } from "../../../runtime/sessions/index.ts";
@@ -10,7 +11,7 @@ import { openRounds } from "./words-rounds.ts";
 import { describeOutput } from "../ui/inspection.ts";
 import { feedbackCard, questionCard, quizCard } from "../ui/learning.ts";
 import { queueQuiz } from "../loop.ts";
-import { reviews } from "./memory.ts";
+import { reviews, studyPlan } from "./memory.ts";
 import type { Task } from "../prompts.ts";
 import { replyCard, replyMessage } from "../replies.ts";
 import { createWordsWeb } from "./words-web.ts";
@@ -268,6 +269,45 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
       consume(id);
     });
   }
+  const telegram: Receiver = {
+    app: "words",
+    help: "Words · /words · /quiz",
+    accept({ manager, key, text }) {
+      if (!manager) return;
+      if (text === "/words") {
+        const { due, available } = studyPlan(db);
+        return {
+          managed: true,
+          kind: "reply",
+          job: null,
+          body: `Words · 待复习 ${due} 词 · 可学新词 ${available} 个`,
+        };
+      }
+      if (text !== "/quiz") return;
+      const body = process.env.AOA_WEB === "off" ? webPractice : newQuiz(key, undefined, false);
+      const job = db.prepare("SELECT job_id FROM coach_dispatches WHERE source_key=?").get(key)?.job_id;
+      return { managed: true, kind: "reply", job: job ? Number(job) : null, body };
+    },
+    scheduled: () => [],
+    finished: (job) =>
+      !!db
+        .prepare(
+          "SELECT 1 FROM inbox WHERE id=? AND app='words' AND kind='quiz' AND status IN ('done','failed','denied','cancelled')",
+        )
+        .get(job),
+    message({ kind, body, job }) {
+      if (kind === "reply") return { text: body };
+      if (kind !== "done" || job === null) return false;
+      const row = db.prepare("SELECT status FROM inbox WHERE id=? AND app='words' AND kind='quiz'").get(job);
+      if (!row) return false;
+      return {
+        text:
+          row.status === "done"
+            ? `题单 #${job} 已就绪。请用 /aoa:words open → 练习。`
+            : `出题任务 #${job} 未完成，请在本机查看。`,
+      };
+    },
+  };
   const web = createWordsWeb(db, unit, {
     active,
     editRound: rounds.editRound,
@@ -279,6 +319,7 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
   });
   return {
     web,
+    telegram,
     owner,
     describe,
     open,

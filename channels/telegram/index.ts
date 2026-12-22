@@ -2,9 +2,10 @@ import type { DatabaseSync as DB } from "node:sqlite";
 import { transaction } from "../../runtime/db.ts";
 import { authenticate, credential, type Incoming, type TelegramConfig } from "./config.ts";
 
-type Receiver = {
+export type Receiver = {
   app: string;
-  origin(): string | undefined;
+  help?: string;
+  origin?(): string | undefined;
   accept(input: Incoming): { managed: boolean; job: number | null; kind: string; body: string } | undefined;
   finished(job: number): boolean;
   scheduled(binding: string): number[];
@@ -19,77 +20,106 @@ type Receiver = {
 
 function install(db: DB) {
   db.exec(`
-    CREATE TABLE IF NOT EXISTS news_telegram_offsets(bot TEXT PRIMARY KEY, cursor INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS news_telegram(
-      event TEXT PRIMARY KEY, bot TEXT NOT NULL, chat TEXT NOT NULL, managed INTEGER NOT NULL,
+    CREATE TABLE IF NOT EXISTS telegram_offsets(bot TEXT PRIMARY KEY, cursor INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS telegram_events(
+      event TEXT PRIMARY KEY, app TEXT NOT NULL, bot TEXT NOT NULL, chat TEXT NOT NULL, managed INTEGER NOT NULL,
       job INTEGER, kind TEXT NOT NULL, body TEXT NOT NULL DEFAULT '',
       state TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL DEFAULT 0
     );
-    CREATE INDEX IF NOT EXISTS telegram_pending ON news_telegram(bot,state,due);
-    CREATE UNIQUE INDEX IF NOT EXISTS telegram_notice ON news_telegram(job,kind) WHERE job IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS telegram_events_pending ON telegram_events(bot,state,due);
+    CREATE UNIQUE INDEX IF NOT EXISTS telegram_events_notice ON telegram_events(app,bot,chat,job,kind)
+      WHERE job IS NOT NULL;
   `);
-  if (!db.prepare("SELECT 1 FROM pragma_table_info('news_telegram') WHERE name='app'").get())
-    db.exec("ALTER TABLE news_telegram ADD COLUMN app TEXT NOT NULL DEFAULT 'news'");
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='news_telegram'").get()) {
+    const app = db.prepare("SELECT 1 FROM pragma_table_info('news_telegram') WHERE name='app'").get()
+      ? "app"
+      : "'news'";
+    db.exec(`
+      INSERT INTO telegram_events(event,app,bot,chat,managed,job,kind,body,state,attempts,due)
+      SELECT event,${app},bot,chat,managed,job,kind,body,state,attempts,due FROM news_telegram ORDER BY rowid;
+      DROP TABLE news_telegram;
+    `);
+  }
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='news_telegram_offsets'").get())
+    db.exec(`
+      INSERT INTO telegram_offsets(bot,cursor) SELECT bot,cursor FROM news_telegram_offsets;
+      DROP TABLE news_telegram_offsets;
+    `);
 }
 
-export function openTelegram(db: DB, config: TelegramConfig, hooks: Receiver) {
+export function openTelegram(db: DB, config: TelegramConfig, receivers: Receiver[]) {
+  const routes = new Map(receivers.map((receiver) => [receiver.app, receiver]));
+  if (routes.size !== receivers.length) throw new Error("Telegram 应用接收器重复。");
   const { bot, token } = credential(config.keychainBotId);
   const owner = config.interestChatId ?? (config.chatIds.length === 1 ? config.chatIds[0] : undefined);
   const manager = config.notify ? owner : undefined;
   const site = config.tailscaleReports && "https://" + config.tailscaleReports;
-  const origin = () => (site && site === hooks.origin() ? site : undefined);
+  const origin = (receiver: Receiver) => (site && site === receiver.origin?.() ? site : undefined);
   const controller = new AbortController();
   const { signal } = controller;
   let work: Promise<void> | undefined;
   let state = "等待首次轮询";
   transaction(db, () => {
     install(db);
-    db.prepare(
-      `UPDATE news_telegram SET state='silent', body=''
-      WHERE app=? AND bot=? AND job IS NULL AND state='pending'`,
-    ).run(hooks.app, bot);
+    const suppress = db.prepare(
+      `UPDATE telegram_events SET state='silent', body=''
+      WHERE app=? AND bot=? AND job IS NULL AND kind!='receipt' AND state='pending'`,
+    );
+    for (const app of routes.keys()) suppress.run(app, bot);
   });
 
   function receiveMessage(message: unknown) {
     const input = authenticate(config, bot, manager, message);
-    if (!input || db.prepare("SELECT 1 FROM news_telegram WHERE event=?").get(input.key)) return;
-    const reply = hooks.accept(input);
-    if (!reply) return;
-    if (reply.managed && !input.manager) throw new Error("私聊无管理权限。");
-    db.prepare(
-      "INSERT INTO news_telegram(event,app,bot,chat,managed,job,kind,body,state) VALUES (?,?,?,?,?,?,?,?,?)",
-    ).run(
-      input.key,
-      hooks.app,
-      bot,
-      input.chat,
-      Number(reply.managed),
-      reply.job,
-      reply.kind,
-      config.notify ? reply.body.slice(0, 4000) : "",
-      config.notify ? "pending" : "silent",
-    );
+    if (!input || db.prepare("SELECT 1 FROM telegram_events WHERE event=?").get(input.key)) return;
+    for (const receiver of routes.values()) {
+      const reply = receiver.accept(input);
+      if (reply === undefined) continue;
+      if (reply.managed && !input.manager) throw new Error("私聊无管理权限。");
+      db.prepare(
+        "INSERT INTO telegram_events(event,app,bot,chat,managed,job,kind,body,state) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run(
+        input.key,
+        receiver.app,
+        bot,
+        input.chat,
+        Number(reply.managed),
+        reply.job,
+        reply.kind,
+        config.notify ? reply.body.slice(0, 4000) : "",
+        config.notify ? "pending" : "silent",
+      );
+      return;
+    }
+  }
+
+  function authorized(chat: string, managed: boolean) {
+    return config.chatIds.includes(chat) && (!managed || chat === manager);
   }
 
   function queueResults() {
     const insert = db.prepare(
-      "INSERT OR IGNORE INTO news_telegram(event,app,bot,chat,managed,job,kind) VALUES (?,?,?,?,?,?,'done')",
+      "INSERT OR IGNORE INTO telegram_events(event,app,bot,chat,managed,job,kind) VALUES (?,?,?,?,?,?,'done')",
     );
-    const replies = db
-      .prepare(
-        `
-      SELECT job, chat, managed FROM news_telegram t WHERE app=? AND bot=? AND kind='reply'
+    function queue(app: string, chat: string, managed: boolean, job: number) {
+      insert.run(`done:${app}:${bot}:${chat}:${job}`, app, bot, chat, Number(managed), job);
+    }
+    const replies = db.prepare(`
+      SELECT job, chat, managed FROM telegram_events t WHERE app=? AND bot=? AND kind='reply'
         AND job IS NOT NULL AND state IN ('sent','failed','sending')
-        AND NOT EXISTS(SELECT 1 FROM news_telegram d WHERE d.job=t.job AND d.kind='done')
-    `,
-      )
-      .all(hooks.app, bot);
-    for (const row of replies)
-      if (hooks.finished(Number(row.job)))
-        insert.run("done:" + row.job, hooks.app, bot, row.chat, row.managed, row.job);
-    if (manager)
-      for (const job of hooks.scheduled(`telegram:${bot}:${manager}`))
-        insert.run("done:" + job, hooks.app, bot, manager, 1, job);
+        AND NOT EXISTS(SELECT 1 FROM telegram_events d WHERE d.app=t.app AND d.bot=t.bot
+          AND d.chat=t.chat AND d.job=t.job AND d.kind='done')
+    `);
+    for (const receiver of routes.values()) {
+      for (const row of replies.all(receiver.app, bot)) {
+        const chat = String(row.chat);
+        const managed = Boolean(row.managed);
+        const job = Number(row.job);
+        if (authorized(chat, managed) && receiver.finished(job)) queue(receiver.app, chat, managed, job);
+      }
+      if (manager && authorized(manager, true))
+        for (const job of receiver.scheduled(`telegram:${bot}:${manager}`))
+          queue(receiver.app, manager, true, job);
+    }
   }
 
   async function api(method: "getUpdates" | "sendMessage", body: object) {
@@ -106,7 +136,7 @@ export function openTelegram(db: DB, config: TelegramConfig, hooks: Receiver) {
   }
 
   async function receive() {
-    const cursor = db.prepare("SELECT cursor FROM news_telegram_offsets WHERE bot=?").get(bot)?.cursor;
+    const cursor = db.prepare("SELECT cursor FROM telegram_offsets WHERE bot=?").get(bot)?.cursor;
     const data = await api("getUpdates", { offset: cursor ?? -1, allowed_updates: ["message"] });
     if (data.ok !== true || !Array.isArray(data.result)) throw new Error("轮询失败");
     transaction(db, () => {
@@ -118,32 +148,33 @@ export function openTelegram(db: DB, config: TelegramConfig, hooks: Receiver) {
         next = update.update_id + 1;
         if (cursor !== undefined && update.update_id >= Number(cursor)) receiveMessage(update.message);
       }
-      db.prepare("INSERT OR REPLACE INTO news_telegram_offsets VALUES(?,?)").run(bot, next);
+      db.prepare("INSERT OR REPLACE INTO telegram_offsets VALUES(?,?)").run(bot, next);
     });
   }
 
   async function deliver() {
-    queueResults();
+    transaction(db, queueResults);
     const pending = db
       .prepare(
-        `SELECT event,chat,managed,job,kind,body,attempts FROM news_telegram
-      WHERE app=? AND bot=? AND state='pending' AND due<=? ORDER BY rowid`,
+        `SELECT event,app,chat,managed,job,kind,body,attempts FROM telegram_events
+      WHERE bot=? AND state='pending' AND due<=? ORDER BY rowid`,
       )
-      .all(hooks.app, bot, Date.now());
+      .all(bot, Date.now());
     let budget = 20;
     for (const row of pending) {
       if (signal.aborted || !budget) return;
+      const receiver = routes.get(String(row.app));
       const chat = String(row.chat);
-      if (!config.chatIds.includes(chat) || (row.managed && chat !== manager)) continue;
-      const message = hooks.message({
+      if (!receiver || !authorized(chat, Boolean(row.managed))) continue;
+      const message = receiver.message({
         kind: String(row.kind),
         job: row.job === null ? null : Number(row.job),
         body: String(row.body),
         manager: chat === manager,
-        site: origin(),
+        site: origin(receiver),
       });
       if (message === false) {
-        db.prepare("UPDATE news_telegram SET state='silent',body='' WHERE event=? AND state='pending'").run(
+        db.prepare("UPDATE telegram_events SET state='silent',body='' WHERE event=? AND state='pending'").run(
           row.event,
         );
         continue;
@@ -152,7 +183,7 @@ export function openTelegram(db: DB, config: TelegramConfig, hooks: Receiver) {
       // Bot API 没有幂等发送键。先落盘，网络中断或崩溃时保留未知状态，避免重发。
       const claimed = db
         .prepare(
-          "UPDATE news_telegram SET state='sending',attempts=attempts+1 WHERE event=? AND state='pending'",
+          "UPDATE telegram_events SET state='sending',attempts=attempts+1 WHERE event=? AND state='pending'",
         )
         .run(row.event);
       if (!claimed.changes) continue;
@@ -167,7 +198,7 @@ export function openTelegram(db: DB, config: TelegramConfig, hooks: Receiver) {
       const status = result.ok ? "sent" : attempts >= 3 ? "failed" : "pending";
       const delay = Math.max(15 * attempts, Number(result.parameters?.retry_after) || 0);
       db.prepare(
-        "UPDATE news_telegram SET state=?,due=?,body=CASE WHEN ?='pending' THEN body ELSE '' END WHERE event=?",
+        "UPDATE telegram_events SET state=?,due=?,body=CASE WHEN ?='pending' THEN body ELSE '' END WHERE event=?",
       ).run(status, Date.now() + delay * 1000, status, row.event);
       if (result.error_code === 429) return;
     }
@@ -189,10 +220,16 @@ export function openTelegram(db: DB, config: TelegramConfig, hooks: Receiver) {
   }
 
   function status() {
-    const count = db
-      .prepare("SELECT count(*) n FROM news_telegram WHERE app=? AND bot=? AND state IN ('sending','failed')")
-      .get(hooks.app, bot)!.n;
-    return [`Telegram ${state}`, origin() && "私有网页已连接", count && `${count} 条投递失败或结果未知`]
+    const failures = db.prepare(
+      "SELECT app,count(*) n FROM telegram_events WHERE bot=? AND state IN ('sending','failed') GROUP BY app",
+    );
+    let count = 0;
+    for (const row of failures.all(bot)) if (routes.has(String(row.app))) count += Number(row.n);
+    return [
+      `Telegram ${state}`,
+      [...routes.values()].some((receiver) => origin(receiver)) && "私有网页已连接",
+      count && `${count} 条投递失败或结果未知`,
+    ]
       .filter(Boolean)
       .join(" · ");
   }

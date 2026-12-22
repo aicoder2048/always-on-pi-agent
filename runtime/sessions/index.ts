@@ -182,6 +182,11 @@ export function openSessionManager({ db, root, runtime }: Options) {
       return eventId;
     },
     preview,
+    reply(id: number, eventId: number) {
+      return inspect(id).history?.completed.find(
+        (reply) => reply.sessionId === id && reply.eventId === eventId,
+      )?.text;
+    },
     seen: (id: number, eventId: number) => write(() => store.seen(id, eventId)),
     resolve(eventId: number) {
       write(() => store.resolve(eventId));

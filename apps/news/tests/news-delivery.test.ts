@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -8,6 +8,8 @@ import { goalsCommand, installGoals } from "../../../core/goals.ts";
 import { setNewsClock } from "../clock.ts";
 import { createDelivery } from "../delivery.ts";
 import { createNews } from "../engine.ts";
+import { openTelegram } from "../../../channels/telegram/index.ts";
+import { parseTelegram } from "../../../channels/telegram/config.ts";
 
 test("模拟 Telegram 管理私聊 → 本地授权 → 定时选题 → 网页和回执，重启不重复、不读走 Outbox", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "news-delivery-"));
@@ -17,8 +19,6 @@ test("模拟 Telegram 管理私聊 → 本地授权 → 定时选题 → 网页�
   process.env = {
     ...env,
     TELEGRAM_BOT_TOKEN: "111:stub",
-    AOA_NEWS_CHANNELS: "",
-    AOA_NEWS_TELEGRAM: "on",
     AOA_NEWS_TTS: "off",
   };
   const db = openDb(":memory:");
@@ -73,9 +73,13 @@ test("模拟 Telegram 管理私聊 → 本地授权 → 定时选题 → 网页�
     messages = [];
     return Response.json({ ok: true, result });
   });
-  mkdirSync("context");
-  let delivery = createDelivery(db, news);
+  const config = parseTelegram({ chatIds: ["42"], notify: true });
+  let telegram: ReturnType<typeof openTelegram>;
+  const status = () => telegram?.status() ?? "";
+  let delivery = createDelivery(db, news, process.env, status);
+  telegram = openTelegram(db, config, [delivery.telegram]);
   t.after(async () => {
+    await telegram.close();
     await delivery.close();
     await news.close();
     db.close();
@@ -83,16 +87,15 @@ test("模拟 Telegram 管理私聊 → 本地授权 → 定时选题 → 网页�
     process.chdir(cwd);
     rmSync(dir, { recursive: true, force: true });
   });
-  assert.match(delivery.error(), /Telegram 未启动/);
-  await delivery.close();
-  writeFileSync("context/channels.json", JSON.stringify({ telegram: { chatIds: ["42"], notify: true } }));
-  delivery = createDelivery(db, news);
+  assert.match(delivery.status(), /Telegram 等待首次轮询/);
   const poll = async (...args: string[]) => {
     messages = args;
     delivery.poll();
-    await delivery.idle();
+    telegram.poll();
+    await Promise.all([delivery.idle(), telegram.idle()]);
   };
   await poll("/news 过期积压");
+  assert.match(delivery.status(), /Telegram 收件与回执已开启/);
   await poll("/interest add robot", "/news grant G1 7 3 1 flex", "/timer every 2h");
   assert.equal(db.prepare("SELECT count(*) n FROM news_grants").get()?.n, 0);
   assert.match(sent.at(-1)!, /flex/);
@@ -109,17 +112,12 @@ test("模拟 Telegram 管理私聊 → 本地授权 → 定时选题 → 网页�
   assert.match(readFileSync("context/apps/news/reports/1.html", "utf8"), /十次成功九次/);
   assert.equal(delivery.archive.published("/2.html"), undefined);
   const before = sent.length;
+  await telegram.close();
   await delivery.close();
-  // Reuse a legacy channels file without copying it, even if local settings are different.
-  const legacyPath = join(dir, "original-channels.json");
-  const config = JSON.stringify({ telegram: { chatIds: ["42"], notify: true }, other: {} });
-  writeFileSync(legacyPath, config);
-  writeFileSync("context/channels.json", "{}");
-  process.env.AOA_NEWS_CHANNELS = legacyPath;
-  delivery = createDelivery(db, news);
+  delivery = createDelivery(db, news, process.env, status);
+  telegram = openTelegram(db, config, [delivery.telegram]);
   assert.equal(delivery.error(), "");
   await poll();
-  assert.equal(readFileSync(legacyPath, "utf8"), config);
   assert.equal(sent.length, before);
   assert.equal(db.prepare("SELECT count(*) n FROM outbox WHERE status='unread'").get()?.n, 1);
 });

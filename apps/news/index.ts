@@ -33,10 +33,12 @@ export function mount() {
       runtime = startNews(database, version, provider, ctx.modelRegistry);
       news = runtime.news;
     },
-    connect(ctx: ExtensionContext, offline: boolean) {
-      delivery = runtime.connect(offline);
+    connect(ctx: ExtensionContext, offline: boolean, channelStatus?: () => string) {
+      delivery = runtime.connect(offline, channelStatus);
       if (delivery.error()) ctx.ui.notify(delivery.error(), "warning");
     },
+    telegram: () => delivery!.telegram,
+    startSite: (domain: string) => delivery!.startSite(domain),
     poll() {
       news?.poll();
       delivery?.poll();

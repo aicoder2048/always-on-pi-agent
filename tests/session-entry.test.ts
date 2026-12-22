@@ -231,3 +231,79 @@ test("青鸟注册 14 个带前缀的主命令，打开应用和读取统计不�
   }
   await ui.close();
 });
+
+test("Telegram 由宿主轮询，两应用都停用仍可查状态，停用和坏配置不影响本地命令", async (t) => {
+  workspace(t);
+  const original = process.env;
+  process.env = {
+    ...original,
+    AOA_TELEGRAM: "on",
+    AOA_TELEGRAM_CHAT: "off",
+    TELEGRAM_BOT_TOKEN: "123:stub",
+    AOA_WORDS: "off",
+    AOA_NEWS: "off",
+    AOA_CHANNELS: "context/channels.json",
+  };
+  t.after(() => {
+    process.env = original;
+  });
+  let polls = 0;
+  const sent: string[] = [];
+  const batch = ["/help", "/apps", "/inbox", "/news 机器人", "/quiz", "/approvals", "你好"];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    if (url.endsWith("/sendMessage")) {
+      sent.push(JSON.parse(String(init.body)).text);
+      return Response.json({ ok: true });
+    }
+    polls++;
+    return Response.json({
+      ok: true,
+      result:
+        polls === 2
+          ? batch.map((text, i) => ({
+              update_id: i + 1,
+              message: {
+                message_id: i + 1,
+                text,
+                chat: { id: 7, type: "private" },
+                from: { id: 7, is_bot: false },
+              },
+            }))
+          : [],
+    });
+  });
+  const invalid = await boot(t, true);
+  await invalid.command("app");
+  assert.match(invalid.log.at(-1)!, /Telegram 未启动/);
+  assert.equal(invalid.stopped, false);
+  await invalid.close();
+  const file = JSON.stringify({ telegram: { chatIds: ["7"], notify: true } });
+  writeFileSync("context/channels.json", file);
+  process.env.AOA_TELEGRAM = "off";
+  process.env.AOA_NEWS_TELEGRAM = "on";
+  const off = await boot(t, true);
+  await off.command("app");
+  assert.match(off.log.at(-1)!, /Telegram 已关闭/);
+  assert.equal(polls, 0);
+  await off.close();
+  process.env.AOA_TELEGRAM = "on";
+  const on = await boot(t, true);
+  await t.waitFor(() => assert.equal(sent.length, 4), { timeout: 4000 });
+  await on.command("app");
+  assert.match(on.log.at(-1)!, /Telegram 收件与回执已开启/);
+  assert.match(sent[0], /\/apps/);
+  assert.doesNotMatch(sent[0], /\/news|\/quiz/);
+  assert.match(sent[1], /暂无/);
+  assert.match(sent[2], /Inbox/);
+  assert.match(sent[3], /审批/);
+  assert.equal(polls, 2);
+  await on.close();
+  const db = new DatabaseSync("context/memory.db", { readOnly: true });
+  try {
+    assert.equal(db.prepare("SELECT count(*) n FROM sm_events").get()?.n, 0);
+    assert.equal(db.prepare("SELECT count(*) n FROM inbox").get()?.n, 0);
+    assert.equal(db.prepare("SELECT cursor FROM telegram_offsets").get()?.cursor, 8);
+  } finally {
+    db.close();
+  }
+});

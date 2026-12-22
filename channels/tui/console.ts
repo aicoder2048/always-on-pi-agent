@@ -20,6 +20,7 @@ export type ConsoleContext = {
   input: string;
   model: string;
   apps: ConsoleApp[];
+  telegram?: string;
   commands: ReadonlySet<string>;
 };
 
@@ -260,7 +261,11 @@ export function renderConsoleDashboard(d: Snapshot, theme: Palette, width: numbe
     }
   }
 
-  if (!compact || inner >= 60) lines.push(heading("应用入口", inner, "/aoa:app"));
+  if (!compact || inner >= 60) {
+    const channel = d.telegram && d.telegram !== "Telegram 已关闭" ? d.telegram.split(" · ")[0] : "";
+    const title = channel && visibleWidth(channel) + 26 <= inner ? "应用入口 · " + channel : "应用入口";
+    lines.push(heading(title, inner, "/aoa:app"));
+  }
   if (!d.apps.length && !compact) lines.push(paint("暂无启用的应用", "muted"));
   const labelWidth = Math.min(16, Math.max(5, ...d.apps.map((app) => visibleWidth(app.id))));
   const detailed = inner >= 88;
