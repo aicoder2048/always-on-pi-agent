@@ -345,6 +345,17 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 2. 再迁移 Words 的工具、任务归属、未读展示、网页和审批收尾。
 3. 加入应用启动失败时的隔离。
 
+**从 Stage 3 接手**
+
+- `AppHost` 目前只有 `api` 和 `signal`。补上会话、模型调用与记录、语音、刷新与通知、身份版本，随 News 和 Words 的实际需要逐项加入。
+- `AppRuntime` 还缺 `web`、`tools`、`mail`、`stats`、`status`、`decided`、`resolve`、`goals`、`telegram`、`channelReady`。
+- 主智能体工具目前只登记名称和用途。接通后 `openApp` 才能转发 `tools`，提示词与实际工具要同时生效。
+- Words 和 News 仍由 `mount()` 接线，`host.ts` 还有 46 处、`session-host.ts` 还有 48 处应用标识。
+
+**待确认：第三方应用的主动送达**
+
+2026-12-22 讨论新应用时发现，第三方应用的输出只进未读，不能自动展示，也不能主动推送到 Telegram。目前只有 Words 能自动展示，提醒类应用因此还做不了。建议在本阶段设计 `mail` 时一并支持，由用户决定是否纳入。未确认前不实现。通用定时、应用模板和让青鸟自己写应用，都不在本次解耦范围内。
+
 **Success Criteria**: `host.ts` 与 `session-host.ts` 不含应用名；两个应用由同一段循环启动、轮询和关闭。
 **Tests**: 调研等待时完成批改；交卷去重、删词审批、重启恢复原题；简报只增加未读；Telegram 重放不重复投递；某个应用启动失败时，青鸟和另一个应用照常工作，失败应用的数据不变。
 **Status**: Not Started
