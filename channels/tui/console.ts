@@ -1,7 +1,16 @@
 import type { DatabaseSync } from "node:sqlite";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { clean, fit } from "./cards.ts";
-import { brush, paintPanelLine, panelBg, pill, type Palette, type PanelBgTone, type Tone } from "./theme.ts";
+import {
+  brush,
+  paintPanelLine,
+  panelBg,
+  panelTones,
+  pill,
+  type Palette,
+  type PanelKey,
+  type Tone,
+} from "./theme.ts";
 import type { AppSummary } from "../../runtime/capabilities.ts";
 import { heartbeat, heartbeatTimeoutMs, state } from "../../runtime/heartbeat.ts";
 import { goalSummary } from "../../core/goals.ts";
@@ -255,18 +264,32 @@ type CmdHint = {
 export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width: number, rows: number) {
   const paint = brush(theme);
   const compact = rows < 24;
+  const tall = rows >= 28;
   const subAgents = d.agents.filter((a) => a.kind === "sub");
   const beatTone: Tone = d.overdue ? "red" : "mint";
   const recentJob = d.recent[0];
 
-  function panelBox(bgTone: PanelBgTone, accent: Tone, contentLines: string[], panelW: number, padRight = 1) {
-    const bg = panelBg(theme, bgTone);
-    const bar = paint("▎", accent, false);
-    const maxLineW = Math.max(1, panelW - 2);
-    return contentLines.map((line) => {
-      const target = padRight === 0 ? maxLineW : Math.min(maxLineW, Math.max(1, panelW - 2));
-      return paintPanelLine(bg, bar + " " + truncateToWidth(line, target, "…"), panelW);
+  function panelBox(panel: PanelKey, contentLines: string[], panelW: number, framed = false) {
+    const tones = panelTones[panel];
+    const bg = panelBg(theme, tones.bg);
+    if (!framed || panelW < 6) {
+      const innerW = Math.max(1, panelW - 2);
+      return contentLines.map((line) => {
+        const clipped = truncateToWidth(line, innerW, "…");
+        const pad = Math.max(0, innerW - visibleWidth(clipped));
+        return paintPanelLine(bg, " " + clipped + " ".repeat(pad) + " ", panelW);
+      });
+    }
+    const bar = paint("│", tones.border);
+    const innerW = Math.max(1, panelW - 4);
+    const top = paintPanelLine(bg, paint("┌" + "─".repeat(panelW - 2) + "┐", tones.border), panelW);
+    const bottom = paintPanelLine(bg, paint("└" + "─".repeat(panelW - 2) + "┘", tones.border), panelW);
+    const body = contentLines.map((line) => {
+      const clipped = truncateToWidth(line, innerW, "…");
+      const pad = Math.max(0, innerW - visibleWidth(clipped));
+      return paintPanelLine(bg, bar + " " + clipped + " ".repeat(pad) + " " + bar, panelW);
     });
+    return [top, ...body, bottom];
   }
 
   function packCommands(items: CmdHint[], size: number) {
@@ -301,11 +324,11 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
       const value = compactText
         ? `${d.timers.active} 运行`
         : `${d.timers.active} 运行` + (d.timers.paused ? ` · ${d.timers.paused} 暂停` : "");
-      return paint("Timer", "text", true) + " " + paint(value, "mint");
+      return paint("Timer", "panelRuntimeBody", true) + " " + paint(value, "mint");
     }
     const idleText =
       !compactText && d.timers.paused > 0 ? `0 运行 · ${d.timers.paused} 暂停` : "空闲";
-    return paint("Timer", "dim") + " " + paint(idleText, "dim");
+    return paint("Timer", "panelRuntimeDim") + " " + paint(idleText, "panelRuntimeDim");
   }
 
   function inboxSegment(compactText = false) {
@@ -323,10 +346,12 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
         Boolean,
       );
       return (
-        paint("Inbox", "text", true) + " " + paint(parts.join(" · "), running ? "mint" : "text")
+        paint("Inbox", "panelRuntimeBody", true) +
+        " " +
+        paint(parts.join(" · "), running ? "mint" : "panelRuntimeBody")
       );
     }
-    return paint("Inbox", "dim") + " " + paint("空闲", "dim");
+    return paint("Inbox", "panelRuntimeDim") + " " + paint("空闲", "panelRuntimeDim");
   }
 
   function outboxSegment(withBullet = true) {
@@ -334,16 +359,16 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
       const mark = withBullet ? "● " : "";
       return paint("Outbox", "amber", true) + " " + paint(`${mark}${d.unread} 项未读`, "amber", true);
     }
-    return paint("Outbox", "dim") + " " + paint("0 项未读", "dim");
+    return paint("Outbox", "panelRuntimeDim") + " " + paint("0 项未读", "panelRuntimeDim");
   }
 
   function memorySegment(mode: "full" | "short" | "bare" = "full") {
     const value =
       mode === "full" ? `${d.memory} 条笔记` : mode === "short" ? `${d.memory} 条` : String(d.memory);
     if (d.memory > 0) {
-      return paint("Memory", "text", true) + " " + paint(value, "muted");
+      return paint("Memory", "panelRuntimeBody", true) + " " + paint(value, "panelRuntimeBody");
     }
-    return paint("Memory", "dim") + " " + paint(value, "dim");
+    return paint("Memory", "panelRuntimeDim") + " " + paint(value, "panelRuntimeDim");
   }
 
   function permissionsSegment(withBullet = true) {
@@ -355,11 +380,11 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
         paint(`${mark}${d.inbox.waiting} 项待审批`, "amber", true)
       );
     }
-    return paint("Permissions", "dim") + " " + paint("0 待审批", "dim");
+    return paint("Permissions", "panelRuntimeDim") + " " + paint("0 待审批", "panelRuntimeDim");
   }
 
   function recentSegment(mode: "full" | "compact" | "short" = "full") {
-    if (!recentJob) return paint("最近 暂无记录", "dim");
+    if (!recentJob) return paint("最近 暂无记录", "panelRuntimeDim");
     const statusLabel = states[recentJob.status] ?? recentJob.status;
     const body =
       mode === "full"
@@ -374,34 +399,40 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
           ? "amber"
           : recentJob.status === "running"
             ? "mint"
-            : "dim";
+            : "panelRuntimeDim";
     const bold = tone === "red" || tone === "amber";
-    return (mode === "full" ? paint("最近 ", "dim") : "") + paint(body, tone, bold);
+    return (mode === "full" ? paint("最近 ", "panelRuntimeDim") : "") + paint(body, tone, bold);
   }
 
   function telegramBadge(maxW: number) {
-    if (!d.telegram) return paint("仅本机 TUI", "dim");
+    if (!d.telegram) return paint("仅本机 TUI", "panelAppsDim");
     const raw = singleLine(d.telegram.split(" · ")[0]);
     const isOff = raw === "Telegram 已关闭" || raw === "Telegram 未配置";
     const isWarn = /失败|错误|断开|重试/.test(raw);
     const shortLabel = raw.includes("已开启") ? "Telegram 已开启" : raw;
     const text = visibleWidth(raw) <= maxW ? raw : shortLabel;
-    const tone: Tone = isWarn ? "amber" : isOff ? "dim" : "mint";
+    const tone: Tone = isWarn ? "amber" : isOff ? "panelAppsDim" : "panelAppsTitle";
     return paint(text, tone, !isOff);
   }
 
   function renderLoopStrip(size: number) {
     const candidates = [
-      [timerSegment(false), inboxSegment(false), outboxSegment(true)].join(paint("  ─▶  ", "track")),
-      [timerSegment(false), inboxSegment(false), outboxSegment(true)].join(paint(" ─▶ ", "track")),
-      [timerSegment(true), inboxSegment(true), outboxSegment(false)].join(paint(" → ", "track")),
+      [timerSegment(false), inboxSegment(false), outboxSegment(true)].join(
+        paint("  ─▶  ", "panelRuntimeBorder"),
+      ),
+      [timerSegment(false), inboxSegment(false), outboxSegment(true)].join(
+        paint(" ─▶ ", "panelRuntimeBorder"),
+      ),
+      [timerSegment(true), inboxSegment(true), outboxSegment(false)].join(
+        paint(" → ", "panelRuntimeBorder"),
+      ),
       [
-        paint("Timer", d.timers.active > 0 ? "text" : "dim") +
+        paint("Timer", d.timers.active > 0 ? "panelRuntimeBody" : "panelRuntimeDim") +
           " " +
-          paint(String(d.timers.active), d.timers.active > 0 ? "mint" : "dim"),
+          paint(String(d.timers.active), d.timers.active > 0 ? "mint" : "panelRuntimeDim"),
         inboxSegment(true),
         outboxSegment(false),
-      ].join(paint(" → ", "track")),
+      ].join(paint(" → ", "panelRuntimeBorder")),
     ];
     for (const candidate of candidates) {
       if (visibleWidth(candidate) <= size) return candidate;
@@ -410,7 +441,7 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
   }
 
   function renderGuardrailStrip(size: number) {
-    const dot = paint(" · ", "track");
+    const dot = paint(" · ", "panelRuntimeDim");
     const candidates = [
       [memorySegment("full"), permissionsSegment(true), recentSegment("full")].join(dot),
       [memorySegment("short"), permissionsSegment(true), recentSegment("compact")].join(dot),
@@ -428,24 +459,36 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
     const promptFull = singleLine(d.pillars.prompt);
     const promptShort = promptFull.replace(/^身份\s+/, "");
     const toolsVal = singleLine(d.pillars.tools);
-    const toolsTone: Tone = toolsVal === "无工具" ? "dim" : "text";
-    const mk = (k: string, v: string, t: Tone) => paint(k, "dim") + " " + paint(v, t);
-    const dot = paint(" · ", "track");
-    const wideDot = paint("  ·  ", "track");
+    const toolsTone: Tone = toolsVal === "无工具" ? "panelAgentsDim" : "panelAgentsBody";
+    const mk = (k: string, v: string, t: Tone) => paint(k, "panelAgentsDim") + " " + paint(v, t);
+    const dot = paint(" · ", "panelAgentsDim");
+    const wideDot = paint("  ·  ", "panelAgentsDim");
 
-    const fullWide = [mk("Model", modelVal, "mint"), mk("Prompt", promptFull, "text"), mk("Tools", toolsVal, toolsTone)].join(wideDot);
+    const fullWide = [
+      mk("Model", modelVal, "mint"),
+      mk("Prompt", promptFull, "panelAgentsBody"),
+      mk("Tools", toolsVal, toolsTone),
+    ].join(wideDot);
     if (visibleWidth(fullWide) <= size) return fullWide;
-    const fullStd = [mk("Model", modelVal, "mint"), mk("Prompt", promptFull, "text"), mk("Tools", toolsVal, toolsTone)].join(dot);
+    const fullStd = [
+      mk("Model", modelVal, "mint"),
+      mk("Prompt", promptFull, "panelAgentsBody"),
+      mk("Tools", toolsVal, toolsTone),
+    ].join(dot);
     if (visibleWidth(fullStd) <= size) return fullStd;
-    const compactStd = [mk("Model", modelVal, "mint"), mk("Prompt", promptShort, "text"), mk("Tools", toolsVal, toolsTone)].join(dot);
+    const compactStd = [
+      mk("Model", modelVal, "mint"),
+      mk("Prompt", promptShort, "panelAgentsBody"),
+      mk("Tools", toolsVal, toolsTone),
+    ].join(dot);
     if (visibleWidth(compactStd) <= size) return compactStd;
 
     const items = [
       { k: "Model", v: modelVal, tone: "mint" as Tone },
-      { k: "Prompt", v: promptShort, tone: "text" as Tone },
+      { k: "Prompt", v: promptShort, tone: "panelAgentsBody" as Tone },
       { k: "Tools", v: toolsVal, tone: toolsTone },
     ];
-    const sep = paint(" · ", "track");
+    const sep = paint(" · ", "panelAgentsDim");
     const avail = Math.max(18, size - visibleWidth(sep) * (items.length - 1));
     const naturals = items.map((item) => visibleWidth(item.k) + 1 + visibleWidth(item.v));
     const caps = new Array(items.length).fill(0);
@@ -485,25 +528,37 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
     const captured = d.agents.filter((a) => a.hasLastPrompt).map((a) => a.id);
     const rightCandidates = captured.length
       ? [
-          paint(`已记录 Prompt: ${captured.join(" · ")}`, "dim"),
-          paint(`已录 Prompt: ${captured.join("·")}`, "dim"),
-          paint(`已录: ${captured.join("·")}`, "dim"),
+          paint(`已记录 Prompt: ${captured.join(" · ")}`, "panelAgentsDim"),
+          paint(`已录 Prompt: ${captured.join("·")}`, "panelAgentsDim"),
+          paint(`已录: ${captured.join("·")}`, "panelAgentsDim"),
         ]
-      : [paint("就绪", "dim")];
-    const prefix = paint("子 ", "indigo", true);
+      : [paint("就绪", "panelAgentsDim")];
+    const prefix = paint("子 ", "panelAgentsTitle", true);
+    const sep = paint(" · ", "panelAgentsDim");
     const leftCandidates = subAgents.length
       ? [
           prefix +
             subAgents
-              .map((a) => paint(a.id, "text", true) + paint(` (${singleLine(a.role)})`, "muted"))
-              .join(paint(" · ", "track")),
+              .map(
+                (a) =>
+                  paint(a.id, "panelAgentsBody", true) +
+                  paint(` (${singleLine(a.role)})`, "panelAgentsDim"),
+              )
+              .join(sep),
           prefix +
             subAgents
-              .map((a) => paint(a.id, "text", true) + paint(` (${singleLine(a.title)})`, "muted"))
-              .join(paint(" · ", "track")),
-          prefix + subAgents.map((a) => paint(a.id, "text", true)).join(paint(" · ", "track")),
+              .map(
+                (a) =>
+                  paint(a.id, "panelAgentsBody", true) +
+                  paint(` (${singleLine(a.title)})`, "panelAgentsDim"),
+              )
+              .join(sep),
+          prefix + subAgents.map((a) => paint(a.id, "panelAgentsBody", true)).join(sep),
         ]
-      : [prefix + paint("无活跃子智能体 · 纯本体模式", "dim"), prefix + paint("纯本体模式", "dim")];
+      : [
+          prefix + paint("无活跃子智能体 · 纯本体模式", "panelAgentsDim"),
+          prefix + paint("纯本体模式", "panelAgentsDim"),
+        ];
 
     for (const right of rightCandidates) {
       for (const left of leftCandidates) {
@@ -520,7 +575,7 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
     if (d.commands.has("outbox")) {
       hints.push({
         text: "/aoa:outbox list",
-        tone: d.unread > 0 ? "amber" : "dim",
+        tone: d.unread > 0 ? "amber" : "panelRuntimeDim",
         bold: d.unread > 0,
         priority: d.unread > 0 ? 9 : 5,
       });
@@ -530,21 +585,21 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
       hints.push({
         text: jobAlert && recentJob ? `/aoa:inbox ${recentJob.id}` : "/aoa:inbox",
         tone: !jobAlert
-          ? "dim"
+          ? "panelRuntimeDim"
           : recentJob!.status === "failed"
             ? "red"
             : recentJob!.status === "running"
-              ? "cmd"
+              ? "mint"
               : "amber",
         bold: Boolean(jobAlert && recentJob && recentJob.status !== "running"),
         priority: jobAlert ? 8 : 4,
       });
     }
     if (d.commands.has("timer")) {
-      hints.push({ text: "/aoa:timer", tone: "dim", priority: 3 });
+      hints.push({ text: "/aoa:timer", tone: "panelRuntimeDim", priority: 3 });
     }
     if (d.commands.has("memory")) {
-      hints.push({ text: "/aoa:memory", tone: "dim", priority: 2 });
+      hints.push({ text: "/aoa:memory", tone: "panelRuntimeDim", priority: 2 });
     }
     const approvalName = d.commands.has("approvals")
       ? "/aoa:approvals"
@@ -554,7 +609,7 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
     if (approvalName) {
       hints.push({
         text: approvalName,
-        tone: d.inbox.waiting > 0 ? "amber" : "dim",
+        tone: d.inbox.waiting > 0 ? "amber" : "panelRuntimeDim",
         bold: d.inbox.waiting > 0,
         priority: d.inbox.waiting > 0 ? 10 : 4,
       });
@@ -571,14 +626,14 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
       const job = d.recent.find((item) => item.app === app.id);
       const badgeText = job ? `#${job.id} ${states[job.status] ?? job.status}` : "";
       const badgeTone: Tone = !job
-        ? "dim"
+        ? "panelAppsDim"
         : job.status === "failed"
           ? "red"
           : job.status === "unknown" || job.status === "waiting"
             ? "amber"
             : job.status === "running"
               ? "mint"
-              : "dim";
+              : "panelAppsDim";
       const badgeBold = badgeTone === "red" || badgeTone === "amber";
       const launcher = singleLine(app.web ?? commands[0] ?? app.actions[0] ?? "");
       return {
@@ -612,7 +667,7 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
     const summaryW = size - col1W - 2 - (showBadge ? 2 + badgeColW : 0) - gapLaunch - launcherColW;
 
     return rowsData.map((r) => {
-      const col1 = paint("● ", "mint") + paint(fit(r.id, idColW), "text", true);
+      const col1 = paint("● ", "panelAppsBorder") + paint(fit(r.id, idColW), "panelAppsBody", true);
       const badge = showBadge
         ? r.badgeText
           ? paint(fit(r.badgeText, badgeColW), r.badgeTone, r.badgeBold)
@@ -621,106 +676,113 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
       const launch =
         launcherColW > 0
           ? r.launcher
-            ? paint(fit(r.launcher, launcherColW), r.isWeb ? "mint" : "cmd")
+            ? paint(fit(r.launcher, launcherColW), "panelAppsDim")
             : " ".repeat(launcherColW)
           : "";
       if (summaryW >= 8) {
-        const col2 = paint(fit(r.summaryText, summaryW), "muted");
+        const col2 = paint(fit(r.summaryText, summaryW), "panelAppsBody");
         const parts = [col1, col2];
         if (showBadge) parts.push(badge);
         if (launcherColW > 0) parts.push(launch);
         return parts.join("  ");
       }
       const rightPart = [showBadge ? badge : "", launcherColW > 0 ? launch : ""].filter(Boolean).join("  ");
-      return joinColumns(col1 + (r.summaryText ? "  " + paint(r.summaryText, "muted") : ""), rightPart, size);
+      return joinColumns(
+        col1 + (r.summaryText ? "  " + paint(r.summaryText, "panelAppsBody") : ""),
+        rightPart,
+        size,
+      );
     });
   }
 
   function identityCommandHints(): CmdHint[] {
     const hints: CmdHint[] = [];
-    if (d.commands.has("identity")) hints.push({ text: "/aoa:identity", tone: "cmd", priority: 5 });
-    if (d.commands.has("goals")) hints.push({ text: "/aoa:goals", tone: "cmd", priority: 6 });
-    if (d.commands.has("heartbeat")) hints.push({ text: "/aoa:heartbeat", tone: "cmd", priority: 4 });
+    if (d.commands.has("identity")) hints.push({ text: "/aoa:identity", tone: "panelIdentityDim", priority: 5 });
+    if (d.commands.has("goals")) hints.push({ text: "/aoa:goals", tone: "panelIdentityDim", priority: 6 });
+    if (d.commands.has("heartbeat")) hints.push({ text: "/aoa:heartbeat", tone: "panelIdentityDim", priority: 4 });
     return hints;
   }
 
   function agentCommandHints(): CmdHint[] {
     const hints: CmdHint[] = [];
     if (d.commands.has("agent")) {
-      hints.push({ text: "/aoa:agent", tone: "cmd", priority: 6 });
-      hints.push({ text: "/aoa:agent last", tone: "cmd", priority: 5 });
+      hints.push({ text: "/aoa:agent", tone: "panelAgentsDim", priority: 6 });
+      hints.push({ text: "/aoa:agent last", tone: "panelAgentsDim", priority: 5 });
     }
-    hints.push({ text: "F2", tone: "dim", priority: 4 });
+    hints.push({ text: "F2", tone: "panelAgentsDim", priority: 4 });
     return hints;
   }
 
   function appCommandHints(rowsData: ReturnType<typeof appRowsData>): CmdHint[] {
     const hints: CmdHint[] = [];
     if (d.commands.has("app")) {
-      hints.push({ text: "/aoa:app", tone: "cmd", priority: 5 });
+      hints.push({ text: "/aoa:app", tone: "panelAppsDim", priority: 5 });
     }
     for (const r of rowsData) {
       if (r.launcher) {
-        hints.push({ text: r.launcher, tone: r.isWeb ? "mint" : "cmd", priority: 6 });
+        hints.push({ text: r.launcher, tone: "panelAppsDim", priority: 6 });
       }
     }
     return hints;
   }
 
-  // ── Wide Mode (width >= 100): 2×2 Tinted Bento Panel Grid ──
+  // ── Wide Mode (width >= 100): 2×2 Framed Bento Panel Grid ──
   if (width >= 100) {
-    const inner = Math.max(1, width - 4);
-    const gutter = "  ";
-    const leftW = Math.floor((inner - 2) / 2);
-    const rightW = inner - 2 - leftW;
-    const leftC = Math.max(1, leftW - 3);
-    const rightC = Math.max(1, rightW - 3);
-    const leftCmdW = Math.max(1, leftW - 2);
-    const rightCmdW = Math.max(1, rightW - 2);
+    const framed = !compact;
+    const inner = Math.max(1, width);
+    const gutter = " ";
+    const leftW = Math.floor((inner - 1) / 2);
+    const rightW = inner - 1 - leftW;
+    const leftC = Math.max(1, leftW - (framed ? 4 : 2));
+    const rightC = Math.max(1, rightW - (framed ? 4 : 2));
     const appsData = appRowsData();
 
-    // Panel 1 (Top-Left): 青鸟 · 本体
-    const p1Title = paint("◆ " + singleLine(d.identity) + " · 本体", "brand", true);
+    // Panel 1 (Top-Left): 青鸟 · 本体 — Teal / Cyan
+    const p1Title = paint("◆ " + singleLine(d.identity) + " · 本体", "panelIdentityTitle", true);
     const p1Status = statusPill(d, theme) + " " + paint(d.pulse, beatTone, d.overdue);
     const p1Line1 = joinColumns(p1Title, p1Status, leftC);
 
-    const idShort = paint(d.agentId.slice(0, 8), "dim");
-    const rel = paint(singleLine(d.relationship), "text");
-    const ver = d.identityVersion ? paint(" · v" + d.identityVersion.slice(0, 8), "dim") : "";
-    const uptimeRight = paint("运行 " + d.uptime, d.overdue ? "red" : "muted");
-    const idWithVer = idShort + paint(" · ", "track") + rel + ver;
-    const idBase = idShort + paint(" · ", "track") + rel;
+    const idShort = paint(d.agentId.slice(0, 8), "panelIdentityDim");
+    const rel = paint(singleLine(d.relationship), "panelIdentityBody");
+    const ver = d.identityVersion ? paint(" · v" + d.identityVersion.slice(0, 8), "panelIdentityDim") : "";
+    const uptimeRight = paint("运行 " + d.uptime, d.overdue ? "red" : "panelIdentityDim");
+    const idSep = paint(" · ", "panelIdentityDim");
+    const idWithVer = idShort + idSep + rel + ver;
+    const idBase = idShort + idSep + rel;
     const p1MetaLeft = visibleWidth(idWithVer) + visibleWidth(uptimeRight) + 2 <= leftC ? idWithVer : idBase;
     const p1Line2 = joinColumns(p1MetaLeft, uptimeRight, leftC);
 
-    const grantsText = d.activeGrants > 0 ? paint(` · 授权 ${d.activeGrants}`, "mint") : "";
+    const grantsText = d.activeGrants > 0 ? paint(` · 授权 ${d.activeGrants}`, "panelIdentityTitle") : "";
     const missionSnippet = d.mission ? singleLine(d.mission) : "";
     let p1Line3: string;
     if (!missionSnippet) {
-      const fullGoals = paint(d.goals, "muted") + grantsText;
+      const fullGoals = paint(d.goals, "panelIdentityBody") + grantsText;
       p1Line3 =
         visibleWidth(fullGoals) <= leftC
           ? fullGoals
-          : truncateToWidth(paint(compactGoals(d.goals), "muted") + grantsText, leftC, "…");
+          : truncateToWidth(paint(compactGoals(d.goals), "panelIdentityBody") + grantsText, leftC, "…");
     } else {
       const fullWithMission =
-        paint(d.goals, "muted") + grantsText + paint(" · " + missionSnippet, "dim");
+        paint(d.goals, "panelIdentityBody") + grantsText + paint(" · " + missionSnippet, "panelIdentityDim");
       const compactWithMission =
-        paint(compactGoals(d.goals), "muted") + grantsText + paint(" · " + missionSnippet, "dim");
+        paint(compactGoals(d.goals), "panelIdentityBody") +
+        grantsText +
+        paint(" · " + missionSnippet, "panelIdentityDim");
       p1Line3 =
         visibleWidth(fullWithMission) <= leftC
           ? fullWithMission
           : truncateToWidth(compactWithMission, leftC, "…");
     }
-    const p1Line4 = packCommands(identityCommandHints(), leftCmdW);
+    const p1Line4 = packCommands(identityCommandHints(), leftC);
 
-    const panel1Content = compact
-      ? [
+    const panel1Content = tall
+      ? [p1Line1, p1Line2, p1Line3, p1Line4]
+      : [
           p1Line1,
           (() => {
-            const goalsStr = paint(compactGoals(d.goals), "muted") + grantsText;
-            const withId = idBase + paint(" · ", "track") + goalsStr;
-            const withRel = rel + paint(" · ", "track") + goalsStr;
+            const goalsStr = paint(compactGoals(d.goals), "panelIdentityBody") + grantsText;
+            const withId = idBase + idSep + goalsStr;
+            const withRel = rel + idSep + goalsStr;
             const leftPart =
               visibleWidth(withId) + visibleWidth(uptimeRight) + 2 <= leftC
                 ? withId
@@ -730,16 +792,18 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
             return joinColumns(leftPart, uptimeRight, leftC);
           })(),
           p1Line4,
-        ]
-      : [p1Line1, p1Line2, p1Line3, p1Line4];
+        ];
 
-    // Panel 2 (Top-Right): 智能体 · 四大基石
-    const p2Title = paint("◆ 智能体 · 四大基石", "indigo", true);
+    // Panel 2 (Top-Right): 智能体 · 四大基石 — Royal Indigo
+    const p2Title = paint("◆ 智能体 · 四大基石", "panelAgentsTitle", true);
     const ctxVal = singleLine(d.pillars.context);
     const p2RightFull =
-      paint("Context ", "dim") + paint(ctxVal, "muted") + paint(" · F2 详查", "dim");
-    const p2RightMid = paint("Context ", "dim") + paint(ctxVal, "muted") + paint(" · F2", "dim");
-    const p2RightMin = paint("Context ", "dim") + paint(ctxVal, "muted");
+      paint("Context ", "panelAgentsDim") +
+      paint(ctxVal, "panelAgentsBody") +
+      paint(" · F2 详查", "panelAgentsDim");
+    const p2RightMid =
+      paint("Context ", "panelAgentsDim") + paint(ctxVal, "panelAgentsBody") + paint(" · F2", "panelAgentsDim");
+    const p2RightMin = paint("Context ", "panelAgentsDim") + paint(ctxVal, "panelAgentsBody");
     const p2Right =
       visibleWidth(p2Title) + visibleWidth(p2RightFull) + 2 <= rightC
         ? p2RightFull
@@ -747,30 +811,30 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
           ? p2RightMid
           : visibleWidth(p2Title) + visibleWidth(p2RightMin) + 2 <= rightC
             ? p2RightMin
-            : paint("F2 详查", "dim");
+            : paint("F2 详查", "panelAgentsDim");
     const p2Line1 = joinColumns(p2Title, p2Right, rightC);
     const p2Line2 = renderPillarsLine(rightC);
     const p2Line3 = renderSubAgentsLine(rightC);
-    const p2Line4 = packCommands(agentCommandHints(), rightCmdW);
+    const p2Line4 = packCommands(agentCommandHints(), rightC);
 
     const capturedIds = d.agents.filter((a) => a.hasLastPrompt).map((a) => a.id);
     const compactP2Right = capturedIds.length
-      ? paint(`已录: ${capturedIds.join("·")}`, "dim")
+      ? paint(`已录: ${capturedIds.join("·")}`, "panelAgentsDim")
       : subAgents.length
-        ? paint(`子: ${subAgents.map((a) => a.id).join("·")}`, "dim")
+        ? paint(`子: ${subAgents.map((a) => a.id).join("·")}`, "panelAgentsDim")
         : "";
-    const panel2Content = compact
-      ? [
+    const panel2Content = tall
+      ? [p2Line1, p2Line2, p2Line3, p2Line4]
+      : [
           p2Line1,
           p2Line2,
           compactP2Right && visibleWidth(p2Line4) + visibleWidth(compactP2Right) + 2 <= rightC
             ? joinColumns(p2Line4, compactP2Right, rightC)
             : p2Line4,
-        ]
-      : [p2Line1, p2Line2, p2Line3, p2Line4];
+        ];
 
-    // Panel 3 (Bottom-Left): Always-On · 五大机制
-    const p3Title = paint("◆ Always-On · 五大机制", "amber", true);
+    // Panel 3 (Bottom-Left): Always-On · 五大机制 — Warm Amber / Ochre
+    const p3Title = paint("◆ Always-On · 五大机制", "panelRuntimeTitle", true);
     const p3LiveRight =
       d.inbox.waiting > 0
         ? paint(`● ${d.inbox.waiting} 待审批`, "amber", true)
@@ -780,19 +844,23 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
             ? paint(`● ${d.unread} 未读`, "amber", true)
             : d.inbox.running > 0
               ? paint(`● ${d.inbox.running} 执行中`, "mint", true)
-              : paint("唤醒→受理→送达", "dim");
+              : paint("唤醒→受理→送达", "panelRuntimeDim");
     const p3Line1 = joinColumns(p3Title, p3LiveRight, leftC);
     const p3Line2 = renderLoopStrip(leftC);
     const p3Line3 = renderGuardrailStrip(leftC);
     const p3Cmds = runtimeCommandHints();
-    const p3Line4 = packCommands(p3Cmds, leftCmdW);
+    const p3Line4 = packCommands(p3Cmds, leftC);
 
     let panel3Content: string[];
-    if (!compact) {
+    if (tall) {
       panel3Content = [p3Line1, p3Line2, p3Line3, p3Line4];
     } else {
-      const memAndRecent = [memorySegment("short"), recentSegment("short")].join(paint(" · ", "track"));
-      const memOnly = [memorySegment("bare"), recentSegment("short")].join(paint(" · ", "track"));
+      const memAndRecent = [memorySegment("short"), recentSegment("short")].join(
+        paint(" · ", "panelRuntimeDim"),
+      );
+      const memOnly = [memorySegment("bare"), recentSegment("short")].join(
+        paint(" · ", "panelRuntimeDim"),
+      );
       const c1Right =
         visibleWidth(p3Title) + visibleWidth(memAndRecent) + 2 <= leftC
           ? memAndRecent
@@ -804,55 +872,55 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
       const permPlain = permissionsSegment(false);
       const actionStr = packCommands(
         actionable.length ? actionable : p3Cmds.slice(0, 3),
-        Math.max(12, leftCmdW - visibleWidth(permPlain) - 1),
+        Math.max(12, leftC - visibleWidth(permPlain) - 1),
       );
       const c3Line =
         visibleWidth(permFull) + visibleWidth(actionStr) + 2 <= leftC
           ? joinColumns(permFull, actionStr, leftC)
-          : joinColumns(permPlain, actionStr, leftCmdW, 1);
+          : joinColumns(permPlain, actionStr, leftC, 1);
       panel3Content = [joinColumns(p3Title, c1Right, leftC), p3Line2, c3Line];
     }
 
-    // Panel 4 (Bottom-Right): 启动应用 · 渠道
-    const p4Title = paint("◆ 启动应用 · 渠道", "mint", true);
+    // Panel 4 (Bottom-Right): 启动应用 · 渠道 — Forest Emerald Green
+    const p4Title = paint("◆ 启动应用 · 渠道", "panelAppsTitle", true);
     const tgMaxW = Math.max(12, rightC - visibleWidth(p4Title) - 2);
     const p4Line1 = joinColumns(p4Title, telegramBadge(tgMaxW), rightC);
-    const p4Line4 = packCommands(appCommandHints(appsData), rightCmdW);
+    const p4Line4 = packCommands(appCommandHints(appsData), rightC);
 
     let panel4Content: string[];
-    if (!compact) {
+    if (tall) {
       if (appsData.length === 0) {
         panel4Content = [
           p4Line1,
-          paint("纯本体模式 · 对话、身份、目标与会话正常运行", "muted"),
-          paint("暂无已启用应用（通过 /aoa:app 查看与启用）", "dim"),
+          paint("纯本体模式 · 对话、身份、目标与会话正常运行", "panelAppsBody"),
+          paint("暂无已启用应用（通过 /aoa:app 查看与启用）", "panelAppsDim"),
           p4Line4,
         ];
       } else {
         const shown = appsData.slice(0, 2);
         const rendered = renderAlignedAppRows(shown, rightC, false);
-        const extra = appsData.length > 2 ? paint(` +${appsData.length - 2}`, "dim") : "";
+        const extra = appsData.length > 2 ? paint(` +${appsData.length - 2}`, "panelAppsDim") : "";
         const line2 = rendered[0];
         const line3 =
           rendered[1] ??
-          paint(`已启用 1 个应用 · 其余能力保持纯本体隔离`, "dim");
+          paint("已启用 1 个应用 · 其余能力保持纯本体隔离", "panelAppsDim");
         panel4Content = [p4Line1, line2, extra ? joinColumns(line3, extra, rightC) : line3, p4Line4];
       }
     } else {
       if (appsData.length === 0) {
         panel4Content = [
           p4Line1,
-          paint("纯本体模式 · 对话、身份、目标与会话正常运行", "muted"),
+          paint("纯本体模式 · 对话、身份、目标与会话正常运行", "panelAppsBody"),
           p4Line4,
         ];
       } else if (appsData.length === 1) {
         const rendered = renderAlignedAppRows(appsData, rightC, false);
         panel4Content = [p4Line1, rendered[0], p4Line4];
       } else {
-        const appCmd = d.commands.has("app") ? paint("/aoa:app", "cmd") : "";
+        const appCmd = d.commands.has("app") ? paint("/aoa:app", "panelAppsDim") : "";
         const tg = telegramBadge(Math.max(10, rightC - visibleWidth(p4Title) - visibleWidth(appCmd) - 4));
         const compactHeadRight = appCmd
-          ? tg + paint(" · ", "track") + appCmd
+          ? tg + paint(" · ", "panelAppsDim") + appCmd
           : tg;
         const shown = appsData.slice(0, 2);
         const rendered = renderAlignedAppRows(shown, rightC, true);
@@ -864,51 +932,53 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
       }
     }
 
-    const p1 = panelBox("panelIdentityBg", "brand", panel1Content, leftW);
-    const p2 = panelBox("panelAgentsBg", "indigo", panel2Content, rightW);
-    const p3 = panelBox("panelRuntimeBg", "amber", panel3Content, leftW);
-    const p4 = panelBox("panelAppsBg", "mint", panel4Content, rightW);
+    const p1 = panelBox("identity", panel1Content, leftW, framed);
+    const p2 = panelBox("agents", panel2Content, rightW, framed);
+    const p3 = panelBox("runtime", panel3Content, leftW, framed);
+    const p4 = panelBox("apps", panel4Content, rightW, framed);
 
     const out: string[] = [];
-    for (let i = 0; i < p1.length; i++) out.push("  " + p1[i] + gutter + p2[i]);
-    out.push("");
-    for (let i = 0; i < p3.length; i++) out.push("  " + p3[i] + gutter + p4[i]);
+    for (let i = 0; i < p1.length; i++) out.push(p1[i] + gutter + p2[i]);
+    if (!framed) out.push("");
+    for (let i = 0; i < p3.length; i++) out.push(p3[i] + gutter + p4[i]);
     return out;
   }
 
   // ── Medium Mode (60 <= width < 100): 4 Stacked Tinted Mini-Panels ──
   if (width >= 60) {
     const inner = Math.max(1, width - 4);
-    const contentW = Math.max(1, inner - 3);
-    const cmdW = Math.max(1, inner - 2);
+    const contentW = Math.max(1, inner - 2);
     const appsData = appRowsData();
 
     const p1Title =
-      paint("◆ " + singleLine(d.identity) + " · 本体", "brand", true) +
-      paint(" · " + d.agentId.slice(0, 8), "dim") +
-      (contentW >= 66 ? paint(" · " + singleLine(d.relationship), "text") : "");
+      paint("◆ " + singleLine(d.identity) + " · 本体", "panelIdentityTitle", true) +
+      paint(" · " + d.agentId.slice(0, 8), "panelIdentityDim") +
+      (contentW >= 66 ? paint(" · " + singleLine(d.relationship), "panelIdentityBody") : "");
     const p1Status = statusPill(d, theme) + " " + paint(d.pulse, beatTone, d.overdue);
-    const grantsText = d.activeGrants > 0 ? paint(` · 授权 ${d.activeGrants}`, "mint") : "";
-    const p1Goals = paint(compactGoals(d.goals), "muted") + grantsText;
+    const grantsText = d.activeGrants > 0 ? paint(` · 授权 ${d.activeGrants}`, "panelIdentityTitle") : "";
+    const p1Goals = paint(compactGoals(d.goals), "panelIdentityBody") + grantsText;
     const p1Cmds = packCommands(identityCommandHints(), Math.max(14, contentW - visibleWidth(p1Goals) - 2));
 
-    const p2AgentCmd = d.commands.has("agent") ? paint("/aoa:agent", "cmd") : "";
-    const p2Head = paint("◆ 智能体", "indigo", true);
+    const p2AgentCmd = d.commands.has("agent") ? paint("/aoa:agent", "panelAgentsDim") : "";
+    const p2Head = paint("◆ 智能体", "panelAgentsTitle", true);
     const p2PillarBudget = Math.max(20, contentW - visibleWidth(p2Head) - visibleWidth(p2AgentCmd) - 4);
     const p2Line1Body =
       p2PillarBudget >= 48
         ? renderPillarsLine(p2PillarBudget)
-        : paint("Model ", "dim") +
+        : paint("Model ", "panelAgentsDim") +
           paint(shortModel(d.pillars.model), "mint") +
-          paint(" · ", "track") +
-          paint("Tools ", "dim") +
-          paint(singleLine(d.pillars.tools), d.pillars.tools === "无工具" ? "dim" : "text");
+          paint(" · ", "panelAgentsDim") +
+          paint("Tools ", "panelAgentsDim") +
+          paint(
+            singleLine(d.pillars.tools),
+            d.pillars.tools === "无工具" ? "panelAgentsDim" : "panelAgentsBody",
+          );
     const p2Line1 = joinColumns(p2Head + "  " + p2Line1Body, p2AgentCmd, contentW);
     const p2Line2 = joinColumns(
-      paint("Context ", "dim") + paint(singleLine(d.pillars.context), "muted"),
+      paint("Context ", "panelAgentsDim") + paint(singleLine(d.pillars.context), "panelAgentsBody"),
       subAgents.length
-        ? paint("子: " + subAgents.map((a) => a.id).join(" · "), "dim")
-        : paint("纯本体模式", "dim"),
+        ? paint("子: " + subAgents.map((a) => a.id).join(" · "), "panelAgentsDim")
+        : paint("纯本体模式", "panelAgentsDim"),
       contentW,
     );
 
@@ -930,13 +1000,13 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
             recentJob.status === "failed"
               ? "red"
               : recentJob.status === "running"
-                ? "cmd"
+                ? "mint"
                 : "amber",
             recentJob.status !== "running",
           )
         : "";
 
-    const loopRightIdle = paint("唤醒→受理→送达", "dim");
+    const loopRightIdle = paint("唤醒→受理→送达", "panelRuntimeDim");
     const loopFull = renderLoopStrip(contentW);
     const p3Line1 = outboxCmd
       ? joinColumns(renderLoopStrip(Math.max(24, contentW - visibleWidth(outboxCmd) - 2)), outboxCmd, contentW)
@@ -945,21 +1015,21 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
         : loopFull;
 
     const combinedGuardCmd = [approvalCmd, jobCmd].filter(Boolean).join(" ");
-    const guardDot = paint(" · ", "track");
+    const guardDot = paint(" · ", "panelRuntimeDim");
     const guardCandidates = [
       [memorySegment("full"), permissionsSegment(true), recentSegment("full")].join(guardDot),
       [memorySegment("short"), permissionsSegment(true), recentSegment("compact")].join(guardDot),
       [memorySegment("short"), permissionsSegment(false), recentSegment("short")].join(guardDot),
       [memorySegment("bare"), permissionsSegment(false), recentSegment("short")].join(guardDot),
     ];
-    const guardBudget = combinedGuardCmd ? cmdW - visibleWidth(combinedGuardCmd) - 1 : contentW;
+    const guardBudget = combinedGuardCmd ? contentW - visibleWidth(combinedGuardCmd) - 1 : contentW;
     const fittingGuard = guardCandidates.find((c) => visibleWidth(c) <= guardBudget);
 
     const p3Lines =
       !combinedGuardCmd
         ? [p3Line1, renderGuardrailStrip(contentW)]
         : fittingGuard
-          ? [p3Line1, joinColumns(fittingGuard, combinedGuardCmd, cmdW, 1)]
+          ? [p3Line1, joinColumns(fittingGuard, combinedGuardCmd, contentW, 1)]
           : [
               p3Line1,
               joinColumns(
@@ -973,62 +1043,66 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
 
     if (compact) {
       const m1 = panelBox(
-        "panelIdentityBg",
-        "brand",
-        [joinColumns(paint("◆ " + singleLine(d.identity), "brand", true) + "  " + p1Goals, p1Status, contentW)],
+        "identity",
+        [
+          joinColumns(
+            paint("◆ " + singleLine(d.identity), "panelIdentityTitle", true) + "  " + p1Goals,
+            p1Status,
+            contentW,
+          ),
+        ],
         inner,
       );
-      const m2 = panelBox("panelAgentsBg", "indigo", [p2Line1], inner);
+      const m2 = panelBox("agents", [p2Line1], inner);
       const allowThreeRuntime = appsData.length <= 1;
       const compactP3Lines =
         p3Lines.length === 3 && !allowThreeRuntime
           ? [
               p3Line1,
               joinColumns(
-                [memorySegment("bare"), permissionsSegment(false)].join(paint("·", "track")),
+                [memorySegment("bare"), permissionsSegment(false)].join(paint("·", "panelRuntimeDim")),
                 combinedGuardCmd,
-                cmdW,
+                contentW,
                 1,
               ),
             ]
           : p3Lines;
-      const m3 = panelBox("panelRuntimeBg", "amber", compactP3Lines, inner);
+      const m3 = panelBox("runtime", compactP3Lines, inner);
       const compactAppLines =
         appsData.length === 0
           ? [
               joinColumns(
-                paint("◆ 应用 · 纯本体模式", "mint", true),
-                d.commands.has("app") ? paint("/aoa:app", "cmd") : "",
+                paint("◆ 应用 · 纯本体模式", "panelAppsTitle", true),
+                d.commands.has("app") ? paint("/aoa:app", "panelAppsDim") : "",
                 contentW,
               ),
             ]
           : renderAlignedAppRows(appsData.slice(0, 2), contentW, true);
-      const m4 = panelBox("panelAppsBg", "mint", compactAppLines, inner);
+      const m4 = panelBox("apps", compactAppLines, inner);
       return [...m1, ...m2, ...m3, ...m4].map((line) => "  " + line);
     }
 
     const m1 = panelBox(
-      "panelIdentityBg",
-      "brand",
+      "identity",
       [joinColumns(p1Title, p1Status, contentW), joinColumns(p1Goals, p1Cmds, contentW)],
       inner,
     );
-    const m2 = panelBox("panelAgentsBg", "indigo", [p2Line1, p2Line2], inner);
+    const m2 = panelBox("agents", [p2Line1, p2Line2], inner);
     const m3Lines = p3Lines.slice(0, 2);
     if (p3Lines.length === 3 && appsData.length <= 1) m3Lines.push(p3Lines[2]);
-    const m3 = panelBox("panelRuntimeBg", "amber", m3Lines, inner);
+    const m3 = panelBox("runtime", m3Lines, inner);
 
     const p4Head = joinColumns(
-      paint("◆ 启动应用 · 渠道", "mint", true),
+      paint("◆ 启动应用 · 渠道", "panelAppsTitle", true),
       telegramBadge(Math.max(12, contentW - 30)) +
-        (d.commands.has("app") ? paint(" · ", "track") + paint("/aoa:app", "cmd") : ""),
+        (d.commands.has("app") ? paint(" · ", "panelAppsDim") + paint("/aoa:app", "panelAppsDim") : ""),
       contentW,
     );
     const m4Lines =
       appsData.length === 0
-        ? [p4Head, paint("纯本体模式 · 暂无已启用应用", "dim")]
+        ? [p4Head, paint("纯本体模式 · 暂无已启用应用", "panelAppsDim")]
         : [p4Head, ...renderAlignedAppRows(appsData.slice(0, 2), contentW, true)];
-    const m4 = panelBox("panelAppsBg", "mint", m4Lines, inner);
+    const m4 = panelBox("apps", m4Lines, inner);
     return [...m1, ...m2, ...m3, ...m4].map((line) => "  " + line);
   }
 
@@ -1041,12 +1115,12 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
 
   // 1. Identity line (always surfaced)
   const narrowId =
-    paint(singleLine(d.identity), "brand", true) +
-    paint(" · ", "track") +
+    paint(singleLine(d.identity), "panelIdentityTitle", true) +
+    paint(" · ", "panelIdentityDim") +
     paint(singleLine(d.status), d.overdue ? "red" : d.inbox.waiting > 0 ? "amber" : "mint", true) +
-    paint(" · ", "track") +
+    paint(" · ", "panelIdentityDim") +
     paint(d.pulse, beatTone, d.overdue);
-  out.push(...panelBox("panelIdentityBg", "brand", [narrowId], panelW, 0));
+  out.push(...panelBox("identity", [narrowId], panelW));
 
   // 2. Runtime lines (Permissions + Outbox + Inbox/Timer/Memory + Recent)
   const runtimeLines: string[] = [];
@@ -1082,11 +1156,11 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
 
   const midParts = [
     inboxSegment(true),
-    paint(`Timer ${d.timers.active}`, d.timers.active > 0 ? "mint" : "dim"),
-    paint(`Memory ${d.memory}`, d.memory > 0 ? "muted" : "dim"),
+    paint(`Timer ${d.timers.active}`, d.timers.active > 0 ? "mint" : "panelRuntimeDim"),
+    paint(`Memory ${d.memory}`, d.memory > 0 ? "panelRuntimeBody" : "panelRuntimeDim"),
   ];
-  const midSpaced = midParts.join(paint(" · ", "track"));
-  const midTight = midParts.join(paint("·", "track"));
+  const midSpaced = midParts.join(paint(" · ", "panelRuntimeDim"));
+  const midTight = midParts.join(paint("·", "panelRuntimeDim"));
   runtimeLines.push(visibleWidth(midSpaced) <= contentW ? midSpaced : midTight);
 
   if (recentJob) {
@@ -1098,12 +1172,12 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
     const statusLabel = states[recentJob.status] ?? recentJob.status;
     const jobLabel = paint(
       `#${recentJob.id} ${statusLabel}`,
-      recentJob.status === "failed" ? "red" : jobAlert ? "amber" : "dim",
+      recentJob.status === "failed" ? "red" : jobAlert ? "amber" : "panelRuntimeDim",
       jobAlert,
     );
     runtimeLines.push(joinColumns(jobLabel, jobCmd, contentW, 1));
   }
-  out.push(...panelBox("panelRuntimeBg", "amber", runtimeLines, panelW, 0));
+  out.push(...panelBox("runtime", runtimeLines, panelW));
 
   // 3. Apps lines (1..2 lines, keeping total <= 7)
   const appBudget = Math.max(1, 7 - out.length);
@@ -1111,30 +1185,31 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
     appsData.length === 0
       ? [
           joinColumns(
-            paint("纯本体模式", "dim"),
-            d.commands.has("app") ? paint("/aoa:app", "cmd") : "",
+            paint("纯本体模式", "panelAppsDim"),
+            d.commands.has("app") ? paint("/aoa:app", "panelAppsDim") : "",
             contentW,
             1,
           ),
         ]
       : appsData.slice(0, Math.min(2, appBudget)).map((r) =>
           joinColumns(
-            paint(r.id, "text", true),
-            r.launcher ? paint(r.launcher, r.isWeb ? "mint" : "cmd") : paint(r.summaryText, "muted"),
+            paint(r.id, "panelAppsBody", true),
+            r.launcher ? paint(r.launcher, "panelAppsDim") : paint(r.summaryText, "panelAppsBody"),
             contentW,
             1,
           ),
         );
-  out.push(...panelBox("panelAppsBg", "mint", appLines, panelW, 0));
+  out.push(...panelBox("apps", appLines, panelW));
 
   // 4. Optional Agents summary when budget remains (total <= 7)
   if (!compact && out.length < 7) {
     const subCount = subAgents.length ? ` +${subAgents.length}子` : "";
-    const agentSummary = paint("主 ", "indigo", true) + paint(`${shortModel(d.pillars.model)}${subCount}`, "muted");
+    const agentSummary =
+      paint("主 ", "panelAgentsTitle", true) + paint(`${shortModel(d.pillars.model)}${subCount}`, "panelAgentsBody");
     const agentLine = d.commands.has("agent")
-      ? joinColumns(agentSummary, paint("/aoa:agent", "cmd"), contentW, 1)
+      ? joinColumns(agentSummary, paint("/aoa:agent", "panelAgentsDim"), contentW, 1)
       : agentSummary;
-    out.splice(1, 0, ...panelBox("panelAgentsBg", "indigo", [agentLine], panelW, 0));
+    out.splice(1, 0, ...panelBox("agents", [agentLine], panelW));
   }
 
   return out.map((line) => margin + line);

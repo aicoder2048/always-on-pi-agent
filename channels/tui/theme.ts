@@ -14,10 +14,26 @@ const dark = {
   red: "#ff8b85",
   cmd: "#96b8ff",
   panel: "#142130",
-  panelIdentityBg: "#122226",
-  panelAgentsBg: "#171d2c",
-  panelRuntimeBg: "#221c15",
-  panelAppsBg: "#12231c",
+  panelIdentityBg: "#143e44",
+  panelIdentityBorder: "#44b2ba",
+  panelIdentityTitle: "#9ceaee",
+  panelIdentityBody: "#d0e4e6",
+  panelIdentityDim: "#84b6ba",
+  panelAgentsBg: "#192248",
+  panelAgentsBorder: "#5874d6",
+  panelAgentsTitle: "#b0c2ff",
+  panelAgentsBody: "#d0d8ee",
+  panelAgentsDim: "#8a9ace",
+  panelRuntimeBg: "#3e2e12",
+  panelRuntimeBorder: "#c29238",
+  panelRuntimeTitle: "#f8d888",
+  panelRuntimeBody: "#eae0c6",
+  panelRuntimeDim: "#bea470",
+  panelAppsBg: "#163a1e",
+  panelAppsBorder: "#4eae5e",
+  panelAppsTitle: "#a2eeac",
+  panelAppsBody: "#d0e6d4",
+  panelAppsDim: "#86b88e",
   live: "#143934",
   alert: "#3d2d14",
   danger: "#3d191c",
@@ -37,10 +53,26 @@ const light: typeof dark = {
   red: "#b0322b",
   cmd: "#2e5599",
   panel: "#edf3f2",
-  panelIdentityBg: "#e8f4f3",
-  panelAgentsBg: "#ebeff9",
-  panelRuntimeBg: "#f9f3e6",
-  panelAppsBg: "#e9f5ed",
+  panelIdentityBg: "#e4f4f5",
+  panelIdentityBorder: "#2a8a92",
+  panelIdentityTitle: "#10565e",
+  panelIdentityBody: "#1e383c",
+  panelIdentityDim: "#547e84",
+  panelAgentsBg: "#e9eefa",
+  panelAgentsBorder: "#445eba",
+  panelAgentsTitle: "#22347e",
+  panelAgentsBody: "#262e48",
+  panelAgentsDim: "#5c6a98",
+  panelRuntimeBg: "#faf3e2",
+  panelRuntimeBorder: "#b07c22",
+  panelRuntimeTitle: "#784e0c",
+  panelRuntimeBody: "#42341a",
+  panelRuntimeDim: "#8a7042",
+  panelAppsBg: "#e6f5e9",
+  panelAppsBorder: "#348e48",
+  panelAppsTitle: "#165c28",
+  panelAppsBody: "#223a28",
+  panelAppsDim: "#588262",
   live: "#d7f2ea",
   alert: "#f9ebd2",
   danger: "#fae2df",
@@ -56,6 +88,47 @@ export type PanelBgTone =
   | "panelAgentsBg"
   | "panelRuntimeBg"
   | "panelAppsBg";
+
+export type PanelKey = "identity" | "agents" | "runtime" | "apps";
+
+export type PanelTones = {
+  bg: PanelBgTone;
+  border: Tone;
+  title: Tone;
+  body: Tone;
+  dim: Tone;
+};
+
+export const panelTones: Record<PanelKey, PanelTones> = {
+  identity: {
+    bg: "panelIdentityBg",
+    border: "panelIdentityBorder",
+    title: "panelIdentityTitle",
+    body: "panelIdentityBody",
+    dim: "panelIdentityDim",
+  },
+  agents: {
+    bg: "panelAgentsBg",
+    border: "panelAgentsBorder",
+    title: "panelAgentsTitle",
+    body: "panelAgentsBody",
+    dim: "panelAgentsDim",
+  },
+  runtime: {
+    bg: "panelRuntimeBg",
+    border: "panelRuntimeBorder",
+    title: "panelRuntimeTitle",
+    body: "panelRuntimeBody",
+    dim: "panelRuntimeDim",
+  },
+  apps: {
+    bg: "panelAppsBg",
+    border: "panelAppsBorder",
+    title: "panelAppsTitle",
+    body: "panelAppsBody",
+    dim: "panelAppsDim",
+  },
+};
 
 export function brush(theme: Palette) {
   const colors = theme.appearance === "light" ? light : dark;

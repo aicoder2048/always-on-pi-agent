@@ -525,7 +525,7 @@ test("答题时到达简报，控制台输入去向不变，回查任务不消�
     assert.match(panel, /\/aoa:words open/);
     assert.match(panel, /\/aoa:news/);
     assert.match(panel, /\/aoa:outbox list/);
-    assert.ok(dashboard.length <= (height < 24 ? 7 : 10), panel);
+    assert.ok(dashboard.length <= (height < 24 ? 7 : width >= 100 && height >= 28 ? 12 : 10), panel);
     assert.ok(
       [...dashboard, ...footer].every((line) => visibleWidth(line) <= width),
       panel,
