@@ -738,3 +738,22 @@ test("第三方应用按契约提供提示词、子智能体、定时、权限�
   assert.match(await h.run("water", "月季"), /water #1/);
   assert.match(await h.run("inbox"), /花园 → 浇水/);
 });
+
+test("应用关闭时直接抛错也以 Promise 返回，不打断其他应用收尾", async (t) => {
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  const app: App = {
+    id: "garden",
+    version: 1,
+    capabilities: [],
+    channels: [],
+    start: () => ({
+      close() {
+        throw new Error("水管漏水");
+      },
+    }),
+  };
+  const runner = openApp(db, app, t.signal);
+  const closing = runner.close();
+  await assert.rejects(closing, /水管漏水/);
+});

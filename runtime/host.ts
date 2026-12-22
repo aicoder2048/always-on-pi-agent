@@ -346,6 +346,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         if (news) pages.set("news", news.web());
       }
     } catch (error) {
+      stop.abort();
       await telegram?.close();
       await news?.close();
       await Promise.allSettled(Array.from(extra.values(), (runner) => runner.close()));
@@ -776,7 +777,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         .all() as (Omit<InboxJobRow, "origin"> & { app: string; source: string | null })[];
       if (!jobs.length) return "Inbox 暂无记录。";
       return inboxListCard(
-        jobs.map((job) => ({ ...job, origin: jobLabel(modules.get(job.app), job.kind, job.source ?? "") })),
+        jobs.map((job) => ({ ...job, origin: jobLabel(modules.get(job.app) ?? { id: job.app }, job.kind, job.source ?? "") })),
       );
     },
     (prefix) => {

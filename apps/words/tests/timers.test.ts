@@ -35,7 +35,7 @@ test("Timer 的两种任务独立暂停与恢复，心跳快照同步显示闲�
   assert.match(jobLabel(app, "quiz", "timer"), /定时器.*出题/);
   assert.match(jobLabel(app, "quiz", "chat"), /用户请求.*出题/);
   assert.equal(jobLabel(app, "quiz", ""), "子 Agent 出题");
-  assert.equal(jobLabel(undefined, "quiz", "timer"), "应用任务");
+  assert.equal(jobLabel({ id: "garden" }, "quiz", "timer"), "garden · 任务");
 });
 
 test("模式分别保存闲聊规则和间隔，暂停时改频率不会恢复或移动复习时间", (t) => {

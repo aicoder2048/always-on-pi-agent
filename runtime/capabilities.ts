@@ -109,11 +109,13 @@ export function openApp(db: DB, app: App, signal: AbortSignal) {
       }
       return running;
     },
-    close: () => Promise.all([running, own.close?.()]),
+    async close() {
+      await Promise.all([running, own.close?.()]);
+    },
   };
 }
 
 /** 任务来源说明。应用停用后没有登记，只写应用名。 */
-export function jobLabel(app: Pick<AppModule, "id" | "jobLabels"> | undefined, kind: string, source: string) {
-  return app?.jobLabels?.[`${kind}:${source}`] ?? app?.jobLabels?.[kind] ?? (app ? app.id + " · 任务" : "应用任务");
+export function jobLabel(app: Pick<AppModule, "id" | "jobLabels">, kind: string, source: string) {
+  return app.jobLabels?.[`${kind}:${source}`] ?? app.jobLabels?.[kind] ?? app.id + " · 任务";
 }
