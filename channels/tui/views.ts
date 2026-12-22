@@ -314,7 +314,7 @@ export function formatGoalsCard(raw: string, args: string): Card {
     badge: headerGoal ? undefined : trimmed.split(/\s+/)[0],
     badgeTone: "brand",
     rows,
-    hint: "/aoa:goals pause|resume|cancel|grant|revoke G1    /aoa:goals history",
+    hint: "/aoa:goals pause|resume|cancel G1    /aoa:goals grant|revoke G1 应用    /aoa:goals history",
   };
 }
 

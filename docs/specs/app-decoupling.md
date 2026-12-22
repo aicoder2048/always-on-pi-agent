@@ -292,7 +292,8 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 | 方案 | 影响 |
 |---|---|
 | 保持现状，不再扩展 | 没有额外工作。后续阶段只随契约迁移 |
-| 冻结 Words 的反馈、规划与去提示试验 | 不登记 `grant`、`feedback`、`evidence`，数据保留。News 不受影响，Stage 3、4 少迁移一块 |
+| 冻结 Words 的反馈、规划与去提示试验 | 不登记 `grant`、`feedback`、`evidence`，数据保留。News 不受影响，Stage 3、4 少迁移约 680 行 Words 代码（`words-goals.ts`、`review-trial.ts`）及相应测试 |
+| 撤掉 Stage 2 | 还原 `1767698`、`67dc0ae` 即可，前提是还没用新代码启动过真实库。否则要连同 `context/` 备份一起恢复。适合决定整体取消时先走这一步 |
 | 取消整个目标功能 | News 定时调研的期限、轮数和撤权都挂在目标上，要先给 News 换授权入口，再迁移旧授权 |
 
 
