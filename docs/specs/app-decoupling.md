@@ -1,6 +1,6 @@
 # 应用解耦：让青鸟不认识任何一个应用
 
-**状态**　设计已确认，Stage 1 完成，Stage 2 待开始　｜　**更新**　2026-12-22　｜　**代码基线**　`8d69c27`
+**状态**　设计已确认，Stage 1、2 完成，Stage 3 待开始　｜　**更新**　2026-12-22　｜　**代码基线**　`b2a2932`
 
 **目标**　宿主只认一份应用契约。装上、停用、移走或换成第三方应用，都不改宿主代码。Words 和 News 与示例应用走同一条路。
 
@@ -11,16 +11,18 @@
 | 阶段 | 状态 | 提交 |
 |---|---|---|
 | 1 收尾与瘦身 | 已完成 | `54735ab`、`d666f05`、`681eaba`、`4948487`、`8d69c27` |
-| 2 目标系统通用化 | 已完成 | `1767698`、`67dc0ae` |
-| 3 契约与只读贡献 | 未开始 | |
+| 2 目标系统通用化 | 已完成，Words 试验已冻结 | `1767698`、`67dc0ae`、`4d1d409`、`5b60480`、`b2a2932` |
+| 3 契约与只读贡献 | 未开始，下一步 | |
 | 4 取消特权通道 | 未开始 | |
 | 5 清单、守门与验收 | 未开始 | |
 
-提交都在本地 `main`，尚未推送。第 5 节已实现。第 3、4 节描述的是目标设计，`AppModule`、`AppHost`、`app.json` 目前都还没有实现。
+提交都在本地 `main`，尚未推送。真实数据库还没有升级，首次用新代码启动时才会迁移。
+
+第 5 节已实现，其中 Words 的授权、反馈和规划随后冻结。第 3、4 节描述的是目标设计，`AppModule`、`AppHost`、`app.json` 目前都还没有实现。
 
 ## 1. 开工前的情况
 
-裸启动已经干净，宿主源码还没有。以下结果是开工前在临时副本实测的，Stage 1 没有改变其中的结论。
+裸启动已经干净，宿主源码还没有。以下结果是开工前在临时副本实测的，Stage 1、2 没有改变其中的结论。
 
 | 检查 | 结果 |
 |---|---|
@@ -127,7 +129,7 @@ export type AppRuntime = {
 
 ## 5. 目标系统
 
-本节已在 Stage 2 实现。
+本节已在 Stage 2 实现。Words 的授权、反馈、规划与更正随后[冻结](#目标功能的去留已定)，下文涉及 Words 的写法只在离线验收中可用。
 
 ### 开工前的问题
 
@@ -183,7 +185,7 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 | `runtime/session-host.ts` | `assertCanDisable`、`checkLegacyWorkspace` | 已完成 · 删除 | 1 |
 | `runtime/telegram.ts` | `AOA_NEWS_TELEGRAM` 仅 News 模式、`AOA_NEWS_CHANNELS` | 已完成 · 删除（决定 2、3），旧变量给出提示 | 1 |
 | `core/goals.ts` | 默认 Words、`history`、`evidence`、`wordsEnabled`、撤权时特判 News | 已完成 · `GoalApp` 与 `goal_evidence` | 2 |
-| `runtime/host.ts` 目标命令 | 直接调用 Words 规划器和 News 授权 | 已完成 · `GoalApp.grant`，规划由 Words 自行调用模型。命令后的 `interrupt` 仍逐个点名，随 `AppRuntime` 在 Stage 4 去掉 | 2 |
+| `runtime/host.ts` 目标命令 | 直接调用 Words 规划器和 News 授权 | 已完成 · `GoalApp.grant`，宿主不再传递规划器（Words 试验现已冻结）。命令后的 `interrupt` 仍逐个点名，随 `AppRuntime` 在 Stage 4 去掉 | 2 |
 | `core/config.ts` | `newsEnabled`、`wordsEnabled`、豆芽名字、Words 提示词、教练模型路径 | `prompt()`，其余移到 Words | 3 |
 | `core/prompts/main-agent.system.md` | `<!-- Words -->` | `<!-- Apps -->` | 3 |
 | `core/agent.ts` | `worker`、`researcher` 特判，工具与交卷文案 | `agents()`、`tools()` | 3 |
@@ -273,7 +275,7 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 **结果**
 
 - `goal_schema` 升到 2。旧代码会拒绝打开新库，**首次用新代码启动青鸟就会迁移真实库**，启动前先退出并备份整个 `context/`。
-- `just check`、`just test`（343 项）和全部离线 `verify-*` 通过。在 v211 样本（补入跳号反馈、修订、子目标）、新库和真实库的临时副本上演练过迁移，外键与完整性检查正常。
+- `just check`、`just test`（冻结试验后为 347 项）和全部离线 `verify-*` 通过。在 v211 样本（补入跳号反馈、修订、子目标）、新库和真实库的临时副本上演练过迁移，外键与完整性检查正常。
 - 规划器、模型调用记录和中断都移出宿主。Words 试验随后冻结，见下文。
 - 示例应用只用公开接口就能申请授权、保存反馈、提出子目标，见 `tests/goals-boundary.test.ts`。它在测试里直接登记，通过 `apps/` 安装的应用要等 Stage 3 的契约才能接入。
 - 「不点名」已有守门测试，按文件记录宿主里剩余的应用标识次数，只减不增。
@@ -304,6 +306,8 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 2. 迁移提示词、子智能体、定时概览、权限、记忆、任务文案和启动检查。
 3. 去掉数据库函数的默认应用名，把 Words 专用函数移走。
 4. 删除 Words 旧面板（见 Stage 1 遗留）。
+
+不迁移已冻结的 Words 试验入口。每去掉一处应用名，同步改小 `tests/dependencies.test.ts` 里的例外名单。
 
 **Success Criteria**: 裸启动的提示词不含任何应用名；两个应用的定时、权限和子智能体信息都由应用自己提供。
 **Tests**: 四种启用组合下的提示词、`/aoa:agent`、`/aoa:timer`、`/aoa:permissions`、`/aoa:memory` 输出；原有 hello 应用用例不改即通过。
@@ -340,7 +344,7 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 
 - [ ] **删得掉。** 副本中删除 `apps/words` 与 `apps/news` 后，对 `core`、`runtime`、`channels`、`services`、`extensions`、`just` 做类型检查并通过，青鸟正常启动和聊天。顶层 `tests/` 中的跨应用测试不在检查范围内。
 - [ ] **不加载。** 裸启动加载的应用文件为 0，不建应用数据表，提示词不含应用名。
-- [ ] **不点名。** 扫描 `core`、`runtime`、`channels`、`services`、`extensions`，除第 6 节允许的迁移代码外没有应用标识。这项从 Stage 2 起使用逐阶段缩短的例外名单，不允许新增。
+- [ ] **不点名。** 扫描 `core`、`runtime`、`channels`、`services`、`extensions`，除第 6 节允许的迁移代码外没有应用标识。这项从 Stage 2 起使用逐阶段缩短的例外名单，不允许新增。名单已在 Stage 2 建立，现余 18 个文件。
 - [ ] **不偷引。** [依赖测试](../../tests/dependencies.test.ts) 目前放行仅类型引用，改为宿主对应用的任何引用都算违规。反向也检查：应用引用宿主只能经过 `runtime/app-api.ts`。
 - [ ] **接得上。** 一个测试用应用用到契约中的每个接口，包括工具、网页、定时概览、未读展示、Telegram 和目标授权，宿主代码零改动。
 - [ ] **越不了权。** 应用声明了未获准的能力时，在执行其代码前拒绝；未登记的目录不会加载。
