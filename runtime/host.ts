@@ -260,13 +260,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     }
     telegram?.poll();
 
-    for (const runner of extra.values()) {
-      try {
-        runner.poll()?.catch(report);
-      } catch (error) {
-        report(error);
-      }
-    }
+    for (const runner of extra.values()) runner.poll().catch(report);
     try {
       coach?.poll();
       host.deliver();

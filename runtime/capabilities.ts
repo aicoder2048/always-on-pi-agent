@@ -63,7 +63,11 @@ export function openApp(db: DB, app: App, signal: AbortSignal) {
   version(db, app.id, app.version);
   db.prepare("UPDATE inbox SET status='unknown' WHERE app=? AND status='running'").run(app.id);
   const own: AppRuntime = app.start?.({ api, signal }) ?? {};
+  const proto = Object.getPrototypeOf(own);
+  if (proto !== null && Object.getPrototypeOf(proto) !== null)
+    throw new Error(app.id + " 的 start 需返回普通对象");
   let running: Promise<void> | undefined;
+  let polling: Promise<void> | undefined;
   async function work() {
     if (!app.capabilities.includes("jobs")) return;
     for (const [kind, run] of Object.entries(app.tasks ?? {})) {
@@ -100,17 +104,20 @@ export function openApp(db: DB, app: App, signal: AbortSignal) {
       if (!own.run) throw new Error(app.id + " 没有实现命令 " + command);
       return own.run(command, args);
     },
-    poll() {
+    // 应用轮询和后台任务各自防重入，长任务不会耽误应用的定时检查。
+    async poll() {
       if (!signal.aborted) {
-        own.poll?.();
+        polling ??= (async () => own.poll?.())().finally(() => {
+          polling = undefined;
+        });
         running ??= work().finally(() => {
           running = undefined;
         });
       }
-      return running;
+      await Promise.all([polling, running]);
     },
     async close() {
-      await Promise.all([running, own.close?.()]);
+      await Promise.all([running, polling?.catch(() => {}), own.close?.()]);
     },
   };
 }

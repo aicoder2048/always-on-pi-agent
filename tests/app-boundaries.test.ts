@@ -757,3 +757,58 @@ test("应用关闭时直接抛错也以 Promise 返回，不打断其他应用�
   const closing = runner.close();
   await assert.rejects(closing, /水管漏水/);
 });
+
+for (const words of ["on", "off"])
+  test(`宿主实际发给主模型的系统提示词与 /aoa:agent 一致 · Words=${words}`, async (t) => {
+    const root = copyWorkspace(t);
+    process.env.PI_CODING_AGENT_DIR = join(root, "empty-agent"); // 没有账号，请求在联网前失败
+    process.env.AOA_WORDS = words;
+    process.env.AOA_NEWS = "off";
+    const h = await boot(t, "tui");
+    await h.input("你好");
+    const db = new DatabaseSync("context/memory.db", { readOnly: true });
+    t.after(() => db.close());
+    let sent = "";
+    await t.waitFor(() => {
+      sent = String(db.prepare("SELECT system_prompt p FROM last_prompts WHERE agent_key='main'").get()?.p ?? "");
+      assert.ok(sent);
+    });
+    assert.equal(sent.includes("enqueue_task"), words === "on");
+    assert.equal(sent.includes("没有可调用的工具"), words === "off");
+    const card: Card = JSON.parse(await h.run("agent", "main prompt"));
+    const shown = card.rows.map((row) => row.text).join("\n");
+    for (const line of sent.split("\n").filter(Boolean)) assert.ok(shown.includes(line), line);
+  });
+
+test("应用轮询时异步抛错只提示，任务照常执行", async (t) => {
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  const app: App = {
+    id: "garden",
+    version: 1,
+    capabilities: ["jobs", "mail"],
+    channels: [],
+    tasks: { water: () => "浇好了" },
+    start: () => ({
+      async poll() {
+        throw new Error("水压不足");
+      },
+    }),
+  };
+  const runner = openApp(db, app, t.signal);
+  runner.api.submit("water", "");
+  await assert.rejects(Promise.resolve(runner.poll()), /水压不足/);
+  await t.waitFor(() => assert.equal(db.prepare("SELECT body FROM outbox").get()?.body, "浇好了"));
+});
+
+test("启动返回类实例时报错，不会悄悄丢掉它的方法", (t) => {
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  class Garden {
+    prompt() {
+      return "种花";
+    }
+  }
+  const app: App = { id: "garden", version: 1, capabilities: [], channels: [], start: () => new Garden() };
+  assert.throws(() => openApp(db, app, t.signal), /garden.*普通对象/);
+});

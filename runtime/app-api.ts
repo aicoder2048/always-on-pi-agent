@@ -33,6 +33,7 @@ export type AppModule = {
 
 export type AppHost = { api: AppApi; signal: AbortSignal };
 
+/** `start` 返回普通对象，成员不依赖 `this`。 */
 export type AppRuntime = {
   poll?(): Promise<void> | void;
   close?(): Promise<unknown> | void;
