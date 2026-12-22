@@ -6,7 +6,7 @@ export type Goal = {
   parent: number | null;
   objective: string;
   state: keyof typeof states;
-  evidence: number | null;
+  source: number | null;
   reason: string;
 };
 
@@ -68,9 +68,42 @@ export function installGoals(db: DB, agentId: string) {
         INSERT INTO goal_schema VALUES(1);
       `);
     }
-    if (db.prepare("SELECT version FROM goal_schema").get()?.version !== 1)
+    if (db.prepare("SELECT version FROM goal_schema").get()?.version === 1) shareEvidence(db);
+    if (db.prepare("SELECT version FROM goal_schema").get()?.version !== 2)
       throw new Error("目标数据库版本不兼容。");
   });
+}
+
+/** 版本 2 · 反馈改由公共表发号。旧列 goals.evidence 带着指向 Words 的外键，保留但不再写入。 */
+function shareEvidence(db: DB) {
+  db.exec(`
+    CREATE TABLE goal_evidence(
+      id INTEGER PRIMARY KEY, app TEXT NOT NULL, goal INTEGER NOT NULL REFERENCES goals,
+      body TEXT, revision INTEGER UNIQUE REFERENCES goal_evidence, created INTEGER NOT NULL
+    );
+  `);
+  if (db.prepare("SELECT 1 FROM sqlite_schema WHERE name='goal_feedback'").get())
+    db.exec(`
+      INSERT INTO goal_evidence SELECT id,'words',goal,body,revision,created FROM goal_feedback ORDER BY id;
+    `);
+  db.exec(`
+    ALTER TABLE goals ADD COLUMN source INTEGER REFERENCES goal_evidence;
+    UPDATE goals SET source=evidence WHERE evidence IS NOT NULL;
+    CREATE UNIQUE INDEX goal_source ON goals(source);
+    UPDATE goal_schema SET version=2;
+  `);
+}
+
+/** 保存一条反馈并发放 E 编号。原话只存在这里，应用按编号保存自己的细节。 */
+export function addEvidence(db: DB, app: string, goal: number, body: string, revision?: number) {
+  const row = db
+    .prepare("INSERT INTO goal_evidence(app,goal,body,revision,created) VALUES(?,?,?,?,?)")
+    .run(app, goal, body, revision ?? null, Date.now());
+  return Number(row.lastInsertRowid);
+}
+
+export function eraseEvidence(db: DB, app: string, id: number) {
+  db.prepare("UPDATE goal_evidence SET body=NULL WHERE app=? AND id=?").run(app, id);
 }
 
 export function goalGrantActive(
@@ -168,17 +201,17 @@ export function addGoal(
   objective: string,
   state: Goal["state"],
   reason: string,
-  source?: { id: number },
+  source: number | null = null,
   parent: number | null = null,
 ) {
   const id = Number(
     db
       .prepare(
         `
-    INSERT INTO goals(parent,objective,state,evidence,reason) VALUES(?,?,?,?,?)
+    INSERT INTO goals(parent,objective,state,source,reason) VALUES(?,?,?,?,?)
   `,
       )
-      .run(parent, objective, state, source?.id ?? null, reason).lastInsertRowid,
+      .run(parent, objective, state, source, reason).lastInsertRowid,
   );
   log(db, id, source ? "智能体" : "监护人", reason);
   return id;
@@ -254,13 +287,13 @@ export function date(value: unknown) {
 }
 
 export function brief(g: Goal) {
-  const source = g.evidence ? ` · E${g.evidence}` : "";
+  const source = g.source ? ` · E${g.source}` : "";
   const parent = g.parent ? `内部试验 · 父目标 G${g.parent}` : "长期目标";
   return `G${g.id} · ${states[g.state]} · ${parent}${source} · ${g.objective}`;
 }
 
 function details(db: DB, g: Goal, enabled: boolean) {
-  const lines = [brief(g), `${g.evidence ? "智能体" : "监护人"}提出 · ${g.reason}`];
+  const lines = [brief(g), `${g.source ? "智能体" : "监护人"}提出 · ${g.reason}`];
   const registry = apps.get(db);
   for (const grant of db.prepare("SELECT * FROM goal_grants WHERE goal=? ORDER BY id DESC").all(g.id)) {
     const app = String(grant.app);

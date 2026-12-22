@@ -202,7 +202,7 @@ export async function verifyAutonomy(
     report(`对照 E1 ·「${independent}」没有创建试验。`);
 
     const episode = await feedback(guessed);
-    const child = db().prepare("SELECT objective FROM goals WHERE id=2 AND parent=1 AND evidence=2").get();
+    const child = db().prepare("SELECT objective FROM goals WHERE id=2 AND parent=1 AND source=2").get();
     assert.ok(child, `模型未根据猜题反馈提出符合授权的子目标。\n${episode}`);
     const plan = await goal("G2");
     assert.ok(plan.includes(`P1 · ${word}（${sense}）· 中译英 · 等待原定复习`), plan);

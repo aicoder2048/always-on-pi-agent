@@ -8,6 +8,8 @@ import {
   type Goal,
   type Planner,
   registerGoalApp,
+  addEvidence,
+  eraseEvidence,
   goal,
   addGoal,
   completeGoal,
@@ -83,11 +85,11 @@ export function installWordsGoals(db: DB) {
                  THEN '授权范围不匹配'
                WHEN a.revoked IS NOT NULL THEN '授权已撤回'
                WHEN EXISTS(SELECT 1 FROM goal_plans other JOIN goals g ON other.child=g.id
-                 JOIN goal_feedback e ON g.evidence=e.id
+                 JOIN goal_feedback e ON g.source=e.id
                  WHERE e.grant_id=a.id AND other.id!=p.id AND other.quiz IS NOT NULL)
                THEN '试用额度已用完' END AS blocked
         FROM goal_plans p JOIN goals child ON child.id=p.child JOIN goals parent ON parent.id=child.parent
-        JOIN goal_feedback f ON f.id=child.evidence JOIN goal_grants a ON a.id=f.grant_id;
+        JOIN goal_feedback f ON f.id=child.source JOIN goal_grants a ON a.id=f.grant_id;
     `);
     db.exec("UPDATE goal_feedback SET phase='unknown' WHERE phase='planning'");
     registerGoalApp(db, "words", {
@@ -105,7 +107,14 @@ export function planningActive(db: DB, id: number) {
 }
 
 function feedback(db: DB, id: number) {
-  const row = db.prepare("SELECT * FROM goal_feedback WHERE id=?").get(id) as Feedback | undefined;
+  const row = db
+    .prepare(
+      `
+    SELECT f.id,f.goal,f.grade,f.word,e.body,f.grant_id,f.phase,f.revision,f.created
+    FROM goal_feedback f JOIN goal_evidence e ON e.id=f.id AND e.app='words' WHERE f.id=?
+  `,
+    )
+    .get(id) as Feedback | undefined;
   if (!row) throw new Error(`找不到 E${id}。`);
   return row;
 }
@@ -164,16 +173,13 @@ function save(db: DB, parent: number, grade: number, text: string, revision?: Fe
     .get(parent, grade, item.word, digest);
   if (old && revision) throw new Error("这条反馈已经存在。");
   if (old) return Number(old.id);
-  const id = Number(
-    db
-      .prepare(
-        `
-    INSERT INTO goal_feedback(goal,grade,word,body,fingerprint,created,revision,phase)
+  const id = addEvidence(db, "words", parent, body, revision?.id);
+  db.prepare(
+    `
+    INSERT INTO goal_feedback(id,goal,grade,word,fingerprint,created,revision,phase)
     VALUES(?,?,?,?,?,?,?,'saved')
   `,
-      )
-      .run(parent, grade, item.word, body, digest, Date.now(), revision?.id ?? null).lastInsertRowid,
-  );
+  ).run(id, parent, grade, item.word, digest, Date.now(), revision?.id ?? null);
   log(db, parent, "用户", `E${id} 反馈 · 批改 #${grade}${revision ? " · 修订 E" + revision.id : ""}`);
   return id;
 }
@@ -181,8 +187,12 @@ function save(db: DB, parent: number, grade: number, text: string, revision?: Fe
 function revise(db: DB, f: Feedback, correction?: string) {
   if ((correction && f.phase === "withdrawn") || !f.body) throw new Error("来源已撤回。");
   const next = correction ? save(db, f.goal, f.grade, f.word + " " + correction, f) : undefined;
-  db.prepare("UPDATE goal_feedback SET phase='withdrawn', body=? WHERE id=?").run(next ? f.body : null, f.id);
-  const dependent = db.prepare("SELECT * FROM goals WHERE evidence=?").get(f.id) as Goal | undefined;
+  db.prepare("UPDATE goal_feedback SET phase='withdrawn' WHERE id=?").run(f.id);
+  if (!next) {
+    eraseEvidence(db, "words", f.id);
+    db.prepare("UPDATE goal_feedback SET body=NULL WHERE id=?").run(f.id); // 迁移前的行仍有一份原话
+  }
+  const dependent = db.prepare("SELECT * FROM goals WHERE source=?").get(f.id) as Goal | undefined;
   if (dependent?.state === "proposed") decide(db, dependent, "reject", []);
   if (dependent && ["active", "paused"].includes(dependent.state))
     decide(db, dependent, "cancel", ["confirm"]);
@@ -219,7 +229,7 @@ export function restoreUnreadHints(db: DB) {
   const rows = db
     .prepare(
       `
-    SELECT r.planId,r.child,r.quiz,r.word,g.evidence,o.id,o.body,i.payload
+    SELECT r.planId,r.child,r.quiz,r.word,g.source,o.id,o.body,i.payload
     FROM trial_rights r JOIN goals g ON g.id=r.child
     JOIN outbox o ON o.app='words' AND o.job_id=r.quiz JOIN inbox i ON i.app='words' AND i.id=r.quiz
     WHERE r.state='shown' AND o.kind='quiz' AND o.status='unread'
@@ -228,7 +238,7 @@ export function restoreUnreadHints(db: DB) {
     )
     .all(Date.now());
   for (const row of rows) {
-    const source = evidence(db, feedback(db, Number(row.evidence)));
+    const source = evidence(db, feedback(db, Number(row.source)));
     const quiz: Extract<Task, { kind: "quiz" }> = JSON.parse(String(row.payload));
     const slot = quiz.words.findIndex((w) => w.word === row.word);
     const lines = String(row.body).trim().split(/\r?\n/);
@@ -279,14 +289,14 @@ function propose(db: DB, f: Feedback, raw: string): Feedback["phase"] {
       db
         .prepare(
           `
-      SELECT 1 FROM goals g JOIN goal_feedback f ON f.id=g.evidence
+      SELECT 1 FROM goals g JOIN goal_feedback f ON f.id=g.source
       WHERE g.parent IS NULL AND (g.objective=? OR f.goal=?) AND g.state IN ('proposed','rejected')
     `,
         )
         .get(candidate.proposal, f.goal)
     )
       return "stopped";
-    addGoal(db, candidate.proposal, "proposed", candidate.reason, f);
+    addGoal(db, candidate.proposal, "proposed", candidate.reason, f.id);
     return "proposed";
   }
   if (!fields(candidate, ["objective", "action", "expected", "stopWhen"])) return "invalid";
@@ -308,7 +318,7 @@ function propose(db: DB, f: Feedback, raw: string): Feedback["phase"] {
     !["中译英", "英译中", "填空"].includes(question.kind)
   )
     return "invalid";
-  const id = addGoal(db, objective, "active", `根据 E${f.id} 检验短提示是否影响回忆`, f, f.goal);
+  const id = addGoal(db, objective, "active", `根据 E${f.id} 检验短提示是否影响回忆`, f.id, f.goal);
   db.prepare(
     `
     INSERT INTO goal_plans(child,sense,kind,text,expected,stop_when) VALUES(?,?,?,?,?,?)
@@ -452,7 +462,7 @@ function resolve(db: DB, f: Feedback) {
       .prepare(
         `
       UPDATE goal_plans SET state='resolved' WHERE state='unknown'
-        AND child=(SELECT id FROM goals WHERE evidence=?) RETURNING quiz,child
+        AND child=(SELECT id FROM goals WHERE source=?) RETURNING quiz,child
     `,
       )
       .get(f.id);
@@ -477,7 +487,7 @@ function details(db: DB, g: Goal, enabled: boolean) {
         FROM goal_grants a JOIN goal_feedback f ON a.id=f.grant_id WHERE f.id=?
       `,
         )
-        .get(g.evidence)
+        .get(g.source)
     : rights(db, g.id);
   if (grant) {
     const status = grant.revoked ? "已撤回" : Number(grant.expires) <= Date.now() ? "已到期" : "监护人授权";
@@ -503,7 +513,7 @@ function details(db: DB, g: Goal, enabled: boolean) {
       `停止条件 · ${p.stop_when}，最多一次`,
     );
     if (p.quiz) lines.push(`出题 #${p.quiz}${p.grade ? " · 批改 #" + p.grade : ""}`);
-    if (p.state === "unknown") lines.push(`核对后 /aoa:goals resolve E${g.evidence} confirm`);
+    if (p.state === "unknown") lines.push(`核对后 /aoa:goals resolve E${g.source} confirm`);
   } else {
     for (const f of db.prepare("SELECT * FROM goal_feedback WHERE goal=?").all(g.id) as Feedback[])
       lines.push(`E${f.id} · 批改 #${f.grade} · ${f.word} · ${phases[f.phase]}`);
@@ -534,7 +544,7 @@ function history(db: DB, args: string) {
   const next = db.prepare("SELECT id FROM goal_feedback WHERE revision=?").get(f.id);
   if (next) lines.push(`已修订为 E${next.id}`);
   if (f.phase === "saved") lines.push(`核对授权、目标和 Words 后，用 /aoa:goals plan E${f.id} 规划。`);
-  const g = db.prepare("SELECT * FROM goals WHERE evidence=?").get(f.id) as Goal | undefined;
+  const g = db.prepare("SELECT * FROM goals WHERE source=?").get(f.id) as Goal | undefined;
   if (g) lines.push(`智能体推断 · ${brief(g)}`);
   const p = db.prepare("SELECT * FROM goal_plans WHERE child=?").get(g?.id ?? null);
   if (p) {
