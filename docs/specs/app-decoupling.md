@@ -11,12 +11,12 @@
 | 阶段 | 状态 | 提交 |
 |---|---|---|
 | 1 收尾与瘦身 | 已完成 | `54735ab`、`d666f05`、`681eaba`、`4948487`、`8d69c27` |
-| 2 目标系统通用化 | 未开始，下一步 | |
-| 3 契约与只读贡献 | 未开始 | |
+| 2 目标系统通用化 | 已完成 | `1767698`、`67dc0ae` |
+| 3 契约与只读贡献 | 未开始，先定[目标功能的去留](#目标功能的去留待定) | |
 | 4 取消特权通道 | 未开始 | |
 | 5 清单、守门与验收 | 未开始 | |
 
-提交都在本地 `main`，尚未推送。第 3 至 5 节描述的是目标设计，`AppModule`、`goal_evidence`、`app.json` 等目前都还没有实现。
+提交都在本地 `main`，尚未推送。第 5 节已实现。第 3、4 节描述的是目标设计，`AppModule`、`AppHost`、`app.json` 目前都还没有实现。
 
 ## 1. 开工前的情况
 
@@ -127,7 +127,9 @@ export type AppRuntime = {
 
 ## 5. 目标系统
 
-### 现在的问题
+本节已在 Stage 2 实现。
+
+### 开工前的问题
 
 - [goals.ts](../../core/goals.ts) 的授权默认值是 `words` + `reduceHint` + `due-review`。`grant G1 7 3` 只能授权给 Words，未启用 Words 也能成功。
 - `feedback`、`history`、`E1` 和规划直接找 Words。News 的授权另走 `news_grants` 再同步。
@@ -180,8 +182,8 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 | `runtime/host.ts`、`apps/words/index.ts` | `coach.legacy`、单会话事件与工具 | 已完成 · 删除 | 1 |
 | `runtime/session-host.ts` | `assertCanDisable`、`checkLegacyWorkspace` | 已完成 · 删除 | 1 |
 | `runtime/telegram.ts` | `AOA_NEWS_TELEGRAM` 仅 News 模式、`AOA_NEWS_CHANNELS` | 已完成 · 删除（决定 2、3），旧变量给出提示 | 1 |
-| `core/goals.ts` | 默认 Words、`history`、`evidence`、`wordsEnabled`、撤权时特判 News | `GoalApp` 与 `goal_evidence` | 2 |
-| `runtime/host.ts` 目标命令 | 直接调用 Words 规划器和 News 授权 | `GoalApp.grant`，规划由应用自行调用模型 | 2 |
+| `core/goals.ts` | 默认 Words、`history`、`evidence`、`wordsEnabled`、撤权时特判 News | 已完成 · `GoalApp` 与 `goal_evidence` | 2 |
+| `runtime/host.ts` 目标命令 | 直接调用 Words 规划器和 News 授权 | 已完成 · `GoalApp.grant`，规划由 Words 自行调用模型。命令后的 `interrupt` 仍逐个点名，随 `AppRuntime` 在 Stage 4 去掉 | 2 |
 | `core/config.ts` | `newsEnabled`、`wordsEnabled`、豆芽名字、Words 提示词、教练模型路径 | `prompt()`，其余移到 Words | 3 |
 | `core/prompts/main-agent.system.md` | `<!-- Words -->` | `<!-- Apps -->` | 3 |
 | `core/agent.ts` | `worker`、`researcher` 特判，工具与交卷文案 | `agents()`、`tools()` | 3 |
@@ -209,7 +211,7 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 
 ## 7. 已确认的决定
 
-2026-12-22 用户确认全部按建议执行。决定 1、2、3、6、7 已在 Stage 1 落实，决定 5 属于 Stage 2，决定 4 属于 Stage 4。
+2026-12-22 用户确认全部按建议执行。决定 1、2、3、6、7 已在 Stage 1 落实，决定 5 已在 Stage 2 落实，决定 4 属于 Stage 4。
 
 | # | 问题 | 决定 | 理由 |
 |---|---|---|---|
@@ -266,7 +268,33 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 
 **Success Criteria**: `core/goals.ts` 除反馈回填外不含应用名；示例应用能申请授权、保存反馈、提出子目标。
 **Tests**: v211 样本与新库都能迁移，重复执行无变化，中途失败整体回滚；两个应用都停用时也能迁移；`E` 编号不变；两个应用的反馈不撞号；停用期间撤权，恢复后仍然有效；未启用的应用不能获得授权。`just verify-v2` 与 `autonomy-offline` 通过。
-**Status**: Not Started
+**Status**: Complete（2026-12-22）
+
+**结果**
+
+- `goal_schema` 升到 2。旧代码会拒绝打开新库，**首次用新代码启动青鸟就会迁移真实库**，启动前先退出并备份整个 `context/`。
+- `just check`、`just test`（343 项）和全部离线 `verify-*` 通过。在 v211 样本（补入跳号反馈、修订、子目标）、新库和真实库的临时副本上演练过迁移，外键与完整性检查正常。
+- 规划器、模型调用记录和中断都移进 Words，宿主不再传递。
+- 示例应用只用公开接口就能申请授权、保存反馈、提出子目标，见 `tests/goals-boundary.test.ts`。它在测试里直接登记，通过 `apps/` 安装的应用要等 Stage 3 的契约才能接入。
+- 「不点名」已有守门测试，按文件记录宿主里剩余的应用标识次数，只减不增。
+
+**与原计划的出入**
+
+- `core/goals.ts` 除反馈回填外还留有一处 `words`：旧库升级到版本 1 时授权列的默认值。删掉会让旧库无法升级，按迁移代码处理。
+- 新反馈的原话只写公共表，不再写入 `goal_feedback.body`。旧行仍有一份，撤回时两处都清空。
+- `/aoa:goals history` 现在同时列出反馈和目标事件。原来启用 Words 时只列反馈。
+- 撤权时，已登记但从未导入过授权的应用先记下撤权，启用时再核对。未登记的名字直接报错。
+
+#### 目标功能的去留（待定）
+
+用户在 2026-12-22 说明：长期目标不是主动提出的需求，是协同开发中衍生并保留下来的，如果代价和收益不成比例，可以取消或冻结。真实库里只有 1 个目标，授权和反馈都是 0 条。
+
+| 方案 | 影响 |
+|---|---|
+| 保持现状，不再扩展 | 没有额外工作。后续阶段只随契约迁移 |
+| 冻结 Words 的反馈、规划与去提示试验 | 不登记 `grant`、`feedback`、`evidence`，数据保留。News 不受影响，Stage 3、4 少迁移一块 |
+| 取消整个目标功能 | News 定时调研的期限、轮数和撤权都挂在目标上，要先给 News 换授权入口，再迁移旧授权 |
+
 
 ### Stage 3: 契约与只读贡献
 
@@ -322,6 +350,7 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 
 | 风险 | 应对 |
 |---|---|
+| 目标功能很少使用，继续投入不值得 | Stage 2 之后不再扩展，先定去留 |
 | Words 与会话交织最深，迁移时可能串话或重复计分 | 放在 News 之后；先把相关行为固定成网页入口的测试再动代码 |
 | 目标迁移损坏授权关系 | 迁移在一个事务内完成；用 v211 样本、新库、含反馈和子目标的样本分别演练 |
 | 契约按两个应用量身定做，第三方仍用不上 | 测试用应用与契约同步编写，不等到最后 |
