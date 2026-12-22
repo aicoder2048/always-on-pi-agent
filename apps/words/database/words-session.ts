@@ -97,7 +97,7 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
       const old = db.prepare("SELECT job_id FROM coach_dispatches WHERE source_key=?").get(key);
       if (old) return `任务 #${old.job_id} 已进入 Inbox。`;
       if (quiz) return newQuiz(key, attempt.sessionId);
-      const job = enqueue(db, { kind: "chat_task", request });
+      const job = enqueue(db, "words", { kind: "chat_task", request });
       link(key, job, attempt.sessionId);
       return `请求 #${job} 已进入 Inbox。`;
     });

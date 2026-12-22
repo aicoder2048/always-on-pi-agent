@@ -19,7 +19,8 @@ import { configureIdentity } from "../core/config.ts";
 import { enqueueTool } from "../apps/words/index.ts";
 import { openWordsDb as openDb } from "../apps/words/database/words-db.ts";
 import type { WebAction } from "../channels/web/app.ts";
-import { decide, enqueue, mail } from "../runtime/db.ts";
+import { enqueue } from "../runtime/db.ts";
+import { decide, mail } from "../apps/words/database/access.ts";
 import { reviews } from "../apps/words/database/memory.ts";
 import { initialize } from "../apps/words/loop.ts";
 import { openSessionHost, type HostOptions } from "../runtime/session-host.ts";
@@ -256,7 +257,7 @@ test("闲聊只接管一次输入，取消目标后仍可找回，重启时未�
   const c = await classroom(t);
   let host = c.host;
   const chat = (body: string) =>
-    c.finish(enqueue(c.db, { kind: "smalltalk", source: "timer" }), "smalltalk", body);
+    c.finish(enqueue(c.db, "words", { kind: "smalltalk", source: "timer" }), "smalltalk", body);
   chat("第一张");
   host.deliver();
   assert.match(host.status(), /下一条回复给 1/);
@@ -322,7 +323,7 @@ test("派单后模型异常，重启保留任务，确认后才能继续且不�
 test("定时练习交付才建会话，不抢焦点", async (t) => {
   const { host, db, restart, finish } = await classroom(t);
   host.thread("new 原话题");
-  const job = enqueue(db, { kind: "quiz", source: "timer", words: reviews(db) });
+  const job = enqueue(db, "words", { kind: "quiz", source: "timer", words: reviews(db) });
   assert.doesNotMatch(JSON.stringify(host.thread("")), /定时复习/);
   await host.close();
   const next = await restart();
@@ -345,8 +346,8 @@ test("单会话时期的旧库没有任何会话表，启动后接管未读回�
   assert.ok(tables.length > 4);
   for (const { name } of tables) db.exec(`DROP TABLE ${name}`);
   db.exec("PRAGMA foreign_keys=ON");
-  finish(enqueue(db, { kind: "chat_task", request: "查进度" }), "info", "旧回复");
-  finish(enqueue(db, { kind: "quiz", words: reviews(db) }), "quiz", "1 | 翻译 | 苹果 | a\n2 | 翻译 | 步行 | w");
+  finish(enqueue(db, "words", { kind: "chat_task", request: "查进度" }), "info", "旧回复");
+  finish(enqueue(db, "words", { kind: "quiz", words: reviews(db) }), "quiz", "1 | 翻译 | 苹果 | a\n2 | 翻译 | 步行 | w");
   const next = await restart();
   assert.equal(next.web!.snapshot().quiz, undefined);
   next.outbox("open 1");
@@ -362,7 +363,7 @@ test("单会话时期的旧库没有任何会话表，启动后接管未读回�
 test("前一会话的未读输出不会挡住当前会话，重画失败也不丢已投递的内容", async (t) => {
   const c = await classroom(t);
   for (const label of ["A", "B"])
-    c.finish(enqueue(c.db, { kind: "chat_task", request: label }), "info", label + "的结果");
+    c.finish(enqueue(c.db, "words", { kind: "chat_task", request: label }), "info", label + "的结果");
   c.host.outbox("list");
   c.host.thread("open 2");
   c.host.deliver();
@@ -384,11 +385,11 @@ test("前一会话的未读输出不会挡住当前会话，重画失败也不�
 test("闲聊暂停、有未读练习或排队任务，都不挡住教练回复，输入时先不弹出", async (t) => {
   const { db, host, busy, finish, display } = await classroom(t);
   db.exec("UPDATE timers SET paused=1 WHERE id='smalltalk'");
-  finish(enqueue(db, { kind: "chat_task", request: "查进度" }), "info", "你掌握了 3 个词");
+  finish(enqueue(db, "words", { kind: "chat_task", request: "查进度" }), "info", "你掌握了 3 个词");
   host.outbox("list");
   host.thread("open 1");
-  finish(enqueue(db, { kind: "quiz", words: reviews(db) }), "quiz", "整组作答");
-  enqueue(db, { kind: "chat_task", request: "还在排队" });
+  finish(enqueue(db, "words", { kind: "quiz", words: reviews(db) }), "quiz", "整组作答");
+  enqueue(db, "words", { kind: "chat_task", request: "还在排队" });
   busy.typing = true;
   host.deliver();
   assert.doesNotMatch(display.join(""), /掌握了 3 个词/);
@@ -446,7 +447,7 @@ test("批改任务提交失败可在原题重试，退出后不自动弹出，�
 test("在另一会话拒绝任务只留下原会话的回执", async (t) => {
   const c = await classroom(t);
   const { host, db } = c;
-  const id = enqueue(db, { kind: "chat_task", request: "删词" });
+  const id = enqueue(db, "words", { kind: "chat_task", request: "删词" });
   const action = { tool: "delete_word", input: { word: "apple" } };
   db.prepare("UPDATE inbox SET status='waiting',pending_action=? WHERE id=?").run(JSON.stringify(action), id);
   mail(db, id, "approval", "删词请求");
@@ -482,7 +483,7 @@ test("两个应用都停用时保留未交题单与审批，普通聊天不收�
   finish(1, "quiz", "1 | 翻译 | 苹果 | a\n2 | 翻译 | 步行 | w");
   host.outbox("");
   act(host, "answer", { answer: "apple" });
-  const pending = enqueue(db, { kind: "chat_task", request: "删词" });
+  const pending = enqueue(db, "words", { kind: "chat_task", request: "删词" });
   db.prepare("UPDATE inbox SET status='waiting', pending_action='{}' WHERE id=?").run(pending);
   mail(db, pending, "approval", "等待批准");
   await host.close();
@@ -554,7 +555,7 @@ test("主模型实际请求和查看器使用同一身份，修改关系和原�
 
 test("会话按应用筛选未读，相同输出类型不能让其他应用的内容进入对话", async (t) => {
   const { db, host, finish, display } = await classroom(t);
-  const id = enqueue(db, { kind: "chat_task", request: "查词" });
+  const id = enqueue(db, "words", { kind: "chat_task", request: "查词" });
   db.exec(`
     INSERT INTO inbox(app, kind, payload, status, created, updated) VALUES ('other','notice','{}','done',1,1);
     INSERT INTO outbox(app, job_id, kind, body, status, created)
@@ -655,12 +656,12 @@ test("练习通过聊天派单，Outbox 不抢会话，重启后 TUI 输入仍�
   finish(2, "info", "查询结果");
   host.deliver();
   assert.match(display.at(-1)!, /查询结果/);
-  const pending = enqueue(db, { kind: "quiz", source: "timer", words: reviews(db) });
+  const pending = enqueue(db, "words", { kind: "quiz", source: "timer", words: reviews(db) });
   finish(pending, "quiz", "整组作答");
   host.outbox("open 3");
   assert.match(display.at(-1)!, /\/aoa:words open.*练习/);
   assert.equal(db.prepare("SELECT status FROM outbox WHERE id=3").get()?.status, "unread");
-  const info = enqueue(db, { kind: "chat_task", request: "另一个任务" });
+  const info = enqueue(db, "words", { kind: "chat_task", request: "另一个任务" });
   finish(info, "info", "另一个结果");
   host.outbox("");
   assert.match(display.at(-1)!, /另一个结果/);

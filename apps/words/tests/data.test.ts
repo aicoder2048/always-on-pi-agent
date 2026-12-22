@@ -22,7 +22,7 @@ import {
 } from "../../../core/config.ts";
 import {permissions,allowedTools,skillPaths} from "../tools.ts";
 import { openWordsDb as openDb } from "../database/words-db.ts";
-import { mail } from "../../../runtime/db.ts";
+import { mail } from "../database/access.ts";
 import { markWord, notes, remember, reviews, schedule } from "../database/memory.ts";
 import { buildPrompt, render } from "../prompts.ts";
 import { addWord, deleteWord, parseWords, readWords } from "../words.ts";

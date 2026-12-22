@@ -6,7 +6,7 @@ import { test, type TestContext } from "node:test";
 import type { WebAction } from "../../../channels/web/app.ts";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { openSessionHost, type HostOptions } from "../../../runtime/session-host.ts";
-import { decide, mail } from "../../../runtime/db.ts";
+import { decide, mail } from "../database/access.ts";
 import { openWordsDb } from "../database/words-db.ts";
 import { enqueueTool } from "../index.ts";
 import { initialize, runWords } from "../loop.ts";

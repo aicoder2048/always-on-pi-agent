@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { claim, openDb, takeMail } from "../runtime/db.ts";
+import { claim, openDb } from "../runtime/db.ts";
+import { takeMail } from "../apps/words/database/access.ts";
 
 for (const lane of ["words", "news"] as const) {
   test(lane + " 仅领取本应用任务，其他任务尝试次数保持为零", () => {

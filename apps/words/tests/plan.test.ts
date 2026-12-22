@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { openWordsDb as openDb } from "../database/words-db.ts";
-import { enqueue, mail, takeMail } from "../../../runtime/db.ts";
+import { enqueue } from "../../../runtime/db.ts";
+import { mail, takeMail } from "../database/access.ts";
 import { statsSnapshot } from "../ui/dashboard.ts";
 import { describeOutput } from "../ui/inspection.ts";
 import { notebook } from "../ui/learning.ts";
@@ -97,7 +98,7 @@ test("出题失败不扣额度，未批改完毕时定时器和主动请求都�
   assert.ok(queueQuiz(db));
   db.exec("UPDATE inbox SET status='failed'");
   assert.equal(studyPlan(db).used, 0);
-  const id = enqueue(db, { kind: "grade", words: reviews(db).slice(0, 5), answer: "a", quiz: "题" });
+  const id = enqueue(db, "words", { kind: "grade", words: reviews(db).slice(0, 5), answer: "a", quiz: "题" });
   for (const status of ["pending", "running", "waiting"]) {
     db.prepare("UPDATE inbox SET status=? WHERE id=?").run(status, id);
     assert.equal(queueQuiz(db), undefined);

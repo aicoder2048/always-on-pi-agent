@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { openWordsDb as openDb } from "../database/words-db.ts";
-import { enqueue, mail, transaction } from "../../../runtime/db.ts";
+import { enqueue, transaction } from "../../../runtime/db.ts";
+import { mail } from "../database/access.ts";
 import {
   finishTrial,
   installWordsGoals,
@@ -47,7 +48,7 @@ async function setup(t: TestContext) {
     installWordsGoals(db, (prompt, id) => planner(prompt, id));
   };
   boot();
-  const grade = enqueue(db, { kind: "grade", words, quiz: question + "rocket", answer: "1. launch" });
+  const grade = enqueue(db, "words", { kind: "grade", words, quiz: question + "rocket", answer: "1. launch" });
   db.prepare("INSERT INTO marks VALUES(?, 'launch', 1)").run(grade);
   db.exec("UPDATE inbox SET status='done'");
   const run = (args: string) => goalsCommand(db, args);
@@ -72,7 +73,7 @@ async function setup(t: TestContext) {
       else installGoals(db, "bird");
     },
     queue() {
-      return enqueue(db, { kind: "quiz", source: "timer", words });
+      return enqueue(db, "words", { kind: "quiz", source: "timer", words });
     },
     reserve(job: number) {
       return transaction(db, () => reserveTrial(db, job, words));
@@ -107,7 +108,7 @@ test("无授权或未启用时只保存。重复反馈及重启不再次规划�
   assert.match(await h.run("G2"), /试用 1\/1/);
   assert.equal(finishTrial(h.db, job, "shown"), true);
   mail(h.db, job, "quiz", question);
-  const grade = enqueue(h.db, { kind: "grade", words, quiz: question, answer: "1. lanch" });
+  const grade = enqueue(h.db, "words", { kind: "grade", words, quiz: question, answer: "1. lanch" });
   h.db.prepare("INSERT INTO marks VALUES(?,'launch',0)").run(grade);
   h.db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(grade);
   endTrial(h.db, job, "graded", grade);

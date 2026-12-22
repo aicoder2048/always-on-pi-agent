@@ -9,13 +9,6 @@ export type Job = {
   failures: number;
   missed: number;
 };
-type Mail = {
-  id: number;
-  job_id: number;
-  kind: "quiz" | "feedback" | "approval" | "info" | "smalltalk";
-  body: string;
-};
-
 export function openDb(path = "context/memory.db") {
   const db = new DB(path);
   try {
@@ -121,9 +114,9 @@ export function version(db: DB, module: string, version: number) {
 
 export function enqueue<T extends { kind: string }>(
   db: DB,
+  app: string,
   task: T,
   now = Date.now(),
-  app = "words",
 ): number {
   return Number(
     db
@@ -136,7 +129,7 @@ export function enqueue<T extends { kind: string }>(
   );
 }
 
-export function claim(db: DB, app = "words", kind?: string | readonly string[]) {
+export function claim(db: DB, app: string, kind?: string | readonly string[]) {
   const kinds = kind === undefined ? null : JSON.stringify(typeof kind === "string" ? [kind] : kind);
   const now = Date.now();
   return db
@@ -164,7 +157,7 @@ export function updateJob(
   if (!result.changes) throw new Error("任务不属于此应用。");
 }
 
-export function mail(db: DB, id: number, kind: string, body: string, app = "words") {
+export function mail(db: DB, id: number, kind: string, body: string, app: string) {
   if (db.prepare("SELECT 1 FROM inbox WHERE id=? AND app<>?").get(id, app))
     throw new Error("任务不属于此应用。");
   db.prepare("INSERT INTO outbox(app,job_id,kind,body,status,created) VALUES (?,?,?,?,'unread',?)").run(
@@ -174,45 +167,4 @@ export function mail(db: DB, id: number, kind: string, body: string, app = "word
     body,
     Date.now(),
   );
-}
-
-export function expireSmalltalk(db: DB) {
-  db.prepare(
-    "UPDATE inbox SET status='cancelled', updated=? WHERE app='words' AND kind='smalltalk' AND status IN ('pending','running')",
-  ).run(Date.now());
-  db.exec("UPDATE outbox SET status='dismissed' WHERE app='words' AND kind='smalltalk' AND status='unread'");
-}
-
-export function takeMail(db: DB) {
-  return db
-    .prepare(
-      `
-    UPDATE outbox SET status='read'
-    WHERE id=(SELECT id FROM outbox WHERE status='unread' AND app='words' ORDER BY id LIMIT 1)
-    RETURNING id, job_id, kind, body
-  `,
-    )
-    .get() as Mail | undefined;
-}
-
-export function decide(db: DB, id: number, approve: boolean) {
-  transaction(db, () => {
-    const row = db
-      .prepare("SELECT pending_action, grants FROM inbox WHERE app='words' AND id=? AND status='waiting'")
-      .get(id);
-    if (!row) throw new Error("找不到这个等待批准的任务，请用 /aoa:approvals 查看编号。");
-    const grants: Action[] = JSON.parse(String(row.grants));
-    if (approve) grants.push(JSON.parse(String(row.pending_action)));
-    db.prepare("UPDATE inbox SET status=?, grants=?, pending_action=NULL, updated=? WHERE id=?").run(
-      approve ? "pending" : "denied",
-      JSON.stringify(grants),
-      Date.now(),
-      id,
-    );
-    db.prepare("UPDATE outbox SET status='read' WHERE app='words' AND job_id=? AND kind='approval'").run(id);
-    db.prepare(
-      "UPDATE model_calls SET events=events||? WHERE id=(SELECT max(id) FROM model_calls WHERE ref=?)",
-    ).run(approve ? " · 监护人批准" : " · 监护人拒绝", String(id));
-    if (!approve) mail(db, id, "info", `任务 #${id} 已拒绝，没有执行这次操作。`);
-  });
 }

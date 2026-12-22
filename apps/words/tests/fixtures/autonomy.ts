@@ -7,7 +7,8 @@ import { join, resolve } from "node:path";
 import { parseQuestions } from "../../ui/answer-sheet.ts";
 import { callHistory, startCall } from "../../../../runtime/calls.ts";
 import { configureIdentity } from "../../../../core/config.ts";
-import { enqueue, takeMail } from "../../../../runtime/db.ts";
+import { enqueue } from "../../../../runtime/db.ts";
+import { takeMail } from "../../database/access.ts";
 import { goalsCommand, history, installGoals } from "../../../../core/goals.ts";
 import { openIdentity } from "../../../../core/identity.ts";
 import { initialize, queueQuiz, tick } from "../../loop.ts";
@@ -121,7 +122,7 @@ export function openClassroom(example: AutonomyCase, signal: AbortSignal, planne
   async function grade() {
     const item = takeMail(db());
     assert.ok(item && item.kind === "quiz", "缺少待批改的题单");
-    const id = enqueue(db(), {
+    const id = enqueue(db(), "words", {
       kind: "grade",
       quizId: item.job_id,
       words: reviews(db()),

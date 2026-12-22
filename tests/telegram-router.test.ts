@@ -283,7 +283,7 @@ test("青鸟主智能体自然语言与规范斜杠命令共享管线，Outbox �
     now,
     now - 180_000,
   );
-  const jobId = enqueue(db, { kind: "chat_task" }, now, "words");
+  const jobId = enqueue(db, "words", { kind: "chat_task" }, now);
   db.prepare("UPDATE inbox SET status='waiting' WHERE id=?").run(jobId);
   mail(db, jobId, "info", "一条本机未读输出", "words");
 

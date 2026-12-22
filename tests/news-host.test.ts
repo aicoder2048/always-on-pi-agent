@@ -6,7 +6,8 @@ import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { enqueue, mail } from "../runtime/db.ts";
+import { enqueue } from "../runtime/db.ts";
+import { mail } from "../apps/words/database/access.ts";
 import { mountHost } from "../extensions/main.ts";
 import { reviews } from "../apps/words/database/memory.ts";
 import type { Provider } from "../apps/news/types.ts";
@@ -198,7 +199,7 @@ function classroom(t: TestContext, fail = false) {
     };
   }
   function exercise() {
-    const id = enqueue(db, { kind: "quiz", words: reviews(db), source: "timer" });
+    const id = enqueue(db, "words", { kind: "quiz", words: reviews(db), source: "timer" });
     db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(id);
     mail(db, id, "quiz", quiz);
     return id;

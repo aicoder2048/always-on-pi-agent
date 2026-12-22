@@ -285,7 +285,7 @@ test("同名任务、表、文件、未读和未声明能力互相隔离", async
   };
   const runner = openApp(db, app, abort.signal);
   const other = openApp(db, { ...app, id: "other", capabilities: ["storage"] }, abort.signal);
-  const job = enqueue(db, { kind: "news" }, 1, "news");
+  const job = enqueue(db, "news", { kind: "news" }, 1);
   mail(db, job, "news", "未读", "news");
   assert.throws(() => updateJob(db, "hello", job, "done", null, 1));
   assert.throws(() => runner.api.take(1));
@@ -545,14 +545,14 @@ test("答题时到达简报，控制台输入去向不变，回查任务不消�
   const db = new DatabaseSync("context/memory.db");
   t.after(() => db.close());
   const { reviews } = await import(pathToFileURL(resolve("apps/words/database/memory.ts")).href);
-  const quiz = enqueue(db, { kind: "quiz", words: reviews(db), source: "command" });
+  const quiz = enqueue(db, "words", { kind: "quiz", words: reviews(db), source: "command" });
   db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(quiz);
-  mail(db, quiz, "quiz", "1 | 中译英 | 苹果 | 水果\n2 | 中译英 | 走 | 动词");
+  mail(db, quiz, "quiz", "1 | 中译英 | 苹果 | 水果\n2 | 中译英 | 走 | 动词", "words");
   await h.run("outbox");
   const before = h.render(80).footer;
   assert.match(h.render(80).dashboard.join(""), new RegExp(`#${quiz}.*已完成`));
   assert.match(before.join(""), /输入 → 聊天/);
-  const job = enqueue(db, { kind: "news" }, Date.now(), "news");
+  const job = enqueue(db, "news", { kind: "news" });
   db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(job);
   mail(db, job, "news", "简报", "news");
   await h.run("inbox", String(job));
@@ -616,9 +616,9 @@ test("控制台只显示已启用应用的任务，窄屏优先显示审批操�
   const h = await boot(t, "tui");
   const db = new DatabaseSync("context/memory.db");
   t.after(() => db.close());
-  const visible = enqueue(db, { kind: "quiz" });
+  const visible = enqueue(db, "words", { kind: "quiz" });
   updateJob(db, "words", visible, "waiting", null, Date.now());
-  const hidden = enqueue(db, { kind: "news" }, Date.now(), "news");
+  const hidden = enqueue(db, "news", { kind: "news" });
   updateJob(db, "news", hidden, "done", null, Date.now());
   await h.run("heartbeat");
   for (const width of [36, 64, 80, 110, 160]) {

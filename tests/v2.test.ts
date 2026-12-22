@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { test, type TestContext } from "node:test";
 import { callHistory } from "../runtime/calls.ts";
-import { enqueue, takeMail } from "../runtime/db.ts";
+import { enqueue } from "../runtime/db.ts";
+import { takeMail } from "../apps/words/database/access.ts";
 import { history } from "../core/goals.ts";
 import { reviews } from "../apps/words/database/memory.ts";
 import { enqueueTool } from "../apps/words/index.ts";
@@ -193,7 +194,7 @@ test("试验批改失败后停止等待，保留以前的判题记录", async (t
   due();
   await run();
   const item = takeMail(db())!;
-  const id = enqueue(db(), {
+  const id = enqueue(db(), "words", {
     kind: "grade",
     quizId: item.job_id,
     quiz: item.body,
@@ -225,7 +226,7 @@ test("宿主在绑定后崩溃，恢复只提示核对，绝不重领原任务",
     const {db} = openIdentity();
     queueQuiz(db, "timer");
     transaction(db,()=>{
-      const job=claim(db);
+      const job=claim(db, "words");
       const trial=bindReview(db,job.id,JSON.parse(job.payload));
       if (trial?.planId !== 1) throw new Error("计划未绑定");
     });

@@ -101,7 +101,7 @@ const named: Record<string, number> = {
   "core/notes.ts": 2,
   "core/prompts/main-agent.system.md": 1,
   "runtime/bridge.ts": 1,
-  "runtime/db.ts": 15,
+  "runtime/db.ts": 7, // 旧库升级 · 归属回填
   "runtime/heartbeat.ts": 8,
   "runtime/host.ts": 76,
   "runtime/migrate.ts": 1,
@@ -153,9 +153,9 @@ test("伪造的应用句柄、未登记任务、其他应用的记忆和过期�
   assert.equal(notes(db)["news.topic"], undefined);
   assert.throws(() => remember(db, "news.topic", "changed"));
   assert.equal(db.prepare("SELECT value FROM notes").get()?.value, "private");
-  enqueue(db, { kind: "unknown" }, 1, "words");
+  enqueue(db, "words", { kind: "unknown" }, 1);
   assert.equal(claimWords(db), undefined);
-  const id = enqueue(db, { kind: "chat_task" }, 1, "words");
+  const id = enqueue(db, "words", { kind: "chat_task" }, 1);
   const action = { tool: "delete_word", input: { word: "apple" } };
   db.prepare("UPDATE inbox SET grants=? WHERE id=?").run(JSON.stringify([action]), id);
   const job = claim(db, "words", "chat_task")!;

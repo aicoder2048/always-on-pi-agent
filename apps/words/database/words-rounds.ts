@@ -62,7 +62,7 @@ export function openRounds(
       if (!saved.changes) throw new Error("题单已更新，请查看最新题目后再作答。");
       if (!sheet.done) return;
       const answer = answerText(sheet);
-      const job = enqueue(db, { kind: "grade", quizId: r.job, words: r.words, quiz: r.quiz, answer });
+      const job = enqueue(db, "words", { kind: "grade", quizId: r.job, words: r.words, quiz: r.quiz, answer });
       link(`grade:${r.job}`, job, r.session);
       db.prepare("UPDATE coach_rounds SET status='grading',grade_id=? WHERE quiz_id=?").run(job, r.job);
       inputOwner();

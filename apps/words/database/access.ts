@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { connection, scopedDatabase, type Store } from "../../../runtime/storage.ts";
 import { authorize } from "../../../runtime/permissions.ts";
 import * as jobs from "../../../runtime/db.ts";
+import * as own from "./jobs.ts";
 import * as calls from "../../../runtime/calls.ts";
 import { migrateFiles } from "../../../runtime/migrate.ts";
 import type { Task } from "../prompts.ts";
@@ -15,9 +16,9 @@ function operation<A extends unknown[], R>(fn: (db: DatabaseSync, ...args: A) =>
 }
 
 export const startCall = operation(calls.startCall);
-export const takeMail = operation(jobs.takeMail);
-export const decide = operation(jobs.decide);
-export const expireSmalltalk = operation(jobs.expireSmalltalk);
+export const takeMail = operation(own.takeMail);
+export const decide = operation(own.decide);
+export const expireSmalltalk = operation(own.expireSmalltalk);
 export const jobKinds = ["quiz", "grade", "smalltalk", "chat_task", "word_delete"] as const;
 export const claim = operation((db) => jobs.claim(db, "words", jobKinds));
 export const checkTool = operation(
@@ -30,7 +31,7 @@ export const checkTool = operation(
     rule: import("../../../runtime/permissions.ts").Permission,
   ) => authorize(db, "words", id, attempt, kind, action, rule),
 );
-export const enqueue = operation((db, task: Task) => jobs.enqueue(db, task, Date.now(), "words"));
+export const enqueue = operation((db, task: Task) => jobs.enqueue(db, "words", task));
 export const mail = operation((db, job: number, kind: string, body: string) =>
   jobs.mail(db, job, kind, body, "words"),
 );

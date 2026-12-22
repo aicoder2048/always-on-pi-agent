@@ -5,7 +5,8 @@ import { join, resolve } from "node:path";
 import { test, type TestContext } from "node:test";
 import { callHistory } from "../../../runtime/calls.ts";
 import { openWordsDb as openDb } from "../database/words-db.ts";
-import { claim, decide, enqueue, mail, takeMail } from "../../../runtime/db.ts";
+import { claim, enqueue } from "../../../runtime/db.ts";
+import { decide, mail, takeMail } from "../database/access.ts";
 import { initialize, queueQuiz, tick } from "../loop.ts";
 import { reviews } from "../database/memory.ts";
 import { chatBlocker } from "../smalltalk.ts";
@@ -59,7 +60,7 @@ test("只投递最后一条助手消息，读取后不再出现", async (t) => {
 
 test("批准后重跑相同的动作才会删除单词", async (t) => {
   const { db, run, status, tools } = setup(t);
-  const id = enqueue(db, { kind: "chat_task", request: "删掉 apple" });
+  const id = enqueue(db, "words", { kind: "chat_task", request: "删掉 apple" });
   await run("delete");
   assert.equal(status(id).status, "waiting");
   assert.equal(takeMail(db)?.kind, "approval");
@@ -80,7 +81,7 @@ test("批准后重跑相同的动作才会删除单词", async (t) => {
 
 test("同一个任务换了参数仍需批准，拒绝后不再执行", async (t) => {
   const { db, run, status } = setup(t);
-  const id = enqueue(db, { kind: "chat_task", request: "删掉 apple" });
+  const id = enqueue(db, "words", { kind: "chat_task", request: "删掉 apple" });
   await run("delete");
   decide(db, id, true);
   await run("different");
@@ -100,7 +101,7 @@ test("工具超时后按指数退避，三次后停止重试", async (t) => {
     const row = status(id);
     assert.equal(row.status, "pending");
     assert.equal(Number(row.retry_at) - Number(row.updated), delay);
-    assert.equal(claim(db), undefined);
+    assert.equal(claim(db, "words"), undefined);
     db.prepare("UPDATE inbox SET retry_at=0 WHERE id=?").run(id);
   }
   await run("hang");
@@ -122,7 +123,7 @@ test("只留下 stderr 末尾的诊断", async (t) => {
 for (const mode of ["grade", "miss"]) {
   test(mode === "grade" ? "补判成功时不会重复升级" : "补判仍有遗漏就发说明，不猜对错", async (t) => {
     const { db, run, status } = setup(t);
-    const id = enqueue(db, { kind: "grade", words: reviews(db), quiz: "苹果，走", answer: "apple wal" });
+    const id = enqueue(db, "words", { kind: "grade", words: reviews(db), quiz: "苹果，走", answer: "apple wal" });
     await run("miss");
     assert.equal(status(id).status, "pending");
     assert.equal(takeMail(db), undefined);
@@ -183,7 +184,7 @@ test("按到期顺序取五个，排除已掌握、未到期和删除的词", (t
 test("重启恢复 running，正式模式改在本地 19 点检查", (t) => {
   const { db, status } = setup(t);
   const id = queueQuiz(db)!;
-  assert.equal(claim(db)?.id, id);
+  assert.equal(claim(db, "words")?.id, id);
   assert.equal(status(id).status, "running");
   initialize(db, "day");
   assert.equal(status(id).status, "pending");
@@ -268,7 +269,7 @@ test("重启保留闲聊进度和暂停状态，切模式改频率，过期闲�
   await run();
   assert.equal(status(1), undefined);
   db.exec("UPDATE timers SET paused=0 WHERE id='smalltalk'");
-  const id = enqueue(db, { kind: "smalltalk", source: "timer" });
+  const id = enqueue(db, "words", { kind: "smalltalk", source: "timer" });
   initialize(db, "minute");
   assert.ok(Number(timer.get()?.due) > Date.now());
   await run();

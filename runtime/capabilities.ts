@@ -98,7 +98,7 @@ export function capabilities(db: DB, app: App, signal: AbortSignal) {
     submit(kind: string, text: string) {
       check("jobs");
       if (!kinds.has(kind)) throw new Error("未登记此任务");
-      return enqueue(db, { kind, text }, Date.now(), id);
+      return enqueue(db, id, { kind, text });
     },
     take(output: number) {
       check("mail");

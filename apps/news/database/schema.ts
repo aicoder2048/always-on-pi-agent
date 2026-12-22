@@ -171,7 +171,7 @@ export function enqueueNews(
   timer: number | null = null,
 ) {
   const now = newsTime(db);
-  const job = enqueue(db, { kind: "news" }, now, "news");
+  const job = enqueue(db, "news", { kind: "news" }, now);
   db.prepare(
     `INSERT INTO news_runs(job_id,topic,source,interest,request_id,grant_id,due,schedule_id)
     VALUES (?,?,?,?,?,?,?,?)`,
