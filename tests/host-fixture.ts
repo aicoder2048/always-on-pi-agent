@@ -199,6 +199,7 @@ export function workspace(
         mode: "tui",
         isIdle: () => true,
         model,
+        modelRegistry: { getAvailable: () => [model] },
         shutdown() {
           down = true;
         },
