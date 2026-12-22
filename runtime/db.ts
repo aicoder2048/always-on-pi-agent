@@ -47,6 +47,22 @@ export function openDb(path = "context/memory.db") {
       events TEXT NOT NULL DEFAULT ''
     );
     CREATE INDEX IF NOT EXISTS calls_by_ref ON model_calls(ref);
+    CREATE TABLE IF NOT EXISTS last_prompts(
+      agent_key TEXT PRIMARY KEY,
+      call_id INTEGER NOT NULL,
+      ref TEXT NOT NULL,
+      role TEXT NOT NULL,
+      app TEXT NOT NULL DEFAULT '',
+      model TEXT NOT NULL,
+      system_version TEXT NOT NULL,
+      prompt_version TEXT,
+      identity_version TEXT,
+      context TEXT NOT NULL,
+      tools TEXT NOT NULL,
+      system_prompt TEXT NOT NULL,
+      user_prompt TEXT NOT NULL,
+      started INTEGER NOT NULL
+    );
   `);
     transaction(db, () => {
       db.exec(`

@@ -142,6 +142,7 @@ export async function openSessionHost(opts: HostOptions) {
           db,
           {
             role: "main",
+            agent: "main",
             reference: "main",
             identity: opts.identityVersion,
             context:

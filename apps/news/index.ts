@@ -3,6 +3,10 @@ import type { createNews } from "./engine.ts";
 import type { Provider } from "./types.ts";
 import { briefPanel } from "./brief-panel.ts";
 import { startNews, type NewsRuntime } from "./database/start.ts";
+import { agentStats, type NewsStore } from "./database/access.ts";
+import { loadRetrieval } from "./retrieval.ts";
+import { agentName, fillTemplate, readModel, readText } from "../../core/config.ts";
+import type { SubAgentSpec } from "../../runtime/capabilities.ts";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 export const id = "news";
@@ -11,6 +15,78 @@ export const capabilities = ["jobs", "mail", "files", "tts", "model", "telegram"
 export const channels = ["tui", "telegram", "web"];
 export const jobKinds = ["news"];
 export { briefPanel };
+
+export const agentRoles = [
+  {
+    id: "researcher",
+    app: "news",
+    role: "Researcher / Writer",
+    title: "调研与撰写助手",
+    summary: "选题筛选（pick）与事实调研撰写（write）",
+  },
+] as const;
+
+export function describeAgents(store: NewsStore, mainModel: string): SubAgentSpec[] {
+  let model = mainModel;
+  try {
+    model = readModel("main-agent");
+  } catch {
+    model = mainModel;
+  }
+  const paragraphs: string[] = [];
+  for (const [stage, label] of [
+    ["pick", "选题 (Researcher · pick)"],
+    ["write", "撰写 (Writer · write)"],
+  ] as const) {
+    try {
+      const path = `apps/news/prompts/${stage}.md`;
+      const rendered = fillTemplate(
+        readText(path).trim(),
+        /\{(智能体名字)\}/gu,
+        { 智能体名字: agentName },
+        path,
+      );
+      paragraphs.push(`[${label}] ${rendered}`);
+    } catch {
+      // Optional in minimal fixture workspaces
+    }
+  }
+  let sourceSummary = "本地检索配置";
+  try {
+    const cfg = loadRetrieval();
+    sourceSummary = `${cfg.engine} · ${cfg.sources.join(", ")}${cfg.agentReach ? " + agent-reach" : ""}`;
+  } catch {
+    sourceSummary = "检索配置待核对";
+  }
+  const stats = agentStats(store);
+  return [
+    {
+      ...agentRoles[0],
+      model,
+      modelHint: "core/models/main-agent.md",
+      promptPath: "apps/news/prompts/pick.md · apps/news/prompts/write.md",
+      promptParagraphs: paragraphs.length ? paragraphs : ["News 选题与撰写系统提示词"],
+      contextSummary: `活跃兴趣 ${stats.interests} · 简报 ${stats.reports} · ${sourceSummary}`,
+      contextRows: [
+        {
+          label: "调研状态",
+          text: `${stats.interests} 个活跃兴趣 · ${stats.active} 项调研中 · ${stats.reports} 份历史简报`,
+          tone: "accent",
+        },
+        { label: "检索来源", text: sourceSummary },
+        { label: "选题阶段", text: "输入当前兴趣、授权范围、本轮线索标题摘要与既往问题（pick）。" },
+        { label: "撰写阶段", text: "输入本轮核实材料 S1..Sn、去重标记与上一期简报变化（write）。" },
+      ],
+      contextHint: "联网检索由宿主代码执行；模型仅基于传入材料做受限 JSON 选题与撰写。",
+      toolsSummary: "无（受限 JSON）",
+      toolsRows: [
+        { label: "模型工具", text: "无 · 不向模型开放外部工具，只返回受限 JSON 对象。", tone: "muted" },
+        { label: "检索边界", text: "联网检索由 News 引擎按白名单源和授权额度代为执行。" },
+      ],
+      toolsHint: "/aoa:goals 查看 News 授权额度    /aoa:news open 查看调研详情",
+    },
+  ];
+}
 export function mount() {
   let runtime: ReturnType<typeof startNews>;
   let delivery: ReturnType<typeof createDelivery> | undefined;

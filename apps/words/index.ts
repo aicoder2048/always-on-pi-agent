@@ -19,21 +19,97 @@ import { queries } from "./database/queries.ts";
 import type { Words as WordsStore } from "./database/access.ts";
 import { defineTool, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { agentName, mainPrompt, readModel } from "../../core/config.ts";
+import { agentName, mainPrompt, readModel, readText, workerName, workerPrompt } from "../../core/config.ts";
 import { type Call } from "../../runtime/calls.ts";
+import type { SubAgentSpec } from "../../runtime/capabilities.ts";
+import { runPlanner, workerTools } from "./worker-runner.ts";
+import { toolRules, permissionCard } from "./ui/inspection.ts";
 
 import { complete, type Bridge } from "../../runtime/bridge.ts";
 export * as sessions from "./database/words-session.ts";
 export { renderStats } from "./ui/dashboard.ts";
-export { runPlanner, workerTools } from "./worker-runner.ts";
+export { runPlanner, workerTools };
 export { notes, preferences, studyPlan } from "./database/access.ts";
-export { toolRules, permissionCard } from "./ui/inspection.ts";
+export { toolRules, permissionCard };
 export { timerState } from "./timers.ts";
 export const id = "words";
 export const version = 1;
 export const capabilities = ["jobs", "mail", "files", "tts", "model", "tools", "telegram", "web"];
 export const channels = ["tui", "web", "telegram"];
 export { jobKinds } from "./database/access.ts";
+
+export const agentRoles = [
+  {
+    id: "worker",
+    app: "words",
+    role: "Quizzer / Grader / Smalltalker",
+    title: `单词教练 · ${workerName}`,
+    summary: "出题（Quizzer）、判题（Grader）、主动闲聊（Smalltalker）与词表管理",
+  },
+] as const;
+
+export function describeAgents(store: WordsStore): SubAgentSpec[] {
+  const promptPath = "apps/words/prompts/worker-subagent.system.md";
+  let promptText = "单词教练子智能体";
+  try {
+    promptText = workerPrompt(readText(promptPath).trim());
+  } catch {
+    // Fallback when prompt template is unavailable in minimal test workspaces
+  }
+  let model = "未配置";
+  try {
+    model = readModel("worker-subagent");
+  } catch {
+    // Fallback when model config is unavailable
+  }
+  const { name, ...traits } = notes(store);
+  let bookSummary = "词表待初始化";
+  try {
+    const { words: book, due, available } = studyPlan(store);
+    bookSummary = `${book.length} 个词 · ${due} 个到期 · 今日可学新词 ${available}`;
+  } catch {
+    // Fallback when words.txt is absent
+  }
+  let gradeTools: string[] = [];
+  let chatTools: string[] = [];
+  let rules: ReturnType<typeof toolRules> = [];
+  try {
+    gradeTools = workerTools("grade");
+    chatTools = workerTools("chat_task");
+    rules = toolRules();
+  } catch {
+    // Fallback when tool configs are unavailable
+  }
+  const allTools = [...gradeTools, ...chatTools];
+  return [
+    {
+      ...agentRoles[0],
+      model,
+      modelHint: "apps/words/models/worker-subagent.md",
+      promptPath,
+      promptParagraphs: promptText.split(/\r?\n\s*\r?\n/).map((p) => p.trim()).filter(Boolean),
+      contextSummary: "学习特点、本轮任务和有关词汇",
+      contextRows: [
+        { label: "学生", text: `${name ?? "同学"} · ${Object.keys(traits).length} 条学习特点` },
+        { label: "词表", text: bookSummary, tone: "accent" },
+        { label: "出题", text: "先复习到期词，再补新词。只传本组的词、释义、轮次和上次错误。" },
+        { label: "判题", text: "原题、学生答案和本轮词义" },
+        { label: "主动闲聊", text: "当前时间、昵称、兴趣和最近三条闲聊。不开放工具。" },
+        { label: "其他请求", text: "学生原话、全册进度和相关词条（最多 40 条）" },
+      ],
+      contextHint: "每个任务开一个新会话，只装入这次需要的内容。",
+      toolsSummary: allTools.join(" · ") || "无",
+      toolsRows: [
+        { label: "出题与闲聊", text: "无工具" },
+        { label: "批改", text: gradeTools.join(" · ") || "无" },
+        { label: "学习请求", text: chatTools.join(" · ") || "无" },
+        { label: "配置", text: "下列规则还须符合任务范围。" },
+        ...rules,
+      ],
+      toolsHint: "apps/words/tools/builtin.md · apps/words/tools/custom.md    /aoa:approvals 查看待批动作",
+    },
+  ];
+}
 import { describeOutput, outboxCard } from "./ui/inspection.ts";
 import type { Card } from "../../channels/tui/cards.ts";
 import { statsSnapshot } from "./ui/dashboard.ts";
@@ -182,10 +258,11 @@ export function mount(bridge: Bridge, multi: boolean) {
     let call: Call | undefined;
     pi.on("before_agent_start", (event) => {
       const systemPrompt = mainPrompt(event.systemPrompt, notes(db).name);
+      const prompt = "prompt" in event && typeof event.prompt === "string" ? event.prompt : undefined;
       call = startCall(
         db,
-        { role: "main", reference: "main", identity: identityVersion, context: "单会话历史" },
-        { systemPrompt, model: legacyModel(), tools: ["enqueue_task"] },
+        { role: "main", agent: "main", reference: "main", identity: identityVersion, context: "单会话历史" },
+        { systemPrompt, prompt, model: legacyModel(), tools: ["enqueue_task"] },
       );
       return { systemPrompt };
     });

@@ -17,17 +17,18 @@ export type InspectorItem = {
 
 export type InspectorData = {
   snapshot: ConsoleSnapshot;
+  relationship?: string;
   mission?: string;
   principles?: readonly string[];
-  hasWorker: boolean;
+  hasWorker?: boolean;
   entries: readonly { id: string; available: boolean; active: boolean }[];
 };
 
 const tabs = [
-  { key: "1", title: "本体身份" },
-  { key: "2", title: "四大基石" },
-  { key: "3", title: "五大机制" },
-  { key: "4", title: "应用与渠道" },
+  { key: "1", title: "本体个体" },
+  { key: "2", title: "智能体与基石" },
+  { key: "3", title: "常驻机制" },
+  { key: "4", title: "应用入口" },
 ] as const;
 
 export function buildInspectorTab(data: InspectorData, tab: number): {
@@ -36,18 +37,23 @@ export function buildInspectorTab(data: InspectorData, tab: number): {
 } {
   const { snapshot: d } = data;
   if (tab === 0) {
+    const relation = data.relationship ?? d.relationship;
     return {
       summary: [
-        { label: "身份", value: `${d.identity} · ${d.agentId.slice(0, 8)} · v${(d.identityVersion ?? "—").slice(0, 8)}` },
-        { label: "活性", value: `${d.status} · 心跳 ${d.pulse} · 运行 ${d.uptime}`, alert: d.overdue },
-        { label: "目标", value: `${d.goals}${d.activeGrants ? ` · 有效授权 ${d.activeGrants} 项` : ""}` },
+        {
+          label: "个体身份",
+          value: `${d.identity} · ${d.agentId.slice(0, 8)} · v${(d.identityVersion ?? "—").slice(0, 8)}`,
+        },
+        ...(relation ? [{ label: "关系定位", value: relation }] : []),
+        { label: "运行活性", value: `${d.status} · 心跳 ${d.pulse} · 运行 ${d.uptime}`, alert: d.overdue },
+        { label: "目标授权", value: `${d.goals}${d.activeGrants ? ` · 有效授权 ${d.activeGrants} 项` : ""}` },
         ...(data.mission ? [{ label: "使命", value: data.mission }] : []),
         ...(data.principles?.length
           ? [{ label: "原则", value: `${data.principles.length} 条生效准则（查看 /aoa:identity）` }]
           : []),
       ],
       items: [
-        { label: "查看完整身份与原则", detail: "/aoa:identity", action: { kind: "run", command: "identity" } },
+        { label: "查看完整本体档案与原则", detail: "/aoa:identity", action: { kind: "run", command: "identity" } },
         { label: "查看长期目标与授权", detail: "/aoa:goals", action: { kind: "run", command: "goals" } },
         { label: "新建长期目标…", detail: "预填 /aoa:goals new ", action: { kind: "prefill", text: "/aoa:goals new " } },
         { label: "查看目标与试验历史", detail: "/aoa:goals history", action: { kind: "run", command: "goals", args: "history" } },
@@ -56,31 +62,73 @@ export function buildInspectorTab(data: InspectorData, tab: number): {
     };
   }
   if (tab === 1) {
-    return {
-      summary: [
-        { label: "Model", value: d.pillars.model },
-        { label: "Prompt", value: d.pillars.prompt },
-        { label: "Context", value: d.pillars.context },
-        { label: "Tools", value: d.pillars.tools },
-      ],
-      items: [
-        { label: "主 Agent 四大基石总览", detail: "/aoa:agent main", action: { kind: "run", command: "agent", args: "main" } },
-        { label: "模型配置 (Model)", detail: "/aoa:agent main model", action: { kind: "run", command: "agent", args: "main model" } },
-        { label: "系统提示词 (Prompt)", detail: "/aoa:agent main prompt", action: { kind: "run", command: "agent", args: "main prompt" } },
-        { label: "上下文装配 (Context)", detail: "/aoa:agent main context", action: { kind: "run", command: "agent", args: "main context" } },
-        { label: "工具权限 (Tools)", detail: "/aoa:agent main tools", action: { kind: "run", command: "agent", args: "main tools" } },
-        ...(data.hasWorker
-          ? [
-              {
-                label: "子 Agent 四大基石",
-                detail: "/aoa:agent worker",
-                action: { kind: "run" as const, command: "agent", args: "worker" },
-              },
-            ]
-          : []),
-        { label: "回查主会话实际调用", detail: "/aoa:inbox main", action: { kind: "run", command: "inbox", args: "main" } },
-      ],
-    };
+    const mainAgent = d.agents.find((a) => a.kind === "main");
+    const subAgents = d.agents.filter((a) => a.kind === "sub");
+    const mainLastTag = mainAgent?.hasLastPrompt ? ` · 最近 #${mainAgent.lastCallId}` : " · 尚无调用";
+    const summary: { label: string; value: string; alert?: boolean }[] = [
+      { label: "主智能体", value: `${d.pillars.model} · ${d.pillars.tools}${mainLastTag}` },
+      { label: "Prompt/Ctx", value: `${d.pillars.prompt} · ${d.pillars.context}` },
+      ...(subAgents.length
+        ? subAgents.map((sub) => ({
+            label: `子 · ${sub.id}`,
+            value: `${sub.title} (${sub.role}) · ${sub.model}${sub.hasLastPrompt ? ` · #${sub.lastCallId}` : ""}`,
+          }))
+        : [{ label: "子智能体", value: "无活跃子智能体（纯本体模式）" }]),
+    ];
+    const items: InspectorItem[] = [
+      {
+        label: "主智能体 · 查看最近 Prompt (User + System)",
+        detail: "/aoa:agent main last",
+        action: { kind: "run", command: "agent", args: "main last" },
+      },
+      {
+        label: "主智能体 · 四大基石总览",
+        detail: "/aoa:agent main",
+        action: { kind: "run", command: "agent", args: "main" },
+      },
+      {
+        label: "主智能体 · 模型 / 提示词 / 上下文 / 工具",
+        detail: "/aoa:agent main prompt",
+        action: { kind: "run", command: "agent", args: "main prompt" },
+      },
+      ...subAgents.flatMap((sub) => [
+        {
+          label: `${sub.title} (${sub.id}) · 最近 Prompt (User + System)`,
+          detail: `/aoa:agent ${sub.id} last`,
+          action: { kind: "run" as const, command: "agent", args: `${sub.id} last` },
+        },
+        {
+          label: `${sub.title} (${sub.id}) · 四大基石`,
+          detail: `/aoa:agent ${sub.id}`,
+          action: { kind: "run" as const, command: "agent", args: sub.id },
+        },
+      ]),
+      ...(subAgents.length === 0 && data.hasWorker
+        ? [
+            {
+              label: "子智能体 · 最近 Prompt",
+              detail: "/aoa:agent worker last",
+              action: { kind: "run" as const, command: "agent", args: "worker last" },
+            },
+            {
+              label: "子智能体 · 四大基石",
+              detail: "/aoa:agent worker",
+              action: { kind: "run" as const, command: "agent", args: "worker" },
+            },
+          ]
+        : []),
+      {
+        label: "全部智能体 · 最近 Prompt 汇总",
+        detail: "/aoa:agent last",
+        action: { kind: "run", command: "agent", args: "last" },
+      },
+      {
+        label: "调用审计 · 主会话历史记录",
+        detail: "/aoa:inbox main",
+        action: { kind: "run", command: "inbox", args: "main" },
+      },
+    ];
+    return { summary, items };
   }
   if (tab === 2) {
     const items: InspectorItem[] = [];
@@ -101,27 +149,28 @@ export function buildInspectorTab(data: InspectorData, tab: number): {
       });
     }
     items.push(
-      { label: "Inbox · 最近任务追踪", detail: "/aoa:inbox", action: { kind: "run", command: "inbox" } },
-      { label: "Timer · 定时计划总览", detail: "/aoa:timer", action: { kind: "run", command: "timer" } },
+      { label: "Timer · 定时唤醒计划", detail: "/aoa:timer", action: { kind: "run", command: "timer" } },
+      { label: "Inbox · 任务队列与追踪", detail: "/aoa:inbox", action: { kind: "run", command: "inbox" } },
+      { label: "Outbox · 打开下一项主动投递", detail: "/aoa:outbox", action: { kind: "run", command: "outbox" } },
       { label: "Memory · 查看长期记忆", detail: "/aoa:memory", action: { kind: "run", command: "memory" } },
-      { label: "Permissions · 查看工具规则", detail: "/aoa:permissions", action: { kind: "run", command: "permissions" } },
+      { label: "Permissions · 查看工具权限边界", detail: "/aoa:permissions", action: { kind: "run", command: "permissions" } },
       { label: "Approvals · 查看审批列表", detail: "/aoa:approvals", action: { kind: "run", command: "approvals" } },
-      { label: "Outbox · 打开下一项输出", detail: "/aoa:outbox", action: { kind: "run", command: "outbox" } },
       ...(d.commands.has("thread")
         ? [{ label: "Thread · 管理聊天会话", detail: "/aoa:thread", action: { kind: "run" as const, command: "thread" } }]
         : []),
     );
     return {
       summary: [
+        { label: "Heartbeat", value: `${d.status} · ${d.pulse} · 运行 ${d.uptime}`, alert: d.overdue },
+        { label: "Timer", value: `运行 ${d.timers.active} · 暂停 ${d.timers.paused}` },
         {
           label: "Inbox",
           value: `排队 ${d.inbox.pending} · 执行 ${d.inbox.running}${d.inbox.unknown ? ` · 待核对 ${d.inbox.unknown}` : ""}`,
           alert: d.inbox.unknown > 0,
         },
-        { label: "Timer", value: `运行 ${d.timers.active} · 暂停 ${d.timers.paused}` },
+        { label: "Outbox", value: `${d.unread} 项未读`, alert: d.unread > 0 },
         { label: "Memory", value: `${d.memory} 条笔记` },
         { label: "Permissions", value: `${d.inbox.waiting} 项待审批`, alert: d.inbox.waiting > 0 },
-        { label: "Outbox", value: `${d.unread} 项未读`, alert: d.unread > 0 },
       ],
       items,
     };
@@ -130,7 +179,7 @@ export function buildInspectorTab(data: InspectorData, tab: number): {
   for (const app of d.apps) {
     if (app.web && d.commands.has(app.id)) {
       appItems.push({
-        label: `打开 ${app.id} 网页界面`,
+        label: `启动 ${app.id} 网页界面`,
         detail: `/aoa:${app.id} open`,
         action: { kind: "run", command: app.id, args: "open" },
       });
@@ -160,7 +209,10 @@ export function buildInspectorTab(data: InspectorData, tab: number): {
           : !entry.available
             ? "未安装"
             : "已停用（数据保留）";
-        return { label: entry.id, value: `${entry.active ? "● 已启用" : entry.available ? "○ 已停用" : "✕ 未安装"} · ${text}` };
+        return {
+          label: entry.id,
+          value: `${entry.active ? "● 已启用" : entry.available ? "○ 已停用" : "✕ 未安装"} · ${text}`,
+        };
       }),
     ],
     items: appItems,

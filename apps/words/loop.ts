@@ -224,6 +224,8 @@ export async function runWords(
           db,
           {
             role: "worker",
+            agent: "worker",
+            app: "words",
             reference: String(job.id),
             context:
               `任务 #${job.id} · 第 ${job.attempts} 次 · ${task.kind} · 模板 ${templateVersion} · notes` +

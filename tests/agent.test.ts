@@ -6,10 +6,21 @@ import { test } from "node:test";
 import { CombinedAutocompleteProvider } from "@earendil-works/pi-tui";
 import { openWordsDb as openDb } from "../apps/words/database/words-db.ts";
 
-import { completeAgent, agentCard, inspectCommand } from "../core/agent.ts";
+import { completeAgent, agentCard, inspectCommand, listAgents } from "../core/agent.ts";
+import { startCall } from "../runtime/calls.ts";
 import { remember } from "../apps/words/database/memory.ts";
 
 test("Pi 补全先选角色，再补齐整条命令的第二个参数", async (t) => {
+  const prevWords = process.env.AOA_WORDS;
+  const prevNews = process.env.AOA_NEWS;
+  process.env.AOA_WORDS = "on";
+  process.env.AOA_NEWS = "off";
+  t.after(() => {
+    if (prevWords === undefined) delete process.env.AOA_WORDS;
+    else process.env.AOA_WORDS = prevWords;
+    if (prevNews === undefined) delete process.env.AOA_NEWS;
+    else process.env.AOA_NEWS = prevNews;
+  });
   const provider = new CombinedAutocompleteProvider(
     [{ name: "aoa:" + inspectCommand, getArgumentCompletions: completeAgent }],
     process.cwd(),
@@ -23,10 +34,12 @@ test("Pi 补全先选角色，再补齐整条命令的第二个参数", async (t
   const first = await apply(command + "wo");
   assert.equal(first, command + "worker ");
   assert.equal(await apply(first + "to"), command + "worker tools");
+  assert.equal(await apply(first + "la"), command + "worker last");
   assert.deepEqual(
     completeAgent("main ")?.map((item) => item.label),
-    ["model", "prompt", "context", "tools"],
+    ["model", "prompt", "context", "tools", "last"],
   );
+  assert.equal(completeAgent("last "), null);
   assert.equal(completeAgent("other "), null);
 });
 
@@ -82,4 +95,89 @@ test("四大基石分角色展示模型、实际提示词、上下文和工具�
   assert.match(groups.find((row) => row.label?.includes("ask"))!.text, /find.*delete_word/);
   assert.match(groups.find((row) => row.label?.includes("deny"))!.text, /read.*bash/);
   assert.match(groups.find((row) => row.label?.includes("allow"))!.text, /ls.*mark_word/);
+});
+
+test("动态发现 News 子智能体并支持查看主/子智能体与规划器的最近真实 Prompt", (t) => {
+  const prevEnv = { ...process.env };
+  const db = openDb(":memory:");
+  t.after(() => {
+    db.close();
+    process.env = prevEnv;
+  });
+  process.env.AOA_SESSIONS = "on";
+  process.env.AOA_WORDS = "on";
+  process.env.AOA_NEWS = "on";
+
+  assert.deepEqual(
+    completeAgent("")?.map((item) => item.label),
+    ["main", "worker", "researcher", "last"],
+  );
+  const researcher = agentCard(db, "example/live:high", "researcher");
+  assert.deepEqual(
+    researcher.rows.map((row) => row.label),
+    ["model", "prompt", "context", "tools"],
+  );
+  assert.match(researcher.subtitle ?? "", /Researcher \/ Writer/);
+  assert.match(
+    agentCard(db, "example/live:high", "researcher tools").rows.map((r) => r.text).join("\n"),
+    /受限 JSON/,
+  );
+
+  // Empty last prompt state before any LLM calls
+  assert.match(
+    agentCard(db, "example/live:high", "main last").rows.map((r) => r.text).join("\n"),
+    /尚未产生真实模型调用/,
+  );
+
+  // Capture real calls for main, worker, researcher, and planner
+  startCall(
+    db,
+    { role: "main", agent: "main", reference: "main", identity: "id123456", context: "会话 1 · 输入 2" },
+    { model: "example/live:high", systemPrompt: "我是青鸟系统提示词", prompt: "爸问：今天天气怎么样？", tools: ["enqueue_task"] },
+  );
+  startCall(
+    db,
+    { role: "worker", agent: "worker", app: "words", reference: "7", context: "任务 #7 · quiz" },
+    { model: "example/coach:low", systemPrompt: "我是豆芽教练系统提示词", prompt: "请用 apple 和 walk 出两道题", tools: [] },
+  );
+  startCall(
+    db,
+    { role: "planner", agent: "researcher", app: "news", reference: "8", context: "News · 选题 · 材料 S1" },
+    { model: "example/live:high", systemPrompt: "你是青鸟的选题助手", prompt: '{"topic":"AI Agent"}', tools: [] },
+  );
+  startCall(
+    db,
+    { role: "planner", agent: "planner", app: "words", reference: "E1", context: "E1 · 父目标" },
+    { model: "example/live:high", systemPrompt: "教学试验规划系统提示词", prompt: "规划一轮复习试验", tools: [] },
+  );
+
+  const mainLastText = agentCard(db, "example/live:high", "main last").rows.map((r) => r.text).join("\n");
+  assert.match(mainLastText, /爸问：今天天气怎么样？/);
+  assert.match(mainLastText, /我是青鸟系统提示词/);
+
+  const workerLastText = agentCard(db, "example/live:high", "worker last").rows.map((r) => r.text).join("\n");
+  assert.match(workerLastText, /请用 apple 和 walk 出两道题/);
+  assert.match(workerLastText, /我是豆芽教练系统提示词/);
+
+  const resLastText = agentCard(db, "example/live:high", "researcher last").rows.map((r) => r.text).join("\n");
+  assert.match(resLastText, /AI Agent/);
+  assert.match(resLastText, /你是青鸟的选题助手/);
+
+  const plannerLastText = agentCard(db, "example/live:high", "planner last").rows.map((r) => r.text).join("\n");
+  assert.match(plannerLastText, /规划一轮复习试验/);
+
+  const digest = agentCard(db, "example/live:high", "last").rows.map((r) => `${r.label} ${r.text}`).join("\n");
+  for (const key of ["main", "worker", "researcher", "planner"]) {
+    assert.ok(digest.includes(key), `digest missing ${key}`);
+  }
+
+  const overview = listAgents(db, "example/live:high");
+  assert.deepEqual(
+    overview.map((a) => [a.id, a.hasLastPrompt]),
+    [
+      ["main", true],
+      ["worker", true],
+      ["researcher", true],
+    ],
+  );
 });

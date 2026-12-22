@@ -22,6 +22,8 @@ import {
   appStatsCard,
   approvalsCard,
   callAuditCard,
+  extractMission,
+  extractRelationship,
   formatGoalsCard,
   hostPermissionsCard,
   identityCard,
@@ -223,6 +225,18 @@ test("结构化视图卡片渲染：身份、目标、调用回查、应用总�
   const renderedMem = renderCard(mem, lightTheme, 90).join("\n");
   assert.match(renderedMem, /本体长期记忆.*天文/s);
   assert.match(renderedMem, /应用偏好.*words\.likes.*恐龙/s);
+
+  // Dynamic relationship extraction (private vs template vs minimal — zero hardcoding)
+  assert.equal(
+    extractRelationship("# 青鸟\n\n## 我和爸爸\n我是青鸟，是爸爸的孩子。\n\n## 使命\n探索世界。").short,
+    "爸爸的孩子",
+  );
+  assert.equal(
+    extractRelationship("# 青鸟\n\n## 关系与分工\n创造者赋予身份。监护人设定边界。\n\n## 使命\n陪伴学习。").short,
+    "持续个体 · 监护边界",
+  );
+  assert.equal(extractRelationship("# 青鸟\n\n## 使命\n陪伴学习。").short, "持续个体");
+  assert.equal(extractMission("# 青鸟\n\n## 使命\n陪伴学习。\n第二行"), "陪伴学习。");
 });
 
 test("交互式控制台总览覆盖 4 个架构页签并遵守无应用隔离", async (t) => {
@@ -267,6 +281,39 @@ test("交互式控制台总览覆盖 4 个架构页签并遵守无应用隔离",
   }
   const appTab = buildInspectorTab(data, 3);
   assert.ok(appTab.items.some((item) => item.detail === "/aoa:hello open"));
+  const agentTab = buildInspectorTab(data, 1);
+  assert.ok(agentTab.items.some((item) => item.detail === "/aoa:agent main last"));
+  assert.ok(agentTab.items.some((item) => item.detail === "/aoa:agent last"));
+
+  // Dynamic sub-agent appears in Dashboard Layer 2 & Inspector Tab 2 without hardcoded app names
+  const withSub = consoleSnapshot(db, {
+    identity: "青鸟",
+    agentId: "22222222-2222-4222-8222-222222222222",
+    identityVersion: "fedcba987654",
+    relationship: "持续个体 · 监护边界",
+    mission: "陪伴与探索",
+    session: "1 · 聊天",
+    input: "聊天",
+    model: "local/test:off",
+    agents: [
+      { id: "main", kind: "main", role: "Main Agent", title: "主智能体 · 青鸟", model: "local/test:off", tools: "无工具", hasLastPrompt: true, lastCallId: 3 },
+      { id: "greeter", kind: "sub", app: "hello", role: "Greeter", title: "问候助手", model: "local/test:off", tools: "无", hasLastPrompt: true, lastCallId: 4 },
+    ],
+    apps: [{ id: "hello", summary: "第三方应用", actions: ["/aoa:hello"], web: "/aoa:hello open" }],
+    commands: new Set([...baseCommands, "hello"]),
+  });
+  const wideHeader = renderConsoleHeader(withSub, darkTheme, 130).join("\n");
+  assert.match(wideHeader, /青鸟 · 本体.*持续个体 · 监护边界/);
+  const widePanel = renderConsoleDashboard(withSub, darkTheme, 130, 32).join("\n");
+  const idxAgents = widePanel.indexOf("智能体层 · 四大基石");
+  const idxLoop = widePanel.indexOf("Always-On 闭环 · 五大机制 · 常驻运行");
+  const idxApps = widePanel.indexOf("启动应用 · 应用与渠道");
+  assert.ok(idxAgents >= 0 && idxLoop > idxAgents && idxApps > idxLoop, "4-layer top-to-bottom order");
+  assert.match(widePanel, /greeter\(Greeter\).*最近 Prompt: main · greeter.*\/aoa:agent last/);
+  assert.match(widePanel, /Timer.*Inbox.*Outbox/);
+  assert.match(widePanel, /Memory.*Permissions/);
+  const subAgentTab = buildInspectorTab({ ...data, snapshot: withSub }, 1);
+  assert.ok(subAgentTab.items.some((item) => item.detail === "/aoa:agent greeter last"));
 
   let rendered = 0;
   const ctx = {

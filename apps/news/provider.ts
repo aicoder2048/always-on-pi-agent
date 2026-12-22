@@ -77,6 +77,8 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
     const call = store.startCall(
       {
         role: "planner",
+        agent: "researcher",
+        app: "news",
         reference: String(input.job),
         identity,
         context:

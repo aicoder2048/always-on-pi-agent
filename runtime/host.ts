@@ -15,7 +15,7 @@ import { type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-cod
 import { Text } from "@earendil-works/pi-tui";
 import { agentName, configureIdentity, newsEnabled, wordsEnabled } from "../core/config.ts";
 import { CommandEditor } from "../channels/tui/command-editor.ts";
-import { agentCard, completeAgent, inspectCommand } from "../core/agent.ts";
+import { agentCard, completeAgent, inspectCommand, listAgents } from "../core/agent.ts";
 import { clean, renderCard, type Card } from "../channels/tui/cards.ts";
 import {
   consoleSnapshot,
@@ -30,6 +30,8 @@ import {
   appStatsCard,
   approvalsCard,
   callAuditCard,
+  extractMission,
+  extractRelationship,
   formatGoalsCard,
   hostPermissionsCard,
   identityCard,
@@ -141,10 +143,15 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     coach?.refresh();
     const model = host.model();
     const nickname = notes(db).name;
+    const relation = extractRelationship(workspace.identity.document);
+    const mission = extractMission(workspace.identity.document);
+    const agents = listAgents(db, model);
     const snapshot = consoleSnapshot(db, {
       identity: agentName,
       agentId: workspace.identity.agentId,
       identityVersion: workspace.identity.version,
+      relationship: relation.short,
+      mission,
       nickname,
       session,
       input,
@@ -154,8 +161,9 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         prompt: `身份 v${workspace.identity.version.slice(0, 8)}`,
         context: session.startsWith("/aoa:thread") ? "新会话待启" : session,
         tools: words ? "enqueue_task" : "无工具",
-        roles: words ? "main + worker" : "main",
+        roles: agents.map((a) => a.id).join(" + "),
       },
+      agents,
       apps: appViews(),
       telegram: telegram?.status(),
       commands: registered,
@@ -185,7 +193,8 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   }
   function inspectorData() {
     const sections = parseIdentitySections(workspace.identity.document);
-    const mission = sections.find((s) => s.heading === "使命")?.body.split(/\r?\n/)[0];
+    const relation = extractRelationship(workspace.identity.document);
+    const mission = extractMission(workspace.identity.document);
     const principles = sections
       .find((s) => s.heading === "原则")
       ?.body.split(/\r?\n/)
@@ -193,6 +202,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
       .filter(Boolean);
     return {
       snapshot: consoleView,
+      relationship: relation.full ?? relation.short,
       mission,
       principles,
       hasWorker: words,
@@ -535,6 +545,8 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
                   db,
                   {
                     role: "planner",
+                    agent: "planner",
+                    app: "words",
                     reference: "E" + id,
                     identity: version,
                     context: `E${id} · 父目标和该题证据`,
@@ -794,7 +806,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   });
   command(
     inspectCommand,
-    "[基石] 四大基石 · 选择 main 或 worker 查看 Model / Prompt / Context / Tools",
+    "[基石] 智能体四大基石与最近 Prompt · 选择角色或 last 查看",
     (args) => {
       const card = agentCard(db, host.model(), args);
       if (target && /^main\s+context$/i.test(args))

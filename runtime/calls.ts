@@ -10,18 +10,45 @@ export type Request = {
 
 type Source = {
   role: "main" | "worker" | "planner";
+  agent?: string;
+  app?: string;
   reference: string;
   context: string;
   identity?: string;
+};
+
+export type LastPromptRecord = {
+  agent_key: string;
+  call_id: number;
+  ref: string;
+  role: string;
+  app: string;
+  model: string;
+  system_version: string;
+  prompt_version: string | null;
+  identity_version: string | null;
+  context: string;
+  tools: string;
+  system_prompt: string;
+  user_prompt: string;
+  started: number;
 };
 
 function version(text: string) {
   return createHash("sha256").update(text).digest("hex").slice(0, 16);
 }
 
+function hasLastPromptsTable(db: DB) {
+  return !!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='last_prompts'").get();
+}
+
 export function startCall(db: DB, source: Source, request: Request) {
-  const { reference, role, context, identity } = source;
+  const { reference, role, context, identity, agent, app } = source;
   const { systemPrompt, model, prompt, tools } = request;
+  const now = Date.now();
+  const sysVersion = version(systemPrompt);
+  const promptVersion = prompt ? version(prompt) : null;
+  const toolsText = tools.join(", ");
   const id = db
     .prepare(
       `
@@ -33,13 +60,39 @@ export function startCall(db: DB, source: Source, request: Request) {
       reference,
       role,
       model,
-      version(systemPrompt),
-      prompt ? version(prompt) : null,
+      sysVersion,
+      promptVersion,
       identity ?? null,
       context,
-      tools.join(", "),
-      Date.now(),
+      toolsText,
+      now,
     ).lastInsertRowid;
+  if (hasLastPromptsTable(db)) {
+    const agentKey = (agent ?? role).toLowerCase();
+    db.prepare(
+      `
+      INSERT OR REPLACE INTO last_prompts(
+        agent_key, call_id, ref, role, app, model, system_version, prompt_version,
+        identity_version, context, tools, system_prompt, user_prompt, started
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    `,
+    ).run(
+      agentKey,
+      Number(id),
+      reference,
+      role,
+      app ?? "",
+      model,
+      sysVersion,
+      promptVersion,
+      identity ?? null,
+      context,
+      toolsText,
+      systemPrompt,
+      prompt ?? "",
+      now,
+    );
+  }
   return {
     tool(name: string, state: string) {
       db.prepare("UPDATE model_calls SET events=events||? WHERE id=?").run(` · ${name} ${state}`, id);
@@ -48,6 +101,20 @@ export function startCall(db: DB, source: Source, request: Request) {
       db.prepare("UPDATE model_calls SET state=? WHERE id=?").run(state, id);
     },
   };
+}
+
+export function lastPrompt(db: DB, agentKey: string): LastPromptRecord | undefined {
+  if (!hasLastPromptsTable(db)) return undefined;
+  return db
+    .prepare("SELECT * FROM last_prompts WHERE agent_key=?")
+    .get(agentKey.toLowerCase()) as LastPromptRecord | undefined;
+}
+
+export function allLastPrompts(db: DB): LastPromptRecord[] {
+  if (!hasLastPromptsTable(db)) return [];
+  return db
+    .prepare("SELECT * FROM last_prompts ORDER BY started DESC, call_id DESC")
+    .all() as LastPromptRecord[];
 }
 
 export type Call = ReturnType<typeof startCall>;

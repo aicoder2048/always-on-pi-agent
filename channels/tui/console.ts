@@ -13,6 +13,18 @@ export type ConsoleApp = {
   web?: string;
 };
 
+export type ConsoleAgent = {
+  id: string;
+  kind: "main" | "sub";
+  app?: string;
+  role: string;
+  title: string;
+  model: string;
+  tools: string;
+  hasLastPrompt?: boolean;
+  lastCallId?: number;
+};
+
 export type FourPillarsSummary = {
   model: string;
   prompt: string;
@@ -25,11 +37,14 @@ export type ConsoleContext = {
   identity: string;
   agentId: string;
   identityVersion?: string;
+  relationship?: string;
+  mission?: string;
   nickname?: string;
   session: string;
   input: string;
   model: string;
   pillars?: FourPillarsSummary;
+  agents?: ConsoleAgent[];
   apps: ConsoleApp[];
   telegram?: string;
   commands: ReadonlySet<string>;
@@ -94,9 +109,21 @@ export function consoleSnapshot(db: DatabaseSync, context: ConsoleContext, now =
     context: context.session,
     tools: "无工具",
   };
+  const agents: ConsoleAgent[] = context.agents ?? [
+    {
+      id: "main",
+      kind: "main",
+      role: "Main Agent",
+      title: `主智能体 · ${context.identity}`,
+      model: pillars.model,
+      tools: pillars.tools,
+    },
+  ];
   return {
     ...context,
+    relationship: context.relationship ?? "持续个体",
     pillars,
+    agents,
     activeGrants,
     recent,
     inbox: {
@@ -159,21 +186,31 @@ export function renderConsoleHeader(d: ConsoleSnapshot, theme: Palette, width: n
   const inner = Math.max(1, width - 4);
   const beatTone: Tone = d.overdue ? "red" : "mint";
   const mark = paint("◆ " + singleLine(d.identity), "brand", true);
+  const being = inner >= 72 ? paint(" · 本体", "brand") : "";
   const idShort = paint(" · " + d.agentId.slice(0, 8), "muted");
+  const relation =
+    d.relationship && inner >= 92 ? paint("  " + singleLine(d.relationship), "text") : "";
   const version =
-    d.identityVersion && inner >= 86 ? paint("  v" + d.identityVersion.slice(0, 8), "muted") : "";
-  const id = mark + idShort + "  " + statusPill(d, theme) + version;
+    d.identityVersion && inner >= 108 ? paint(" · v" + d.identityVersion.slice(0, 8), "muted") : "";
+  const id = mark + being + idShort + "  " + statusPill(d, theme) + relation + version;
   const beat = paint(`心跳 ${d.pulse} · 运行 ${d.uptime}`, beatTone);
-  const goalText =
-    d.activeGrants > 0 && inner >= 76
-      ? paint(d.goals, "muted") + paint(` · 授权 ${d.activeGrants}`, "mint")
-      : paint(d.goals, "muted");
   const links =
     inner >= 92
       ? "/aoa:identity  /aoa:goals  /aoa:heartbeat"
       : inner >= 60
         ? "/aoa:identity  /aoa:goals"
         : "/aoa:goals";
+  let goalText =
+    d.activeGrants > 0 && inner >= 76
+      ? paint(d.goals, "muted") + paint(` · 授权 ${d.activeGrants}`, "mint")
+      : paint(d.goals, "muted");
+  if (d.mission && inner >= 112) {
+    const missionSnippet = singleLine(d.mission);
+    const extra = paint(" · 使命: " + missionSnippet, "muted");
+    if (visibleWidth(goalText + extra) + visibleWidth(links) + 4 <= inner) {
+      goalText += extra;
+    }
+  }
   const topLines =
     visibleWidth(id + beat) + 2 <= inner ? [joinColumns(id, beat, inner)] : [id, beat];
   return inset([...topLines, joinColumns(goalText, paint(links, "cmd"), inner)], width);
@@ -205,19 +242,18 @@ function mechanismRows(d: ConsoleSnapshot) {
       }
     : { label: "最近任务", value: "暂无记录", action: "" };
 
+  const timerRow: BoardRow = {
+    label: "Timer",
+    value: `运行 ${d.timers.active} · 暂停 ${d.timers.paused}`,
+    compactValue: `${d.timers.active}·${d.timers.paused}`,
+    action: action("timer"),
+  };
   const inboxRow: BoardRow = {
     label: "Inbox",
     value: `排队 ${pending} · 执行 ${running}` + (unknown ? ` · 待核对 ${unknown}` : ""),
     compactValue: `${pending}·${running}` + (unknown ? ` !${unknown}` : ""),
     action: action("inbox"),
     tone: unknown ? "amber" : running ? "mint" : undefined,
-  };
-  const permsRow: BoardRow = {
-    label: "Permissions",
-    value: `${waiting} 项待审批`,
-    action: waiting ? action("approvals") || action("permissions") : action("permissions") || action("approvals"),
-    tone: waiting ? "amber" : undefined,
-    priority: waiting > 0,
   };
   const outboxRow: BoardRow = {
     label: "Outbox",
@@ -226,26 +262,28 @@ function mechanismRows(d: ConsoleSnapshot) {
     tone: d.unread ? "amber" : undefined,
     priority: d.unread > 0,
   };
-  const timerRow: BoardRow = {
-    label: "Timer",
-    value: `运行 ${d.timers.active} · 暂停 ${d.timers.paused}`,
-    compactValue: `${d.timers.active}·${d.timers.paused}`,
-    action: action("timer"),
-  };
   const memoryRow: BoardRow = {
     label: "Memory",
     value: `${d.memory} 条笔记`,
     compactValue: `${d.memory} 条`,
     action: action("memory"),
   };
-  return { inboxRow, recent, permsRow, outboxRow, timerRow, memoryRow };
+  const permsRow: BoardRow = {
+    label: "Permissions",
+    value: `${waiting} 项待审批`,
+    action: waiting ? action("approvals") || action("permissions") : action("permissions") || action("approvals"),
+    tone: waiting ? "amber" : undefined,
+    priority: waiting > 0,
+  };
+  return { timerRow, inboxRow, outboxRow, memoryRow, permsRow, recent };
 }
 
 export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width: number, rows: number) {
   const paint = brush(theme);
   const inner = Math.max(1, width - 4);
   const compact = rows < 24;
-  const { inboxRow, recent, permsRow, outboxRow, timerRow, memoryRow } = mechanismRows(d);
+  const { timerRow, inboxRow, outboxRow, memoryRow, permsRow, recent } = mechanismRows(d);
+  const subAgents = d.agents.filter((a) => a.kind === "sub");
   const lines: string[] = [];
 
   function heading(title: string, size: number, right = "", alert = false) {
@@ -253,12 +291,7 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
     const rightStyled = right ? paint(right, "cmd") : "";
     const rest = size - visibleWidth(label) - visibleWidth(rightStyled) - (right ? 2 : 1);
     if (rest >= 2) {
-      return (
-        label +
-        " " +
-        paint("─".repeat(rest), "track") +
-        (right ? " " + rightStyled : "")
-      );
+      return label + " " + paint("─".repeat(rest), "track") + (right ? " " + rightStyled : "");
     }
     return right ? joinColumns(label, rightStyled, size) : fit(label, size);
   }
@@ -298,27 +331,39 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
     return fit(body, size);
   }
 
-  function renderPillarsStrip(size: number) {
+  function renderMainPillarsStrip(size: number) {
     const divider = paint(" │ ", "track");
     const items = [
       { k: "Model", v: shortModel(d.pillars.model), tone: "mint" as Tone },
       { k: "Prompt", v: singleLine(d.pillars.prompt), tone: "muted" as Tone },
       { k: "Context", v: singleLine(d.pillars.context), tone: "muted" as Tone },
-      { k: "Tools", v: singleLine(d.pillars.tools), tone: d.pillars.tools === "无工具" ? "muted" as Tone : "text" as Tone },
+      {
+        k: "Tools",
+        v: singleLine(d.pillars.tools),
+        tone: (d.pillars.tools === "无工具" ? "muted" : "text") as Tone,
+      },
     ];
     if (size >= 104) {
-      const w0 = Math.floor((size - 9) * 0.28);
-      const w1 = Math.floor((size - 9) * 0.24);
-      const w2 = Math.floor((size - 9) * 0.26);
-      const w3 = size - 9 - w0 - w1 - w2;
+      const prefix = paint("主  ", "brand", true);
+      const prefixW = visibleWidth(prefix);
+      const avail = Math.max(20, size - prefixW - 9);
+      const w0 = Math.floor(avail * 0.29);
+      const w1 = Math.floor(avail * 0.25);
+      const w2 = Math.floor(avail * 0.25);
+      const w3 = avail - w0 - w1 - w2;
       const widths = [w0, w1, w2, w3];
-      return items
-        .map((item, i) =>
-          fit(paint(item.k, "text", true) + " " + paint(item.v, item.tone), widths[i]),
-        )
-        .join(divider);
+      return (
+        prefix +
+        items
+          .map((item, i) => fit(paint(item.k, "text", true) + " " + paint(item.v, item.tone), widths[i]))
+          .join(divider)
+      );
     }
+    const subTag = subAgents.length
+      ? paint(` · 子:${subAgents.map((a) => a.id).join(",")}`, "brand")
+      : "";
     const summary =
+      paint("主 ", "brand", true) +
       paint("Model", "text", true) +
       " " +
       paint(shortModel(d.pillars.model), "mint") +
@@ -329,46 +374,79 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
       paint(" · ", "track") +
       paint("Tools", "text", true) +
       " " +
-      paint(singleLine(d.pillars.tools), "muted");
+      paint(singleLine(d.pillars.tools), "muted") +
+      subTag;
     return compact && d.commands.has("agent")
       ? joinColumns(summary, paint("/aoa:agent", "cmd"), size)
       : fit(summary, size);
   }
 
+  function renderSubAgentsStrip(size: number) {
+    const prefix = paint("子  ", "brand", true);
+    const body = subAgents.length
+      ? subAgents
+          .map(
+            (a) =>
+              paint(a.id, "text", true) +
+              paint(`(${singleLine(a.role)})`, "muted"),
+          )
+          .join(paint(" · ", "track"))
+      : paint("无活跃子智能体（纯本体主智能体模式）", "muted");
+    const captured = d.agents.filter((a) => a.hasLastPrompt).map((a) => a.id);
+    const right = d.commands.has("agent")
+      ? captured.length
+        ? paint(`最近 Prompt: ${captured.join(" · ")}  `, "muted") + paint("/aoa:agent last", "cmd")
+        : paint("最近输入 ", "muted") + paint("/aoa:agent last", "cmd")
+      : "";
+    return joinColumns(prefix + body, right, size);
+  }
+
   const mechAlert = d.inbox.waiting > 0 || d.inbox.unknown > 0 || d.unread > 0;
   const divider = paint(" │ ", "track");
 
+  // Layer 2: 智能体层（主智能体 + 功能性子智能体）的四大基石 & Last Prompt
+  // Layer 3: Always-On 常驻核心机制（Timer → Inbox → Outbox / Memory · Permissions · #recent）
   if (inner >= 104) {
-    const agentLink = d.commands.has("agent") ? "/aoa:agent · F2 总览" : "F2 总览";
-    if (!compact) lines.push(heading("四大基石", inner, agentLink));
-    lines.push(renderPillarsStrip(inner));
-    if (!compact) lines.push(heading("五大机制 · 常驻运行", inner, "", mechAlert));
-    const left = Math.max(39, Math.floor((inner - 6) * 0.37));
-    const middle = Math.max(33, Math.floor((inner - 6) * 0.32));
-    const right = inner - 6 - left - middle;
+    const agentLink = d.commands.has("agent") ? "/aoa:agent · /aoa:agent last · F2" : "F2 总览";
+    if (!compact) {
+      lines.push(heading("智能体层 · 四大基石", inner, agentLink));
+      lines.push(renderMainPillarsStrip(inner));
+      lines.push(renderSubAgentsStrip(inner));
+      lines.push(heading("Always-On 闭环 · 五大机制 · 常驻运行", inner, `${d.pulse} · 唤醒→受理→送达`, mechAlert));
+    } else {
+      lines.push(renderMainPillarsStrip(inner));
+    }
+    const avail = inner - 6;
+    const middle = Math.max(40, Math.floor(avail * 0.39));
+    const right = Math.max(33, Math.floor(avail * 0.33));
+    const left = Math.max(20, avail - middle - right);
     lines.push(
       [
-        fit(formatRow(inboxRow, left), left),
-        fit(formatRow(timerRow, middle), middle),
-        fit(formatRow(memoryRow, right), right),
+        fit(formatRow(timerRow, left), left),
+        fit(formatRow(inboxRow, middle), middle),
+        fit(formatRow(outboxRow, right), right),
       ].join(divider),
     );
     lines.push(
       [
-        fit(formatRow(permsRow, left), left),
-        fit(formatRow(outboxRow, middle), middle),
+        fit(formatRow(memoryRow, left), left),
+        fit(formatRow(permsRow, middle), middle),
         fit(formatRow(recent, right), right),
       ].join(divider),
     );
   } else if (inner >= 60) {
-    if (!compact) lines.push(heading("四大基石", inner, d.commands.has("agent") ? "/aoa:agent" : ""));
-    lines.push(renderPillarsStrip(inner));
-    if (!compact) lines.push(heading("五大机制 · 常驻运行", inner, "", mechAlert));
-    const right = inner >= 76 ? Math.max(37, Math.ceil((inner - 3) * 0.5)) : 34;
+    if (!compact) {
+      lines.push(heading("智能体层 · 四大基石", inner, d.commands.has("agent") ? "/aoa:agent · last" : ""));
+    }
+    lines.push(renderMainPillarsStrip(inner));
+    if (!compact) {
+      lines.push(heading("Always-On · 五大机制 · 常驻运行", inner, `${d.pulse} · 闭环`, mechAlert));
+    }
+    const right = inner >= 76 ? Math.max(40, Math.ceil((inner - 3) * 0.54)) : 33;
     const left = inner - 3 - right;
-    lines.push(fit(formatRow(inboxRow, left), left) + divider + fit(formatRow(permsRow, right), right));
-    lines.push(fit(formatRow(recent, left), left) + divider + fit(formatRow(outboxRow, right), right));
-    lines.push(fit(formatRow(timerRow, left), left) + divider + fit(formatRow(memoryRow, right), right));
+    lines.push(fit(formatRow(timerRow, left), left) + divider + fit(formatRow(inboxRow, right), right));
+    lines.push(fit(formatRow(memoryRow, left), left) + divider + fit(formatRow(outboxRow, right), right));
+    lines.push(fit(formatRow(recent, left), left) + divider + fit(formatRow(permsRow, right), right));
   } else {
     lines.push(formatRow(permsRow, inner));
     lines.push(formatRow(outboxRow, inner));
@@ -382,8 +460,10 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
         paint("Memory", "text", true) +
         paint(` ${d.memory} 条`, "muted");
       lines.push(fit(tm, inner));
+      const subCount = subAgents.length ? ` +${subAgents.length}子` : "";
       const pillarsCompact =
-        paint("四大基石", "brand", true) + paint(" " + shortModel(d.pillars.model), "muted");
+        paint("智能体", "brand", true) +
+        paint(` ${shortModel(d.pillars.model)}${subCount}`, "muted");
       lines.push(
         d.commands.has("agent")
           ? joinColumns(pillarsCompact, paint("/aoa:agent", "cmd"), inner)
@@ -391,19 +471,23 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
       );
     } else if (d.apps.length <= 2) {
       const compactSummary =
-        paint("基石", "brand", true) +
+        paint("智能体", "brand", true) +
         paint(` · Timer ${d.timers.active} · Memory ${d.memory}`, "muted");
       lines.push(fit(compactSummary, inner));
     }
   }
 
+  // Layer 4: 启动应用的入口（Apps & Channels）
   if (!compact || inner >= 104) {
     const channel =
       d.telegram && d.telegram !== "Telegram 已关闭" && d.telegram !== "Telegram 未配置"
         ? d.telegram.split(" · ")[0]
         : "";
+    const baseTitle = "启动应用 · 应用与渠道";
     const title =
-      channel && visibleWidth(channel) + 28 <= inner ? "应用与渠道 · " + channel : "应用与渠道";
+      channel && visibleWidth(baseTitle + " · " + channel) + 18 <= inner
+        ? baseTitle + " · " + channel
+        : baseTitle;
     lines.push(heading(title, inner, d.commands.has("app") ? "/aoa:app" : ""));
   }
   if (!d.apps.length && !compact) {
@@ -427,7 +511,9 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
       const badge = `#${job.id} ${states[job.status] ?? job.status}`;
       const col = labelWidth + 36;
       if (visibleWidth(body) <= col && col + visibleWidth(badge + action) + 2 <= inner) {
-        body = fit(body, col) + paint(badge, job.status === "failed" ? "red" : job.status === "unknown" ? "amber" : "text");
+        body =
+          fit(body, col) +
+          paint(badge, job.status === "failed" ? "red" : job.status === "unknown" ? "amber" : "text");
       }
     }
     lines.push(joinColumns(body, action, inner));

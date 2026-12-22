@@ -18,6 +18,33 @@ export type AppTelegramAction = {
   confirm?: boolean;
   run(args: string, api: AppApi): string;
 };
+export type SubAgentPillarRow = {
+  label?: string;
+  text: string;
+  tone?: "accent" | "brand" | "cmd" | "success" | "warning" | "error" | "muted";
+};
+
+export type SubAgentRoleMeta = {
+  id: string;
+  app: string;
+  role: string;
+  title: string;
+  summary: string;
+};
+
+export type SubAgentSpec = SubAgentRoleMeta & {
+  model: string;
+  modelHint: string;
+  promptPath: string;
+  promptParagraphs: readonly string[];
+  contextSummary: string;
+  contextRows: readonly SubAgentPillarRow[];
+  contextHint: string;
+  toolsSummary: string;
+  toolsRows: readonly SubAgentPillarRow[];
+  toolsHint: string;
+};
+
 export type App = {
   id: string;
   version: number;
@@ -28,6 +55,9 @@ export type App = {
   telegramActions?: readonly AppTelegramAction[];
   tasks: Record<string, Task>;
   summary?: (api: Pick<AppApi, "get" | "read">) => AppSummary;
+  agentRoles?: readonly SubAgentRoleMeta[];
+  describeAgents?: (store: unknown, mainModel: string) => readonly SubAgentSpec[];
+  agents?: () => readonly SubAgentSpec[];
 };
 
 export function appPath(id: string, path: string) {

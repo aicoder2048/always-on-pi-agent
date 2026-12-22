@@ -21,3 +21,19 @@ export const providerStore = operation((db) => ({
   endFetch: endFetch.bind(null, db),
   startCall: startCall.bind(null, db),
 }));
+
+export const agentStats = operation((db) => {
+  const has = (name: string) =>
+    !!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(name);
+  const interests = has("news_interests")
+    ? Number(db.prepare("SELECT count(*) AS n FROM news_interests WHERE state='active'").get()?.n ?? 0)
+    : 0;
+  const reports = has("news_reports")
+    ? Number(db.prepare("SELECT count(*) AS n FROM news_reports").get()?.n ?? 0)
+    : 0;
+  const activeJobs = Number(
+    db.prepare("SELECT count(*) AS n FROM inbox WHERE app='news' AND status IN ('pending','running')").get()
+      ?.n ?? 0,
+  );
+  return { interests, reports, active: activeJobs };
+});

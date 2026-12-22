@@ -1,4 +1,5 @@
 import type { Identity } from "../../core/identity.ts";
+import type { LastPromptRecord } from "../../runtime/calls.ts";
 import { origin } from "../../runtime/heartbeat.ts";
 import type { Card, CardTone, Row } from "./cards.ts";
 import type { ConsoleApp } from "./console.ts";
@@ -17,6 +18,26 @@ export function parseIdentitySections(document: string): { heading: string; body
     .filter((item) => item.heading && item.body);
 }
 
+export function extractRelationship(document: string): { short: string; full?: string } {
+  const sections = parseIdentitySections(document);
+  const section = sections.find((s) => /^(?:我和.+|关系与分工)$/.test(s.heading));
+  if (!section) return { short: "持续个体" };
+  const firstSentence = section.body.split(/[。\r\n]/)[0]?.trim() ?? "";
+  if (section.body.includes("爸爸的孩子")) {
+    return { short: "爸爸的孩子", full: firstSentence || section.body };
+  }
+  if (section.body.includes("创造者") && section.body.includes("监护人")) {
+    return { short: "持续个体 · 监护边界", full: firstSentence || section.body };
+  }
+  const compact = firstSentence.length > 14 ? firstSentence.slice(0, 14) + "…" : firstSentence;
+  return { short: compact || "持续个体", full: firstSentence || section.body };
+}
+
+export function extractMission(document: string): string | undefined {
+  const sections = parseIdentitySections(document);
+  return sections.find((s) => s.heading === "使命")?.body.split(/\r?\n/)[0]?.trim() || undefined;
+}
+
 export function identityCard(params: {
   identity: Identity;
   lastBeat: string;
@@ -27,8 +48,10 @@ export function identityCard(params: {
   const { identity, lastBeat, goals, nickname, activeGrants } = params;
   const registered = `${identity.origin === "created" ? "新建" : "V1 首次登记"} · ${new Date(identity.registeredAt).toLocaleString("zh-CN")}`;
   const sections = parseIdentitySections(identity.document);
+  const relation = extractRelationship(identity.document);
   const rows: Row[] = [
     { label: "身份编号", text: identity.agentId, tone: "brand" },
+    { label: "个体关系", text: relation.full ?? relation.short, tone: "accent" },
     { label: "登记方式", text: registered },
     { label: "运行活性", text: `上次心跳 ${lastBeat} · 身份版本 ${identity.version}` },
     ...(nickname ? [{ label: "当前昵称", text: nickname, tone: "accent" as const }] : []),
@@ -48,11 +71,138 @@ export function identityCard(params: {
   }
   return {
     title: `本体身份 · ${identity.name}`,
+    subtitle: "智能体个体（Individual）· 连续身份、关系、原则与成长",
     badge: `v${identity.version}`,
     badgeTone: "brand",
     collapsible: true,
     rows,
     hint: "/aoa:goals 管理目标与授权    编辑 context/identity.md 重启后生效",
+  };
+}
+
+function splitParagraphs(text: string): string[] {
+  const cleanText = text.trim();
+  if (!cleanText) return [];
+  const blocks = cleanText
+    .split(/\r?\n\s*\r?\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return blocks.length > 1
+    ? blocks
+    : cleanText
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+}
+
+export function lastPromptCard(
+  agentId: string,
+  title: string,
+  record: LastPromptRecord | undefined,
+): Card {
+  if (!record) {
+    return {
+      title: `最近 Prompt · ${title}`,
+      badge: "尚无调用",
+      badgeTone: "muted",
+      rows: [
+        {
+          label: "状态",
+          text: "该角色尚未产生真实模型调用；下次发给模型后将自动记录用户提示词与系统提示词。",
+          tone: "muted",
+        },
+        ...(agentId !== "planner"
+          ? [
+              {
+                label: "静态配置",
+                text: `可先用 /aoa:agent ${agentId} prompt 查看下次调用的系统提示词。`,
+              },
+            ]
+          : []),
+      ],
+      hint: `/aoa:agent last 查看全部角色最近 Prompt    /aoa:agent ${agentId === "planner" ? "main" : agentId} 查看四大基石`,
+    };
+  }
+  const time = new Date(record.started).toLocaleString("zh-CN");
+  const userParagraphs = splitParagraphs(record.user_prompt);
+  const sysParagraphs = splitParagraphs(record.system_prompt);
+  const versions = [
+    `系统 ${record.system_version}`,
+    record.prompt_version ? `用户输入 ${record.prompt_version}` : "",
+    record.identity_version ? `身份 ${record.identity_version}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const rows: Row[] = [
+    { label: "模型", text: record.model, tone: "accent" },
+    { label: "上下文", text: record.context },
+    { label: "工具", text: record.tools || "无" },
+    { label: "版本", text: versions, tone: "muted" },
+    { divider: true, label: "用户提示词（发给模型的实际输入）", text: "" },
+    ...(userParagraphs.length
+      ? userParagraphs.map((text, i) => ({
+          label: String(i + 1).padStart(2, "0"),
+          text,
+          tone: i === 0 ? ("brand" as const) : undefined,
+        }))
+      : [{ label: "输入", text: "（本次调用未附带单独用户提示词）", tone: "muted" as const }]),
+    { divider: true, label: "系统提示词（实际生效版本）", text: "" },
+    ...(sysParagraphs.length
+      ? sysParagraphs.map((text, i) => ({
+          label: String(i + 1).padStart(2, "0"),
+          text,
+        }))
+      : [{ label: "系统", text: "（空）", tone: "muted" as const }]),
+  ];
+  return {
+    title: `最近 Prompt · ${title}`,
+    subtitle: `调用 #${record.call_id} · 引用 ${record.ref} · ${time}`,
+    badge: `调用 #${record.call_id}`,
+    badgeTone: "brand",
+    collapsible: true,
+    rows,
+    hint: `/aoa:agent ${agentId === "planner" ? "main" : agentId} 查看下次配置    /aoa:agent last 汇总全部角色`,
+  };
+}
+
+export function lastPromptsDigestCard(
+  records: readonly LastPromptRecord[],
+  activeRoles: readonly string[],
+  roleTitles: Readonly<Record<string, string>>,
+): Card {
+  const byKey = new Map(records.map((r) => [r.agent_key, r]));
+  const orderedKeys = Array.from(new Set([...activeRoles, ...records.map((r) => r.agent_key)]));
+  const rows: Row[] = orderedKeys.map((key) => {
+    const rec = byKey.get(key);
+    const title = roleTitles[key] ?? key;
+    if (!rec) {
+      return {
+        label: key,
+        text: `${title} · 尚无模型调用记录`,
+        tone: "muted",
+      };
+    }
+    const time = new Date(rec.started).toLocaleTimeString("zh-CN", { hour12: false });
+    const firstLine = rec.user_prompt.trim().split(/\r?\n/)[0] ?? "";
+    const preview = firstLine
+      ? firstLine.length > 48
+        ? firstLine.slice(0, 48) + "…"
+        : firstLine
+      : "（无用户输入文本）";
+    return {
+      label: key,
+      text: `#${rec.call_id} · ${time} · ${rec.model} · 「${preview}」`,
+      tone: key === "main" ? "brand" : "accent",
+      detail: `/aoa:agent ${key} last 查看用户+系统提示词全文`,
+    };
+  });
+  return {
+    title: "最近 Prompt · 全部智能体汇总",
+    subtitle: "最近一次真实发给模型的输入（User Prompt + System Prompt）",
+    badge: `${records.length} 个角色有记录`,
+    badgeTone: records.length ? "success" : "muted",
+    rows: rows.length ? rows : [{ label: "记录", text: "尚无真实模型调用记录。", tone: "muted" }],
+    hint: "/aoa:agent <角色> last 查看完整用户提示词与系统提示词",
   };
 }
 

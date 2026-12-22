@@ -223,12 +223,19 @@ export function createPiRuntime(options: PiOptions): Runtime {
       sessionManager.appendCustomEntry("sm_start", attempt);
       const start = sessionManager.getEntryCount();
       try {
+        const prompt = req.context.length
+          ? [
+              ...req.context.map((item) => `[注入上下文 #${item.eventId}]\n${item.text}`),
+              `[用户输入]\n${req.text}`,
+            ].join("\n\n")
+          : req.text;
         call = options.onRequest?.(
           attempt,
           req.context.map((item) => item.eventId),
           {
             model: `${model.provider}/${model.id}:${thinkingLevel}`,
             systemPrompt,
+            prompt,
             tools: active,
           },
         );
