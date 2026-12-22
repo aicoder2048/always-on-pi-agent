@@ -1,5 +1,5 @@
 import type { SQLInputValue } from "node:sqlite";
-import { connection, type Store } from "../../../runtime/storage.ts";
+import { connection, type Store } from "../../../runtime/app-api.ts";
 
 const words = (db: Store<"words">) => connection(db, "words");
 

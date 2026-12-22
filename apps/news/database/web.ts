@@ -1,6 +1,5 @@
 import type { DatabaseSync as DB } from "node:sqlite";
-import type { WebApp, WebAction } from "../../../channels/web/app.ts";
-import type { PrivateSite } from "../../../channels/web/index.ts";
+import type { PrivateSite, WebAction, WebApp } from "../../../runtime/app-api.ts";
 import type { createNews } from "../engine.ts";
 import { readSettings, saveSettings } from "../settings.ts";
 import { validTopic } from "./commands.ts";

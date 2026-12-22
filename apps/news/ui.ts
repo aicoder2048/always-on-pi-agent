@@ -1,5 +1,4 @@
-import { clean, type Card } from "../../channels/tui/cards.ts";
-import type { Row } from "../../runtime/app-api.ts";
+import { clean, type Card, type Row } from "../../runtime/app-api.ts";
 
 /** 未读简报只给摘要，全文在网页看。 */
 export function outboxCard(title: string, body: string, hasWeb: boolean): Card {

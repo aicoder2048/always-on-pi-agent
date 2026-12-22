@@ -1,6 +1,5 @@
 import { existsSync, readdirSync } from "node:fs";
-import { content, readText } from "../../core/config.ts";
-import type { Permission } from "../../runtime/permissions.ts";
+import { content, readText, type Permission } from "../../runtime/app-api.ts";
 const builtin = ["read", "bash", "powershell", "edit", "write", "grep", "find", "ls"];
 const custom = ["add_word", "mark_word", "delete_word"];
 

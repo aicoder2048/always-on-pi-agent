@@ -3,8 +3,15 @@ import { outboxCard } from "./ui.ts";
 import { startNews } from "./database/start.ts";
 import { agentStats, timerSummary, type NewsStore } from "./database/access.ts";
 import { loadRetrieval } from "./retrieval.ts";
-import { agentName, fillTemplate, readModel, readText } from "../../core/config.ts";
-import type { AppHost, AppRuntime, SubAgentSpec } from "../../runtime/app-api.ts";
+import {
+  agentName,
+  fillTemplate,
+  readModel,
+  readText,
+  type AppHost,
+  type AppRuntime,
+  type SubAgentSpec,
+} from "../../runtime/app-api.ts";
 
 export const id = "news";
 

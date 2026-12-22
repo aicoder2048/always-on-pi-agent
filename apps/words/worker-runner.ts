@@ -1,11 +1,10 @@
 import { allowedTools } from "./tools.ts";
 import { resolve } from "node:path";
-import { readText } from "../../core/config.ts";
+import { invoke, readText, type Invocation, type Result } from "../../runtime/app-api.ts";
 import { workerModel, workerPrompt } from "./config.ts";
 import type { Unit } from "./database/memory.ts";
 
 import type { Task } from "./prompts.ts";
-import { invoke, type Invocation, type Result } from "../../services/llm/pi.ts";
 
 type WorkerOptions = Invocation & {
   kind: Task["kind"];

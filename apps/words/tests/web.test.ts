@@ -174,6 +174,8 @@ test("网页出题、开题和跳过不切换 TUI 会话，停用和恢复保留
   c.act("skip", first.id, { revision: first.revision });
   const oldWeb = c.host.web!;
   process.env.AOA_WORDS = "off";
+  await c.restart();
+  assert.equal(c.host.web, undefined);
   assert.throws(
     () =>
       oldWeb.act({
@@ -184,8 +186,6 @@ test("网页出题、开题和跳过不切换 TUI 会话，停用和恢复保留
       }),
     /停用/,
   );
-  await c.restart();
-  assert.equal(c.host.web, undefined);
   process.env.AOA_WORDS = "on";
   await c.restart();
   const resumed = c.snapshot().quiz!;

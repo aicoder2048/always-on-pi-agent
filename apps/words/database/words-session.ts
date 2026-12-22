@@ -1,11 +1,18 @@
-import type { Receiver, TelegramActionSpec } from "../../../channels/telegram/index.ts";
+import {
+  agentName,
+  connection,
+  enqueue,
+  transaction,
+  type AppHost,
+  type AppRuntime,
+  type Attempt,
+  type Card,
+  type Display,
+  type Receiver,
+  type SessionMail,
+  type TelegramActionSpec,
+} from "../../../runtime/app-api.ts";
 import type { DatabaseSync } from "node:sqlite";
-import type { Attempt } from "../../../runtime/app-api.ts";
-import type { Card } from "../../../channels/tui/cards.ts";
-import type { AppHost, AppRuntime, Display, SessionMail } from "../../../runtime/app-api.ts";
-import { agentName } from "../../../core/config.ts";
-import { enqueue, transaction } from "../../../runtime/db.ts";
-import { connection } from "../../../runtime/storage.ts";
 import { restoreUnreadHints } from "./words-goals.ts";
 import { openRounds } from "./words-rounds.ts";
 import { describeOutput } from "../ui/inspection.ts";

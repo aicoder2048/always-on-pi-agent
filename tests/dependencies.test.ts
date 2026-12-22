@@ -10,38 +10,46 @@ import { queries } from "../apps/words/database/queries.ts";
 import { claim as claimWords } from "../apps/words/database/access.ts";
 import { notes, remember } from "../apps/words/database/memory.ts";
 
+const contract = "runtime/app-api.ts";
+/** 契约转出的数据库函数，名字以 app-api.ts 为准。只有各应用的 database/ 目录可以用。 */
+const databaseNames = new Set<string>();
+ts.forEachChild(ts.createSourceFile(contract, readFileSync(contract, "utf8"), ts.ScriptTarget.Latest), (node) => {
+  if (!ts.isExportDeclaration(node) || node.isTypeOnly || !node.exportClause || !ts.isNamedExports(node.exportClause)) return;
+  if (!/\/(db|storage)\.ts$/.test((node.moduleSpecifier as ts.StringLiteral).text)) return;
+  for (const { name, isTypeOnly } of node.exportClause.elements) if (!isTypeOnly) databaseNames.add(name.text);
+});
+
 function violations(path: string, source: string) {
   const app = /^apps\/([^/]+)\//.exec(path)?.[1];
   const business = app && !path.startsWith("apps/" + app + "/database/");
   const errors: string[] = [];
-  function check(target: string, dynamic = false) {
+  /** 仅类型引用也算。宿主用拼出来的路径加载应用，代码里不该出现任何应用路径。 */
+  function check(target: string, typeOnly = false) {
     const ref = target.startsWith(".") ? normalize(join(dirname(path), target)) : target;
-    const other = /^apps\/([^/]+)/.exec(ref)?.[1];
-    if (other && (app ? app !== other : !dynamic)) errors.push(ref);
-    if (business && /^(node:sqlite|sqlite|runtime\/(storage|db)\.ts)$/.test(ref)) errors.push(ref);
+    if (app ? target.startsWith(".") && !ref.startsWith("apps/" + app + "/") && ref !== contract : ref.startsWith("apps/"))
+      errors.push(ref);
+    if (business && !typeOnly && /^(node:)?sqlite$/.test(ref)) errors.push(ref);
+    return ref;
   }
   function visit(node: ts.Node) {
-    if (ts.isImportDeclaration(node)) {
-      const clause = node.importClause;
-      const named = clause?.namedBindings;
-      if (
-        clause?.isTypeOnly ||
-        (!clause?.name &&
-          named &&
-          ts.isNamedImports(named) &&
-          named.elements.length &&
-          named.elements.every((e) => e.isTypeOnly))
-      )
-        return;
-      if (ts.isStringLiteral(node.moduleSpecifier)) check(node.moduleSpecifier.text);
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+        const clause = ts.isImportDeclaration(node) ? node.importClause : undefined;
+        const typeOnly = ts.isImportDeclaration(node) ? !!clause?.isTypeOnly : node.isTypeOnly;
+        const ref = check(node.moduleSpecifier.text, typeOnly);
+        const names = ts.isImportDeclaration(node) ? clause?.namedBindings : node.exportClause;
+        // 契约文件带着宿主代码，宿主反过来引用它会成环。
+        if (!app && ref === contract && !typeOnly) errors.push("宿主只能引用契约的类型");
+        if (business && ref === contract && !typeOnly) {
+          if (!names || !("elements" in names)) errors.push("契约须逐个写明引用的名字");
+          else
+            for (const { name, propertyName, isTypeOnly } of names.elements)
+              if (!isTypeOnly && databaseNames.has((propertyName ?? name).text)) errors.push((propertyName ?? name).text);
+        }
+      }
     }
-    if (
-      ts.isExportDeclaration(node) &&
-      !node.isTypeOnly &&
-      node.moduleSpecifier &&
-      ts.isStringLiteral(node.moduleSpecifier)
-    )
-      check(node.moduleSpecifier.text);
+    if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal))
+      check(node.argument.literal.text);
     if (ts.isCallExpression(node)) {
       const fn = node.expression;
       const arg = node.arguments[0];
@@ -50,7 +58,7 @@ function violations(path: string, source: string) {
         arg &&
         ts.isStringLiteralLike(arg)
       )
-        check(arg.text, fn.kind === ts.SyntaxKind.ImportKeyword);
+        check(arg.text);
       if (business && ts.isPropertyAccessExpression(fn) && fn.name.text === "prepare") errors.push("SQL");
     }
     if (ts.isStringLiteralLike(node)) {
@@ -70,22 +78,36 @@ function violations(path: string, source: string) {
   return errors;
 }
 
-test("生产依赖不跨应用，公共入口不静态装载应用，业务层不执行 SQL", () => {
-  assert.equal(
-    violations(
-      "apps/news/page.ts",
-      `import "../words/index.ts"; import("node:sqlite"); db.prepare("DELETE"); read("context/apps/words/words.txt")`,
-    ).length,
-    4,
-  );
-  assert.equal(violations("runtime/main.ts", 'export * from "../apps/news/index.ts"').length, 1);
-  for (const root of ["core", "runtime", "extensions", "channels", "services", "apps"]) {
+test("检查器认得出各种越界写法", () => {
+  const cases: [path: string, source: string, count: number][] = [
+    ["apps/news/page.ts", `import "../words/index.ts"; import("node:sqlite"); db.prepare("DELETE"); read("context/apps/words/words.txt")`, 4],
+    ["runtime/main.ts", 'export * from "../apps/news/index.ts"', 1],
+    ["runtime/main.ts", 'import type { id } from "../apps/news/index.ts"', 1],
+    ["runtime/main.ts", 'type News = typeof import("../apps/news/index.ts")', 1],
+    ["runtime/main.ts", 'await import("../apps/news/index.ts")', 1],
+    ["runtime/main.ts", 'import { openDb } from "./app-api.ts"', 1],
+    ["runtime/main.ts", 'import type { AppHost } from "./app-api.ts"', 0],
+    ["apps/news/page.ts", 'import type { Host } from "../../runtime/bridge.ts"', 1],
+    ["apps/news/page.ts", 'import { agentName } from "../../core/config.ts"', 1],
+    ["apps/news/page.ts", 'import { agentName, type Job } from "../../runtime/app-api.ts"', 0],
+    ["apps/news/page.ts", 'import { transaction as t } from "../../runtime/app-api.ts"', 1],
+    ["apps/news/page.ts", 'import * as host from "../../runtime/app-api.ts"', 1],
+    ["apps/news/database/page.ts", 'import { transaction } from "../../../runtime/app-api.ts"', 0],
+  ];
+  for (const [path, source, count] of cases) assert.equal(violations(path, source).length, count, source);
+});
+
+test("宿主不引用应用，应用只经契约引用宿主，业务层不执行 SQL", () => {
+  const found: Record<string, string[]> = {};
+  for (const root of ["core", "runtime", "extensions", "channels", "services", "just", "apps"]) {
     for (const file of readdirSync(root, { recursive: true, withFileTypes: true })) {
       const path = join(file.parentPath, file.name);
-      if (!file.isFile() || !path.endsWith(".ts") || /\/(tests|just)\//.test(path)) continue;
-      assert.deepEqual(violations(path, readFileSync(path, "utf8")), [], path);
+      if (!file.isFile() || !path.endsWith(".ts") || /^apps\/.*\/(tests|just)\//.test(path)) continue;
+      const errors = violations(path, readFileSync(path, "utf8"));
+      if (errors.length) found[path] = errors;
     }
   }
+  assert.deepEqual(found, {});
 });
 
 // 宿主里还剩多少处写死的应用标识。逐阶段减少，减少后要同步改小这里，不许新增。

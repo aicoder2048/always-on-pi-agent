@@ -1,8 +1,7 @@
 import { visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
-import { clean, fit } from "../../../channels/tui/cards.ts";
+import { brush, clean, fit, type Palette } from "../../../runtime/app-api.ts";
 import { summary } from "./learning.ts";
 import { dueReview, intervals, type Review, type StudyPlan, type Unit } from "../database/memory.ts";
-import { brush, type Palette } from "../../../channels/tui/theme.ts";
 
 export type BookView = "words" | "progress";
 

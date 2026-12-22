@@ -1,6 +1,6 @@
 import { queries } from "../database/queries.ts";
 import type { Words as WordsStore } from "../database/access.ts";
-import type { Card, Row } from "../../../channels/tui/cards.ts";
+import type { Card, Row } from "../../../runtime/app-api.ts";
 import { permissions } from "../tools.ts";
 import type { Task } from "../prompts.ts";
 import type { Word } from "../words.ts";

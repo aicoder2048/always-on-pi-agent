@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { appPath } from "../../runtime/capabilities.ts";
+import { appPath } from "../../runtime/app-api.ts";
 
 export type Tts = { enabled: boolean; engine: "edge-tts"; voice: string; newOnly: boolean };
 

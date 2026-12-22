@@ -1,6 +1,6 @@
 import { published } from "./database/access.ts";
 import type { NewsStore } from "./database/access.ts";
-import type { PrivateSite } from "../../channels/web/index.ts";
+import type { PrivateSite } from "../../runtime/app-api.ts";
 
 export function reportSite(db: NewsStore, directory: string, ensurePublished?: () => void): PrivateSite {
   return {

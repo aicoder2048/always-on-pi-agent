@@ -1,4 +1,4 @@
-import type { Card } from "../../channels/tui/cards.ts";
+import type { Card } from "../../runtime/app-api.ts";
 import { workerName } from "./config.ts";
 
 export function replyCard(body: string): Card {

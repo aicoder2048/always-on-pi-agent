@@ -1,7 +1,7 @@
 import { endTrial } from "./words-goals.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { answerText, startSheet, type Sheet } from "../ui/answer-sheet.ts";
-import { enqueue, transaction } from "../../../runtime/db.ts";
+import { enqueue, transaction } from "../../../runtime/app-api.ts";
 import type { Review } from "./memory.ts";
 import type { Task } from "../prompts.ts";
 

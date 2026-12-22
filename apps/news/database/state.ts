@@ -2,7 +2,7 @@ import type { Batch } from "../research.ts";
 import { now as newsTime } from "../clock.ts";
 import type { DatabaseSync as DB } from "node:sqlite";
 import { advanceSchedules } from "./schedules.ts";
-import { claim, transaction } from "../../../runtime/db.ts";
+import { claim, transaction } from "../../../runtime/app-api.ts";
 import { authorized, enqueueNews, finish, nextMorning, revoke, rotate } from "./schema.ts";
 import { completeFinding, savePick } from "./reports.ts";
 import type { Finding, Pick, Question, Research, Source, Stage } from "../types.ts";

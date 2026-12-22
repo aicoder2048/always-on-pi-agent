@@ -1,6 +1,5 @@
-import { brush, type Palette } from "../../../channels/tui/theme.ts";
+import { brush, clean, fit, renderCard, type Palette } from "../../../runtime/app-api.ts";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-import { clean, fit, renderCard } from "../../../channels/tui/cards.ts";
 import type { statsSnapshot } from "./dashboard.ts";
 import { intervals } from "../database/memory.ts";
 

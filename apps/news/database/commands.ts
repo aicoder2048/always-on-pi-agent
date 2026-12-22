@@ -1,8 +1,7 @@
-import { syncGoalGrants } from "../../../core/goals.ts";
+import { syncGoalGrants, transaction } from "../../../runtime/app-api.ts";
 import { now as newsTime } from "../clock.ts";
 import type { DatabaseSync as DB } from "node:sqlite";
 import { newsTimer, resumeSchedules } from "./schedules.ts";
-import { transaction } from "../../../runtime/db.ts";
 import { normalized, showReport } from "./reports.ts";
 import { cancelRuns, enqueueNews, finish, grantDetails, nextManualInterest, nextMorning, revoke } from "./schema.ts";
 

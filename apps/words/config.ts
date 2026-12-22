@@ -1,8 +1,12 @@
-import { agentName, fillTemplate, readModel, readText, systemPlaceholder } from "../../core/config.ts";
-import { enabled } from "../../runtime/registry.ts";
+import {
+  agentName,
+  fillTemplate,
+  readModel,
+  readText,
+  systemPlaceholder,
+} from "../../runtime/app-api.ts";
 
 export const workerName = "豆芽";
-export const wordsEnabled = () => enabled("words");
 export const modelPath = "apps/words/models/worker-subagent.md";
 export const workerModel = () => readModel(modelPath);
 

@@ -1,6 +1,6 @@
 import { notes, studySnapshot } from "../database/access.ts";
 import type { Words as WordsStore } from "../database/access.ts";
-import type { Card, Row } from "../../../channels/tui/cards.ts";
+import type { Card, Row } from "../../../runtime/app-api.ts";
 import { summary } from "./learning.ts";
 
 function wordList(words: string[]) {

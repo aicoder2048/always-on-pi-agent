@@ -14,10 +14,9 @@ import {
 } from "./database/access.ts";
 import { queries } from "./database/queries.ts";
 import type { Words as DB } from "./database/access.ts";
-import { wordsEnabled } from "./config.ts";
 
 import { bindReview, checkReview, instruction, stillAllowed } from "./review-trial.ts";
-import { type Job } from "../../runtime/db.ts";
+import type { Job } from "../../runtime/app-api.ts";
 import { type Review, type Unit } from "./database/memory.ts";
 import { preparePrompt, type Task, type QuizSource } from "./prompts.ts";
 import { chatBlocker, chatSettings, type ChatActivity } from "./smalltalk.ts";
@@ -38,7 +37,6 @@ function hold(db: DB, id: number, reason: string) {
 }
 
 export function initialize(db: DB, unit: Unit) {
-  if (!wordsEnabled()) return;
   transaction(db, () => {
     closeFailedGrades(db);
     const plans = queries.hasPlans(db);
@@ -74,7 +72,6 @@ export function initialize(db: DB, unit: Unit) {
 }
 
 export function queueQuiz(db: DB, source: QuizSource = "command") {
-  if (!wordsEnabled()) return;
   const existing = queries.quizPending(db);
   if (existing) return;
   const words = dueWords(db);
@@ -173,7 +170,7 @@ export async function tick(
   onTool: (name: string) => void,
   options: TickOptions = {},
 ) {
-  if (signal.aborted || !wordsEnabled()) return;
+  if (signal.aborted) return;
   checkTimers(db, unit, options);
   return runWords(db, unit, signal, onTool, options);
 }
@@ -185,7 +182,7 @@ export async function runWords(
   onTool: (name: string) => void,
   options: TickOptions,
 ) {
-  if (signal.aborted || !wordsEnabled()) return;
+  if (signal.aborted) return;
   const claimed = transaction(db, () => {
     const job = claim(db);
     if (!job) return;

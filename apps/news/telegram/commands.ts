@@ -1,5 +1,5 @@
 import type { Notices } from "../database/notices.ts";
-import type { Incoming } from "../../../channels/telegram/config.ts";
+import type { Incoming } from "../../../runtime/app-api.ts";
 import { parseRule } from "../recurrence.ts";
 
 export type Hooks = {

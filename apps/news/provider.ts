@@ -1,7 +1,7 @@
 import type { NewsStore } from "./database/access.ts";
 import type { ModelRegistry } from "@earendil-works/pi-coding-agent";
 import type { ThinkingLevel } from "@earendil-works/pi-ai";
-import { agentName, fillTemplate, readModel, readText } from "../../core/config.ts";
+import { agentName, fillTemplate, readModel, readText } from "../../runtime/app-api.ts";
 import { providerStore } from "./database/access.ts";
 import { modelInput, validateFinding, validatePick } from "./planner.ts";
 

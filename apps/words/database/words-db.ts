@@ -1,5 +1,5 @@
 import type { DatabaseSync as DB } from "node:sqlite";
-import { openDb, transaction } from "../../../runtime/db.ts";
+import { openDb, transaction } from "../../../runtime/app-api.ts";
 
 export function openWordsDb(path?: string) {
   const db = openDb(path);

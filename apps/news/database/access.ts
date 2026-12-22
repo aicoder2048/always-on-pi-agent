@@ -1,7 +1,6 @@
 import * as panel from "./panel.ts";
 import type { DatabaseSync } from "node:sqlite";
-import { connection, type Store } from "../../../runtime/storage.ts";
-import { startCall } from "../../../runtime/calls.ts";
+import { connection, startCall, type Store } from "../../../runtime/app-api.ts";
 import { active, beginFetch, endFetch } from "./state.ts";
 import * as publication from "./publication.ts";
 import * as research from "./research.ts";

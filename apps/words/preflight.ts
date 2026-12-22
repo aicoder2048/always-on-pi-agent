@@ -1,6 +1,6 @@
 import { permissions } from "./tools.ts";
 import { existsSync } from "node:fs";
-import { agentName, readText } from "../../core/config.ts";
+import { agentName, readText } from "../../runtime/app-api.ts";
 import { mainFragment, workerModel, workerPrompt } from "./config.ts";
 import { readWords } from "./words.ts";
 import { render } from "./prompts.ts";

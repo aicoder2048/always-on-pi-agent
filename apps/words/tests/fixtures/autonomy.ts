@@ -32,7 +32,9 @@ export function openClassroom(example: AutonomyCase, signal: AbortSignal, planne
     const { db, identity } = workspace;
     configureIdentity(identity);
     installGoals(db, identity.agentId);
-    if (process.env.AOA_WORDS !== "off") {installWords(db);installWordsGoals(db, plan);}
+    if (process.env.AOA_WORDS === "off") return;
+    installWords(db);
+    installWordsGoals(db, plan);
     initialize(db, "minute");
   }
   function dispose() {
@@ -85,7 +87,9 @@ export function openClassroom(example: AutonomyCase, signal: AbortSignal, planne
       process.env = previous;
     }
   }
-  function run(mode = "case-quiz") {
+  async function run(mode = "case-quiz") {
+    // 停用时宿主不会启动 Words，也就没有轮询。
+    if (process.env.AOA_WORDS === "off") return;
     return stub(mode, () =>
       tick(db(), "minute", signal, () => {}, { timeoutMs: mode === "hang" ? 200 : 10000 }),
     );

@@ -1,8 +1,14 @@
 import { now as newsTime } from "../clock.ts";
 import type { DatabaseSync as DB } from "node:sqlite";
 import { resumeSchedules } from "./schedules.ts";
-import { registerGoalApp, syncGoalGrants, goalGrantActive } from "../../../core/goals.ts";
-import { enqueue, updateJob, transaction } from "../../../runtime/db.ts";
+import {
+  enqueue,
+  goalGrantActive,
+  registerGoalApp,
+  syncGoalGrants,
+  transaction,
+  updateJob,
+} from "../../../runtime/app-api.ts";
 
 export function installNews(db: DB, grant?: (goal: number, args: string[]) => string) {
   transaction(db, () => {

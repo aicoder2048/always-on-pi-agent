@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { NewsStore } from "./database/access.ts";
 import type { ModelRegistry } from "@earendil-works/pi-coding-agent";
-import { clean } from "../../channels/tui/cards.ts";
+import { clean } from "../../runtime/app-api.ts";
 import { createProvider, validateFinding, validatePick } from "./provider.ts";
 import { openResearch } from "./database/access.ts";
 import type { ResearchStore } from "./database/research.ts";

@@ -1,8 +1,7 @@
-import { appPath } from "../../runtime/capabilities.ts";
+import { appPath, content, readText } from "../../runtime/app-api.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { content, readText } from "../../core/config.ts";
 
 export type Word = { word: string; meanings: string[] };
 export const wordFile = () => appPath("words", "words.txt");

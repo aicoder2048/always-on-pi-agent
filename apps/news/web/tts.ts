@@ -1,4 +1,4 @@
-import { synthesize } from "../../../services/tts/index.ts";
+import { synthesize } from "../../../runtime/app-api.ts";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, lstatSync } from "node:fs";
 import { join } from "node:path";
 import type { Block, Cue } from "./report-page.ts";

@@ -13,9 +13,14 @@ import { queries } from "./database/queries.ts";
 import type { Words as WordsStore } from "./database/access.ts";
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { readText } from "../../core/config.ts";
+import {
+  readText,
+  type AppHost,
+  type AppRuntime,
+  type Card,
+  type SubAgentSpec,
+} from "../../runtime/app-api.ts";
 import type { Planner } from "./database/words-goals.ts";
-import type { AppHost, AppRuntime, SubAgentSpec } from "../../runtime/app-api.ts";
 import { mainFragment, modelPath, workerModel, workerName, workerPrompt } from "./config.ts";
 import { checkWords } from "./preflight.ts";
 import { workerTools } from "./worker-runner.ts";
@@ -107,7 +112,6 @@ function agents(store: WordsStore): SubAgentSpec[] {
   ];
 }
 import { describeOutput } from "./ui/inspection.ts";
-import type { Card } from "../../channels/tui/cards.ts";
 import { statsSnapshot } from "./ui/dashboard.ts";
 import { timerCard } from "./timers.ts";
 import { checkTimers, initialize, runWords } from "./loop.ts";

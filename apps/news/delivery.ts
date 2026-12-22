@@ -1,11 +1,10 @@
-import { appPath } from "../../runtime/capabilities.ts";
+import { appPath, servePrivate } from "../../runtime/app-api.ts";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { NewsStore } from "./database/access.ts";
 import { loadTts, type Tts } from "./config.ts";
 import { createArchive } from "./archive.ts";
 import type { createNews } from "./engine.ts";
-import { servePrivate } from "../../channels/web/index.ts";
 import { reportSite } from "./report-site.ts";
 import { telegramReceiver } from "./telegram.ts";
 

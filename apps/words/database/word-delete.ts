@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { enqueue, mail, transaction, type Job } from "../../../runtime/db.ts";
+import { enqueue, mail, transaction, type Job } from "../../../runtime/app-api.ts";
 import { checkTool, mail as wordsMail, transaction as wordsTransaction, type Words } from "./access.ts";
 import { queries } from "./queries.ts";
 import { permissions } from "../tools.ts";

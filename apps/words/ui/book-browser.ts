@@ -7,9 +7,8 @@ import {
 } from "@earendil-works/pi-tui";
 import { bookLayout, playerLabel, renderBook, wordGrid, type BookView, type Playback } from "./book-grid.ts";
 import { pronounce } from "../pronunciation.ts";
-import { fit } from "../../../channels/tui/cards.ts";
+import { brush, fit, type Palette } from "../../../runtime/app-api.ts";
 import type { StudyPlan, Unit } from "../database/memory.ts";
-import { brush, type Palette } from "../../../channels/tui/theme.ts";
 
 type Screen = {
   mode?: TuiMode;

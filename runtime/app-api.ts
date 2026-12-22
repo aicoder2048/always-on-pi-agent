@@ -7,14 +7,58 @@ import type { WebApp } from "../channels/web/app.ts";
 import type { AppSessions, SessionMail } from "./session-host.ts";
 import type { Attempt } from "./sessions/index.ts";
 import type { ModelRegistry, ToolDefinition } from "@earendil-works/pi-coding-agent";
-export type { GoalApp } from "../core/goals.ts";
-export type { Receiver } from "../channels/telegram/index.ts";
-export type { WebApp } from "../channels/web/app.ts";
+
+// 应用引用宿主只能经过这个文件，由 tests/dependencies.test.ts 检查。宿主自己只引用这里的类型。
+export type { GoalApp, Goal } from "../core/goals.ts";
+export type { Receiver, TelegramActionSpec } from "../channels/telegram/index.ts";
+export type { Incoming } from "../channels/telegram/config.ts";
+export type { WebAction, WebApp } from "../channels/web/app.ts";
+export type { PrivateSite } from "../channels/web/index.ts";
 export type { Attempt } from "./sessions/index.ts";
 export type { AppSessions, SessionMail } from "./session-host.ts";
-export type { Row } from "../channels/tui/cards.ts";
+export type { Card, Palette, Row } from "../channels/tui/cards.ts";
 export type { AppApi } from "./capabilities.ts";
 export type { Display } from "./bridge.ts";
+export type { Invocation, Result } from "../services/llm/pi.ts";
+export type { Action, Job } from "./db.ts";
+export type { Permission } from "./permissions.ts";
+export type { Store } from "./storage.ts";
+
+// 配置、模板与自己的文件
+export { agentName, content, fillTemplate, readModel, readText, systemPlaceholder } from "../core/config.ts";
+export { appPath } from "./capabilities.ts";
+export { migrateFiles } from "./migrate.ts";
+// 终端画面、私有站点、模型与语音服务
+export { clean, fit, renderCard } from "../channels/tui/cards.ts";
+export { brush } from "../channels/tui/theme.ts";
+export { servePrivate } from "../channels/web/index.ts";
+export { invoke } from "../services/llm/pi.ts";
+export { synthesize } from "../services/tts/index.ts";
+// 数据库。只供获准 database 的应用在自己的 database/ 目录里使用
+export { claim, enqueue, mail, openDb, transaction, updateJob } from "./db.ts";
+export { connection, scopedDatabase } from "./storage.ts";
+export { authorize } from "./permissions.ts";
+export { decide as decideApproval } from "./approvals.ts";
+export { registerJobDetails, startCall } from "./calls.ts";
+export { notes as profileNotes, remember as rememberProfile } from "../core/notes.ts";
+// 目标与授权
+export {
+  addEvidence,
+  addGoal,
+  addGrant,
+  brief as goalBrief,
+  completeGoal,
+  date as goalDate,
+  decide as decideGoal,
+  eraseEvidence,
+  goal as findGoal,
+  goalGrantActive,
+  log as logGoal,
+  longTerm as longTermGoal,
+  registerGoalApp,
+  sentence as goalSentence,
+  syncGoalGrants,
+} from "../core/goals.ts";
 
 /** `apps/<id>/app.json`。宿主先读它并核对能力，再执行应用代码。 */
 export type AppManifest = {

@@ -1,4 +1,4 @@
-import * as profile from "../../../core/notes.ts";
+import { profileNotes, rememberProfile } from "../../../runtime/app-api.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { readWordBook, type Word } from "../words.ts";
 
@@ -119,12 +119,12 @@ export function preferences(db: DatabaseSync): Record<string, string> {
 }
 
 export function notes(db: DatabaseSync): Record<string, string> {
-  const { name } = profile.notes(db);
+  const { name } = profileNotes(db);
   return { ...(name ? { name } : {}), ...preferences(db) };
 }
 
 export function remember(db: DatabaseSync, key: string, value: string): void {
-  if (key === "name") return profile.remember(db, key, value);
+  if (key === "name") return rememberProfile(db, key, value);
   if (/^(core|news)\./i.test(key)) throw new Error("不能修改其他模块的记忆。");
   const result = db.prepare(
     `

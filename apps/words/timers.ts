@@ -1,7 +1,7 @@
 import { expireSmalltalk, transaction, studyPlan } from "./database/access.ts";
 import { queries } from "./database/queries.ts";
 import type { Words as WordsStore } from "./database/access.ts";
-import type { Card } from "../../channels/tui/cards.ts";
+import type { Card } from "../../runtime/app-api.ts";
 
 import { ladder } from "./ui/learning.ts";
 import { type Unit } from "./database/memory.ts";

@@ -1,6 +1,6 @@
 import { notices } from "./database/access.ts";
 import type { NewsStore } from "./database/access.ts";
-import type { Receiver, TelegramActionSpec } from "../../channels/telegram/index.ts";
+import type { Receiver, TelegramActionSpec } from "../../runtime/app-api.ts";
 import { accept, type Hooks } from "./telegram/commands.ts";
 import { completion } from "./telegram/completion.ts";
 

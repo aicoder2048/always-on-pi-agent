@@ -1,4 +1,4 @@
-import type { Card, Row } from "../../../channels/tui/cards.ts";
+import type { Card, Row } from "../../../runtime/app-api.ts";
 import { workerName } from "../config.ts";
 import { dueReview, intervals, type Review, type StudyPlan, type Unit } from "../database/memory.ts";
 

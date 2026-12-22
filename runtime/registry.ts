@@ -29,10 +29,6 @@ export function installed() {
   });
 }
 
-export function enabled(id: string) {
-  return installed().some((entry) => entry.id === id && entry.active);
-}
-
 /** 应用的静态信息。停用时也能读，不执行应用代码。 */
 export function readManifest(id: string): AppManifest {
   const path = `apps/${id}/app.json`;

@@ -1,25 +1,25 @@
 import { createHash } from "node:crypto";
 import type { DatabaseSync as DB } from "node:sqlite";
 import { parseQuestions } from "../ui/answer-sheet.ts";
-import { transaction } from "../../../runtime/db.ts";
+import {
+  addEvidence,
+  addGoal,
+  addGrant,
+  completeGoal,
+  decideGoal as decide,
+  eraseEvidence,
+  findGoal as goal,
+  goalBrief as brief,
+  goalDate as date,
+  goalSentence as sentence,
+  logGoal as log,
+  longTermGoal as longTerm,
+  registerGoalApp,
+  transaction,
+  type Goal,
+} from "../../../runtime/app-api.ts";
 import { dueReview, type Review } from "./memory.ts";
 import type { Task } from "../prompts.ts";
-import {
-  type Goal,
-  registerGoalApp,
-  addEvidence,
-  addGrant,
-  eraseEvidence,
-  goal,
-  longTerm,
-  addGoal,
-  completeGoal,
-  log,
-  decide,
-  brief,
-  date,
-  sentence,
-} from "../../../core/goals.ts";
 
 /** 去提示试验已冻结，正式运行不传规划器，只有离线验收会传。 */
 export type Planner = (prompt: string, evidenceId: number) => Promise<string>;

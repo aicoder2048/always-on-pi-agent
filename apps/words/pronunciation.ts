@@ -1,5 +1,4 @@
-import { appPath } from "../../runtime/capabilities.ts";
-import { synthesize } from "../../services/tts/index.ts";
+import { appPath, synthesize } from "../../runtime/app-api.ts";
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, rename, rm, stat, writeFile } from "node:fs/promises";

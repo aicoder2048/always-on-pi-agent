@@ -1,11 +1,10 @@
 import { skillPaths } from "./tools.ts";
-import { appPath } from "../../runtime/capabilities.ts";
+import { agentName, appPath, fillTemplate, readText } from "../../runtime/app-api.ts";
 import { notes, studyPlan } from "./database/access.ts";
 import { queries } from "./database/queries.ts";
 import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import type { Words as WordsStore } from "./database/access.ts";
-import { agentName, fillTemplate, readText } from "../../core/config.ts";
 import { type Review } from "./database/memory.ts";
 import { summary } from "./ui/learning.ts";
 

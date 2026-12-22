@@ -1,4 +1,4 @@
-import { appPath } from "../../runtime/capabilities.ts";
+import { appPath } from "../../runtime/app-api.ts";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { NewsStore } from "./database/access.ts";

@@ -1,8 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { WebApp, WebAction } from "../../../channels/web/app.ts";
-import { wordsEnabled } from "../config.ts";
+import type { Card, WebAction, WebApp } from "../../../runtime/app-api.ts";
 import { forgetPreference, notes, remember, studySnapshot, type Unit } from "./memory.ts";
-import type { Card } from "../../../channels/tui/cards.ts";
 import { timerSettings } from "../timers.ts";
 import type { openRounds } from "./words-rounds.ts";
 import { requestDelete } from "./word-delete.ts";
@@ -76,7 +74,7 @@ function id(value: string) {
 export function createWordsWeb(db: DatabaseSync, unit: Unit, practice: Practice) {
   let choices: ReturnType<typeof bookChoices> | undefined;
   function check() {
-    if (!wordsEnabled() || practice.closed())
+    if (practice.closed())
       throw new Error("Words 已停用或宿主已关闭。请在 TUI 用 /aoa:words open 重新打开。");
   }
   function snapshot() {

@@ -1,9 +1,8 @@
-import { appPath } from "../../../runtime/capabilities.ts";
+import { appPath, mail } from "../../../runtime/app-api.ts";
 import { now as newsTime } from "../clock.ts";
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync as DB } from "node:sqlite";
-import { mail } from "../../../runtime/db.ts";
 import { finish, nextMorning } from "./schema.ts";
 import type { Finding, Pick, Research } from "../types.ts";
 
