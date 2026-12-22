@@ -66,7 +66,7 @@ Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需�
 
 [会话切换时序图](docs/archify/09-sessions.html) · [架构图集](docs/archify/README.md)
 
-`just aoa` 和 `just aoa demo` 默认开启多会话，`demo` 只调整计时。从旧版单会话迁移时，先在旧版完成或退出练习，再用 `/quit` 关闭 Pi。备份整个 `context/`。旧模式中的聊天没有保存，无法补回。
+`just aoa` 和 `just aoa demo` 使用同一套会话，`demo` 只调整计时。早期的单会话模式已退役：设了 `AOA_SESSIONS=off` 会在启动时报错，用 `unset AOA_SESSIONS` 去掉即可。单会话时期没做完的任务会由多会话接管，那时的聊天没有保存，无法补回。升级前请用 `/quit` 退出 Pi，并备份整个 `context/`。
 
 | 你做了什么 | 青鸟怎样处理 |
 | --- | --- |
@@ -74,7 +74,7 @@ Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需�
 | 在 Words 网页请求练习 | 青鸟派发出题任务，题单就绪后可在网页打开 |
 | 定时器发起练习 | TUI 提醒有待答题单，到 Words 网页作答 |
 | 在网页答题时到 TUI 聊天 | 练习进度独立保留，TUI 文字送入聊天会话 |
-| 退出后再次开启多会话 | 恢复上次选中的话题，未交卷的练习可在网页继续。各话题的对话分开保存，昵称、兴趣和单词进度共享 |
+| 退出后再次启动 | 恢复上次选中的话题，未交卷的练习可在网页继续。各话题的对话分开保存，昵称、兴趣和单词进度共享 |
 
 ### 课堂演示 · 答到第 2 题，听个故事，再回来
 
@@ -97,8 +97,6 @@ Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需�
 青鸟每次只处理一条聊天输入。后台话题完成时只提示编号，切回后可读回复。全局一次只能有一组练习，在 Words 网页点「退出练习」放弃未交卷的练习，已经交卷的批改会继续。主动闲聊出现时，直接输入会回复那张卡。想继续原话题，用提示中的 `/aoa:thread open 编号` 取消临时目标。
 
 退出 Pi 后，将 `context/sessions/`、`context/memory.db` 和词表一起备份，恢复到原工作目录。历史文件可能包含学生原话、答案和工具参数，课堂演示请用昵称和虚构数据。历史缺失或损坏时，先恢复备份或另开话题。应用不会自动重放结果不明的工具调用。
-
-若需停用多会话来维护旧工作区，先用 `/aoa:thread`、`/aoa:inbox`、`/aoa:approvals` 和 `/aoa:outbox list` 检查待办，处理未读回复、审批和中断的运行，在 Words 网页完成或退出练习。用 `/quit` 退出后，运行 `AOA_SESSIONS=off just aoa` 使用原来的单会话，按分钟演示可加 `demo`。网页需要多会话；若启动时列出待办编号，请用 `AOA_SESSIONS=on just aoa` 处理。若之前在终端导出过 `AOA_SESSIONS=off`，用 `unset AOA_SESSIONS` 恢复默认值。停用期间的聊天不会写入已有话题。
 
 ## 试试青鸟主动闲聊
 
@@ -186,7 +184,7 @@ Words 网页「学习进度」中的「今日新词」能解释当天的数字�
 
 ## Pi 命令
 
-默认启用多会话和两个应用时，常驻智能体提供以下 14 个 `/aoa:` 命令入口。输入 `/aoa:` 可补全。网页使用见 [V2.1.5 极简验收](docs/v2.1.5-quickstart.md)。
+两个应用都启用时，常驻智能体提供以下 14 个 `/aoa:` 命令入口。输入 `/aoa:` 可补全。网页使用见 [V2.1.5 极简验收](docs/v2.1.5-quickstart.md)。
 
 | 输入 | 效果 |
 | --- | --- |
@@ -272,4 +270,4 @@ News 定时调研的授权在 TUI 完成。例如 `/aoa:goals grant G1 news 7 3 
 
 `just check` 做类型检查。`just test` 用 Node 的测试器和模拟 Pi 子进程验证流程，不调用真实模型。Pi 1.10.0 支持本仓库使用的全部启动参数，包括 `--no-mcp`。运行时数据和最近一次提示词已加入 Git 忽略列表，旧版 `context/words.txt` 仍受 Git 跟踪。分享课堂材料前检查词表是否含有个人信息。
 
-多会话的[设计规格](docs/architecture/session-manager.md)列出了模块边界和验收场景。运行 `node --test tests/session-*.test.ts` 可单独检查会话管理器、Pi SDK 和课程适配器。测试使用临时目录和本地模拟模型。移除功能时，先按上文停用，再移除 `justfile` 和 `extensions/main.ts` 里的接入代码、`runtime/session-host.ts` 和 `runtime/sessions/`。保留本地数据库和历史文件，避免丢失会话。
+多会话的[设计规格](docs/architecture/session-manager.md)列出了模块边界和验收场景。运行 `node --test tests/session-*.test.ts` 可单独检查会话管理器、Pi SDK 和课程适配器。测试使用临时目录和本地模拟模型。

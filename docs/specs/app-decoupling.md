@@ -1,6 +1,6 @@
 # 应用解耦：让青鸟不认识任何一个应用
 
-**状态**　设计已确认，Stage 1 待开始　｜　**日期**　2026-12-22　｜　**代码基线**　`ec96cb4` 加工作区未提交改动
+**状态**　设计已确认，Stage 1 完成，Stage 2 待开始　｜　**日期**　2026-12-22　｜　**代码基线**　`ec96cb4` 加工作区未提交改动
 
 **目标**　宿主只认一份应用契约。装上、停用、移走或换成第三方应用，都不改宿主代码。Words 和 News 与示例应用走同一条路。
 
@@ -164,10 +164,10 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 
 | 位置 | 现在写死的内容 | 改成 | 阶段 |
 |---|---|---|---|
-| `justfile`、`core/config.ts`、`runtime/registry.ts` | `AOA_SESSIONS`、`requiresSessions` | 删除 | 1 |
-| `runtime/host.ts`、`apps/words/index.ts` | `coach.legacy`、单会话事件与工具 | 删除 | 1 |
-| `runtime/session-host.ts` | `assertCanDisable`、`checkLegacyWorkspace` | 删除 | 1 |
-| `runtime/telegram.ts` | `AOA_NEWS_TELEGRAM` 仅 News 模式、`AOA_NEWS_CHANNELS` | 删除（决定 2、3），旧变量给出提示 | 1 |
+| `justfile`、`core/config.ts`、`runtime/registry.ts` | `AOA_SESSIONS`、`requiresSessions` | 已完成 · 删除 | 1 |
+| `runtime/host.ts`、`apps/words/index.ts` | `coach.legacy`、单会话事件与工具 | 已完成 · 删除 | 1 |
+| `runtime/session-host.ts` | `assertCanDisable`、`checkLegacyWorkspace` | 已完成 · 删除 | 1 |
+| `runtime/telegram.ts` | `AOA_NEWS_TELEGRAM` 仅 News 模式、`AOA_NEWS_CHANNELS` | 已完成 · 删除（决定 2、3），旧变量给出提示 | 1 |
 | `core/goals.ts` | 默认 Words、`history`、`evidence`、`wordsEnabled`、撤权时特判 News | `GoalApp` 与 `goal_evidence` | 2 |
 | `runtime/host.ts` 目标命令 | 直接调用 Words 规划器和 News 授权 | `GoalApp.grant`，规划由应用自行调用模型 | 2 |
 | `core/config.ts` | `newsEnabled`、`wordsEnabled`、豆芽名字、Words 提示词、教练模型路径 | `prompt()`，其余移到 Words | 3 |
@@ -229,7 +229,7 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 
 **Success Criteria**: 工作区没有未提交的 News 改动；`runtime/` 与 `apps/words/` 中不再有单会话、`webOnly` 和仅 News 使用 Telegram 的分支。
 **Tests**: 在副本中同时停掉单会话、终端作答和停用检查后，330 项测试有 26 项失败：`session-host` 19 项、`cli` 3 项、`session-entry` 2 项、`news-host` 与 `v2` 各 1 项。其中单会话入口本身只影响 2 项，其余多数借用旧路径验证恢复、去重和审批，要改从网页入口验证，不能直接删除。只验证单会话的用例才删除。`news-skills` 中切换 `AOA_SESSIONS` 的用例和 `telegram-host` 的仅 News 用例不在这 26 项里，也要改。保留「旧单会话留下的任务由多会话接管」用例。
-**Status**: Not Started
+**Status**: Complete（2026-12-22）
 
 ### Stage 2: 目标系统通用化
 

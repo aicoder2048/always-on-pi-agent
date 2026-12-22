@@ -1,6 +1,6 @@
 # News 调研与简报
 
-默认的多会话模式同时启用 Words 和 News。准备 Python 3.10 或以上版本和[主模型凭据](../../README.md#启动)，运行 `just aoa`。只开 News 用 `AOA_WORDS=off just aoa`，停用 News 用 `AOA_NEWS=off just aoa`。
+`just aoa` 默认同时启用 Words 和 News。准备 Python 3.10 或以上版本和[主模型凭据](../../README.md#启动)。只开 News 用 `AOA_WORDS=off just aoa`，停用 News 用 `AOA_NEWS=off just aoa`。
 
 ## 立即调研
 

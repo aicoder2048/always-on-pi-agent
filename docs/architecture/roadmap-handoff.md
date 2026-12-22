@@ -1,6 +1,6 @@
 # 青鸟常驻智能体｜演进路线与开发交接
 
-**最后更新**　`20261221-205604`（洛杉矶时间，PST）　｜　**最新发布标签**　`V2.0`　｜　**本地实现基线**　`02d588d`　｜　**下一步**　V2.2 反馈验证
+**最后更新**　`20261221-205604`（洛杉矶时间，PST）　｜　**最新发布标签**　`V2.0`　｜　**本地实现基线**　`02d588d`　｜　**进行中**　[应用解耦](../specs/app-decoupling.md)　｜　**下一步**　V2.2 反馈验证
 
 **交接摘要**　V2.1 至 V2.1.5、Telegram 宿主迁移以及 TUI / 网页 / Telegram 交互重构均已提交到本地 `main`。默认启动时，青鸟通过四层 Pi TUI 控制台管理会话、任务、审批与权限，Words 和 News 各提供风格统一的本机网页；存在 `context/channels.json` 时自动启用 Telegram 与管理私聊对话。移走两个应用后，青鸟仍可启动、恢复会话并响应管理私聊。
 
@@ -155,7 +155,7 @@ Words 与 News 各有独立执行名额。[并发回归测试](../../tests/news-
 `e12817f` 将轮询、白名单、去重和回执从 News 移到[公共渠道](../../channels/telegram/index.ts)，`7c905c2` 与 `02d588d` 在此基础上接入统一意图路由和按配置自动启用。[宿主入口](../../runtime/telegram.ts)、[意图路由器](../../runtime/telegram-router.ts)与[规范动作注册表](../../runtime/telegram-actions.ts)按已启用应用分发命令和自然语言请求。News 保留兴趣、调研、定时绑定与私有简报站点。Words 处理统计和出题，题单就绪后通知原私聊，作答仍在网页完成。[第三方应用](../../apps/README.md#接入-telegram)须显式声明渠道和能力，才能接收命令或声明式动作。
 
 - **统一路由与菜单**　斜杠命令与自然语言统一归入同一套规范动作、权限校验与审计流水。自然语言走两级路由（零延迟确定性规则路由 + 可选无工具模型分类器），模糊请求触发内联按钮消歧，高风险写操作要求二次确认；宿主启动连接后自动调用 `setMyCommands` 同步当前已启用能力的 Bot 菜单。
-- **启用与权限**　配置驱动自动启用：存在 `context/channels.json` 且未设 `"enabled": false` 时，直接运行 `just aoa` 即自动开启 Telegram 渠道与管理私聊对话（`enabled` 与 `chat` 均默认 `true`）。临时关闭可用 `AOA_TELEGRAM=off` 或 `AOA_TELEGRAM_CHAT=off` 覆盖；`just aoa demo` 默认导出 `AOA_TELEGRAM=off`，防止演示实例抢占线上 Bot 轮询。终端用 `/aoa:app` 查看连接，管理私聊用 `/help`、`/status`、`/apps`、`/inbox`、`/approvals` 或自然语言查询。批准、拒绝、长期授权与取消目标仍严格留在本机执行。仅设置旧开关 `AOA_NEWS_TELEGRAM=on` 时，保留原 News 权限范围。
+- **启用与权限**　配置驱动自动启用：存在 `context/channels.json` 且未设 `"enabled": false` 时，直接运行 `just aoa` 即自动开启 Telegram 渠道与管理私聊对话（`enabled` 与 `chat` 均默认 `true`）。临时关闭可用 `AOA_TELEGRAM=off` 或 `AOA_TELEGRAM_CHAT=off` 覆盖；`just aoa demo` 默认导出 `AOA_TELEGRAM=off`，防止演示实例抢占线上 Bot 轮询。终端用 `/aoa:app` 查看连接，管理私聊用 `/help`、`/status`、`/apps`、`/inbox`、`/approvals` 或自然语言查询。批准、拒绝、长期授权与取消目标仍严格留在本机执行。旧开关 `AOA_NEWS_TELEGRAM` 与 `AOA_NEWS_CHANNELS` 已退役。
 - **会话隔离**　未命中结构化动作的管理员自由对话进入独立远程私聊会话，每个机器人和管理私聊独立保存历史，远程模型没有工具。终端用 `/aoa:thread open` 预览远程私聊后仍向原本地话题发送输入。
 - **数据迁移**　配置默认读取 Git 忽略的 `context/channels.json`。复制配置不会导入其他工作区的历史。先停机备份 `context/`。首次成功打开渠道时，在同一事务内迁移本库旧游标和回执。发送结果未知的消息不自动重发。第三方任务已提交但回执被限流时，重启后只重试回执。
 - **待联调**　按[渠道指南](../../channels/telegram/README.md)验证真实私聊、管理者权限和手机阅读。启用真实模型后，再确认远程对话与本地话题互不串入。

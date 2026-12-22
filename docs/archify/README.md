@@ -1,5 +1,7 @@
 # always-on-agent 架构图集（Archify）
 
+> 图 01、02、03、05、07、08 仍画有单会话模式，课堂路线里的 `/quiz` 等命令也是旧写法。单会话和终端作答已经退役，练习改在 Words 网页完成，现行用法以 [README](../../README.md) 为准。图集待应用解耦完成后统一重画。
+
 用浏览器直接打开 HTML。总览图里带角标的节点可以点进子图，子图左上角能返回总览。
 
 **课堂路线**　打开 [01 总览](01-overview.html)，点「会话管理器」进入 [09 切换话题](09-sessions.html)。再用 [06 练习](06-practice-flow.html) 解释何时交卷，用 [07 命令](07-feature-map.html) 查编号和恢复命令。
@@ -21,7 +23,7 @@
 
 ### 从图追到代码
 
-- [启动开关](../../justfile) 和 [Pi 扩展](../../extensions/main.ts) 决定由谁处理输入。`just aoa` 默认开启多会话，`AOA_SESSIONS=off just aoa` 切回单会话。`demo` 独立控制计时。
+- [启动开关](../../justfile) 和 [Pi 扩展](../../extensions/main.ts) 负责启动和装配。`demo` 只控制计时。
 - `just` 或 `just list` 列出命令。`just main-model` 和 `just worker-model` 查看各自的模型，加 `deepseek` 或 `openai-codex` 切换[模型配置](../../models/)。
 - [课程适配器](../../extensions/session-host.ts) 处理题卡、任务归属与输出交付。[会话管理器](../../extensions/sessions/index.ts) 负责选择话题、排队和恢复。
 - [SQLite 索引](../../extensions/sessions/store.ts) 保存选择和事件，[Pi SDK 适配器](../../extensions/sessions/pi-runtime.ts) 管理每个话题的 JSONL。图 09 的源码链接固定到实现提交，远端有该提交后才能在线打开。
