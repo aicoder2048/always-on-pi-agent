@@ -41,7 +41,7 @@ export const tasks = { greet: () => "固定回执" };
 
 ## 提供更多信息
 
-需要提示词片段、子智能体、定时概览或偏好的应用，再导出 `start`。宿主取得锁后调用它一次，与任务恢复在同一事务中。所有成员都可省略，完整类型见 [app-api.ts](../runtime/app-api.ts)。
+需要提示词片段、子智能体、定时概览或偏好的应用，再导出 `start`。宿主取得锁后调用它一次，与任务恢复在同一事务中。返回普通对象，成员不要依赖 `this`。所有成员都可省略，完整类型见 [app-api.ts](../runtime/app-api.ts)。
 
 ```ts
 import type { AppHost, AppRuntime } from "../../runtime/app-api.ts";
@@ -71,7 +71,7 @@ export function start({ api }: AppHost): AppRuntime {
 | `permissions()` | `/aoa:permissions`。省略时列出声明的能力 |
 | `notes` | `/aoa:memory`。用 `/aoa:memory set hello.tone 活泼` 修改 |
 | `run(command, args)` | `commands` 中只写 `{ description }` 的命令，启动后由它处理 |
-| `poll()`、`close()` | 宿主每次轮询时调用；退出时等待收尾 |
+| `poll()`、`close()` | 宿主每次轮询时调用，上一次未结束则跳过，报错只提示。退出时等待 `close()` 收尾 |
 
 模块还可导出 `jobLabels`（Inbox 中的任务来源，键为 `种类` 或 `种类:来源`）和 `preflight()`（`just aoa` 启动前检查，抛错则不启动，此时没有数据库）。主智能体工具、网页和目标授权暂时只有内置应用能用，见[应用解耦计划](../docs/specs/app-decoupling.md)。
 
