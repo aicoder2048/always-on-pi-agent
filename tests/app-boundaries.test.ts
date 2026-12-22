@@ -531,9 +531,10 @@ test("答题时到达简报，控制台输入去向不变，回查任务不消�
       panel,
     );
     if (width >= 110) {
-      assert.match(panel, /四大基石/);
-      assert.match(panel, /Always-On 闭环 · 五大机制/);
-      assert.match(panel, /应用与渠道/);
+      assert.match(panel, /青鸟 · 本体/);
+      assert.match(panel, /智能体 · 四大基石/);
+      assert.match(panel, /Always-On · 五大机制/);
+      assert.match(panel, /启动应用 · 渠道/);
       assert.match(panel, new RegExp(`words .*#${quiz} .*已完成`));
       assert.match(panel, new RegExp(`news .*#${job} .*已完成`));
       assert.match(panel, /\/aoa:news open/);

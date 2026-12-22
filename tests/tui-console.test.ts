@@ -5,11 +5,18 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { visibleWidth } from "@earendil-works/pi-tui";
+import {
+  backgroundAnsi,
+  foregroundAnsi,
+  stripTerminalSequences,
+  styleTextWithAnsi,
+  visibleWidth,
+} from "@earendil-works/pi-tui";
 import main from "../extensions/main.ts";
 import { openDb } from "../runtime/db.ts";
 import { installGoals } from "../core/goals.ts";
 import { renderCard, type Palette } from "../channels/tui/cards.ts";
+import { paintPanelLine, panelBg } from "../channels/tui/theme.ts";
 import {
   consoleSnapshot,
   renderConsoleDashboard,
@@ -59,7 +66,7 @@ const baseCommands = new Set([
   "app",
 ]);
 
-test("控制台三段布局清晰呈现本体身份、四大基石、五大机制与应用入口（明暗主题与全宽屏）", (t) => {
+test("控制台 2×2 Bento 面板清晰呈现本体身份、四大基石、五大机制与应用入口（明暗主题与全宽屏）", (t) => {
   const db = openDb(":memory:");
   t.after(() => db.close());
   installGoals(db, "00000000-0000-4000-8000-000000000001");
@@ -95,7 +102,7 @@ test("控制台三段布局清晰呈现本体身份、四大基石、五大机�
   assert.equal(snapshot.activeGrants, 1);
 
   for (const theme of [darkTheme, lightTheme]) {
-    for (const width of [36, 64, 80, 110, 140, 160, 180]) {
+    for (const width of [36, 64, 80, 100, 110, 140, 160, 180]) {
       const header = renderConsoleHeader(snapshot, theme, width);
       const dashboard = renderConsoleDashboard(snapshot, theme, width, 32);
       const compactDash = renderConsoleDashboard(snapshot, theme, width, 18);
@@ -108,26 +115,38 @@ test("控制台三段布局清晰呈现本体身份、四大基石、五大机�
       // Slim footer: no redundant heartbeat/model/app command clutter
       assert.match(footer.join(" "), /输入 → 聊天.*会话 1 · 日常对话/);
       assert.doesNotMatch(footer.join(" "), /♥|♡|主模型|\/aoa:goals|\/aoa:agent|\/aoa:app/);
-      if (width >= 110) {
+      if (width >= 100) {
+        // Exact 2×2 Bento grid geometry: 4 top + 1 blank gutter + 4 bottom = 9 lines (compact: 3 + 1 + 3 = 7)
+        assert.equal(dashboard.length, 9, `width ${width} expected 9-line 2x2 grid`);
+        assert.equal(dashboard[4], "", `width ${width} expected blank row gutter between top and bottom rows`);
+        assert.equal(compactDash.length, 7, `width ${width} expected 7-line compact 2x2 grid`);
+        assert.equal(compactDash[3], "", `width ${width} expected blank row gutter in compact 2x2 grid`);
         const panel = dashboard.join("\n");
-        assert.match(panel, /智能体层 · 四大基石.*\/aoa:agent · last/);
-        assert.match(panel, /Model deepseek-flash:high.*Prompt 身份 vabcdef12.*Context 1 · 日常对话.*Tools 无工具/);
-        assert.match(panel, /Always-On 闭环 · 五大机制.*F2 详查/);
-        assert.match(panel, /Timer 空闲\s+─▶\s+Inbox 空闲\s+─▶\s+Outbox 0 项未读/);
+        // Panel 1 (Top-Left) & Panel 2 (Top-Right) on row 0
+        assert.match(dashboard[0], /▎ ◆ 青鸟 · 本体.*▎ ◆ 智能体 · 四大基石/);
+        // Panel 3 (Bottom-Left) & Panel 4 (Bottom-Right) on row 5
+        assert.match(dashboard[5], /▎ ◆ Always-On · 五大机制.*▎ ◆ 启动应用 · 渠道/);
+        assert.match(dashboard[3], /\/aoa:identity.*\/aoa:goals.*\/aoa:heartbeat.*\/aoa:agent.*\/aoa:agent last.*F2/);
+        assert.match(dashboard[8], /\/aoa:outbox list.*\/aoa:inbox.*\/aoa:app/);
+        assert.match(panel, /Timer 空闲.*─▶.*Inbox 空闲.*─▶.*Outbox 0 项未读|Timer 空闲.*→.*Inbox 空闲.*→.*Outbox 0 项未读/);
         for (const mech of ["Inbox", "Timer", "Memory", "Permissions", "Outbox"]) {
           assert.ok(panel.includes(mech), `missing ${mech}`);
         }
-        // Quiet-idle: no inline command spam when idle
-        assert.doesNotMatch(panel, /\/aoa:timer|\/aoa:memory|\/aoa:permissions|\/aoa:outbox list|\/aoa:approvals/);
-        assert.match(panel, /应用与渠道 · Telegram 收件与回执已开启/);
+        assert.match(panel, /Telegram (收件与回执)?已开启/);
         assert.match(panel, /纯本体模式/);
         assert.doesNotMatch(panel, /Words|单词|教练|复习|enqueue_task/);
+      }
+      if (width >= 140) {
+        const panel = dashboard.join("\n");
+        assert.match(panel, /Context 1 · 日常对话/);
+        assert.match(panel, /Model deepseek-flash:high\s+·\s+Prompt 身份 vabcdef12\s+·\s+Tools 无工具/);
+        assert.match(dashboard[8], /\/aoa:outbox list.*\/aoa:inbox.*\/aoa:timer.*\/aoa:memory.*\/aoa:approvals/);
       }
     }
   }
 });
 
-test("控制台应用行垂直列对齐与动静层级（未读/待审批按需亮起）", (t) => {
+test("控制台 2×2 Bento 应用行垂直列对齐、命令提示条与动静层级", (t) => {
   const db = openDb(":memory:");
   t.after(() => db.close());
   installGoals(db, "33333333-3333-4333-8333-333333333333");
@@ -194,24 +213,210 @@ test("控制台应用行垂直列对齐与动静层级（未读/待审批按需�
   );
 
   const lines = renderConsoleDashboard(snapshot, darkTheme, 140, 36);
-  assert.ok(lines.length <= 10, `expected <= 10 lines, got ${lines.length}`);
+  assert.equal(lines.length, 9);
+  assert.equal(lines[4], "");
   assert.ok(lines.every((l) => visibleWidth(l) <= 140));
   const panel = lines.join("\n");
-  // Flow arrows & actionable unread hint without idle command spam
-  assert.match(panel, /Timer 2 运行\s+─▶\s+Inbox 空闲\s+─▶\s+Outbox ● 5 项未读.*\/aoa:outbox list/);
-  assert.match(panel, /Memory 2 条笔记\s+·\s+Permissions 0 待审批\s+·\s+最近 #329 news 已完成/);
-  assert.doesNotMatch(panel, /\/aoa:timer|\/aoa:memory|\/aoa:permissions|\/aoa:approvals|\/aoa:inbox 329/);
-  // No duplicate /aoa:agent last on 子 line
-  const subLine = lines.find((l) => l.includes("worker"))!;
-  assert.doesNotMatch(subLine, /\/aoa:agent last/);
-  assert.match(subLine, /已记录 Prompt: main · worker/);
-
-  // Exact vertical column alignment of #328/#329 badges and /aoa:<app> open actions
+  // Top-Left Panel 1: Identity pinned in live dashboard
+  assert.match(lines[0], /▎ ◆ 青鸟 · 本体.*待命.*♥ 3/);
+  assert.match(lines[1], /33333333 · 爸爸的孩子 · v84e3d06.*运行 3 分 12 秒/);
+  assert.match(lines[2], /陪伴爸爸和家人学习与探索/);
+  assert.match(lines[3], /\/aoa:identity\s+\/aoa:goals\s+\/aoa:heartbeat/);
+  // Top-Right Panel 2: Four Pillars + Sub-agents + recorded Prompt
+  assert.match(lines[0], /▎ ◆ 智能体 · 四大基石.*Context 1 · 日常对话/);
+  assert.match(lines[1], /Model deepseek-flash:high · Prompt v84e3d06 · Tools enqueue_task/);
+  assert.match(lines[2], /子 worker · researcher.*已记录 Prompt: main · worker/);
+  assert.match(lines[3], /\/aoa:agent\s+\/aoa:agent last\s+F2/);
+  // Bottom-Left Panel 3: Always-On flow + Memory/Permissions/recent + command hint strip
+  assert.match(lines[5], /▎ ◆ Always-On · 五大机制.*● 5 未读/);
+  assert.match(lines[6], /Timer 2 运行\s+─▶\s+Inbox 空闲\s+─▶\s+Outbox ● 5 项未读/);
+  assert.match(lines[7], /Memory 2 条笔记 · Permissions 0 待审批 · 最近 #329 news 已完成/);
+  assert.match(lines[8], /\/aoa:outbox list \/aoa:inbox \/aoa:timer \/aoa:memory \/aoa:approvals/);
+  // Bottom-Right Panel 4: Apps vertically aligned + bottom launcher strip
   const wordsLine = lines.find((l) => l.includes("● words"))!;
   const newsLine = lines.find((l) => l.includes("● news"))!;
   const colOf = (line: string, token: string) => visibleWidth(line.slice(0, line.indexOf(token)));
   assert.equal(colOf(wordsLine, "#328 已完成"), colOf(newsLine, "#329 已完成"));
-  assert.equal(colOf(wordsLine, "/aoa:words open"), colOf(newsLine, "/aoa:news open"));
+  assert.match(lines[8], /\/aoa:app\s+\/aoa:words open\s+\/aoa:news open/);
+});
+
+test("paintPanelLine 在嵌套 ANSI 重置与截断下保持面板背景色与精确宽度（明暗真彩色主题）", () => {
+  const bg = "\x1b[48;2;18;34;38m";
+  // Nested \x1b[0m, \x1b[49m, compound \x1b[22;49m, and inner pill background
+  const input =
+    "\x1b[38;2;91;211;255m▎ ◆ 青鸟\x1b[39m " +
+    "\x1b[38;2;92;225;190m\x1b[48;2;20;57;52m\x1b[1m 待命 \x1b[22;49m\x1b[39m" +
+    " \x1b[0m♥ 81\x1b[49m";
+  const painted = paintPanelLine(bg, input, 32);
+  assert.equal(visibleWidth(painted), 32);
+  assert.ok(painted.startsWith(bg), "line must start with panel bg");
+  assert.ok(painted.endsWith("\x1b[0m"), "line must end with full reset");
+  // Every \x1b[0m, \x1b[49m, or \x1b[22;49m inside the body must immediately re-inject bg
+  const body = painted.slice(0, -"\x1b[0m".length);
+  for (const resetSeq of ["\x1b[0m", "\x1b[49m", "\x1b[22;49m"]) {
+    let pos = 0;
+    let found = 0;
+    while ((pos = body.indexOf(resetSeq, pos)) !== -1) {
+      found++;
+      assert.equal(
+        body.slice(pos + resetSeq.length, pos + resetSeq.length + bg.length),
+        bg,
+        `expected panel bg immediately after ${JSON.stringify(resetSeq)}`,
+      );
+      pos += resetSeq.length;
+    }
+    assert.ok(found >= 1, `expected to test ${JSON.stringify(resetSeq)}`);
+  }
+
+  // CJK overflow truncation still yields exact target width with bg restored after truncate's \x1b[0m
+  const overflowed = paintPanelLine(bg, "\x1b[38;2;91;211;255m陪伴爸爸和家人持续探索世界\x1b[39m", 15);
+  assert.equal(visibleWidth(overflowed), 15);
+  assert.ok(overflowed.endsWith("\x1b[0m"));
+  assert.ok(overflowed.includes("\x1b[0m" + bg), "bg must be re-injected after truncateToWidth reset");
+
+  // Truecolor ANSI theme produces all 4 distinct dark & light surface tints and clean 2-space gutter
+  const makeAnsiTheme = (appearance: "dark" | "light"): Palette => ({
+    appearance,
+    bold: (text) => `\x1b[1m${text}\x1b[22m`,
+    style: (text, options) =>
+      styleTextWithAnsi(
+        text,
+        options.fg && typeof options.fg !== "string" ? foregroundAnsi(options.fg, "truecolor") : undefined,
+        options.bg && typeof options.bg !== "string" ? backgroundAnsi(options.bg, "truecolor") : undefined,
+        options,
+      ),
+  });
+  const ansiDark = makeAnsiTheme("dark");
+  const ansiLight = makeAnsiTheme("light");
+  assert.equal(panelBg(ansiDark, "panelIdentityBg"), "\x1b[48;2;18;34;38m");
+  assert.equal(panelBg(ansiDark, "panelAgentsBg"), "\x1b[48;2;23;29;44m");
+  assert.equal(panelBg(ansiDark, "panelRuntimeBg"), "\x1b[48;2;34;28;21m");
+  assert.equal(panelBg(ansiDark, "panelAppsBg"), "\x1b[48;2;18;35;28m");
+  assert.equal(panelBg(ansiLight, "panelIdentityBg"), "\x1b[48;2;232;244;243m");
+  assert.equal(panelBg(ansiLight, "panelAgentsBg"), "\x1b[48;2;235;239;249m");
+  assert.equal(panelBg(ansiLight, "panelRuntimeBg"), "\x1b[48;2;249;243;230m");
+  assert.equal(panelBg(ansiLight, "panelAppsBg"), "\x1b[48;2;233;245;237m");
+
+  const db = openDb(":memory:");
+  try {
+    installGoals(db, "44444444-4444-4444-8444-444444444444");
+    const snap = consoleSnapshot(db, {
+      identity: "青鸟",
+      agentId: "44444444-4444-4444-8444-444444444444",
+      identityVersion: "12345678abcd",
+      session: "1 · 聊天",
+      input: "聊天",
+      model: "local/test:off",
+      apps: [],
+      commands: baseCommands,
+    });
+    for (const [theme, bgs] of [
+      [
+        ansiDark,
+        ["\x1b[48;2;18;34;38m", "\x1b[48;2;23;29;44m", "\x1b[48;2;34;28;21m", "\x1b[48;2;18;35;28m"],
+      ],
+      [
+        ansiLight,
+        ["\x1b[48;2;232;244;243m", "\x1b[48;2;235;239;249m", "\x1b[48;2;249;243;230m", "\x1b[48;2;233;245;237m"],
+      ],
+    ] as const) {
+      const rendered = renderConsoleDashboard(snap, theme, 140, 36);
+      assert.equal(rendered.length, 9);
+      assert.equal(rendered[4], "");
+      // Top row uses Panel 1 (left) + clean "\x1b[0m  " gutter + Panel 2 (right)
+      for (let i = 0; i < 4; i++) {
+        assert.equal(visibleWidth(rendered[i]), 138);
+        assert.ok(rendered[i].includes(bgs[0]), `top row ${i} missing identity bg`);
+        assert.ok(rendered[i].includes("\x1b[0m  " + bgs[1]), `top row ${i} missing clean 2-space gutter`);
+      }
+      // Bottom row uses Panel 3 (left) + clean "\x1b[0m  " gutter + Panel 4 (right)
+      for (let i = 5; i < 9; i++) {
+        assert.equal(visibleWidth(rendered[i]), 138);
+        assert.ok(rendered[i].includes(bgs[2]), `bottom row ${i} missing runtime bg`);
+        assert.ok(rendered[i].includes("\x1b[0m  " + bgs[3]), `bottom row ${i} missing clean 2-space gutter`);
+      }
+      assert.doesNotMatch(stripTerminalSequences(rendered.join("\n")), /Words|单词|教练/);
+    }
+  } finally {
+    db.close();
+  }
+});
+
+test("4 种应用组合在宽/中/窄/紧凑屏下均正确呈现底部命令条并严守纯本体隔离", (t) => {
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  installGoals(db, "55555555-5555-4555-8555-555555555555");
+  const now = Date.now();
+  db.prepare("INSERT INTO heartbeat VALUES ('main', 123, '待命', '', ?, 12, ?)").run(now, now - 45_000);
+
+  const combos = [
+    { name: "none", apps: [] },
+    {
+      name: "words-only",
+      apps: [{ id: "words", summary: "100 词 · 10 到期", actions: ["/aoa:words"], web: "/aoa:words open" }],
+    },
+    {
+      name: "news-only",
+      apps: [{ id: "news", summary: "0 项调研中 · 1 份未读", actions: ["/aoa:news"], web: "/aoa:news open" }],
+    },
+    {
+      name: "both",
+      apps: [
+        { id: "words", summary: "100 词 · 10 到期", actions: ["/aoa:words"], web: "/aoa:words open" },
+        { id: "news", summary: "0 项调研中 · 1 份未读", actions: ["/aoa:news"], web: "/aoa:news open" },
+      ],
+    },
+  ];
+
+  for (const combo of combos) {
+    const hasWords = combo.apps.some((a) => a.id === "words");
+    const hasNews = combo.apps.some((a) => a.id === "news");
+    const snap = consoleSnapshot(
+      db,
+      {
+        identity: "青鸟",
+        agentId: "55555555-5555-4555-8555-555555555555",
+        identityVersion: "abcdef123456",
+        session: "1 · 日常对话",
+        input: "聊天",
+        model: "deepseek/deepseek-flash:high",
+        pillars: {
+          model: "deepseek/deepseek-flash:high",
+          prompt: "身份 vabcdef12",
+          context: "1 · 日常对话",
+          tools: hasWords ? "enqueue_task" : "无工具",
+        },
+        apps: combo.apps,
+        telegram: "Telegram 已关闭",
+        commands: baseCommands,
+      },
+      now,
+    );
+
+    for (const [w, h] of [
+      [140, 36],
+      [100, 26],
+      [110, 18],
+      [80, 26],
+      [64, 18],
+      [36, 18],
+    ]) {
+      const lines = renderConsoleDashboard(snap, darkTheme, w, h);
+      assert.ok(lines.every((l) => visibleWidth(l) <= w), `${combo.name} ${w}x${h} overflow`);
+      assert.ok(lines.length <= (h < 24 ? 7 : 10), `${combo.name} ${w}x${h} too tall (${lines.length})`);
+      const text = lines.join("\n");
+      assert.ok(text.includes("青鸟"), `${combo.name} ${w}x${h} missing identity`);
+      assert.equal(text.includes("/aoa:words open"), hasWords, `${combo.name} ${w}x${h} words launcher`);
+      assert.equal(text.includes("/aoa:news open"), hasNews, `${combo.name} ${w}x${h} news launcher`);
+      if (!hasWords) assert.doesNotMatch(text, /Words|words|单词|教练|复习|enqueue_task/);
+      if (!hasNews) assert.doesNotMatch(text, /News|news|简报|调研/);
+      if (w >= 100 && h >= 24) {
+        assert.equal(lines.length, 9);
+        assert.match(lines[3], /\/aoa:identity.*\/aoa:goals.*\/aoa:agent.*F2/);
+        assert.match(lines[8], /\/aoa:outbox list.*\/aoa:app/);
+      }
+    }
+  }
 });
 
 test("结构化视图卡片渲染：身份、目标、调用回查、应用总览、权限与记忆", () => {
@@ -399,14 +604,15 @@ test("交互式控制台总览覆盖 4 个架构页签并遵守无应用隔离",
   });
   const wideHeader = renderConsoleHeader(withSub, darkTheme, 130).join("\n");
   assert.match(wideHeader, /青鸟 · 本体.*持续个体 · 监护边界/);
-  const widePanel = renderConsoleDashboard(withSub, darkTheme, 130, 32).join("\n");
-  const idxAgents = widePanel.indexOf("智能体层 · 四大基石");
-  const idxLoop = widePanel.indexOf("Always-On 闭环 · 五大机制");
-  const idxApps = widePanel.indexOf("启动应用 · 应用与渠道");
-  assert.ok(idxAgents >= 0 && idxLoop > idxAgents && idxApps > idxLoop, "4-layer top-to-bottom order");
+  const wideLines = renderConsoleDashboard(withSub, darkTheme, 130, 32);
+  const widePanel = wideLines.join("\n");
+  assert.equal(wideLines.length, 9);
+  assert.match(wideLines[0], /▎ ◆ 青鸟 · 本体.*▎ ◆ 智能体 · 四大基石/);
+  assert.match(wideLines[5], /▎ ◆ Always-On · 五大机制.*▎ ◆ 启动应用 · 渠道/);
   assert.match(widePanel, /greeter \(Greeter\).*已记录 Prompt: main · greeter/);
   assert.match(widePanel, /Timer.*Inbox.*Outbox/);
   assert.match(widePanel, /Memory.*Permissions/);
+  assert.match(widePanel, /\/aoa:app\s+\/aoa:hello open/);
   const subAgentTab = buildInspectorTab({ ...data, snapshot: withSub }, 1);
   assert.ok(subAgentTab.items.some((item) => item.detail === "/aoa:agent greeter last"));
 
