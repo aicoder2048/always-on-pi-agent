@@ -932,12 +932,10 @@ test("停用 Words 后，宿主 /aoa:approvals 仍可查看、批准和拒绝待
   );
   process.env = {
     ...prevEnv,
-    AOA_SESSIONS: "on",
     AOA_IDENTITY: "create",
     AOA_WORDS: "off",
     AOA_NEWS: "on",
     AOA_TELEGRAM: "off",
-    AOA_NEWS_TELEGRAM: "off",
     AOA_NEWS_TTS: "off",
   };
 

@@ -4,15 +4,14 @@ import { fileURLToPath } from "node:url";
 import type { App } from "./capabilities.ts";
 
 const requireModule = createRequire(import.meta.url);
-type Installed = { id: string; enabled: boolean; requiresSessions?: boolean; allow: string[] };
+type Installed = { id: string; enabled: boolean; allow: string[] };
 const installations: Installed[] = JSON.parse(
   readFileSync(new URL("../apps/installed.json", import.meta.url), "utf8"),
 );
 
 export function configured(entry: Installed) {
   const flag = "AOA_" + entry.id.toUpperCase();
-  const byDefault = entry.enabled && (!entry.requiresSessions || process.env.AOA_SESSIONS === "on");
-  const mode = process.env[flag] || (byDefault ? "on" : "off");
+  const mode = process.env[flag] || (entry.enabled ? "on" : "off");
   if (!["on", "off"].includes(mode)) throw new Error(flag + " 只能设置为 on 或 off。");
   return mode === "on";
 }

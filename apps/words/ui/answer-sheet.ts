@@ -1,4 +1,4 @@
-/** 逐题作答的答题卡。纯函数，状态由调用方（main.ts 的 round）保存。 */
+/** 逐题作答的答题卡。纯函数，状态由题单（words-rounds.ts）保存。 */
 
 export type Question = { number: number; kind: string; text: string; hint: string };
 

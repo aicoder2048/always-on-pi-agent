@@ -47,11 +47,9 @@ function copyWorkspace(t: TestContext) {
   process.chdir(root);
   process.env = {
     ...env,
-    AOA_SESSIONS: "on",
     AOA_WEB: "on",
     AOA_IDENTITY: "create",
     AOA_UNIT: "day",
-    AOA_NEWS_TELEGRAM: "off",
     AOA_NEWS_TTS: "off",
   };
   writeFileSync("context/words.txt", "apple: 苹果\nwalk: 走\n");

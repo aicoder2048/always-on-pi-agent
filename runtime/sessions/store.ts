@@ -11,22 +11,6 @@ type Session = {
 };
 export type Input = { id: number; key: string; kind: "input" | "context"; text: string };
 
-const outstanding = `e.status IN ('queued','running','interrupted')
-  OR (e.status='completed' AND e.id>s.last_seen_event_id)`;
-
-export function pendingSessions(db: DatabaseSync): number[] {
-  if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='sm_sessions'").get()) return [];
-  return db
-    .prepare(
-      `
-    SELECT DISTINCT s.id FROM sm_sessions s JOIN sm_events e ON e.session_id=s.id
-    WHERE ${outstanding} ORDER BY s.id
-  `,
-    )
-    .all()
-    .map((r) => Number(r.id));
-}
-
 export function openStore(db: DatabaseSync) {
   function atomic<T>(body: () => T): T {
     db.exec("SAVEPOINT sm_write");

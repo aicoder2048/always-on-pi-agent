@@ -59,21 +59,3 @@ export function describeOutput(db: WordsStore, kind: string, jobId: number, book
   const name = kind === "approval" ? "审批请求" : kind === "feedback" ? "批改结果" : "教练回复";
   return { name, text: name, oldQuiz: false };
 }
-
-export function outboxCard(db: WordsStore, book: Word[]): Card {
-  const unread = queries.unreadList(db);
-  const rows = unread.map((item, i) => {
-    const output = describeOutput(db, String(item.kind), Number(item.job_id), book);
-    return {
-      label: i ? `第 ${i + 1} 项` : "下一项",
-      text: item.kind === "quiz" ? output.name + " · " + output.text : output.name,
-      detail: String(item.time),
-    };
-  });
-  return {
-    title: "Outbox · 待查看",
-    badge: `${rows.length} 项未读`,
-    rows: rows.length ? rows : [{ text: "暂时没有新输出。" }],
-    hint: rows.length ? "仅预览，未标记已读    /aoa:outbox 打开下一项" : "/aoa:inbox 查看任务    /aoa:words open 请求练习",
-  };
-}

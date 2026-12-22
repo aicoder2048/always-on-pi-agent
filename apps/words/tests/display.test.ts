@@ -16,7 +16,7 @@ import {
 import { openWordsDb as openDb } from "../database/words-db.ts";
 import { enqueue, mail } from "../../../runtime/db.ts";
 import { workerName } from "../../../core/config.ts";
-import { feedbackCard, notebook, quizCard, summary } from "../ui/learning.ts";
+import { feedbackCard, notebook, summary } from "../ui/learning.ts";
 import { initialize } from "../loop.ts";
 import { studyPlan, type Review } from "../database/memory.ts";
 import { agentCard, completeAgent } from "../../../core/agent.ts";
@@ -68,25 +68,21 @@ test("单词本按五轮计进度，首轮答对就前进，答错保留错误�
   assert.throws(() => notebook(book, "minute", "words", "3"), /页码/);
 });
 
-test("练习卡兼容旧题，长提示可折叠，任意宽度不越界", (t) => {
+test("批改卡标出对错，长提示可折叠，任意宽度不越界", (t) => {
   const db = openDb(":memory:");
   t.after(() => db.close());
   const prompt = agentCard(db, "test", "worker prompt");
-  const quiz = quizCard("1 | 中译英 | 🦕 恐龙吃的红色水果怎么拼？ | 双写字母\n2. 旧题照常显示", 2);
   const feedback = feedbackCard(
-    "答对 1 / 2\n❌ aple → apple\n✅ 词组\n\n下一轮：\napple 1 分钟后 · 1 → 0 轮",
+    "答对 1 / 2\n❌ 🦕 aple → apple\n✅ 词组\n\n下一轮：\napple 1 分钟后 · 1 → 0 轮",
   );
-  assert.equal(quiz.badge, `${workerName}出题`);
   assert.equal(feedback.title, `${workerName} · 批改结果`);
-  assert.equal(quiz.rows[0].detail, "提示 · 双写字母");
-  assert.equal(quiz.rows[1].text, "2. 旧题照常显示");
   assert.equal(feedback.rows[0].tone, "error");
   assert.equal(feedback.rows[1].tone, "success");
   assert.match(feedback.rows[2].text, /1 → 0/);
   assert.match(renderCard(prompt, theme, 80).join("\n"), /Ctrl\+O 展开全文/);
   assert.match(renderCard(prompt, theme, 80, true).join("\n"), /mark_word/);
   for (const width of [36, 56, 80, 118]) {
-    for (const card of [prompt, quiz, feedback]) {
+    for (const card of [prompt, feedback]) {
       const lines = renderCard(card, theme, width);
       assert.ok(lines.every((line) => visibleWidth(line) <= width));
     }

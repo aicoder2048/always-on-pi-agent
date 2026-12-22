@@ -50,7 +50,7 @@ export function openClassroom(example: AutonomyCase, signal: AbortSignal, planne
       `#!/bin/sh\nexec "${process.execPath}" "${resolve("apps/words/tests/fixtures/pi.mjs")}" "$@"\n`,
       { mode: 0o700 },
     );
-    process.env = { ...env, AOA_SESSIONS: "on", AOA_WORDS: "on", AOA_DAILY_NEW: "1" };
+    process.env = { ...env, AOA_WORDS: "on", AOA_DAILY_NEW: "1" };
     process.chdir(root);
     workspace = openIdentity("create");
     mkdirSync("context/apps/words",{recursive:true});

@@ -1,16 +1,14 @@
 import type { Receiver, TelegramActionSpec } from "../../../channels/telegram/index.ts";
-import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { Attempt } from "../../../runtime/sessions/index.ts";
 import type { HostOptions, SessionMail, SessionBridge } from "../../../runtime/session-host.ts";
 import { agentName } from "../../../core/config.ts";
 import { enqueue, transaction } from "../../../runtime/db.ts";
 import { scopedDatabase } from "../../../runtime/storage.ts";
-import { back, record, skip } from "../ui/answer-sheet.ts";
 import { restoreUnreadHints } from "./words-goals.ts";
 import { openRounds } from "./words-rounds.ts";
 import { describeOutput } from "../ui/inspection.ts";
-import { feedbackCard, questionCard, quizCard } from "../ui/learning.ts";
+import { feedbackCard } from "../ui/learning.ts";
 import { queueQuiz } from "../loop.ts";
 import { reviews, studyPlan } from "./memory.ts";
 import type { Task } from "../prompts.ts";
@@ -21,14 +19,12 @@ import { timerState } from "../timers.ts";
 
 export function install(db: DatabaseSync) {
   transaction(db, () => {
-    // 正常退出前记录还没有输出的定时任务。异常退出时，停用检查也要覆盖这批任务。
     db.exec("CREATE TABLE IF NOT EXISTS coach_schema(version INTEGER PRIMARY KEY, active INTEGER NOT NULL)");
     const schema = db.prepare("SELECT version FROM coach_schema").get();
     if (schema) {
       if (schema.version !== 1) throw new Error("会话练习数据库版本不兼容。");
       if (!db.prepare("SELECT 1 FROM pragma_table_info('coach_rounds') WHERE name='revision'").get())
         db.exec("ALTER TABLE coach_rounds ADD COLUMN revision INTEGER NOT NULL DEFAULT 0");
-      db.exec("UPDATE coach_schema SET active=1");
       return;
     }
     db.exec(`
@@ -48,44 +44,16 @@ export function install(db: DatabaseSync) {
   });
 }
 
-export function pending(db: DatabaseSync) {
-  const pending: string[] = [];
-  if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='coach_dispatches'").get()) return pending;
-  const owner = db.prepare("SELECT 1 FROM pragma_table_info('inbox') WHERE name='app'").get()
-    ? "app='words'"
-    : "kind IN ('quiz','grade','chat_task','smalltalk')";
-  for (const row of db
-    .prepare(
-      `
-    SELECT quiz_id,session_id FROM coach_rounds WHERE status IN ('answering','grading','detached')
-  `,
-    )
-    .all())
-    pending.push(`会话 ${row.session_id} 的练习 #${row.quiz_id}`);
-  for (const row of db
-    .prepare(
-      `
-    SELECT id AS job_id FROM inbox
-    WHERE (status IN ('pending','running','waiting') OR id IN (SELECT job_id FROM outbox WHERE status='unread'))
-    AND ${owner} AND ((SELECT active FROM coach_schema) OR id IN (SELECT job_id FROM coach_dispatches))
-  `,
-    )
-    .all())
-    pending.push(`任务 #${row.job_id}`);
-  return pending;
-}
-
 function jobRef(job: number) {
   return `job:${job}`;
 }
 
 export function attach(opts: HostOptions, bridge: SessionBridge) {
-  const { db, unit, ctx, show, quizUnavailable, submitted, approvals, enqueueTool } = opts;
-  if (!quizUnavailable || !submitted || !approvals || !enqueueTool) throw new Error("缺少 Words 会话配置。");
+  const { db, unit, ctx, show, quizUnavailable, approvals, enqueueTool } = opts;
+  if (!quizUnavailable || !approvals || !enqueueTool) throw new Error("缺少 Words 会话配置。");
   const { sm, selected, divider, displayHistory, activity, unread, consume } = bridge;
-  const rounds = openRounds(db, selected, link, submitted, bridge.inputOwner);
-  const { active, edit, done, reconcile } = rounds;
-  const round = opts.webOnly ? () => undefined : rounds.round;
+  const rounds = openRounds(db, link, bridge.inputOwner);
+  const { active, reconcile } = rounds;
   const webPractice =
     process.env.AOA_WEB === "off"
       ? "请取消 AOA_WEB=off 并重启，再进入 Words 练习。"
@@ -97,11 +65,10 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
     db.prepare("INSERT INTO coach_dispatches VALUES (?,?)").run(key, job);
     sm.bind(jobRef(job), session);
   }
-  function newQuiz(key: string, session?: number, select = true) {
+  function newQuiz(key: string, session?: number) {
     const r = active();
     if (r) {
-      const instruction = opts.webOnly ? webPractice : `用 /aoa:thread open ${r.session} 返回。`;
-      return `会话 ${r.session} 有未完成的练习。${instruction}`;
+      return `会话 ${r.session} 有未完成的练习。${webPractice}`;
     }
     const job = queueQuiz(db, session ? "chat" : "command");
     if (!job) {
@@ -115,14 +82,11 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
         .get();
       const owner = pending && sm.lookup(jobRef(Number(pending.id)));
       if (!owner) return quizUnavailable!();
-      const instruction = opts.webOnly ? webPractice : "用 /aoa:outbox 查看。";
-      return `会话 ${owner} 的练习还在处理中或等你打开。${instruction}`;
+      return `会话 ${owner} 的练习还在处理中或等你打开。${webPractice}`;
     }
     const id = session ?? sm.ensure(jobRef(job), "单词练习", "quiz");
     link(key, job, id);
-    if (!session && select) sm.select(id);
-    const instruction = opts.webOnly ? webPractice : "用 /aoa:outbox 查看。";
-    return `出题任务 #${job} 已进入 Inbox。子 Agent 出题后，${instruction}`;
+    return `出题任务 #${job} 已进入 Inbox。子 Agent 出题后，${webPractice}`;
   }
   function dispatch(attempt: Attempt, callId: string, request: string, quiz: boolean) {
     const running = sm.snapshot().running;
@@ -137,18 +101,6 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
       link(key, job, attempt.sessionId);
       return `请求 #${job} 已进入 Inbox。`;
     });
-  }
-  function quiz() {
-    if (opts.webOnly) return webPractice;
-    const r = round();
-    if (r && !r.gradeId) {
-      rounds.present(r);
-      return quizCard(r.quiz, r.words.length, r.sheet);
-    }
-    const before = selected();
-    const result = transaction(db, () => newQuiz(`command:${randomUUID()}`));
-    if (selected() !== before) divider();
-    return result;
   }
 
   function owner(mail: SessionMail) {
@@ -178,19 +130,18 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
     return replyMessage(mail.body);
   }
   function open(mail: SessionMail, manual: boolean) {
-    const { id, job_id, kind, body, payload } = mail;
-    if (opts.webOnly && kind === "quiz") {
+    const { id, job_id, kind, body } = mail;
+    if (kind === "quiz") {
       if (process.env.AOA_WEB !== "off" && !active()) openWebQuiz(id);
       return show(webPractice);
     }
     const session = owner(mail);
     const switchTo = manual && kind !== "approval" && session;
     const preview = switchTo && switchTo !== selected() ? sm.preview(switchTo) : [];
-    const practice = transaction(db, () => {
+    transaction(db, () => {
       consume(id);
       if (switchTo) sm.select(switchTo);
       if (!session || kind === "approval") return;
-      if (kind === "quiz") return rounds.begin(job_id!, session, body, payload!);
       sm.accept({ id: session, key: `outbox:${id}`, kind: "context", text: context(mail) });
       if (kind === "feedback")
         db.prepare("UPDATE coach_rounds SET status='completed' WHERE grade_id=?").run(job_id);
@@ -200,11 +151,7 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
       displayHistory(switchTo, preview);
     }
     if (!session) return show({ title: "历史输出 · 仅供查看", rows: [{ text: body }] });
-    if (practice) {
-      rounds.present();
-      show(quizCard(body, practice.count, practice.sheet));
-      if (practice.sheet.total > 1) show(questionCard(body, practice.sheet));
-    } else if (kind === "approval") show(approvals!());
+    if (kind === "approval") show(approvals!());
     else if (kind === "feedback") show(feedbackCard(body));
     else if (kind === "smalltalk") {
       show({
@@ -233,7 +180,7 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
     const state = activity();
     const newMail = new Set<number>();
     for (const { session, mail } of items) {
-      if (opts.webOnly && session && mail.kind === "quiz" && mail.id > lastReminder) {
+      if (session && mail.kind === "quiz" && mail.id > lastReminder) {
         lastReminder = mail.id;
         ctx.ui.notify(`会话 ${session} 的练习已出题。${webPractice}`, "info");
       } else if (session && session !== current && mail.kind !== "smalltalk" && mail.id > lastReminder) {
@@ -246,11 +193,10 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
       ctx.ui.notify(`会话 ${id} 有 ${count} 项未读。用 /aoa:outbox list 查看。`, "info");
     }
     if (state.busy) return;
-    const answering = round();
     const next = items.find(({ mail, session }) => {
       if (!session) return false;
       if (mail.kind === "smalltalk") return !chatBlocker(db, unit, state, mail.id);
-      if (session !== current || answering) return false;
+      if (session !== current) return false;
       if (mail.kind === "feedback")
         return !db
           .prepare("SELECT 1 FROM coach_rounds WHERE grade_id=? AND status='hidden'")
@@ -419,7 +365,7 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
         };
       }
       if (text !== "/quiz" && text !== "/words quiz") return;
-      const body = process.env.AOA_WEB === "off" ? webPractice : newQuiz(key, undefined, false);
+      const body = process.env.AOA_WEB === "off" ? webPractice : newQuiz(key);
       const job = db.prepare("SELECT job_id FROM coach_dispatches WHERE source_key=?").get(key)?.job_id;
       return { managed: true, kind: "reply", job: job ? Number(job) : null, body };
     },
@@ -447,7 +393,7 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
     active,
     editRound: rounds.editRound,
     closed: bridge.closed,
-    start: (key) => transaction(db, () => newQuiz(key, undefined, false)),
+    start: (key) => transaction(db, () => newQuiz(key)),
     open: openWebQuiz,
     finish: rounds.finish,
     timer: opts.timer,
@@ -459,15 +405,9 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
     describe,
     open,
     deliver,
-    round,
-    quiz,
-    done: () => (opts.webOnly ? webPractice : done()),
     reconcile,
     tools: (attempt: Attempt) => [enqueueTool((id, request, quiz) => dispatch(attempt, id, request, quiz))],
     answering: () => !!active(),
-    input: (text: string) => (round() ? edit((sheet) => record(sheet, text)) : undefined),
-    skip: () => (opts.webOnly ? webPractice : edit(skip)),
-    back: () => (opts.webOnly ? webPractice : edit(back)),
     denied(id: number) {
       const mail = unread().findLast((item) => item.job_id === id && item.kind === "info");
       if (mail && owner(mail) === selected()) return open(mail, false);
@@ -481,13 +421,6 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
           text: r.gradeId ? "批改中" : `第 ${r.sheet.index + 1}/${r.sheet.total} 题`,
         };
     },
-    restore() {
-      const r = round();
-      if (r && !r.gradeId) {
-        rounds.present(r);
-        show(r.sheet.whole ? quizCard(r.quiz, r.words.length, r.sheet) : questionCard(r.quiz, r.sheet));
-      }
-    },
     jobs(interrupted: number) {
       return (
         db
@@ -497,16 +430,6 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
           .join("、") || "无"
       );
     },
-    close() {
-      transaction(db, () => {
-        reconcile();
-        db.exec(`
-          INSERT OR IGNORE INTO coach_dispatches
-            SELECT 'job:'||id,id FROM inbox WHERE app='words' AND
-              (status IN ('running','pending','waiting') OR id IN (SELECT job_id FROM outbox WHERE app='words' AND status='unread'));
-          UPDATE coach_schema SET active=0;
-        `);
-      });
-    },
+    close: reconcile,
   };
 }

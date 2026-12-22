@@ -1,4 +1,4 @@
 [
   { "id": "words", "enabled": true, "allow": ["jobs", "mail", "files", "tts", "model", "tools", "telegram", "web"] },
-  { "id": "news", "enabled": true, "requiresSessions": true, "allow": ["jobs", "mail", "files", "tts", "model", "telegram", "web"] }
+  { "id": "news", "enabled": true, "allow": ["jobs", "mail", "files", "tts", "model", "telegram", "web"] }
 ]

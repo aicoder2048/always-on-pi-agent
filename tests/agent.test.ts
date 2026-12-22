@@ -104,7 +104,6 @@ test("动态发现 News 子智能体并支持查看主/子智能体与规划器�
     db.close();
     process.env = prevEnv;
   });
-  process.env.AOA_SESSIONS = "on";
   process.env.AOA_WORDS = "on";
   process.env.AOA_NEWS = "on";
 

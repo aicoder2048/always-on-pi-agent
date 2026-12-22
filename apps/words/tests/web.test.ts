@@ -36,7 +36,6 @@ async function setup(t: TestContext) {
   process.env = {
     ...env,
     PATH: dir,
-    AOA_SESSIONS: "on",
     AOA_WORDS: "on",
     AOA_NEWS: "off",
     AOA_DAILY_NEW: "20",
@@ -71,7 +70,6 @@ async function setup(t: TestContext) {
     paint() {},
     busy: () => false,
     quizUnavailable: () => "无题",
-    submitted: (text) => ({ title: "已提交", rows: [{ text }] }),
     approvals: () => "等待批准",
     enqueueTool,
   };

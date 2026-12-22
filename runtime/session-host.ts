@@ -1,9 +1,8 @@
 import { migrateSessionInputs } from "./migrate.ts";
 import { startCall } from "./calls.ts";
-import { existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync } from "node:sqlite";
 import type {
   ExtensionAPI,
   ExtensionContext,
@@ -19,7 +18,6 @@ import type * as WordSessions from "../apps/words/database/words-session.ts";
 import {
   createPiRuntime,
   openSessionManager,
-  pendingSessions,
   type Attempt,
   type Runtime,
   type Preview,
@@ -61,10 +59,8 @@ export type HostOptions = {
   paint(): void;
   busy(): boolean;
   mailApps?: readonly string[];
-  webOnly?: boolean;
   timer?(args: string): Card | string;
   quizUnavailable?(): string;
-  submitted?(text: string, id: number): Card;
   approvals?(): Display;
   enqueueTool?(dispatch: (callId: string, request: string, quiz: boolean) => string): ToolDefinition;
   runtime?: Runtime;
@@ -74,44 +70,6 @@ export type HostOptions = {
 
 function wordsSessions(): typeof WordSessions | undefined {
   return wordsEnabled() ? loadApp("words")?.sessions : undefined;
-}
-
-export function assertCanDisable(db: DatabaseSync) {
-  const pending = pendingSessions(db).map((id) => `会话 ${id}`);
-  if (db.prepare("SELECT 1 FROM sqlite_schema WHERE name='inbox'").get()) {
-    const scoped = db.prepare("SELECT 1 FROM pragma_table_info('inbox') WHERE name='app'").get();
-    const owner = scoped ? "app" : "kind";
-    const news = db
-      .prepare(
-        `
-      SELECT id FROM inbox WHERE ${owner}='news' AND (status IN ('pending','running','unknown')
-        OR id IN (SELECT job_id FROM outbox WHERE ${owner}='news' AND status='unread'))
-    `,
-      )
-      .all();
-    for (const row of news) pending.push(`News 任务 #${row.id}，请启用 AOA_NEWS=on`);
-  }
-  pending.push(...(wordsSessions()?.pending(db) ?? []));
-  if (pending.length) throw new Error(`请用 AOA_SESSIONS=on just aoa 处理完再停用。\n${pending.join("、")}`);
-}
-
-export function checkLegacyWorkspace() {
-  if (!existsSync("context/memory.db")) return;
-  const db = new DatabaseSync("context/memory.db", { readOnly: true });
-  try {
-    assertCanDisable(db);
-  } finally {
-    db.close();
-  }
-}
-
-if (import.meta.main) {
-  try {
-    checkLegacyWorkspace();
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : error);
-    process.exitCode = 1;
-  }
 }
 
 function completions(values: string[], prefix: string) {
@@ -244,17 +202,14 @@ export async function openSessionHost(opts: HostOptions) {
       return true;
     }
     const before = selected();
-    const answer = words?.input(text);
-    if (answer === undefined) {
-      transaction(db, () => {
-        const id = target ?? before ?? sm.ensure(`topic:${randomUUID()}`, "聊天");
-        if (before !== id) sm.select(id);
-        sm.accept({ id, key: `input:${randomUUID()}`, kind: "input", text });
-      });
-    }
+    transaction(db, () => {
+      const id = target ?? before ?? sm.ensure(`topic:${randomUUID()}`, "聊天");
+      if (before !== id) sm.select(id);
+      sm.accept({ id, key: `input:${randomUUID()}`, kind: "input", text });
+    });
     try {
       if (selected() !== before) divider();
-      show(answer ?? card("你", text));
+      show(card("你", text));
       opts.paint();
     } catch (error) {
       ctx.ui.notify(`已保存。请用 /aoa:thread open ${selected()} 重画。\n${error}`, "error");
@@ -313,10 +268,9 @@ export async function openSessionHost(opts: HostOptions) {
     }
     const number = args.match(/^open\s+(\d+)$/);
     if (args && !number) return "用法 /aoa:outbox list 或 /aoa:outbox open 输出编号";
-    const next =
-      opts.webOnly && words?.answering()
-        ? (items.find((m) => m.app !== "words" || m.kind !== "quiz") ?? items[0])
-        : items[0];
+    const next = words?.answering()
+      ? (items.find((m) => m.app !== "words" || m.kind !== "quiz") ?? items[0])
+      : items[0];
     const mail = number ? items.find((m) => m.id === Number(number[1])) : next;
     if (!mail) return "没有这项未读输出。";
     return readMail(mail);
@@ -422,7 +376,6 @@ export async function openSessionHost(opts: HostOptions) {
     divider();
     displayHistory(id, preview);
     if (readOnly === id) show(paused);
-    words?.restore();
   }
   function cancel(id = selected()) {
     const run = sm.snapshot().running;
@@ -492,19 +445,14 @@ export async function openSessionHost(opts: HostOptions) {
     web: words?.web,
     destination: () => (target ? status() : undefined),
     currentSession: () => status(true),
-    round: () => words?.round(),
     activity,
     deliver: () => words?.deliver(),
     denied: (id: number) => (words ? words.denied(id) : paused),
     input,
-    quiz: () => words?.quiz() ?? paused,
     outbox,
     thread,
     status,
     cancel,
-    done: () => words?.done() ?? paused,
-    skip: () => words?.skip() ?? paused,
-    back: () => words?.back() ?? paused,
     completeThread(prefix: string) {
       const { sessions, running } = sm.snapshot();
       return completions(

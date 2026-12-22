@@ -8,12 +8,13 @@ import { notes, remember } from "../core/notes.ts";
 import { enabled, installed, loadApp } from "./registry.ts";
 import { mail, transaction, version, type Action } from "./db.ts";
 import { complete, type Command, type Display, type Host } from "./bridge.ts";
+import { openSessionHost } from "./session-host.ts";
 import { openApp, type AppSummary } from "./capabilities.ts";
 import { callHistory, startCall } from "./calls.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
-import { agentName, configureIdentity, newsEnabled, wordsEnabled } from "../core/config.ts";
+import { agentName, checkRetired, configureIdentity, newsEnabled, wordsEnabled } from "../core/config.ts";
 import { CommandEditor } from "../channels/tui/command-editor.ts";
 import { agentCard, completeAgent, inspectCommand, listAgents } from "../core/agent.ts";
 import { clean, renderCard, type Card } from "../channels/tui/cards.ts";
@@ -48,6 +49,7 @@ import { launchBrowser, localWeb } from "../channels/web/local.ts";
 import { webActions } from "./web-actions.ts";
 
 export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launchBrowser) {
+  checkRetired();
   const pages = new Map<string, WebApp>();
   let telegram: ReturnType<typeof connectTelegram> | undefined;
   let web: ReturnType<typeof localWeb> | undefined;
@@ -69,8 +71,6 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   const extra = new Map<string, ReturnType<typeof openApp>>();
   const useNews = !!newsModule;
   const words = !!wordModule;
-  const sessions = process.env.AOA_SESSIONS === "on";
-  if (!words && !sessions) throw new Error("停用 Words 需要 AOA_SESSIONS=on。");
   let ready = false;
   let detach: (() => void) | undefined;
   let target = "";
@@ -81,12 +81,12 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   let lastBeat = "";
   const pending = new Set<Promise<string>>();
 
-  const coach = wordModule?.mount({ pi, unit, show, paint, busy, report, getHost: () => host }, sessions);
+  const coach = wordModule?.mount({ unit, show, report, getHost: () => host });
   const news = newsModule?.mount();
   const summaries = new Map<string, () => AppSummary>();
   if (coach) summaries.set(wordModule!.id, coach.summary);
   if (news) summaries.set(newsModule!.id, news.summary);
-  let host: Host | ReturnType<NonNullable<typeof wordModule>["mount"]>["legacy"];
+  let host: Host;
   const planning = new Map<number, AbortController>();
   let ctx: ExtensionContext;
   let stop: AbortController;
@@ -104,13 +104,6 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
       return { render: (width) => wordModule!.renderStats(content, theme, width), invalidate() {} };
     return { render: (width) => renderCard(content, theme, width, expanded), invalidate() {} };
   });
-  for (const type of ["smalltalk", "reply"]) {
-    pi.registerMessageRenderer<Card>(type, (message, _, theme) => {
-      const card = message.details;
-      if (!card) return;
-      return { render: (width) => renderCard(card, theme, width), invalidate() {} };
-    });
-  }
   function show(content: Display) {
     pi.appendEntry("coach", content);
   }
@@ -137,8 +130,8 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     return Number(row?.n ?? 0);
   }
   function paint() {
-    const session = "currentSession" in host ? host.currentSession() : "Pi 单会话";
-    const input = coach?.inputTarget() ?? ("destination" in host ? host.destination() : undefined) ?? "聊天";
+    const session = host.currentSession();
+    const input = host.destination() ?? "聊天";
     target = session + " · 输入 → " + input;
     coach?.refresh();
     const model = host.model();
@@ -168,21 +161,16 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
       telegram: telegram?.status(),
       commands: registered,
     });
-    const round = host.round();
     const activity = host.activity();
-    const status = round
-      ? round.gradeId
-        ? "等待批改"
-        : "答题中"
-      : snapshot.inbox.waiting
-        ? "等你批准"
-        : activity.answering
-          ? "网页练习中"
-          : snapshot.inbox.running || (ctx.mode === "tui" && activity.busy)
-            ? "执行中"
-            : snapshot.inbox.pending
-              ? "任务排队"
-              : "待命";
+    const status = snapshot.inbox.waiting
+      ? "等你批准"
+      : activity.answering
+        ? "网页练习中"
+        : snapshot.inbox.running || (ctx.mode === "tui" && activity.busy)
+          ? "执行中"
+          : snapshot.inbox.pending
+            ? "任务排队"
+            : "待命";
     if (snapshot.status !== status) setHeartbeatState(db, status, "");
     consoleView = { ...snapshot, status: snapshot.overdue ? snapshot.status : status };
     const titleBadge = consoleView.inbox.waiting
@@ -276,8 +264,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   pi.on("session_start", async (_, context) => {
     ctx = context;
     try {
-      const guard = sessions ? undefined : (await import("./session-host.ts")).checkLegacyWorkspace;
-      workspace = openIdentity(undefined, guard);
+      workspace = openIdentity();
       db = workspace.db;
       configureIdentity(workspace.identity);
       const last = db.prepare("SELECT beat FROM heartbeat WHERE name='main'").get()?.beat;
@@ -288,7 +275,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
       db.exec("UPDATE model_calls SET state='结果未知' WHERE state='调用中'");
       transaction(db, () => {
         for (const app of [wordModule, newsModule]) if (app) version(db, app.id, app.version);
-        coach?.start(scopedDatabase(db, "words"), ctx, workspace.identity.version, stop.signal);
+        coach?.start(scopedDatabase(db, "words"), ctx, stop.signal);
         news?.start(scopedDatabase(db, "news"), ctx, workspace.identity.version, provider);
       });
       for (const app of addons) {
@@ -296,31 +283,26 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         extra.set(app.id, runner);
         summaries.set(app.id, runner.summary);
       }
-      if (sessions) {
-        const { openSessionHost } = await import("./session-host.ts");
-        host = await openSessionHost({
-          db,
-          unit,
-          ctx,
-          pi,
-          show,
-          readBrief,
-          paint,
-          busy,
-
-          webOnly: true,
-          timer: coach?.timer,
-          mailApps,
-          ...coach?.hooks,
-          identityVersion: workspace.identity.version,
-        });
-      } else host = coach!.legacy;
+      host = await openSessionHost({
+        db,
+        unit,
+        ctx,
+        pi,
+        show,
+        readBrief,
+        paint,
+        busy,
+        timer: coach?.timer,
+        mailApps,
+        ...coach?.hooks,
+        identityVersion: workspace.identity.version,
+      });
       coach?.attach();
       news?.connect(ctx, !!provider, () => telegram?.status() ?? "Telegram 已关闭");
       if (!provider) {
         const receivers = [];
         if (news) receivers.push(news.telegram());
-        if ("telegram" in host && host.telegram) receivers.push(host.telegram);
+        if (host.telegram) receivers.push(host.telegram);
         for (const app of addons) {
           const route = addonReceiver(db, app, extra.get(app.id)!.api);
           if (route) receivers.push(route);
@@ -328,7 +310,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         telegram = connectTelegram(db, {
           receivers,
           apps: entries.filter((e) => e.active).map((e) => e.id),
-          remote: "remote" in host ? host.remote : undefined,
+          remote: host.remote,
           warn: (text) => ctx.ui.notify(text, "warning"),
           startSite: news?.startSite,
           identity: workspace.identity,
@@ -353,7 +335,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         });
       }
       if (ctx.mode === "tui" && process.env.AOA_WEB !== "off") {
-        if ("web" in host && host.web) pages.set("words", host.web);
+        if (host.web) pages.set("words", host.web);
         if (news) pages.set("news", news.web());
       }
     } catch (error) {
@@ -386,9 +368,9 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     paint();
     if (ctx.mode === "tui") {
       mountDashboard();
-      const stopRun = "cancel" in host ? host.cancel : undefined;
+      const stopRun = host.cancel;
       detach = ctx.ui.onTerminalInput((data) => {
-        if (!reading && !inspecting && data === "\x1b" && stopRun?.()) return { consume: true };
+        if (!reading && !inspecting && data === "\x1b" && stopRun()) return { consume: true };
         const isF2 = data === "\x1bOQ" || data === "\x1b[12~";
         const isEmptyCtrlK = data === "\x0b" && !ctx.ui.getEditorText();
         if (!reading && !inspecting && (isF2 || isEmptyCtrlK)) {
@@ -436,23 +418,19 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   pi.on("session_info_changed", (event) => {
     if (ready && event.name && notes(db).name !== event.name) remember(db, "name", event.name);
   });
-  if (sessions) {
-    function keepHost() {
-      ctx.ui.notify("请用 /aoa:thread new 或 /aoa:thread open 编号 切换会话。", "warning");
-      return { cancel: true };
-    }
-    pi.on("session_before_switch", keepHost);
-    pi.on("session_before_fork", keepHost);
-    pi.on("session_before_tree", keepHost);
-    command(
-      "thread",
-      "[机制] 会话管理 · new 新建 · open 切换 · stop 停止 · resolve 确认中断",
-      (args) => {
-        if ("thread" in host) return host.thread(args);
-      },
-      (prefix) => (ready && "completeThread" in host ? host.completeThread(prefix) : null),
-    );
+  function keepHost() {
+    ctx.ui.notify("请用 /aoa:thread new 或 /aoa:thread open 编号 切换会话。", "warning");
+    return { cancel: true };
   }
+  pi.on("session_before_switch", keepHost);
+  pi.on("session_before_fork", keepHost);
+  pi.on("session_before_tree", keepHost);
+  command(
+    "thread",
+    "[机制] 会话管理 · new 新建 · open 切换 · stop 停止 · resolve 确认中断",
+    (args) => host.thread(args),
+    (prefix) => (ready ? host.completeThread(prefix) : null),
+  );
   function input(text: string) {
     if (!ready) return true;
     try {
@@ -617,7 +595,6 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     if (!entry.active) return id + " 已停用，数据保留。请退出后运行 just apps add " + id + "，再启动。";
     if (ctx.mode !== "tui") return "请在 TUI 打开应用。";
     if (process.env.AOA_WEB === "off") return "本机网页已关闭。请取消 AOA_WEB=off 后重启。";
-    if (!sessions) return "本机网页需要多会话。请用 AOA_SESSIONS=on 重启。";
     if (!page(id)) return id + " 未提供本机网页。";
     web ??= localWeb(page, webActions(db));
     const url = await web.open(id);
@@ -639,12 +616,6 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
           return typeof view === "string" ? appStatsCard(id, view, !!page(id)) : view;
         }
         if (args === "open") return openWeb(id);
-        if (!sessions && id === "words" && coach) {
-          if (args === "quiz") return coach.legacy.quiz();
-          if (args === "skip") return coach.legacy.skip();
-          if (args === "back") return coach.legacy.back();
-          if (args === "done") return coach.legacy.done();
-        }
         if (!page(id)) return `用 /aoa:${id} 看统计。网页当前不可用。`;
         return `用 /aoa:${id} 看统计，/aoa:${id} open 打开网页。`;
       },

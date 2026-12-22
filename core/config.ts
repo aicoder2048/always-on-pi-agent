@@ -10,18 +10,13 @@ export function configureIdentity(identity: Profile | undefined) {
   agentName = identity?.name ?? "青鸟";
 }
 
-export function newsEnabled() {
-  const on = enabled("news");
-  if (on && process.env.AOA_SESSIONS !== "on")
-    throw new Error("News 需要多会话。请用 AOA_SESSIONS=on AOA_NEWS=on just aoa。");
-  return on;
+/** 单会话已退役。静默忽略旧设置会让人误以为仍在旧模式里，所以直接报错。 */
+export function checkRetired(env: NodeJS.ProcessEnv = process.env) {
+  if (env.AOA_SESSIONS && env.AOA_SESSIONS !== "on")
+    throw new Error(`单会话模式已退役，请去掉 AOA_SESSIONS=${env.AOA_SESSIONS} 再启动。原有数据会由多会话接管。`);
 }
-export function wordsEnabled() {
-  const on = enabled("words");
-  if (!on && process.env.AOA_SESSIONS === "off")
-    throw new Error("停用 Words 需要多会话。请用 AOA_SESSIONS=on AOA_WORDS=off just aoa。");
-  return on;
-}
+export const newsEnabled = () => enabled("news");
+export const wordsEnabled = () => enabled("words");
 export const workerName = "豆芽";
 
 /**

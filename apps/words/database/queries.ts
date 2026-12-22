@@ -16,42 +16,10 @@ export const queries = {
     words(db)
       .prepare(`SELECT correct FROM marks WHERE job_id=? AND word=?`)
       .get(...args),
-  firstReply: (db: Store<"words">) =>
-    words(db)
-      .prepare(
-        `SELECT id, body FROM outbox WHERE app='words' AND kind='info' AND status='unread' ORDER BY id LIMIT 1`,
-      )
-      .get(),
   latestApproval: (db: Store<"words">) =>
     words(db)
       .prepare(`SELECT max(id) AS id FROM outbox WHERE app='words' AND kind='approval' AND status='unread'`)
       .get(),
-  readOutput: (db: Store<"words">, ...args: SQLInputValue[]) =>
-    words(db)
-      .prepare(`UPDATE outbox SET status='read' WHERE app='words' AND id=?`)
-      .run(...args),
-  smalltalk: (db: Store<"words">) =>
-    words(db)
-      .prepare(
-        `SELECT id, body FROM outbox WHERE app='words' AND kind='smalltalk' AND status='unread' LIMIT 1`,
-      )
-      .get(),
-  feedback: (db: Store<"words">, ...args: SQLInputValue[]) =>
-    words(db)
-      .prepare(
-        `SELECT id, body FROM outbox WHERE app='words' AND job_id=? AND kind='feedback' AND status='unread'`,
-      )
-      .get(...args),
-  jobStatus: (db: Store<"words">, ...args: SQLInputValue[]) =>
-    words(db)
-      .prepare(`SELECT status FROM inbox WHERE app='words' AND id=?`)
-      .get(...args),
-  readDenial: (db: Store<"words">, ...args: SQLInputValue[]) =>
-    words(db)
-      .prepare(
-        `UPDATE outbox SET status='read' WHERE app='words' AND id=(SELECT max(id) FROM outbox WHERE app='words' AND job_id=? AND kind='info')`,
-      )
-      .run(...args),
   payload: (db: Store<"words">, ...args: SQLInputValue[]) =>
     words(db)
       .prepare(`SELECT payload FROM inbox WHERE app='words' AND id=?`)
@@ -208,13 +176,6 @@ export const queries = {
       .run(...args),
   waitingCount: (db: Store<"words">) =>
     words(db).prepare(`SELECT COUNT(*) AS n FROM inbox WHERE app='words' AND status='waiting'`).get(),
-  unreadList: (db: Store<"words">) =>
-    words(db)
-      .prepare(
-        `SELECT kind, job_id, strftime('%m-%d %H:%M', created/1000, 'unixepoch', 'localtime') AS time
-    FROM outbox WHERE app='words' AND status='unread' AND app='words' ORDER BY id`,
-      )
-      .all(),
   recentTasks: (db: Store<"words">) =>
     words(db)
       .prepare(

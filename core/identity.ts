@@ -185,7 +185,7 @@ function prepareProfile(choice: keyof typeof choices) {
   }
 }
 
-export function openIdentity(choice = process.env.AOA_IDENTITY, beforeUpgrade?: () => void) {
+export function openIdentity(choice = process.env.AOA_IDENTITY) {
   mkdirSync("context", { recursive: true });
   // 长事务独占单独的文件，Worker 仍能写入学习库。进程中断时 SQLite 自动释放锁。
   const lock = new DatabaseSync("context/host.lock");
@@ -205,7 +205,6 @@ export function openIdentity(choice = process.env.AOA_IDENTITY, beforeUpgrade?: 
   }
   try {
     const state = checkIdentityChoice(choice);
-    beforeUpgrade?.();
     if (state !== "ready") prepareProfile(state);
     const text = readProfile();
     db = openDb(memory);

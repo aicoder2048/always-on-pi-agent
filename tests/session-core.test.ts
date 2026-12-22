@@ -8,7 +8,6 @@ import { test, type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import {
   openSessionManager,
-  pendingSessions,
   type History,
   type Notice,
   type Run,
@@ -66,12 +65,10 @@ test("核心复制到空目录后无需安装 Pi 或业务模块", (t) => {
       "--input-type=module",
       "-e",
       `
-    import { openSessionManager, pendingSessions } from "./sessions/index.ts";
+    import { openSessionManager } from "./sessions/index.ts";
     import { DatabaseSync } from "node:sqlite";
     import assert from "node:assert/strict";
     const db = new DatabaseSync(":memory:");
-    assert.deepEqual(pendingSessions(db), []);
-    assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_schema").get().n, 0);
     const sm = openSessionManager({db, root: ".", runtime: {}});
     const id = sm.ensure("topic", "测试");
     sm.select(id);
@@ -124,11 +121,12 @@ test("事务回滚后不派发，引用幂等且隔离会话，按事件顺序�
   assert.throws(() => sm.accept(input(b, "a1")));
   assert.throws(() => sm.accept({ ...ctx, text: "变更" }));
   assert.equal(sm.snapshot().selectedId, b);
-  assert.deepEqual(pendingSessions(db), [a, b]);
+  const unread = () => sm.snapshot().sessions.filter((s) => s.unread).map((s) => s.id).sort();
+  assert.deepEqual(unread(), [a, b]);
   assert.throws(() => sm.seen(b, first));
   sm.seen(a, last);
   sm.seen(a, first);
-  assert.deepEqual(pendingSessions(db), [b]);
+  assert.deepEqual(unread(), [b]);
   await sm.close();
   const reopened = open();
   assert.equal(reopened.snapshot().selectedId, b);

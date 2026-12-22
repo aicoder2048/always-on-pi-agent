@@ -2,7 +2,7 @@ import { checkIdentityChoice } from "../core/identity.ts";
 import { DatabaseSync } from "node:sqlite";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { mainPrompt, readModel, readText, newsEnabled, wordsEnabled } from "../core/config.ts";
+import { checkRetired, mainPrompt, readModel, readText, wordsEnabled } from "../core/config.ts";
 import { createRequire } from "node:module";
 function checkPiVersion() {
   const pkg = "@earendil-works/pi-coding-agent";
@@ -21,7 +21,7 @@ function checkPiVersion() {
 }
 
 try {
-  newsEnabled();
+  checkRetired();
   checkPiVersion();
   if (process.env.AOA_UNIT && !["minute", "day"].includes(process.env.AOA_UNIT)) {
     throw new Error("AOA_UNIT 只能设置为 minute（分钟）或 day（天）。");

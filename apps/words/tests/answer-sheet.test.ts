@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { answerText, back, current, parseQuestions, record, skip, SKIPPED, startSheet } from "../ui/answer-sheet.ts";
-import { questionCard, quizCard } from "../ui/learning.ts";
 
 const quiz = [
   "1 | 中译英 | 恐龙生活在“古代的”世界 | 7 个字母",
@@ -55,34 +54,6 @@ test("题目行数和本轮词数对不上时，整组只收一次答案，原�
     assert.equal(sheet.total, 1);
     assert.equal(current(sheet, text), undefined);
     assert.equal(answerText(record(sheet, "1 ancient 2 露营 3 run")), "1 ancient 2 露营 3 run");
-    const card = quizCard(text, count, sheet);
-    assert.ok(card.rows.every((row) => !row.label?.startsWith("▶")));
-    assert.match(card.hint ?? "", /整组作答/);
   }
   assert.equal(startSheet(quiz, 3).whole, false);
-});
-
-test("题目卡标出已答和当前题，提示逐题作答的命令", () => {
-  const sheet = record(startSheet(quiz, 3), "ancient");
-  const card = quizCard(quiz, 3, sheet);
-  assert.match(card.rows[0].detail ?? "", /你的答案 · ancient/);
-  assert.match(card.rows[1].label ?? "", /^▶/);
-  assert.doesNotMatch(card.rows[2].label ?? "", /^▶/);
-  assert.match(card.hint ?? "", /回车提交本题.*\/aoa:words skip.*\/aoa:words back.*\/aoa:words done/);
-  assert.doesNotMatch(card.hint ?? "", /\|/);
-});
-
-test("答完一题只显示下一题的小卡片，回到上一题时带出原答案", () => {
-  let sheet = record(startSheet(quiz, 3), "ancient");
-  const next = questionCard(quiz, sheet, "第 1 题 · ancient");
-  assert.equal(next.title, "本轮练习 · 第 2 / 3 题");
-  assert.deepEqual(next.rows[0], { label: "已记下", text: "第 1 题 · ancient", tone: "muted" });
-  assert.equal(next.rows[1].text, "We set up camp by the lake.");
-  assert.equal(next.rows.length, 2);
-  sheet = record(sheet, "露营");
-  const previous = back(sheet);
-  assert.ok(typeof previous !== "string");
-  const again = questionCard(quiz, previous);
-  assert.equal(again.rows.length, 1);
-  assert.match(again.rows[0].detail ?? "", /原答案 · 露营.*重新输入会覆盖/);
 });

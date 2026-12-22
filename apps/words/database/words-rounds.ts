@@ -1,9 +1,7 @@
 import { endTrial } from "./words-goals.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { answerText, startSheet, type Sheet } from "../ui/answer-sheet.ts";
-import type { Card } from "../../../channels/tui/cards.ts";
 import { enqueue, transaction } from "../../../runtime/db.ts";
-import { questionCard, quizCard } from "../ui/learning.ts";
 import type { Review } from "./memory.ts";
 import type { Task } from "../prompts.ts";
 
@@ -20,9 +18,7 @@ export type Round = {
 
 export function openRounds(
   db: DatabaseSync,
-  selected: () => number | undefined,
   link: (key: string, job: number, session: number) => void,
-  submitted: (text: string, id: number) => Card,
   inputOwner: (id?: number) => void,
 ) {
   function active(): Round | undefined {
@@ -41,10 +37,6 @@ export function openRounds(
       revision: Number(row.revision),
     };
   }
-  function round() {
-    const r = active();
-    return r && !r.detached && r.session === selected() ? r : undefined;
-  }
   function begin(job: number, session: number, body: string, payload: string) {
     const task: Task = JSON.parse(payload);
     if (task.kind !== "quiz") throw new Error("找不到原题单。");
@@ -56,7 +48,6 @@ export function openRounds(
     `,
     ).run(job, session, body, JSON.stringify(task.words), JSON.stringify(sheet));
     inputOwner(session);
-    return { sheet, count: task.words.length };
   }
   function editRound(r: Round, change: (sheet: Sheet) => string | Sheet) {
     if (r.gradeId || r.detached) throw new Error("已交卷，等教练批改完。");
@@ -78,41 +69,6 @@ export function openRounds(
       return { answer, job };
     });
     return { sheet, grade };
-  }
-  let shown: { job: number; revision: number } | undefined;
-  function present(r = round()) {
-    shown = r && { job: r.job, revision: r.revision };
-  }
-  function stale(r: Round) {
-    if (shown?.job === r.job && shown.revision === r.revision) return;
-    present(r);
-    const card = r.sheet.whole ? quizCard(r.quiz, r.words.length, r.sheet) : questionCard(r.quiz, r.sheet);
-    card.rows.unshift({ text: "题单刚刚更新，请核对当前题目后再输入。", tone: "warning" });
-    return card;
-  }
-  function edit(change: (sheet: Sheet) => string | Sheet): Card | string {
-    const r = round();
-    if (!r) return "现在没有在答题。用 /aoa:outbox 打开练习题。";
-    if (r.gradeId) return "已交卷，等教练批改完。";
-    const outdated = stale(r);
-    if (outdated) return outdated;
-    const result = editRound(r, change);
-    if (typeof result === "string") return result;
-    const { sheet, grade } = result;
-    present();
-    if (grade) return submitted(grade.answer, grade.job);
-    const note =
-      sheet.index > r.sheet.index ? `第 ${sheet.index} 题 · ${sheet.answers[sheet.index - 1]}` : undefined;
-    return questionCard(r.quiz, sheet, note);
-  }
-  function done() {
-    const r = round();
-    if (!r) return "现在没有在答题。";
-    if (!r.gradeId) {
-      const outdated = stale(r);
-      if (outdated) return outdated;
-    }
-    return finish(r.job, r.revision);
   }
   function finish(job: number, revision: number): string {
     const r = active();
@@ -146,5 +102,5 @@ export function openRounds(
       AND grade_id IN (SELECT id FROM inbox WHERE app='words' AND status IN ('done','failed','cancelled','denied'));
     `);
   }
-  return { active, round, begin, edit, editRound, present, done, finish, reconcile };
+  return { active, begin, editRound, finish, reconcile };
 }

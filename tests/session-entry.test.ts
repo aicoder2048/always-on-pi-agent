@@ -1,7 +1,6 @@
 import { openDb } from "../runtime/db.ts";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -12,7 +11,6 @@ import main from "../extensions/main.ts";
 function workspace(t: TestContext) {
   const previous = process.cwd();
   const dir = mkdtempSync(join(tmpdir(), "session-entry-"));
-  const flag = process.env.AOA_SESSIONS;
   const choice = process.env.AOA_IDENTITY;
   process.env.AOA_IDENTITY = "create";
   t.after(() => {
@@ -23,15 +21,12 @@ function workspace(t: TestContext) {
   mkdirSync("context/apps/words", { recursive: true });
   writeFileSync("context/apps/words/words.txt", "hello: 你好");
   t.after(() => {
-    if (flag === undefined) delete process.env.AOA_SESSIONS;
-    else process.env.AOA_SESSIONS = flag;
     process.chdir(previous);
     rmSync(dir, { recursive: true, force: true });
   });
 }
 
-async function boot(t: TestContext, enabled: boolean) {
-  process.env.AOA_SESSIONS = enabled ? "on" : "";
+async function boot(t: TestContext) {
   const tools: string[] = [];
   const log: string[] = [];
   const handlers = new Map<string, (event: unknown, ctx?: unknown) => unknown>();
@@ -91,9 +86,9 @@ async function boot(t: TestContext, enabled: boolean) {
   };
 }
 
-test("启用、停用、再启用只装配一个输入处理器，旧模式保留选中项和学习记录", async (t) => {
+test("退出再启动只装配一个输入处理器，保留选中项和学习记录", async (t) => {
   workspace(t);
-  const first = await boot(t, true);
+  const first = await boot(t);
   assert.deepEqual(first.tools, []);
   assert.equal(first.handlers.has("before_agent_start"), false);
   await first.command("thread", "new 昆虫");
@@ -102,14 +97,9 @@ test("启用、停用、再启用只装配一个输入处理器，旧模式保�
   for (const hook of ["session_before_switch", "session_before_fork", "session_before_tree"])
     assert.deepEqual(first.handlers.get(hook)!({}), { cancel: true });
   assert.deepEqual(first.input("/unknown"), { action: "handled" });
+  await first.command("memory", "set words.likes 蜜蜂");
   await first.close();
-  const old = await boot(t, false);
-  assert.deepEqual(old.tools, ["enqueue_task"]);
-  assert.equal(old.commands.has("aoa:thread"), false);
-  assert.deepEqual(old.input("legacy"), { action: "continue" });
-  await old.command("memory", "set words.likes 蜜蜂");
-  await old.close();
-  const next = await boot(t, true);
+  const next = await boot(t);
   assert.match(next.log.join(""), /1 · 昆虫/);
   const db = new DatabaseSync("context/memory.db");
   t.after(() => db.close());
@@ -127,32 +117,28 @@ test("多会话初始化失败时拦截输入，禁止宿主接手", async (t) =
   process.env.AOA_IDENTITY = "adopt";
   db.exec("CREATE TABLE sm_schema(version INTEGER); INSERT INTO sm_schema VALUES(999)");
   db.close();
-  const instance = await boot(t, true);
+  const instance = await boot(t);
   assert.equal(instance.stopped, true);
   assert.deepEqual(instance.input("不要泄露"), { action: "handled" });
   assert.match(instance.log.join(""), /版本/);
 });
 
-test("停用检查按会话和任务号提示，旧模式不会领取多会话的待办", async (t) => {
-  const guard = join(process.cwd(), "runtime/session-host.ts");
+test("AOA_SESSIONS=off 启动时报错说明已退役，on 和空值照常", async (t) => {
   workspace(t);
-  const instance = await boot(t, true);
-  await instance.command("thread", "new 话题");
-  const db = new DatabaseSync("context/memory.db");
-  t.after(() => db.close());
-  db.exec(
-    `INSERT INTO inbox(app,kind,payload,status,created,updated) VALUES ('words','chat_task','{}','waiting',1,1)`,
-  );
-  await instance.close();
-  const run = () => spawnSync(process.execPath, [guard], { encoding: "utf8" });
-  const blocked = run();
-  assert.equal(blocked.status, 1);
-  assert.match(blocked.stderr, /AOA_SESSIONS=on.*\n任务 #1/);
-  assert.equal((await boot(t, false)).stopped, true);
-  assert.equal(db.prepare("SELECT status FROM inbox").get()?.status, "waiting");
-  db.exec("UPDATE inbox SET status='denied'");
-  const clean = run();
-  assert.equal(clean.status, 0, clean.stderr);
+  const flag = process.env.AOA_SESSIONS;
+  t.after(() => {
+    if (flag === undefined) delete process.env.AOA_SESSIONS;
+    else process.env.AOA_SESSIONS = flag;
+  });
+  process.env.AOA_SESSIONS = "off";
+  await assert.rejects(async () => main({} as ExtensionAPI), /单会话模式已退役.*AOA_SESSIONS=off/);
+  assert.equal(existsSync("context/memory.db"), false);
+  for (const value of ["on", ""]) {
+    process.env.AOA_SESSIONS = value;
+    const instance = await boot(t);
+    assert.equal(instance.stopped, false);
+    await instance.close();
+  }
 });
 
 test("仅青鸟启动时没有词表、教练配置或权限文件，隐藏 Words 命令", async (t) => {
@@ -166,7 +152,7 @@ test("仅青鸟启动时没有词表、教练配置或权限文件，隐藏 Word
     else process.env.AOA_NEWS = news;
     delete process.env.AOA_WORDS;
   });
-  const alone = await boot(t, true);
+  const alone = await boot(t);
   assert.equal(alone.stopped, false);
   for (const name of ["quiz", "add", "approve", "words", "progress", "done", "skip"]) {
     assert.equal(alone.commands.has("aoa:" + name), false, name);
@@ -199,7 +185,7 @@ test("青鸟注册 14 个带前缀的主命令，打开应用和读取统计不�
     if (previous === undefined) delete process.env.AOA_NEWS;
     else process.env.AOA_NEWS = previous;
   });
-  const ui = await boot(t, true);
+  const ui = await boot(t);
   const names =
     "identity agent heartbeat thread inbox outbox timer memory goals permissions approvals app words news";
   assert.deepEqual(
@@ -278,7 +264,7 @@ test("Telegram 由宿主轮询，两应用都停用仍可查状态，停用和�
           : [],
     });
   });
-  const invalid = await boot(t, true);
+  const invalid = await boot(t);
   await invalid.command("app");
   assert.match(invalid.log.at(-1)!, /Telegram 未启动/);
   assert.equal(invalid.stopped, false);
@@ -287,13 +273,13 @@ test("Telegram 由宿主轮询，两应用都停用仍可查状态，停用和�
   writeFileSync("context/channels.json", file);
   process.env.AOA_TELEGRAM = "off";
   process.env.AOA_NEWS_TELEGRAM = "on";
-  const off = await boot(t, true);
+  const off = await boot(t);
   await off.command("app");
   assert.match(off.log.at(-1)!, /Telegram 已关闭/);
   assert.equal(polls, 0);
   await off.close();
   process.env.AOA_TELEGRAM = "on";
-  const on = await boot(t, true);
+  const on = await boot(t);
   await t.waitFor(() => assert.equal(sent.length, 4), { timeout: 4000 });
   await on.command("app");
   assert.match(on.log.at(-1)!, /Telegram 收件与回执已开启/);
@@ -342,7 +328,7 @@ test("未设 Telegram 环境变量时，无配置静默未配置，放好 contex
     polls++;
     return Response.json({ ok: true, result: [] });
   });
-  const unconfigured = await boot(t, true);
+  const unconfigured = await boot(t);
   assert.doesNotMatch(unconfigured.log.join("\n"), /Telegram/);
   await unconfigured.command("app");
   assert.match(unconfigured.log.at(-1)!, /Telegram 未配置/);
@@ -350,7 +336,7 @@ test("未设 Telegram 环境变量时，无配置静默未配置，放好 contex
   await unconfigured.close();
 
   writeFileSync("context/channels.json", JSON.stringify({ telegram: { chatIds: ["7"], notify: true } }));
-  const auto = await boot(t, true);
+  const auto = await boot(t);
   await t.waitFor(
     async () => {
       await auto.command("app");

@@ -34,7 +34,7 @@ function classroom(t: TestContext) {
   mkdirSync(join(cwd, "context/apps/words"), { recursive: true });
   const words = join(cwd, "context/apps/words/words.txt");
   writeFileSync(words, "hello: 你好");
-  writeFileSync(join(cwd, "caffeinate"), '#!/bin/sh\nprintf "%s\\n" "$AOA_UNIT" "$AOA_SESSIONS" "$@"\n', {
+  writeFileSync(join(cwd, "caffeinate"), '#!/bin/sh\nprintf "%s\\n" "$AOA_UNIT" "$@"\n', {
     mode: 0o700,
   });
   const piVersion = (version: string) =>
@@ -71,7 +71,7 @@ test("just list 和 just words 列出可执行命令，选词表仍需确认", (
   assert.match(list, /always-on-agent/);
   assert.match(list, /aoa/);
   assert.match(list, /just aoa demo/);
-  assert.match(list, /AOA_SESSIONS=off just aoa/);
+  assert.doesNotMatch(list, /AOA_SESSIONS/);
   assert.doesNotMatch(list, /^\s*just (?:demo|json-demo)\b/m);
   const choices = just(["words"]);
   assert.match(choices, /just words cet4 demo/);
@@ -89,14 +89,14 @@ test("just list 和 just words 列出可执行命令，选词表仍需确认", (
 test("默认按天，demo 按分钟，只有后续参数传给 Pi", (t) => {
   const { just } = classroom(t);
   for (const command of ["always-on-agent", "aoa"]) {
-    const start = "on\n-i\npi\n-e\nextensions/main.ts\n--models\n\n";
+    const start = "-i\npi\n-e\nextensions/main.ts\n--models\n\n";
     assert.ok(just([command]).startsWith("day\n" + start));
     const demo = just([command, "demo"], "", "day");
     assert.ok(demo.startsWith("minute\n" + start));
-    assert.ok(demo.endsWith("--no-tools\n"));
+    assert.match(demo, /\n--no-tools\n/);
     for (const args of [[], ["demo"]]) {
       const output = just([command, ...args, "--model", "有 空格"]);
-      assert.ok(output.endsWith("--no-tools\n--model\n有 空格\n"));
+      assert.ok(output.endsWith("\n--model\n有 空格\n"));
     }
   }
   assert.ok(just(["aoa"], "", "minute").startsWith("minute\n"));
@@ -130,21 +130,23 @@ test("全局 pi 版本和 package.json 不一致时拒绝启动", (t) => {
   assert.equal(result.stdout, "");
 });
 
-test("默认导出 AOA_SESSIONS=on，显式关闭时恢复旧工具和提示词", (t) => {
-  const { just, run } = classroom(t);
-  for (const sessions of [undefined, "", "on", "off"]) {
+test("主进程固定不带工具，AOA_SESSIONS=off 说明已退役，on 和空值照常启动", (t) => {
+  const { cwd, just, run } = classroom(t);
+  for (const sessions of [undefined, "", "on"]) {
     const flags = just(["aoa", "demo", "--model", "有 空格"], "", "", sessions).trimEnd().split("\n");
-    assert.deepEqual(flags.slice(0, 6), ["minute", sessions || "on", "-i", "pi", "-e", "extensions/main.ts"]);
+    assert.deepEqual(flags.slice(0, 5), ["minute", "-i", "pi", "-e", "extensions/main.ts"]);
     assert.deepEqual(flags.slice(-2), ["--model", "有 空格"]);
-    for (const flag of ["--no-session", "--no-mcp", "--no-extensions"]) assert.ok(flags.includes(flag), flag);
-    assert.equal(flags.includes("--no-tools"), sessions !== "off");
-    for (const flag of ["--tools", "enqueue_task", "--system-prompt", "core/prompts/main-agent.system.md"])
-      assert.equal(flags.includes(flag), sessions === "off", flag);
+    for (const flag of ["--no-session", "--no-tools", "--no-mcp", "--no-extensions"])
+      assert.ok(flags.includes(flag), flag);
+    for (const flag of ["--tools", "--system-prompt"]) assert.equal(flags.includes(flag), false, flag);
   }
-  const invalid = run(["aoa"], "", "", "of");
-  assert.notEqual(invalid.status, 0);
-  assert.match(invalid.stderr, /AOA_SESSIONS.*on.*off/);
-  assert.equal(invalid.stdout, "");
+  for (const value of ["off", "of"]) {
+    const retired = run(["aoa"], "", "", value);
+    assert.notEqual(retired.status, 0);
+    assert.match(retired.stderr, new RegExp(`单会话模式已退役.*AOA_SESSIONS=${value} `));
+    assert.equal(retired.stdout, "");
+  }
+  assert.equal(existsSync(join(cwd, "context/memory.db")), false);
 });
 
 test("保存 Telegram Token 时拒绝已退役的渠道变量，不碰钥匙串", (t) => {
@@ -225,7 +227,7 @@ test("未知服务商、缺失、重复或无效的模型配置均不改文件",
   }
 });
 
-test("仅青鸟只检查主模型，拒绝不支持的会话组合", (t) => {
+test("仅青鸟只检查主模型", (t) => {
   const { words, cwd, just, run } = classroom(t);
   for (const file of [
     words,
@@ -240,9 +242,6 @@ test("仅青鸟只检查主模型，拒绝不支持的会话组合", (t) => {
     delete process.env.AOA_WORDS;
   });
   assert.match(just(["aoa"]), /--no-tools/);
-  const unsupported = run(["aoa"], "", "", "off");
-  assert.notEqual(unsupported.status, 0);
-  assert.match(unsupported.stderr, /AOA_SESSIONS=on/);
   process.env.AOA_WORDS = "oops";
   assert.match(run(["aoa"]).stderr, /AOA_WORDS.*on.*off/);
   process.env.AOA_WORDS = "on";
@@ -282,8 +281,8 @@ function appChoices(t: TestContext) {
     '#!/bin/sh\nprintf "words=%s news=%s\\n" "${AOA_WORDS-默认}" "${AOA_NEWS-默认}"\n',
     { mode: 0o700 },
   );
-  const ok = (args: string[], sessions?: string) => {
-    const result = run(args, "", "", sessions);
+  const ok = (args: string[]) => {
+    const result = run(args);
     assert.equal(result.status, 0, result.stderr);
     return result.stdout.trim();
   };
@@ -310,7 +309,7 @@ test("just apps 增减应用后，just aoa 按保存的选择启动", (t) => {
   assert.equal(readFileSync(join(cwd, "apps/installed.json"), "utf8"), manifest);
 });
 
-test("环境变量临时覆盖保存的选择，单会话仍自动跳过 News", (t) => {
+test("环境变量临时覆盖保存的选择", (t) => {
   const { ok } = appChoices(t);
   ok(["apps", "remove", "words", "news"]);
   process.env.AOA_WORDS = "on";
@@ -318,7 +317,7 @@ test("环境变量临时覆盖保存的选择，单会话仍自动跳过 News", 
   assert.match(ok(["apps"]), /words +停用.*AOA_WORDS=on/);
   delete process.env.AOA_WORDS;
   ok(["apps", "add", "words", "news"]);
-  assert.equal(ok(["aoa"], "off"), "words=默认 news=默认");
+  assert.equal(ok(["aoa"]), "words=默认 news=默认");
 });
 
 test("清单默认停用的应用，添加后随 just aoa 启用", (t) => {

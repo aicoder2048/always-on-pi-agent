@@ -6,12 +6,10 @@ import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { newsEnabled } from "../core/config.ts";
 import { enqueue, mail } from "../runtime/db.ts";
 import { mountHost } from "../extensions/main.ts";
 import { reviews } from "../apps/words/database/memory.ts";
 import type { Provider } from "../apps/news/types.ts";
-import { assertCanDisable } from "../runtime/session-host.ts";
 import { chatBlocker } from "../apps/words/smalltalk.ts";
 
 const excerpt = "仓库机器人在固定光照下抓取十次，成功九次。";
@@ -84,7 +82,6 @@ function classroom(t: TestContext, fail = false) {
   writeFileSync("context/apps/words/words.txt", "apple: 苹果\nwalk: 步行");
   process.env = {
     ...env,
-    AOA_SESSIONS: "on",
     AOA_WEB: "on",
     AOA_IDENTITY: "create",
     AOA_UNIT: "day",
@@ -341,7 +338,6 @@ for (const outcome of ["交付", "失败", "停止", "撤权", "关停"]) {
     assert.equal(count("marks"), 4);
     assert.equal(count("coach_dispatches JOIN inbox ON job_id=inbox.id WHERE kind='news'"), 0);
     assert.equal(count("sm_events WHERE payload LIKE '%抓取十次%'"), 0);
-    assert.throws(() => assertCanDisable(db), /AOA_NEWS=on/);
     const again = await c.boot();
     assert.equal(identity(), owner);
     assert.equal(selected(), before.selected);
@@ -366,7 +362,7 @@ for (const outcome of ["交付", "失败", "停止", "撤权", "关停"]) {
   });
 }
 
-test("News 独立启动，停用时不消费简报，旧模式拒绝启用", async (t) => {
+test("News 独立启动，停用时不消费简报", async (t) => {
   const c = classroom(t);
   process.env.AOA_WORDS = "off";
   for (const path of [
@@ -375,9 +371,6 @@ test("News 独立启动，停用时不消费简报，旧模式拒绝启用", asy
     "apps/words/prompts/worker-subagent.system.md",
   ])
     rmSync(path);
-  process.env.AOA_SESSIONS = "off";
-  assert.throws(newsEnabled, /AOA_SESSIONS=on/);
-  process.env.AOA_SESSIONS = "on";
   const { db, command, commands, close, browser } = await c.boot();
   assert.equal(commands.has("aoa:quiz"), false);
   assert.equal(commands.has("aoa:outbox"), true);

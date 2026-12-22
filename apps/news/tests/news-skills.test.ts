@@ -34,7 +34,7 @@ async function workspace(t: TestContext) {
     cpSync(path, join(dir, path), { recursive: true });
   process.chdir(dir);
   mkdirSync("context/apps/news", { recursive: true });
-  process.env = { ...env, AOA_SESSIONS: "on" };
+  process.env = { ...env };
   delete process.env.AOA_NEWS;
   delete process.env.AOA_NEWS_SOURCE;
   const requests = fixture(t, validReplies());
@@ -91,13 +91,10 @@ async function workspace(t: TestContext) {
   };
 }
 
-test("默认多会话可直接 /news，四源技能与主模型共用任务号并生成一份简报", async (t) => {
+test("默认可直接 /news，四源技能与主模型共用任务号并生成一份简报", async (t) => {
   const { db, start, requests, answer } = await workspace(t);
   const active = () => installed().find((e) => e.id === "news")?.active;
   assert.equal(active(), true);
-  process.env.AOA_SESSIONS = "off";
-  assert.equal(active(), false);
-  process.env.AOA_SESSIONS = "on";
   process.env.AOA_NEWS = "off";
   assert.equal(active(), false);
   delete process.env.AOA_NEWS;

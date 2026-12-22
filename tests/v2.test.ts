@@ -135,7 +135,6 @@ function practiceHost(db: HostOptions["db"]) {
     paint() {},
     busy: () => false,
     quizUnavailable: () => "无题",
-    submitted: () => ({ title: "交卷", rows: [] }),
     approvals: () => "无",
     enqueueTool,
     runtime: {
@@ -173,8 +172,14 @@ test("打开试验题后退出，保留已出题事实并结束等待批改", as
   const host = await practiceHost(db());
   try {
     host.outbox("");
-    assert.equal(host.round()?.sheet.index, 0);
-    host.done();
+    const quiz = host.web!.snapshot().quiz!;
+    assert.equal(quiz.sheet.index, 0);
+    host.web!.act({
+      action: "finish",
+      objectId: String(quiz.id),
+      requestId: "finish",
+      args: { revision: quiz.revision, confirm: true },
+    });
   } finally {
     await host.close();
   }

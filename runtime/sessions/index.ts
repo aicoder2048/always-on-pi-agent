@@ -2,7 +2,6 @@ import { openStore, unavailable, type Input } from "./store.ts";
 import type { Attempt, FileRef, History, Notice, Options, Preview, Runtime, Snapshot } from "./types.ts";
 
 export * from "./types.ts";
-export { pendingSessions } from "./store.ts";
 
 export async function createPiRuntime(options: import("./pi-runtime.ts").PiOptions): Promise<Runtime> {
   return (await import("./pi-runtime.ts")).createPiRuntime(options);
