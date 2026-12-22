@@ -185,7 +185,7 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 
 ## 7. 已确认的决定
 
-2026-12-22 用户确认全部按建议执行。决定 1、2、3、6、7 已在 Stage 1 落实，决定 5 已在 Stage 2 落实，决定 4 和 8 已在 Stage 4 落实。
+2026-12-22 用户确认全部按建议执行。决定 1、2、3、6、7 已在 Stage 1 落实，决定 5 已在 Stage 2 落实，决定 4 和 8 已在 Stage 4 落实，决定 9 待 Stage 5 落实。
 
 | # | 问题 | 决定 | 理由 |
 |---|---|---|---|
@@ -197,6 +197,7 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 | 6 | News 网页还有哪些没做完 | 用户未另列遗留项，按 Stage 1 的通用核对项收尾 | 从差异里看不出原计划 |
 | 7 | 工作区里其他未提交改动（`just apps list`、Words 提示词、`context/words.txt`、路线图） | 开工前分别提交。`context/words.txt` 是用户用 `just words tech` 选的词库，属有意改动 | 避免与改造混在一起 |
 | 8 | 第三方应用的主动送达（Stage 4 开工前追加） | 纳入，按应用单独准许，默认关闭 | 没有它，提醒类应用只能让人自己来翻未读 |
+| 9 | 应用自己的 `preflight()` 没通过时（Stage 4 结束时追加） | 放宽，只停用该应用，青鸟继续启动，Stage 5 实施 | 与决定 4 一致。代价是词表缺失时不再拦住启动，所以原因要在启动提示和 `/aoa:app` 里写清楚 |
 
 闲聊到达后「把下一次输入导向该会话」是正在使用的功能，保留为通用会话接口。
 
@@ -358,7 +359,7 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 - `status()` 返回文字、会话和细节，会话清单也用它。新增 `created()`，用来说明中断的对话派过哪些任务。
 - 没有加语音接口。Words 与 News 仍直接使用 `services/`，第三方需要时再定。
 - `sessions` 能力交出的会话接口没有逐项限定范围，获准的应用能操作任何会话。与「只装可信代码」的前提一致，只应准给确实需要的应用。
-- `just aoa` 的启动前检查遇到加载不了的应用只提示并继续；应用自己的 `preflight()` 报错仍会拒绝启动，例如词表缺失。决定 4 只覆盖启动之后，是否也放宽留待 Stage 5 决定。
+- `just aoa` 的启动前检查遇到加载不了的应用只提示并继续；应用自己的 `preflight()` 报错仍会拒绝启动，例如词表缺失。决定 4 只覆盖启动之后。用户随后确认放宽，见决定 9，在 Stage 5 实施。
 - Words 与 News 自己在数据库层登记目标，没有改用 `goals` 成员。失败时由宿主统一撤回，效果相同。
 
 **留给 Stage 5**
@@ -375,6 +376,8 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 2. 新增 `just verify-plugins`，收纳下节的守门测试。
 3. 更新 `apps/README.md`、项目 README、应用边界文档和路线图。
 4. 在真实工作区的副本上演练升级与回退，再用真实 Pi 验证四种组合。
+5. 落实决定 9。`preflight()` 报错只停用该应用，`just aoa` 与宿主启动后都说明原因，数据不变。先改写要求整体拒绝启动的现有测试。身份、Pi 版本、主模型和重复启动等宿主自己的检查仍然拦住启动。
+6. 处理 Stage 4 留下的三项，见[留给 Stage 5](#stage-4-取消特权通道)。
 
 **Success Criteria**: 第 9 节全部通过。
 **Tests**: 见第 9 节。
