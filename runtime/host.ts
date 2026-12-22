@@ -88,7 +88,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
   /** 没能启动的应用和原因。它的数据保持原样，任务、审批和命令都暂不处理。 */
   const failed = new Map<string, string>();
   const fail = (id: string, error: unknown) => failed.set(id, error instanceof Error ? error.message : String(error));
-  const failure = (id: string) => `${appName(id)} 启动失败：${failed.get(id)}。数据没有改动，修好后重启${agentName}。`;
+  const failure = (id: string) => `${appName(id)} 启动失败：${failed.get(id)?.replace(/。$/, "")}。数据没有改动，修好后重启${agentName}。`;
   for (const { id } of entries) {
     try {
       const app = loadApp(id);

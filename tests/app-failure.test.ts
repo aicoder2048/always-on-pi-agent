@@ -31,7 +31,7 @@ const failures: Record<string, { source: string; allow?: string[]; capabilities?
     reason: /工具重复 enqueue_task/,
   },
   "启动前检查没通过": {
-    source: bad(`export const start = () => ({});`, `export function preflight() { throw new Error("缺少种子"); }`),
+    source: bad(`export const start = () => ({});`, `export function preflight() { throw new Error("缺少种子。"); }`),
     reason: /缺少种子/,
   },
   "启动前检查写成异步": {
@@ -84,6 +84,7 @@ for (const [name, { source, allow: granted = allow, capabilities = granted, reas
     const h = await c.boot();
     assert.equal(h.down(), false, c.notices.join("\n"));
     assert.match(c.notices.join("\n"), reason);
+    assert.doesNotMatch(c.notices.join("\n"), /。。/);
     assert.match(await h.command("app"), /Bad[^}]*启动失败/);
     assert.match(await h.command("app"), reason);
     assert.match(await h.command("bad"), reason);
