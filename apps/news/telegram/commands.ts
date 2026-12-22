@@ -7,6 +7,8 @@ export type Hooks = {
   canNotify(job: number): boolean;
   origin(): string | undefined;
   audioPending(reportId: number): boolean;
+  sitePending?(): boolean;
+  siteError?(): string;
 };
 
 export function accept(store: Notices, hooks: Hooks, { binding, manager, key, text }: Incoming) {

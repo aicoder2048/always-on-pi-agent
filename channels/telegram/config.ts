@@ -63,12 +63,21 @@ const privateMessage = Type.Object({
   text: Type.String({ maxLength: 4096 }),
 });
 
+export type Incoming = {
+  chat: string;
+  binding: string;
+  key: string;
+  manager: boolean;
+  text: string;
+  messageId?: number;
+};
+
 export function authenticate(
   config: TelegramConfig,
   bot: string,
   manager: string | undefined,
   message: unknown,
-) {
+): Incoming | undefined {
   if (
     !Value.Check(privateMessage, message) ||
     message.chat.id !== message.from.id ||
@@ -86,10 +95,9 @@ export function authenticate(
     key: `${binding}:${message.message_id}`,
     manager: manager === chat,
     text: message.text.trim(),
+    messageId: message.message_id,
   };
 }
-
-export type Incoming = NonNullable<ReturnType<typeof authenticate>>;
 
 const privateCallback = Type.Object({
   id: Type.String({ minLength: 1, maxLength: 128 }),

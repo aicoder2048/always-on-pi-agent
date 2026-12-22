@@ -322,7 +322,7 @@ export function createTelegramRouter(options: RouterOptions) {
         canonicalText: text,
         now: now(),
       });
-      return { app: "core", managed: true, kind: "reply", job: event, body: "已收到，正在处理。" };
+      return { app: "core", managed: true, kind: "ack", job: event, body: "", react: "👀", typing: true };
     } catch {
       return { app: "core", managed: true, kind: "reply", job: null, body: "无法接收对话，请在本机检查远程私聊。" };
     }
@@ -546,7 +546,7 @@ export function createTelegramRouter(options: RouterOptions) {
         `INSERT OR IGNORE INTO telegram_pending_intents(event_key,bot,chat,binding,managed,text,state,created)
          VALUES (?,?,?,?,?,?,'pending',?)`,
       ).run(input.key, bot, input.chat, input.binding, Number(manager), text, now());
-      return { app: "core", managed: manager, kind: "deferred", job: null, body: "" };
+      return { app: "core", managed: manager, kind: "deferred", job: null, body: "", react: "👀", typing: true };
     }
 
     // Stage 6: Safe fallback to isolated Qingniao remote chat (manager only, tools: [])

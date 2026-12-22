@@ -388,3 +388,92 @@ test("callback_query auth, answerCallbackQuery, cross-app reply routing and opt-
   );
   await client.close();
 });
+
+test("ack reply uses best-effort reaction + typing without noisy text bubble, still delivers done, and respects notify=false", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  const previous = process.env.TELEGRAM_BOT_TOKEN;
+  process.env.TELEGRAM_BOT_TOKEN = "123:fake";
+  t.after(() => {
+    db.close();
+    if (previous === undefined) delete process.env.TELEGRAM_BOT_TOKEN;
+    else process.env.TELEGRAM_BOT_TOKEN = previous;
+  });
+  let counter = 0;
+  let updates: unknown[] = [];
+  let reactionShouldFail = false;
+  let ready = false;
+  const calls: Array<{ method: string; body: Record<string, unknown> }> = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    const method = url.split("/").pop()!;
+    const body = JSON.parse(String(init.body));
+    calls.push({ method, body });
+    if (method === "getUpdates") return Response.json({ ok: true, result: updates.splice(0) });
+    if ((method === "setMessageReaction" || method === "sendChatAction") && reactionShouldFail) {
+      throw new Error("telegram rejected reaction");
+    }
+    return Response.json({ ok: true, result: true });
+  });
+
+  const chatReceiver: Receiver = {
+    app: "core",
+    accept(input) {
+      return { managed: true, job: input.messageId ?? 1, kind: "ack", body: "", react: "👀", typing: true };
+    },
+    finished: () => ready,
+    scheduled: () => [],
+    message: ({ kind, job }) => (kind === "done" ? { text: `final reply #${job}` } : false),
+  };
+
+  // 1. Normal notify=true flow: reaction + typing, zero sendMessage while in-flight, real reply once done
+  const client = openTelegram(db, parseTelegram(settings), [chatReceiver]);
+  client.poll();
+  await client.idle();
+
+  updates = [{ update_id: ++counter, message: message(10, "hi") }];
+  client.poll();
+  await client.idle();
+
+  assert.deepEqual(
+    calls.filter((c) => c.method === "setMessageReaction").map((c) => c.body),
+    [{ chat_id: "11", message_id: 10, reaction: [{ type: "emoji", emoji: "👀" }] }],
+  );
+  assert.deepEqual(
+    calls.filter((c) => c.method === "sendChatAction").map((c) => c.body),
+    [{ chat_id: "11", action: "typing" }],
+  );
+  assert.equal(calls.filter((c) => c.method === "sendMessage").length, 0);
+
+  // Even if reaction/typing fails on another message, delivery stays completely healthy
+  reactionShouldFail = true;
+  updates = [{ update_id: ++counter, message: message(11, "second") }];
+  client.poll();
+  await client.idle();
+  assert.equal(calls.filter((c) => c.method === "sendMessage").length, 0);
+
+  ready = true;
+  client.poll();
+  await client.idle();
+  assert.deepEqual(
+    calls.filter((c) => c.method === "sendMessage").map((c) => c.body.text),
+    ["final reply #10", "final reply #11"],
+  );
+  await client.close();
+
+  // 2. notify=false: ack is stored silent, no reaction/typing sent, and enabling notify later won't replay done
+  reactionShouldFail = false;
+  calls.length = 0;
+  const silentClient = openTelegram(db, parseTelegram({ chatIds: ["11"], notify: false }), [chatReceiver]);
+  updates = [{ update_id: ++counter, message: message(12, "quiet") }];
+  silentClient.poll();
+  await silentClient.idle();
+  assert.equal(calls.filter((c) => c.method === "setMessageReaction").length, 0);
+  assert.equal(calls.filter((c) => c.method === "sendChatAction").length, 0);
+  assert.equal(calls.filter((c) => c.method === "sendMessage").length, 0);
+  await silentClient.close();
+
+  const resumed = openTelegram(db, parseTelegram(settings), [chatReceiver]);
+  resumed.poll();
+  await resumed.idle();
+  assert.equal(calls.filter((c) => c.method === "sendMessage").length, 0);
+  await resumed.close();
+});

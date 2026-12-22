@@ -110,7 +110,7 @@ export function mount() {
       news = runtime.news;
     },
     connect(ctx: ExtensionContext, offline: boolean, channelStatus?: () => string) {
-      delivery = runtime.connect(offline, channelStatus);
+      delivery = runtime.connect(offline, channelStatus, (message) => ctx.ui.notify(message, "warning"));
       if (delivery.error()) ctx.ui.notify(delivery.error(), "warning");
     },
     telegram: () => delivery!.telegram,

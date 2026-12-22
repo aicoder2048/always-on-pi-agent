@@ -53,6 +53,8 @@ function makeFixture(t: TestContext) {
   const sent: SentPayload[] = [];
   const menus: Array<{ commands: Array<{ command: string; description: string }> }> = [];
   const acks: Array<{ callback_query_id: string; text?: string }> = [];
+  const reactions: Array<{ chat_id: string; message_id: number; reaction: Array<{ type: string; emoji: string }> }> = [];
+  const actions: Array<{ chat_id: string; action: string }> = [];
 
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body));
@@ -63,6 +65,14 @@ function makeFixture(t: TestContext) {
     }
     if (url.endsWith("/answerCallbackQuery")) {
       acks.push(body);
+      return Response.json({ ok: true, result: true });
+    }
+    if (url.endsWith("/setMessageReaction")) {
+      reactions.push(body);
+      return Response.json({ ok: true, result: true });
+    }
+    if (url.endsWith("/sendChatAction")) {
+      actions.push(body);
       return Response.json({ ok: true, result: true });
     }
     assert.ok(url.endsWith("/sendMessage"), url);
@@ -129,7 +139,7 @@ function makeFixture(t: TestContext) {
     await bot.idle();
   }
 
-  return { db, path, site, sent, menus, acks, connect, pollMessages, pollCallbacks };
+  return { db, path, site, sent, menus, acks, reactions, actions, connect, pollMessages, pollCallbacks };
 }
 
 function createWordsStubReceiver(onQuiz?: () => number): Receiver {
@@ -472,7 +482,7 @@ test("Words 与 News 自然语言端到端：出题完成通知、白名单调�
 });
 
 test("二级异步模型分类器（mock）：高置信度直行、中置信度确认、消歧、拦截幻觉与未启用动作、异常回落隔离对话", async (t) => {
-  const { db, path, site, sent, connect, pollMessages } = makeFixture(t);
+  const { db, path, site, sent, reactions, actions, connect, pollMessages } = makeFixture(t);
   installGoals(db, "demo-agent-id");
   await goalsCommand(db, "new 探索聚变能源", async () => "", false);
   const { receiver: news } = createRealNewsReceiver(db, site);
@@ -532,12 +542,18 @@ test("二级异步模型分类器（mock）：高置信度直行、中置信度�
   await pollMessages(bot, [10, "确认"]);
   assert.match(sent.at(-1)!.text, /调研请求 #1[\s\S]*可控核聚变/);
 
-  // 3. Disabled/hallucinated action -> rejected & safely falls back to isolated remote chat
+  // 3. Disabled/hallucinated action -> rejected & safely falls back to isolated remote chat (no noisy ack bubble!)
+  const sentBeforeChat = sent.length;
   await pollMessages(bot, [10, "来一套单词吧"]);
   assert.equal(chatSubmissions.length, 1);
   assert.equal(chatSubmissions[0][2], "来一套单词吧");
   await pollMessages(bot);
-  assert.equal(sent.at(-1)!.text, "青鸟聊天回复 #1");
+  assert.deepEqual(
+    sent.slice(sentBeforeChat).map((m) => m.text),
+    ["青鸟聊天回复 #1"],
+  );
+  assert.ok(reactions.some((r) => r.reaction[0]?.emoji === "👀"));
+  assert.ok(actions.some((a) => a.action === "typing"));
 
   // 4. Clarify -> disambiguation card -> "取消" cancels cleanly
   await pollMessages(bot, [10, "我要查一下"]);

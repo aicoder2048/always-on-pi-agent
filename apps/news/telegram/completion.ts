@@ -29,6 +29,7 @@ export function completion(
   const report = Number(row.id);
   const at = Number(row.updated);
   const age = Date.now() - at;
+  if (!site && age >= 0 && age < 15_000 && hooks.sitePending?.()) return;
   if (site && age >= 0 && age < 300_000 && hooks.audioPending(report)) return;
   const body = String(row.body);
   const minutes = Math.max(
@@ -45,7 +46,11 @@ export function completion(
     `📅 ${new Date(at).toLocaleString("zh-CN")}`,
     `📖 预计阅读 ${minutes} 分钟`,
   ];
-  if (!site) lines.push(`📁 本地报告 #${report} · 在 Pi 中使用 /aoa:news open → 简报`);
+  if (!site) {
+    lines.push(`📁 本地报告 #${report} · 在 Pi 中使用 /aoa:news open → 简报`);
+    if (hooks.siteError?.())
+      lines.push("⚠️ 私有网页暂未连接（请检查本机 Tailscale 状态及 443 端口），恢复后即可直接点击查看");
+  }
   const keyboard = [[{ text: "📖 阅读完整报告", url: `${site}/${report}.html` }]];
   if (manager) keyboard.push([{ text: "📚 查看历史报告", url: `${site}/index.html` }]);
   return {

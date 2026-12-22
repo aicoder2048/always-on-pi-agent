@@ -36,6 +36,8 @@ function fixture(t: TestContext) {
   let batch: unknown[] = [];
   const sent: { text: string; chat_id: string; reply_markup?: unknown }[] = [];
   const menus: { commands: { command: string; description: string }[] }[] = [];
+  const reactions: { chat_id: string; message_id: number; reaction: { type: string; emoji: string }[] }[] = [];
+  const actions: { chat_id: string; action: string }[] = [];
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     if (url.endsWith("/getUpdates")) return Response.json({ ok: true, result: batch.splice(0) });
     if (url.endsWith("/setMyCommands")) {
@@ -43,6 +45,14 @@ function fixture(t: TestContext) {
       return Response.json({ ok: true, result: true });
     }
     if (url.endsWith("/answerCallbackQuery")) return Response.json({ ok: true, result: true });
+    if (url.endsWith("/setMessageReaction")) {
+      reactions.push(JSON.parse(String(init.body)));
+      return Response.json({ ok: true, result: true });
+    }
+    if (url.endsWith("/sendChatAction")) {
+      actions.push(JSON.parse(String(init.body)));
+      return Response.json({ ok: true, result: true });
+    }
     sent.push(JSON.parse(String(init.body)));
     return Response.json({ ok: true });
   });
@@ -73,7 +83,7 @@ function fixture(t: TestContext) {
     bot.poll();
     await bot.idle();
   }
-  return { path, config, db, sites, warnings, sent, menus, connect, poll };
+  return { path, config, db, sites, warnings, sent, menus, reactions, actions, connect, poll };
 }
 
 test("旧开关和原渠道路径仅启用 News，新开关优先，不改旧文件", async (t) => {
@@ -108,7 +118,7 @@ test("旧开关和原渠道路径仅启用 News，新开关优先，不改旧文
 });
 
 test("管理者明确开启远程聊天，仅回复原会话，不把未知命令或本机审批命令交给模型", async (t) => {
-  const { path, sent, menus, poll, connect } = fixture(t);
+  const { path, sent, menus, reactions, actions, poll, connect } = fixture(t);
   const received: string[][] = [];
   const remote = {
     submit: (...args: string[]) => received.push(args),
@@ -122,11 +132,15 @@ test("管理者明确开启远程聊天，仅回复原会话，不把未知命�
   assert.deepEqual(received, [["telegram:123:10", "telegram:123:10:5", "你好"]]);
   assert.deepEqual(
     sent.map((r) => r.chat_id),
-    ["10", "10", "10"],
+    ["10", "10"],
   );
   assert.match(sent[0].text, /本机终端[\s\S]*\/aoa:approvals/);
-  assert.equal(sent[1].text, "已收到，正在处理。");
-  assert.equal(sent[2].text, "会话回复 1");
+  assert.equal(sent[1].text, "会话回复 1");
+  assert.equal(sent.some((r) => /已收到|正在处理/.test(r.text)), false);
+  assert.deepEqual(reactions, [
+    { chat_id: "10", message_id: 5, reaction: [{ type: "emoji", emoji: "👀" }] },
+  ]);
+  assert.deepEqual(actions, [{ chat_id: "10", action: "typing" }]);
   assert.equal(menus.length, 1);
   assert.ok(menus[0].commands.some((c) => c.command === "status"));
   assert.equal(menus[0].commands.some((c) => c.command === "words" || c.command === "news"), false);

@@ -202,10 +202,13 @@ export function telegramReceiver(db: NewsStore, hooks: Hooks): Receiver {
     message({ kind, job, manager, site, body }) {
       if (job !== null && !hooks.canNotify(job)) return false;
       if (kind === "done" && job !== null) return completion(store, job, hooks, site, manager);
-      if (kind === "index")
-        return {
-          text: site ? `📚 查看历史报告\n${site}/index.html` : "私有网页暂不可用，请在 Pi 中用 /aoa:news open 查看简报。",
-        };
+      if (kind === "index") {
+        if (site) return { text: `📚 查看历史报告\n${site}/index.html` };
+        const siteHint = hooks.siteError?.()
+          ? "\n⚠️ 私有网页暂未连接（请检查本机 Tailscale 状态及 443 端口）。"
+          : "";
+        return { text: `私有网页暂不可用，请在 Pi 中用 /aoa:news open 查看简报。${siteHint}` };
+      }
       if (kind === "latest") {
         const items = store.latestReports(3);
         if (!items.length) {
@@ -236,6 +239,8 @@ export function telegramReceiver(db: NewsStore, hooks: Hooks): Receiver {
           };
         }
         lines.push("📁 请在 Pi 中用 /aoa:news open → 简报 查看全文。");
+        if (hooks.siteError?.())
+          lines.push("⚠️ 私有网页暂未连接（请检查本机 Tailscale 状态及 443 端口）。");
         return { text: lines.join("\n") };
       }
       if (kind === "reply") return { text: body };

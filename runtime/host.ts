@@ -256,12 +256,12 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
     lastError = message;
   }
   function poll() {
-    telegram?.poll();
     try {
       news?.poll();
     } catch (error) {
       report(error);
     }
+    telegram?.poll();
 
     for (const runner of extra.values()) runner.poll()?.catch(report);
     try {
