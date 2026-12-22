@@ -13,7 +13,7 @@
 | `8855b9f` | 重构 News 网页与独立归档页，接入 4 阶段调研流水线、可视化定时与站内富阅读/晓晓同步字幕 | [News 网页](../../apps/news/web/index.html) · `just verify-v215` |
 | `7c905c2` · `02d588d` | 接入 Telegram 统一意图路由、自然语言驱动与动态 Bot 菜单；按 `context/channels.json` 自动启用渠道与对话，`just aoa demo` 默认防抢占 | [Telegram 配置与验收](../../channels/telegram/README.md) · `just verify-telegram` |
 
-**应用解耦**　五个阶段都已完成，宿主不再认识任何一个应用，用 `just verify-plugins` 复测。真实工作区还没有升级，首次启动前先备份 `context/`。V2.2 的反馈可以直接用[公共反馈表和 `GoalApp`](../specs/app-decoupling.md#5-目标系统)。
+**应用解耦**　五个阶段都已完成，宿主不再认识任何一个应用，用 `just verify-plugins` 复测。真实工作区已于 2026-12-22 升级。其他工作区首次启动前先备份 `context/`。V2.2 的反馈可以直接用[公共反馈表和 `GoalApp`](../specs/app-decoupling.md#5-目标系统)。
 
 **此前的验证范围**　本地 `main` 基线 `02d588d` 通过 `just check`、`just test`（319 项）、`just verify-v211`（84 项）、`just verify-v212`（94 项）、`just verify-v215`（97 项）和 `just verify-telegram`（59 项），并用 `playwright-cli` 实测合并后的 Words 与 News 本机网页（0 条控制台报错）。真实 Pi 配合模拟 Bot 覆盖了应用全开、单开、全关组合及隔离对话逻辑。真实机器人、钥匙串取凭据、线上模型回复和 Tailscale 私有阅读仍需联调。
 
