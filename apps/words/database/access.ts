@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { connection, scopedDatabase, type Store } from "../../../runtime/storage.ts";
 import { authorize } from "../../../runtime/permissions.ts";
+import * as approvals from "../../../runtime/approvals.ts";
 import * as jobs from "../../../runtime/db.ts";
 import * as own from "./jobs.ts";
 import * as calls from "../../../runtime/calls.ts";
@@ -17,7 +18,8 @@ function operation<A extends unknown[], R>(fn: (db: DatabaseSync, ...args: A) =>
 
 export const startCall = operation(calls.startCall);
 export const takeMail = operation(own.takeMail);
-export const decide = operation(own.decide);
+export const decide = operation((db, id: number, approve: boolean) => approvals.decide(db, id, approve, "words"));
+export const resolveChat = operation(own.resolveChat);
 export const expireSmalltalk = operation(own.expireSmalltalk);
 export const jobKinds = ["quiz", "grade", "smalltalk", "chat_task", "word_delete"] as const;
 export const claim = operation((db) => jobs.claim(db, "words", jobKinds));
@@ -54,14 +56,14 @@ export const preferences = operation(memory.preferences);
 export const notes = operation(memory.notes);
 export const remember = operation(memory.remember);
 export const markWord = operation(memory.markWord);
-export const install = operation((db) => {
+export const install = operation((db, planner?: goals.Planner) => {
   migrateFiles(db, "words", {
     "context/words.txt": "words.txt",
     "context/.audio": "audio",
     "context/last-prompt.md": "last-prompt.md",
   });
   installWords(db);
-  goals.installWordsGoals(db);
+  goals.installWordsGoals(db, planner);
 });
 
 export function workerStore(path?: string) {

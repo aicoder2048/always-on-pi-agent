@@ -84,15 +84,19 @@ export function agents(store: NewsStore, mainModel: string): SubAgentSpec[] {
 
 export function start({
   db: store,
+  signal,
   models,
   identityVersion,
   notify,
+  report,
   channelStatus,
   hasWeb,
   double,
 }: AppHost<"news">): AppRuntime {
   const runtime = startNews(store, identityVersion, double as Provider | undefined, models);
   const { news } = runtime;
+  // 宿主一喊停就中止检索，不等轮到自己收尾。
+  signal.addEventListener("abort", () => void news.close().catch(report), { once: true });
   const delivery = runtime.connect(channelStatus, (message) => notify(message, "warning"));
   if (delivery.error()) notify(delivery.error(), "warning");
   return {
@@ -118,7 +122,7 @@ export function start({
     },
     web: runtime.web(delivery.archive, delivery.status),
     mail: {
-      describe: ({ job_id }) => ({ text: `News · 简报通知 · 任务 #${job_id}` }),
+      describe: ({ job_id }) => ({ text: `News · 简报通知 · 任务 #${job_id}`, tone: "accent" }),
       card: ({ id, body }) => outboxCard(`News · 简报通知 · 输出 #${id} · /aoa:news open`, body, hasWeb()),
     },
     telegram: delivery.telegram,

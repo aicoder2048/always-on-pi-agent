@@ -5,10 +5,10 @@ import { join, resolve } from "node:path";
 import { test, type TestContext } from "node:test";
 import type { WebAction } from "../../../channels/web/app.ts";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { openSessionHost, type HostOptions } from "../../../runtime/session-host.ts";
+import { openWordsSession } from "../../../tests/words-session.ts";
+import { installGoals } from "../../../core/goals.ts";
 import { decide, mail } from "../database/access.ts";
 import { openWordsDb } from "../database/words-db.ts";
-import { enqueueTool } from "../index.ts";
 import { initialize, runWords } from "../loop.ts";
 import { markWord, remember } from "../database/memory.ts";
 import { createWordsWeb } from "../database/words-web.ts";
@@ -43,8 +43,9 @@ async function setup(t: TestContext) {
   mkdirSync("context/apps/words", { recursive: true });
   writeFileSync("context/apps/words/words.txt", "apple: 苹果\nwalk: 走\n");
   const db = openWordsDb();
+  installGoals(db, "test");
   initialize(db, "minute");
-  let host: Awaited<ReturnType<typeof openSessionHost>>;
+  let host: Awaited<ReturnType<typeof openWordsSession>>;
   const display: string[] = [];
   t.after(async () => {
     await host?.close();
@@ -53,7 +54,7 @@ async function setup(t: TestContext) {
     process.env = env;
     rmSync(dir, { recursive: true, force: true });
   });
-  const opts: HostOptions = {
+  const opts: Parameters<typeof openWordsSession>[0] = {
     db,
     unit: "minute",
     runtime: {
@@ -69,13 +70,10 @@ async function setup(t: TestContext) {
     },
     paint() {},
     busy: () => false,
-    quizUnavailable: () => "无题",
-    approvals: () => "等待批准",
-    enqueueTool,
   };
   async function restart() {
     await host?.close();
-    host = await openSessionHost(opts);
+    host = await openWordsSession(opts);
     host.start();
     return host;
   }

@@ -61,6 +61,7 @@ export function capabilities(db: DB, app: App, signal: AbortSignal) {
 
 /** 应用在 `start` 中拿到的宿主接口。需要能力的成员，未获准时一取就报错。 */
 function hostFor(db: DB, app: App, api: AppApi, signal: AbortSignal, context: Partial<HostContext>): AppHost {
+  const { models, sessions, ...open } = context;
   function need(name: string) {
     if (!app.capabilities.includes(name)) throw new Error(app.id + " 未获准使用 " + name);
   }
@@ -69,8 +70,11 @@ function hostFor(db: DB, app: App, api: AppApi, signal: AbortSignal, context: Pa
     notify() {},
     channelStatus: () => "Telegram 已关闭",
     hasWeb: () => false,
-    double: context.double,
-    ...context,
+    unit: "day" as const,
+    tui: false,
+    show() {},
+    report() {},
+    ...open,
     api,
     signal,
     get db() {
@@ -79,13 +83,17 @@ function hostFor(db: DB, app: App, api: AppApi, signal: AbortSignal, context: Pa
     },
     get models() {
       need("model");
-      return context.models!;
+      return models!;
+    },
+    get sessions() {
+      need("sessions");
+      return sessions!;
     },
   });
 }
 
 /** 返回了这些成员，就要声明同名能力。 */
-const guarded = ["web", "mail", "goals", "telegram"] as const;
+const guarded = ["web", "mail", "goals", "telegram", "tools"] as const;
 
 /** 接上一个应用。只写了命令和任务的简单应用，也得到同样的运行接口。 */
 export function openApp(db: DB, app: App, signal: AbortSignal, context: Partial<HostContext> = {}) {
@@ -99,6 +107,7 @@ export function openApp(db: DB, app: App, signal: AbortSignal, context: Partial<
     throw new Error(app.id + " 的 start 需返回普通对象");
   for (const name of guarded)
     if (own[name] && !app.capabilities.includes(name)) throw new Error(app.id + " 未获准使用 " + name);
+  if (!own.tools !== !app.tools) throw new Error(app.id + " 登记的工具与 start 返回的不一致");
   if (app.capabilities.includes("deliver") && !app.capabilities.includes("mail"))
     throw new Error(app.id + " 主动送达还需要 mail 能力");
   if (own.goals) registerGoalApp(db, app.id, own.goals);
@@ -141,6 +150,9 @@ export function openApp(db: DB, app: App, signal: AbortSignal, context: Partial<
     },
     ...own,
     id: app.id,
+    capabilities: app.capabilities,
+    channels: app.channels,
+    toolUses: app.tools,
     api,
     run(command: string, args: string) {
       const handler = app.commands?.[command];

@@ -196,7 +196,7 @@ test("青鸟注册 14 个带前缀的主命令，打开应用和读取统计不�
       .sort(),
   );
   for (const name of ["words", "news", "timer", "app", "inbox", "approvals"]) await ui.command(name);
-  assert.match(ui.log.at(-1)!, /没有待批准/);
+  assert.match(ui.log.at(-1)!, /暂无待审批/);
   await ui.command("memory", "set likes 蜜蜂");
   await ui.command("memory");
   assert.match(ui.log.at(-1)!, /likes.*蜜蜂/);

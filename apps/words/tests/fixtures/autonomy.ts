@@ -140,7 +140,7 @@ export function openClassroom(example: AutonomyCase, signal: AbortSignal, planne
     await goal("new 真正记住英语单词");
     return first;
   }
-  return { db, goal, due, run, grade, restart, start, dispose, close: () => workspace.close() };
+  return { db, planner: plan, goal, due, run, grade, restart, start, dispose, close: () => workspace.close() };
 }
 
 function originalQuestion(example: AutonomyCase) {

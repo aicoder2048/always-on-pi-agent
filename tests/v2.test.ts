@@ -7,8 +7,8 @@ import { enqueue } from "../runtime/db.ts";
 import { takeMail } from "../apps/words/database/access.ts";
 import { history } from "../core/goals.ts";
 import { reviews } from "../apps/words/database/memory.ts";
-import { enqueueTool } from "../apps/words/index.ts";
-import { openSessionHost, type HostOptions } from "../runtime/session-host.ts";
+import type { HostOptions } from "../runtime/session-host.ts";
+import { openWordsSession } from "./words-session.ts";
 import { loadCases } from "../apps/words/tests/fixtures/autonomy-cases.ts";
 import { offlinePlanner, openClassroom, verifyAutonomy } from "../apps/words/tests/fixtures/autonomy.ts";
 
@@ -126,18 +126,16 @@ test("豆芽保留了提示时不算有效试验，原任务仅投递一份普�
   assert.match(history(db(), "E1"), /未按计划执行/);
 });
 
-function practiceHost(db: HostOptions["db"]) {
-  return openSessionHost({
+function practiceHost(db: HostOptions["db"], double: unknown) {
+  return openWordsSession({
     db,
+    double,
     unit: "minute",
     pi: {} as HostOptions["pi"],
     ctx: { ui: { setWidget() {} } } as unknown as HostOptions["ctx"],
     show() {},
     paint() {},
     busy: () => false,
-    quizUnavailable: () => "无题",
-    approvals: () => "无",
-    enqueueTool,
     runtime: {
       inspect() {
         return undefined;
@@ -150,10 +148,10 @@ function practiceHost(db: HostOptions["db"]) {
 }
 
 test("网页打开未读题单前授权到期，恢复原提示后再答，不重发出题请求", async (t) => {
-  const { db, due, run } = await scenario(t);
+  const { db, planner, due, run } = await scenario(t);
   due();
   await run();
-  const host = await practiceHost(db());
+  const host = await practiceHost(db(), planner);
   try {
     const quiz = host.web!.snapshot().available!;
     db().exec("UPDATE goal_grants SET expires=0 WHERE app='words'");
@@ -167,10 +165,10 @@ test("网页打开未读题单前授权到期，恢复原提示后再答，不�
 });
 
 test("打开试验题后退出，保留已出题事实并结束等待批改", async (t) => {
-  const { db, due, run, restart } = await scenario(t);
+  const { db, planner, due, run, restart } = await scenario(t);
   due();
   await run();
-  const host = await practiceHost(db());
+  const host = await practiceHost(db(), planner);
   try {
     host.outbox("");
     const quiz = host.web!.snapshot().quiz!;

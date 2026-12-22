@@ -1,20 +1,8 @@
 import type { Card } from "../channels/tui/cards.ts";
 import type { openSessionHost } from "./session-host.ts";
-import type { statsSnapshot } from "../apps/words/ui/dashboard.ts";
-export type Display = Card | string | ReturnType<typeof statsSnapshot>;
+/** `{ app, view }` 由该应用的 `render` 画出。 */
+export type Display = Card | string | { app: string; view: unknown };
 export type Host = Awaited<ReturnType<typeof openSessionHost>>;
-export type Command = (
-  name: string,
-  description: string,
-  run: (args: string) => Display | void | Promise<Display | void>,
-  complete?: (prefix: string) => { value: string; label: string; description?: string }[] | null,
-) => void;
-export type Bridge = {
-  unit: "minute" | "day";
-  show(content: Display): void;
-  report(e: unknown): void;
-  getHost(): Pick<Host, "activity" | "denied">;
-};
 export function complete(options: string[], prefix: string) {
   if (options.includes(prefix.trim())) return null;
   const matches = options.filter((value) => value.startsWith(prefix.trimStart()));

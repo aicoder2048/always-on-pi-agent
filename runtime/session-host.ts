@@ -13,9 +13,8 @@ import { clean, type Card } from "../channels/tui/cards.ts";
 import { systemPrompt } from "../core/agent.ts";
 import { agentName, readModel } from "../core/config.ts";
 import { transaction } from "./db.ts";
-import type { LiveApp } from "./app-api.ts";
-import { loadApp } from "./registry.ts";
-import type * as WordSessions from "../apps/words/database/words-session.ts";
+import type { Display, LiveApp } from "./app-api.ts";
+import { appName } from "../channels/tui/views.ts";
 import {
   createPiRuntime,
   openSessionManager,
@@ -24,7 +23,6 @@ import {
   type Preview,
 } from "./sessions/index.ts";
 
-type Display = string | Card;
 export type SessionMail = {
   app: string;
   kind: string;
@@ -34,46 +32,42 @@ export type SessionMail = {
   payload: string | null;
 };
 
-export type SessionBridge = {
+/** 应用在主会话里能做的事。`sm` 的写入和应用自己的写入可放在同一事务。 */
+export type AppSessions = {
   sm: Pick<
     ReturnType<typeof openSessionManager>,
     "snapshot" | "bind" | "ensure" | "lookup" | "select" | "preview" | "accept"
   >;
   selected(): number | undefined;
+  /** 重画当前会话的分隔线。切换会话后调用。 */
   divider(): void;
   displayHistory(id: number, preview: Preview[]): void;
-  activity(): { busy: boolean; answering: boolean };
+  /** 用户正在打字、对话进行中或有排队输入时为忙。 */
+  activity(): { busy: boolean };
+  /** 把用户的下一次输入导向这个会话。 */
   target(session: number): void;
   closed(): boolean;
+  /** 本应用的未读输出。 */
   unread(): SessionMail[];
   consume(id: number): void;
+  /** 登记正在处理的会话，应用停用后这里标为只读。省略编号则取消登记。 */
   inputOwner(id?: number): void;
 };
 
 export type HostOptions = {
   db: DatabaseSync;
-  unit: "day" | "minute";
   ctx: ExtensionContext;
   pi: ExtensionAPI;
   show(content: Display): void;
   paint(): void;
   busy(): boolean;
-  apps?: readonly LiveApp[];
-  mailApps?: readonly string[];
-  /** 空闲时直接展示输出的应用。 */
-  deliverApps?: readonly string[];
-  timer?(args: string): Card | string;
-  quizUnavailable?(): string;
-  approvals?(): Display;
-  enqueueTool?(dispatch: (callId: string, request: string, quiz: boolean) => string): ToolDefinition;
+  /** 会话就绪后、处理排队输入前启动应用。必须同步完成。 */
+  open?(sessions: (app: string) => AppSessions): readonly LiveApp[];
+  report?(error: unknown): void;
   runtime?: Runtime;
   modelRuntime?: ModelRuntime;
   identityVersion?: string;
 };
-
-function wordsSessions(): typeof WordSessions | undefined {
-  return loadApp("words")?.sessions;
-}
 
 function completions(values: string[], prefix: string) {
   const matches = values.filter((v) => v.startsWith(prefix.trimStart()) && v !== prefix.trim());
@@ -86,12 +80,9 @@ function card(title: string, text: string): Card {
 
 export async function openSessionHost(opts: HostOptions) {
   const { db, ctx, pi, show } = opts;
-  const adapter = wordsSessions();
-  const mailApps = new Set(opts.mailApps);
-  if (adapter) mailApps.add("words");
-  else mailApps.delete("words");
-  const appOf = (id: string) => opts.apps?.find((app) => app.id === id);
-  const paused = "Words 已停用，练习只读。重新启用后可继续作答。";
+  let live: readonly LiveApp[] = [];
+  const appOf = (id: string) => live.find((app) => app.id === id);
+  const mailApps = new Set<string>();
   const runtime =
     opts.runtime ??
     (await createPiRuntime({
@@ -114,15 +105,34 @@ export async function openSessionHost(opts: HostOptions) {
       },
       configure(attempt) {
         if (!ctx.model) throw new Error(`请先设置${agentName}模型。`);
+        const { apps, tools } = equip(attempt);
         return {
           model: ctx.model,
           thinkingLevel: pi.getThinkingLevel(),
-          systemPrompt: systemPrompt(db, opts.apps ?? []),
-          tools: remoteSession(attempt.sessionId) ? [] : (words?.tools(attempt) ?? []),
+          systemPrompt: systemPrompt(db, apps),
+          tools: remoteSession(attempt.sessionId) ? [] : tools,
         };
       },
     }));
-  adapter?.install(db);
+  /** 本次运行的工具。实际工具与登记不符的应用本次不给工具，不影响对话。 */
+  function equip(attempt: Attempt) {
+    const tools: ToolDefinition[] = [];
+    const apps = live.map((app) => {
+      if (!app.tools) return app;
+      try {
+        const own = app.tools(attempt);
+        const names = own.map((tool) => tool.name).sort();
+        if (names.join() !== Object.keys(app.toolUses ?? {}).sort().join())
+          throw new Error(`${app.id} 的工具与登记不一致，本次不提供`);
+        tools.push(...own);
+        return app;
+      } catch (error) {
+        opts.report?.(error);
+        return { ...app, toolUses: undefined };
+      }
+    });
+    return { apps, tools };
+  }
   const sm = openSessionManager({ db, root: resolve("context/sessions"), runtime });
   let target: number | undefined;
   let stream: (Attempt & { text: string; visible: boolean }) | undefined;
@@ -172,7 +182,7 @@ export async function openSessionHost(opts: HostOptions) {
     return sm.snapshot().selectedId;
   }
   migrateSessionInputs(db);
-  const words = adapter?.attach(opts, {
+  const sessionsFor = (app: string): AppSessions => ({
     sm,
     selected,
     divider,
@@ -182,19 +192,32 @@ export async function openSessionHost(opts: HostOptions) {
       target = session;
     },
     closed: () => !!closed,
-    unread: () => unread(["words"]),
-    consume: (id) => consume("words", id),
+    unread: () => unread([app]),
+    consume: (id) => consume(app, id),
     inputOwner(id) {
-      if (!id) db.prepare("DELETE FROM sm_app_inputs WHERE app='words'").run();
-      else db.prepare("INSERT OR REPLACE INTO sm_app_inputs(app, session_id) VALUES ('words', ?)").run(id);
+      if (!id) db.prepare("DELETE FROM sm_app_inputs WHERE app=?").run(app);
+      else db.prepare("INSERT OR REPLACE INTO sm_app_inputs(app, session_id) VALUES (?, ?)").run(app, id);
     },
   });
-  const readOnly = words
-    ? undefined
-    : db.prepare("SELECT session_id FROM sm_app_inputs WHERE app='words'").get()?.session_id;
-  function activity(): { busy: boolean; answering: boolean } {
+  try {
+    live = opts.open?.(sessionsFor) ?? [];
+  } catch (error) {
+    await sm.close();
+    throw error;
+  }
+  for (const { id, capabilities, channels } of live)
+    if (capabilities?.includes("mail") && channels?.includes("tui")) mailApps.add(id);
+  /** 停用的应用留下的会话，编号对应应用名。 */
+  const readOnly = new Map(
+    db
+      .prepare("SELECT app, session_id FROM sm_app_inputs")
+      .all()
+      .filter((row) => !appOf(String(row.app)))
+      .map((row) => [Number(row.session_id), `${appName(String(row.app))} 已停用 · 只读`]),
+  );
+  function activity() {
     const { running, queued } = sm.snapshot();
-    return { busy: !!(running || queued || target || opts.busy()), answering: !!words?.answering() };
+    return { busy: !!(running || queued || target || opts.busy()) };
   }
   function input(text: string) {
     if (closed) throw new Error("会话已关闭。");
@@ -239,16 +262,28 @@ export async function openSessionHost(opts: HostOptions) {
       throw new Error("找不到这项未读输出。");
   }
   function readMail(mail: SessionMail) {
-    if (mail.app === "words") return words!.open(mail, true);
-    show(appOf(mail.app)?.mail?.card?.(mail) ?? card(`${mail.app} · #${mail.id}`, clean(mail.body)));
+    const view = appOf(mail.app)?.mail;
+    if (view?.open) return view.open(mail);
+    show(view?.card?.(mail) ?? card(`${mail.app} · #${mail.id}`, clean(mail.body)));
     consume(mail.app, mail.id);
   }
-  /** 空闲时逐条展示主动送达的输出。画不出来的留在未读，不挡住后面的。 */
+  /** 每次轮询后展示应当主动送达的输出。一个应用出错不影响其他应用。 */
   function deliver() {
-    words?.deliver();
-    if (!opts.deliverApps?.length || sm.snapshot().running || opts.busy()) return;
+    for (const app of live) {
+      try {
+        if (app.mail?.deliver) app.mail.deliver();
+        else if (app.capabilities?.includes("deliver")) deliverNext(app.id);
+      } catch (error) {
+        if (!opts.report) throw error;
+        opts.report(error);
+      }
+    }
+  }
+  /** 空闲时展示一条。画不出来的留在未读，不挡住后面的。 */
+  function deliverNext(app: string) {
+    if (!mailApps.has(app) || sm.snapshot().running || opts.busy()) return;
     let failure: unknown;
-    for (const mail of unread([...opts.deliverApps])) {
+    for (const mail of unread([app])) {
       try {
         return readMail(mail);
       } catch (error) {
@@ -260,6 +295,8 @@ export async function openSessionHost(opts: HostOptions) {
   function outbox(args: string): Display | void {
     if (!mailApps.size) return "Outbox 暂无输出，应用已停用或未安装。";
     const items = unread();
+    const describe = (m: SessionMail) =>
+      appOf(m.app)?.mail?.describe?.(m) ?? { text: `${m.app} · 任务 #${m.job_id}`, tone: "accent" as const };
     if (!items.length) return "Outbox 暂无新输出。用 /aoa:inbox 查看任务。";
     if (args === "list") {
       return {
@@ -267,20 +304,17 @@ export async function openSessionHost(opts: HostOptions) {
         badge: `${items.length} 项未读`,
         badgeTone: "warning",
         rows: items.map((m) => {
-          const label = `#${m.id}`;
-          if (m.app === "words") return { label, ...words!.describe(m) };
-          const view = appOf(m.app)?.mail?.describe?.(m) ?? { text: `${m.app} · 任务 #${m.job_id}` };
-          return { label, tone: "accent", ...view };
+          const { later, ...row } = describe(m);
+          return { label: `#${m.id}`, ...row };
         }),
         hint: "/aoa:outbox open 输出编号    /aoa:outbox 打开下一项",
       };
     }
     const number = args.match(/^open\s+(\d+)$/);
     if (args && !number) return "用法 /aoa:outbox list 或 /aoa:outbox open 输出编号";
-    const next = words?.answering()
-      ? (items.find((m) => m.app !== "words" || m.kind !== "quiz") ?? items[0])
-      : items[0];
-    const mail = number ? items.find((m) => m.id === Number(number[1])) : next;
+    const mail = number
+      ? items.find((m) => m.id === Number(number[1]))
+      : (items.find((m) => !describe(m).later) ?? items[0]);
     if (!mail) return "没有这项未读输出。";
     return readMail(mail);
   }
@@ -288,12 +322,11 @@ export async function openSessionHost(opts: HostOptions) {
   function threads(): Card {
     const counts = new Map<number, number>();
     for (const item of unread()) {
-      if (item.app !== "words") continue;
-      const id = words!.owner(item);
+      const id = appOf(item.app)?.mail?.session?.(item);
       if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
     }
     const { selectedId, sessions } = sm.snapshot();
-    const detail = words?.detail();
+    const working = live.flatMap((app) => app.status?.() ?? []);
     return {
       title: "会话 · ▶ 当前",
       badge: sessions.length ? `${sessions.length} 个会话` : "暂无会话",
@@ -307,8 +340,8 @@ export async function openSessionHost(opts: HostOptions) {
             ];
             if (s.storage === "unavailable") parts.push("历史不可用，请恢复备份或新建会话");
             if (s.interrupted) parts.push(`中断 · 请检查后 /aoa:thread resolve ${s.interrupted}`);
-            if (detail?.session === s.id) parts.push(detail.text);
-            if (readOnly === s.id) parts.push("练习只读");
+            for (const { session, detail } of working) if (session === s.id && detail) parts.push(detail);
+            if (readOnly.has(s.id)) parts.push(readOnly.get(s.id)!);
             const tone =
               s.storage === "unavailable"
                 ? ("error" as const)
@@ -326,7 +359,7 @@ export async function openSessionHost(opts: HostOptions) {
               detail: parts.join(" · "),
             };
           })
-        : [{ text: words ? "输入消息或用 /aoa:words open 开始练习。" : "输入消息开始聊天。", tone: "muted" }],
+        : [{ text: "输入消息开始聊天。", tone: "muted" }],
       hint: "/aoa:thread new [标题]    /aoa:thread open 编号    /aoa:thread stop",
     };
   }
@@ -342,7 +375,7 @@ export async function openSessionHost(opts: HostOptions) {
       );
     if (session.storage === "unavailable") return `${label} · 请恢复历史或 /aoa:thread new`;
     if (session.interrupted) return `${label} · 已暂停，检查后 /aoa:thread resolve ${session.interrupted}`;
-    if (readOnly === session.id) return label + " · 练习只读 · 输入用于聊天";
+    if (readOnly.has(session.id)) return `${label} · ${readOnly.get(session.id)} · 输入用于聊天`;
     return label;
   }
   function renderStream() {
@@ -365,9 +398,12 @@ export async function openSessionHost(opts: HostOptions) {
     }
     const interrupted = sm.snapshot().sessions.find((s) => s.id === id)?.interrupted;
     if (interrupted) {
-      const jobs = words?.jobs(interrupted) ?? "请启用 Words 查看";
+      const jobs = live.flatMap((app) => app.created?.(interrupted) ?? []).map((job) => "#" + job);
+      // 应用已停用时无从得知它派过什么任务。
+      const known = live.some((app) => app.created);
+      const created = jobs.join("、") || (known ? "无" : "请用 /aoa:inbox 核对");
       show(
-        `运行中断。已创建任务 ${jobs}。检查后用 /aoa:thread resolve ${interrupted} 继续，需要重做时再输入。`,
+        `运行中断。已创建任务 ${created}。检查后用 /aoa:thread resolve ${interrupted} 继续，需要重做时再输入。`,
       );
     }
   }
@@ -384,7 +420,7 @@ export async function openSessionHost(opts: HostOptions) {
     sm.select(id);
     divider();
     displayHistory(id, preview);
-    if (readOnly === id) show(paused);
+    if (readOnly.has(id)) show(`${readOnly.get(id)}。重新启用后可继续，输入用于聊天。`);
   }
   function cancel(id = selected()) {
     const run = sm.snapshot().running;
@@ -450,13 +486,10 @@ export async function openSessionHost(opts: HostOptions) {
   });
   return {
     remote,
-    telegram: words?.telegram,
-    web: words?.web,
     destination: () => (target ? status() : undefined),
     currentSession: () => status(true),
     activity,
     deliver,
-    denied: (id: number) => (words ? words.denied(id) : paused),
     input,
     outbox,
     thread,
@@ -480,7 +513,6 @@ export async function openSessionHost(opts: HostOptions) {
     model: () =>
       ctx.model ? `${ctx.model.provider}/${ctx.model.id}:${pi.getThinkingLevel()}` : readModel(),
     start() {
-      words?.reconcile();
       const { selectedId, sessions } = sm.snapshot();
       if (selectedId && sessions.some((s) => s.id === selectedId && s.storage !== "unavailable"))
         restore(selectedId);
@@ -490,7 +522,7 @@ export async function openSessionHost(opts: HostOptions) {
       if (closed) return closed;
       unsubscribe();
       target = undefined;
-      closed = sm.close().then(() => words?.close());
+      closed = sm.close();
       ctx.ui.setWidget("thread-stream", undefined);
       return closed;
     },

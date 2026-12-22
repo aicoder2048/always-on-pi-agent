@@ -31,9 +31,9 @@ export type AgentOverview = {
   lastStarted?: number;
 };
 
-type Apps = readonly LiveApp[];
+type Apps = readonly Pick<LiveApp, "id" | "toolUses" | "prompt" | "agents">[];
 const subAgents = (apps: Apps, mainModel: string) => apps.flatMap((app) => app.agents?.(mainModel) ?? []);
-const mainTools = (apps: Apps) => apps.flatMap((app) => Object.entries(app.tools ?? {}));
+const mainTools = (apps: Apps) => apps.flatMap((app) => Object.entries(app.toolUses ?? {}));
 export const toolNames = (apps: Apps) => mainTools(apps).map(([name]) => name).join(" · ");
 
 /** 主智能体下次调用的系统提示词。会话与 /aoa:agent 共用，看到的就是发出的。 */

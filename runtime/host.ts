@@ -1,6 +1,6 @@
 import { addonReceiver, connectTelegram } from "./telegram.ts";
-import { scopedDatabase } from "./storage.ts";
-import type { LiveApp } from "./app-api.ts";
+import { decide } from "./approvals.ts";
+import type { AppSessions, HostContext, LiveApp } from "./app-api.ts";
 import { openIdentity } from "../core/identity.ts";
 import {
   goalsCommand,
@@ -14,10 +14,10 @@ import {
 import { heartbeatMs, heartbeatCard, setHeartbeatState } from "./heartbeat.ts";
 import { notes, remember } from "../core/notes.ts";
 import { installed, loadApp } from "./registry.ts";
-import { mail, transaction, version, type Action } from "./db.ts";
-import { complete, type Command, type Display, type Host } from "./bridge.ts";
+import { transaction } from "./db.ts";
+import { complete, type Display, type Host } from "./bridge.ts";
 import { openSessionHost } from "./session-host.ts";
-import { jobLabel, openApp } from "./capabilities.ts";
+import { jobLabel, openApp, type App } from "./capabilities.ts";
 import { callHistory } from "./calls.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -56,6 +56,12 @@ import type { WebApp } from "../channels/web/app.ts";
 import { launchBrowser, localWeb } from "../channels/web/local.ts";
 import { webActions } from "./web-actions.ts";
 
+type CommandSpec = [
+  description: string,
+  run: (args: string) => Display | void | Promise<Display | void>,
+  complete?: (prefix: string) => { value: string; label: string; description?: string }[] | null,
+];
+
 export type MountOptions = {
   launch?: typeof launchBrowser;
   /** 按应用标识注入测试替身，应用在 `host.double` 取用。 */
@@ -77,17 +83,11 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
   const commandRunners = new Map<string, (args: string) => Promise<void>>();
   const appActions = new Map<string, string[]>();
   const entries = installed();
-  const wordModule = loadApp("words");
-  const addons = entries.filter((e) => e.active && e.id !== "words").map((e) => loadApp(e.id)!);
-  const mailApps = addons
-    .filter((app) => app.channels.includes("tui") && app.capabilities.includes("mail"))
-    .map((app) => app.id);
-  const deliverApps = addons.filter((app) => app.capabilities.includes("deliver"));
-  const extra = new Map<string, ReturnType<typeof openApp>>();
-  const modules = new Map(
-    [wordModule, ...addons].flatMap((app) => (app ? [[app.id, app] as const] : [])),
-  );
-  const words = !!wordModule;
+  const modules = new Map(entries.flatMap(({ id }) => {
+    const app = loadApp(id);
+    return app ? [[id, app] as const] : [];
+  }));
+  const running = new Map<string, ReturnType<typeof openApp>>();
   let ready = false;
   let detach: (() => void) | undefined;
   let target = "";
@@ -98,9 +98,8 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
   let lastBeat = "";
   const pending = new Set<Promise<string>>();
 
-  const coach = wordModule?.mount({ unit, show, report, getHost: () => host });
   /** 已启动的应用，按安装顺序。只读信息都从这里遍历。 */
-  let live: LiveApp[] = [];
+  let live: readonly LiveApp[] = [];
   const timers = () => live.flatMap((app) => (app.timers?.() ?? []).map((timer) => ({ ...timer, app: app.id })));
   let host: Host;
   let ctx: ExtensionContext;
@@ -115,8 +114,13 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
   pi.registerEntryRenderer<Display>("coach", (entry, { expanded }, theme) => {
     const content = entry.data;
     if (!content || typeof content === "string") return new Text(clean(content ?? ""), 1, 0);
-    if ("book" in content)
-      return { render: (width) => wordModule!.renderStats(content, theme, width), invalidate() {} };
+    if ("app" in content) {
+      const app = modules.get(content.app);
+      if (!app?.render) return new Text(`${appName(content.app)} 应用未启用，无法显示这条记录。`, 1, 0);
+      return { render: (width) => app.render!(content.view, theme, width), invalidate() {} };
+    }
+    // 会话历史里可能有升级前保存的统计，格式已经换了。
+    if (!("rows" in content)) return new Text("旧版统计记录，请重新打开查看。", 1, 0);
     return { render: (width) => renderCard(content, theme, width, expanded), invalidate() {} };
   });
   function show(content: Display) {
@@ -146,7 +150,6 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     const session = host.currentSession();
     const input = host.destination() ?? "聊天";
     target = session + " · 输入 → " + input;
-    coach?.refresh();
     const model = host.model();
     const nickname = notes(db).name;
     const relation = extractRelationship(workspace.identity.document);
@@ -175,10 +178,11 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       commands: registered,
     });
     const activity = host.activity();
+    const working = live.flatMap((app) => app.status?.() ?? [])[0];
     const status = snapshot.inbox.waiting
       ? "等你批准"
-      : activity.answering
-        ? "网页练习中"
+      : working
+        ? working.text
         : snapshot.inbox.running || (ctx.mode === "tui" && activity.busy)
           ? "执行中"
           : snapshot.inbox.pending
@@ -253,15 +257,44 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     lastError = message;
   }
   function poll() {
-    for (const runner of extra.values()) runner.poll().catch(report);
+    for (const app of running.values()) app.poll().catch(report);
     telegram?.poll();
     try {
-      coach?.poll();
       host.deliver();
       paint();
     } catch (error) {
       report(error);
     }
+  }
+
+  /** 按安装顺序逐个启动，每个应用一个事务。宿主不问是哪一个。 */
+  function startApps(sessions: (app: string) => AppSessions) {
+    for (const app of modules.values()) {
+      const context: Partial<HostContext> = {
+        models: ctx.modelRegistry,
+        sessions: sessions(app.id),
+        identityVersion: workspace.identity.version,
+        unit,
+        tui: ctx.mode === "tui",
+        show,
+        report,
+        notify: (message, level = "info") => ctx.ui.notify(message, level),
+        channelStatus: () => telegram?.status() ?? "Telegram 已关闭",
+        hasWeb: () => !!page(app.id),
+        double: doubles[app.id],
+      };
+      running.set(app.id, transaction(db, () => openApp(db, app, stop.signal, context)));
+    }
+    live = [...running.values()];
+    return live;
+  }
+
+  /** 会话先停，应用再收尾，不会有运行中的对话继续派单。一个关不掉不影响其他。 */
+  async function closeApps() {
+    const [session] = await Promise.allSettled([host?.close()]);
+    const apps = await Promise.allSettled(Array.from(running.values(), async (app) => app.close()));
+    const failure = [session, ...apps].find((result) => result.status === "rejected");
+    if (failure) throw failure.reason;
   }
 
   pi.on("session_start", async (_, context) => {
@@ -276,51 +309,28 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       installGoals(db, workspace.identity.agentId);
 
       db.exec("UPDATE model_calls SET state='结果未知' WHERE state='调用中'");
-      transaction(db, () => {
-        if (wordModule) version(db, wordModule.id, wordModule.version);
-        coach?.start(scopedDatabase(db, "words"), ctx, stop.signal);
-      });
-      for (const app of addons) {
-        const context = {
-          models: ctx.modelRegistry,
-          identityVersion: workspace.identity.version,
-          notify: (message: string, level: "info" | "warning" | "error" = "info") => ctx.ui.notify(message, level),
-          channelStatus: () => telegram?.status() ?? "Telegram 已关闭",
-          hasWeb: () => !!page(app.id),
-          double: doubles[app.id],
-        };
-        extra.set(app.id, transaction(db, () => openApp(db, app, stop.signal, context)));
-      }
-      const started = new Map<string, LiveApp>(extra);
-      if (coach) started.set(wordModule!.id, { id: wordModule!.id, tools: wordModule!.tools, ...coach });
-      live = entries.flatMap(({ id }) => started.get(id) ?? []);
       host = await openSessionHost({
         db,
-        unit,
         ctx,
         pi,
         show,
+        report,
         paint,
         busy,
-        timer: coach?.timer,
-        apps: live,
-        mailApps,
-        deliverApps: deliverApps.map((app) => app.id).filter((id) => mailApps.includes(id)),
-        ...coach?.hooks,
+        open: startApps,
         identityVersion: workspace.identity.version,
       });
-      coach?.attach();
-      if (coach) Object.assign(started.get(wordModule!.id)!, { telegram: host.telegram, web: host.web });
       if (options.telegram !== false) {
-        const receivers = live.flatMap((app) => {
-          const runner = extra.get(app.id);
-          return app.telegram ?? (runner && addonReceiver(db, modules.get(app.id)!, runner.api)) ?? [];
-        });
+        const receivers = [...running.values()].flatMap(
+          (app) => app.telegram ?? addonReceiver(db, modules.get(app.id)!, app.api) ?? [],
+        );
+        const pushes = live
+          .filter(({ capabilities = [], channels = [] }) =>
+            channels.includes("telegram") && ["deliver", "telegram"].every((name) => capabilities.includes(name)))
+          .map(({ id }) => ({ app: id, title: appName(id) }));
         telegram = connectTelegram(db, {
           receivers,
-          pushes: deliverApps
-            .filter((app) => app.channels.includes("telegram") && app.capabilities.includes("telegram"))
-            .map(({ id }) => ({ app: id, title: appName(id) })),
+          pushes,
           apps: entries.filter((e) => e.active).map((e) => e.id),
           remote: host.remote,
           warn: (text) => ctx.ui.notify(text, "warning"),
@@ -343,7 +353,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     } catch (error) {
       stop.abort();
       await telegram?.close();
-      await Promise.allSettled(Array.from(extra.values(), (runner) => runner.close()));
+      await Promise.allSettled([closeApps()]);
       workspace?.close();
       configureIdentity(undefined);
       ctx.ui.notify(String(error), "error");
@@ -401,10 +411,8 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       const tasks = await Promise.allSettled([
         closingWeb,
         telegram?.close(),
-        host.close(),
-        coach?.close(),
+        closeApps(),
         ...pending,
-        ...Array.from(extra.values(), (runner) => runner.close()),
       ]);
       const failure = tasks.find((result) => result.status === "rejected");
       if (failure) throw failure.reason;
@@ -451,20 +459,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     return { result: { output: "已作为输入处理", exitCode: 0, cancelled: false, truncated: false } };
   });
 
-  function appCommand(id: string): Command {
-    return (name, description, run, completions) => {
-      command(name, description, run, completions);
-      appActions.set(id, [...(appActions.get(id) ?? []), "/aoa:" + name]);
-    };
-  }
-  function command(
-    name: string,
-    description: string,
-    run: (args: string) => Display | void | Promise<Display | void>,
-    getArgumentCompletions?: (
-      prefix: string,
-    ) => { value: string; label: string; description?: string }[] | null,
-  ) {
+  function command(name: string, ...[description, run, getArgumentCompletions]: CommandSpec) {
     if (registered.has(name)) throw new Error("命令重复 /aoa:" + name);
     registered.add(name);
     const handler = async (args: string) => {
@@ -504,7 +499,6 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       pending.add(work);
       try {
         for (const app of live) app.goalsChanged?.();
-        coach?.interrupt();
         return formatGoalsCard(await work, args);
       } finally {
         pending.delete(work);
@@ -577,26 +571,6 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       return;
     }
   }
-  /** `/aoa:<标识>` 看统计，`open` 打开网页。 */
-  function appEntry(id: string) {
-    appCommand(id)(
-      id,
-      `[应用] 查看统计 · /aoa:${id} open 打开网页`,
-      (args) => {
-        if (!args) {
-          const app = live.find((app) => app.id === id);
-          const summary = app?.summary?.() ?? "";
-          const view = app?.stats?.() ?? (typeof summary === "string" ? summary : summary.text);
-          return typeof view === "string" ? appStatsCard(id, view, !!page(id)) : view;
-        }
-        if (args === "open") return openWeb(id);
-        if (!page(id)) return `用 /aoa:${id} 看统计。网页当前不可用。`;
-        return `用 /aoa:${id} 看统计，/aoa:${id} open 打开网页。`;
-      },
-      (prefix) => (page(id) ? complete(["open"], prefix) : null),
-    );
-  }
-  if (coach) appEntry("words");
   command("app", "[应用] 查看安装状态、渠道连接、应用统计和网页入口", () => {
     const views = new Map(appViews().map((app) => [app.id, app]));
     return appHubCard({
@@ -611,33 +585,9 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       .prepare("SELECT id, app, kind, pending_action FROM inbox WHERE status='waiting' ORDER BY id")
       .all() as WaitingApprovalRow[];
   }
-  function decideHostApproval(id: number, approve: boolean) {
-    const row = db
-      .prepare("SELECT app, pending_action, grants FROM inbox WHERE id=? AND status='waiting'")
-      .get(id) as { app: string; pending_action: string | null; grants: string } | undefined;
-    if (!row) throw new Error("找不到这个等待批准的任务，请用 /aoa:approvals 查看编号。");
-    if (row.app === "words" && coach) return coach.decide(id, approve);
-    transaction(db, () => {
-      const grants: Action[] = JSON.parse(row.grants || "[]");
-      if (approve && row.pending_action) {
-        try {
-          grants.push(JSON.parse(row.pending_action) as Action);
-        } catch {
-          // Keep existing grants if pending_action is not a structured Action
-        }
-      }
-      db.prepare("UPDATE inbox SET status=?, grants=?, pending_action=NULL, updated=? WHERE id=?").run(
-        approve ? "pending" : "denied",
-        JSON.stringify(grants),
-        Date.now(),
-        id,
-      );
-      db.prepare("UPDATE outbox SET status='read' WHERE app=? AND job_id=? AND kind='approval'").run(row.app, id);
-      db.prepare(
-        "UPDATE model_calls SET events=events||? WHERE id=(SELECT max(id) FROM model_calls WHERE ref=?)",
-      ).run(approve ? " · 监护人批准" : " · 监护人拒绝", String(id));
-      if (!approve) mail(db, id, "info", `任务 #${id} 已拒绝，没有执行这次操作。`, row.app || "core");
-    });
+  function decideApproval(id: number, approve: boolean) {
+    const app = running.get(decide(db, id, approve));
+    if (app?.decided) return app.decided(id, approve);
     return approve ? `已批准，任务 #${id} 重新排队。` : `已拒绝，任务 #${id} 不会执行。`;
   }
   command("permissions", "[机制] 查看主 Agent 与已启用应用的工具权限边界", () => {
@@ -686,12 +636,12 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     (args) => {
       if (!args) {
         const jobs = waitingApprovals();
-        if (!jobs.length) return coach ? "没有待批准的任务。" : "暂无待审批任务。";
+        if (!jobs.length) return "暂无待审批任务。";
         return approvalsCard(jobs);
       }
       const decision = /^(approve|deny)\s+([1-9]\d{0,14})$/.exec(args);
       if (!decision) return "用法 /aoa:approvals approve 任务号 或 /aoa:approvals deny 任务号";
-      return decideHostApproval(Number(decision[2]), decision[1] === "approve");
+      return decideApproval(Number(decision[2]), decision[1] === "approve");
     },
     (prefix) => {
       if (!ready) return null;
@@ -704,21 +654,10 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     },
   );
 
-  for (const app of addons) {
-    if (!app.channels.includes("tui")) continue;
-    for (const [name, spec] of Object.entries(app.commands ?? {})) {
-      const description = typeof spec === "function" ? app.id : spec.description;
-      appCommand(app.id)(name, description, (args) => extra.get(app.id)!.run(name, args));
-    }
-    if (!app.commands?.[app.id]) appEntry(app.id);
-  }
   command(
     "outbox",
     "[机制] 打开下一项输出 · list 只看未读清单",
-    (args) => {
-      if (words && args !== "list") coach?.restore();
-      return host.outbox(args);
-    },
+    (args) => host.outbox(args),
     (prefix) => (ready ? host.completeOutbox(prefix) : null),
   );
   command("timer", "[机制] 查看所有启用应用的定时计划（只读概览）", (args) => {
@@ -750,19 +689,11 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     "[机制] 任务追踪 · 任务号、main 或 E1 回查实际四大基石调用",
     (args) => {
       const resolve = args.match(/^resolve (\d+) confirm$/);
-      const owner = resolve && db.prepare("SELECT app FROM inbox WHERE id=?").get(resolve[1])?.app;
-      if (resolve && owner !== "words") {
-        const app = live.find(({ id }) => id === owner);
+      if (resolve) {
+        const owner = db.prepare("SELECT app FROM inbox WHERE id=?").get(resolve[1])?.app;
+        const app = running.get(String(owner));
         if (owner && !app) return `请先启用 ${owner}，再核对它的任务。`;
         return app?.resolve?.(Number(resolve[1])) ?? "没有这项待核对的操作。";
-      }
-      if (resolve && words) {
-        const result = db
-          .prepare(
-            "UPDATE inbox SET status='failed',error='监护人已核对，不再重试',updated=? WHERE app='words' AND id=? AND kind='chat_task' AND status='unknown'",
-          )
-          .run(Date.now(), resolve[1]);
-        return result.changes ? "已核对，不再重试。" : "没有这项待核对的操作。";
       }
       if (args) return callAuditCard(args, callHistory(db, args));
       const jobs = db
@@ -802,4 +733,30 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       return items.length ? items : null;
     },
   );
+
+  /** 应用命令排在宿主命令之后登记。`/aoa:<标识>` 看统计，`open` 打开网页，应用可用同名命令自行处理。 */
+  function appCommands({ id, channels, commands = {} }: App) {
+    function add(name: string, ...spec: CommandSpec) {
+      command(name, ...spec);
+      appActions.set(id, [...(appActions.get(id) ?? []), "/aoa:" + name]);
+    }
+    if (!channels.includes("tui")) return;
+    for (const [name, spec] of Object.entries(commands))
+      add(name, typeof spec === "function" ? id : spec.description, (args) => running.get(id)!.run(name, args));
+    if (commands[id]) return;
+    add(
+      id,
+      `[应用] 查看统计 · /aoa:${id} open 打开网页`,
+      (args) => {
+        if (args === "open") return openWeb(id);
+        if (args) return `用 /aoa:${id} 看统计。` + (page(id) ? `/aoa:${id} open 打开网页。` : "网页当前不可用。");
+        const app = running.get(id)!;
+        const summary = app.summary();
+        const view = app.stats?.() ?? (typeof summary === "string" ? summary : summary.text);
+        return typeof view === "string" ? appStatsCard(id, view, !!page(id)) : view;
+      },
+      (prefix) => (page(id) ? complete(["open"], prefix) : null),
+    );
+  }
+  for (const app of modules.values()) appCommands(app);
 }

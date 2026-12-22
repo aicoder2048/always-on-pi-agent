@@ -142,6 +142,8 @@ export function workspace(
   const log: string[] = [];
   const notices: string[] = [];
   const editor = { text: "" };
+  const theme = { appearance: "dark", style: (text: string) => text, bold: (text: string) => text };
+  let renderer: (entry: { data: unknown }, state: object, look: typeof theme) => { render(width: number): string[] };
   let stop: (() => Promise<void>) | undefined;
   let reader: DatabaseSync | undefined;
   t.after(async () => {
@@ -160,7 +162,9 @@ export function workspace(
     const pi = {
       on: (name: string, run: (event: unknown) => unknown) => hooks.set(name, run),
       registerCommand: (name: string, spec: { handler(args: string): Promise<void> }) => commands.set(name, spec),
-      registerEntryRenderer() {},
+      registerEntryRenderer(_: string, view: typeof renderer) {
+        renderer = view;
+      },
       registerMessageRenderer() {},
       appendEntry: (_: string, entry: unknown) => log.push(JSON.stringify(entry)),
       getThinkingLevel: () => "off",
@@ -261,6 +265,9 @@ export function workspace(
       } as { update_id: number });
     },
     updates,
+    /** 按正式的渲染器画出一条显示内容。 */
+    render: (data: unknown, width: number) =>
+      renderer({ data }, {}, theme).render(width).map((line) => line.trim()).filter(Boolean),
     /** 反复推进轮询，直到条件成立。 */
     async until(check: () => void, limit = 400) {
       for (let i = 0; ; i++) {

@@ -108,3 +108,115 @@ test("身份打不开时说明原因并退出，不被收尾时的错误盖住",
   assert.equal(h?.down(), true);
   assert.match(c.notices.at(-1)!, /身份|登记|首次使用/);
 });
+
+const diary = {
+  allow: ["database", "jobs", "mail", "sessions", "storage", "tools"],
+  source: `
+    import { defineTool } from "@earendil-works/pi-coding-agent";
+    import { Type } from "typebox";
+    import type { AppHost, AppRuntime } from "../../runtime/app-api.ts";
+    export const id = "diary", version = 1, channels = ["tui"];
+    export const capabilities = ["database", "jobs", "mail", "sessions", "storage", "tools"];
+    export const tools = { write_diary: "记一篇日记" };
+    export const tasks = { page: (text: string) => "写好了 " + text };
+    export const render = (view: { pages: number }, _theme: unknown, width: number) => ["共 " + view.pages + " 篇 · 宽 " + width];
+    export function start({ api, sessions, show, unit, tui }: AppHost): AppRuntime {
+      const jobs = () => JSON.parse(api.get("jobs") ?? "{}");
+      return {
+        summary: () => unit + (tui ? " 终端" : ""),
+        stats: () => ({ app: id, view: { pages: Object.keys(jobs()).length } }),
+        prompt: () => "你会写日记。",
+        tools: (attempt) => [defineTool({
+          name: api.get("rename") ?? "write_diary", label: "日记", description: "写日记",
+          parameters: Type.Object({ text: Type.String() }),
+          async execute(_, { text }) {
+            const job = api.submit("page", text);
+            sessions.sm.bind("job:" + job, attempt.sessionId);
+            sessions.inputOwner(attempt.sessionId);
+            api.put("jobs", JSON.stringify({ ...jobs(), [job]: attempt.eventId }));
+            return { content: [{ type: "text", text: "任务 #" + job }], details: {} };
+          },
+        })],
+        created: (event) => Object.keys(jobs()).filter((job) => jobs()[job] === event).map(Number),
+        status() {
+          const [job] = Object.keys(jobs());
+          return job ? { text: "写日记中", session: sessions.sm.lookup("job:" + job), detail: "第 1 页" } : undefined;
+        },
+        mail: {
+          describe: ({ body }) => ({ text: "日记", later: body.includes("草稿") }),
+          session: ({ job_id }) => sessions.sm.lookup("job:" + job_id),
+          open(mail) {
+            sessions.sm.accept({ id: sessions.sm.lookup("job:" + mail.job_id)!, key: "diary:" + mail.id, kind: "context", text: mail.body });
+            sessions.consume(mail.id);
+            show("日记本 · " + mail.body);
+          },
+          deliver() {
+            if (sessions.activity().busy) return;
+            for (const mail of sessions.unread()) if (mail.body.includes("急")) this.open!(mail);
+          },
+        },
+        decided: (job, approve) => "日记 #" + job + (approve ? " 准了" : " 不写了"),
+      };
+    }
+  `,
+};
+
+test("第三方应用给主智能体工具、把任务归到会话、接管未读和审批回执，自带统计画面", async (t) => {
+  const c = workspace(t, { AOA_WORDS: "off" }, { diary });
+  const h = await c.boot();
+  await h.command("thread", "new 日常");
+  c.replies.push({ tool: "write_diary", args: { text: "草稿" } }, { tool: "write_diary", args: { text: "急事" } }, "记下了");
+  h.input("写日记");
+  await c.until(() => assert.match(c.log.join("\n"), /日记本 · 写好了 急事/));
+  assert.deepEqual(c.requests[0].tools?.map((tool) => tool.function.name), ["write_diary"]);
+  assert.match(JSON.stringify(c.requests[0]), /你会写日记/);
+  assert.match(await h.command("agent", "main tools"), /write_diary.*记一篇日记/);
+  assert.match(await h.command("app"), /day 终端/);
+  const threads = await h.command("thread");
+  assert.match(threads, /日常.*1 项未读 · 第 1 页/);
+  const stats = JSON.parse(await h.command("diary"));
+  assert.deepEqual(c.render(stats, 60), ["共 2 篇 · 宽 60"]);
+  assert.match(c.render({ app: "gone", view: {} }, 60).join(""), /应用未启用/);
+  assert.match(c.render({ book: {}, title: "学习概览" }, 60).join(""), /旧版/);
+
+  const late = c.db.prepare("SELECT id FROM outbox WHERE status='unread'").get()!.id;
+  c.db.exec(`INSERT INTO inbox(app,kind,payload,status,created,updated) VALUES('diary','page','{}','done',1,1)`);
+  c.db.exec(`INSERT INTO outbox(app,job_id,kind,body,status,created) VALUES('diary',1,'page','后来的','unread',1)`);
+  await h.command("outbox");
+  assert.match(c.log.at(-1)!, /后来的/);
+  assert.equal(c.db.prepare("SELECT status FROM outbox WHERE id=?").get(late)?.status, "unread");
+
+  c.db.exec(`UPDATE inbox SET status='waiting',pending_action='{"tool":"burn","input":{}}' WHERE id IN (1,2)`);
+  assert.match(await h.command("approvals", "approve 1"), /日记 #1 准了/);
+  assert.match(await h.command("approvals", "deny 2"), /日记 #2 不写了/);
+  assert.equal(c.db.prepare("SELECT status FROM inbox WHERE id=2").get()?.status, "denied");
+});
+
+test("应用停用后，它接手过的会话标为只读，中断的运行说明已建任务", async (t) => {
+  const c = workspace(t, { AOA_WORDS: "off" }, { diary });
+  let h = await c.boot();
+  await h.command("thread", "new 日常");
+  c.replies.push({ tool: "write_diary", args: { text: "一" } }, { hang: true });
+  h.input("写日记");
+  await c.until(() => assert.equal(c.requests.length, 2));
+  await h.close();
+  h = await c.boot();
+  assert.match(c.log.at(-1)!, /运行中断。已创建任务 #1。/);
+  await h.close();
+  process.env.AOA_DIARY = "off";
+  h = await c.boot();
+  assert.match(c.log.join("\n"), /Diary 已停用/);
+  assert.match(await h.command("thread"), /Diary 已停用 · 只读/);
+});
+
+test("实际工具与登记不一致时，只去掉这个应用的工具并提示，聊天照常", async (t) => {
+  const c = workspace(t, { AOA_WORDS: "off" }, { diary });
+  const h = await c.boot();
+  c.db.exec("INSERT INTO app_records VALUES('diary','rename','burn_diary')");
+  c.replies.push("你好呀");
+  h.input("你好");
+  await c.until(() => assert.match(c.log.at(-1)!, /你好呀/));
+  assert.equal(c.requests[0].tools?.length ?? 0, 0);
+  assert.match(JSON.stringify(c.requests[0]), /没有可调用的工具/);
+  assert.match(c.notices.join("\n"), /diary.*工具与登记不一致/);
+});

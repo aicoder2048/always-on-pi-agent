@@ -348,7 +348,7 @@ test("V2.1.1 旧库停用撤权、恢复第二题、交卷一次、重复迁移�
   cpSync("context", "before", { recursive: true });
   process.env.AOA_NEWS = process.env.AOA_WORDS = "off";
   const alone = await boot(t);
-  assert.match(await alone.run("thread"), /练习只读/);
+  assert.match(await alone.run("thread"), /Words 已停用 · 只读/);
   assert.match(await alone.run("goals", "G1"), /已暂停/);
   await alone.run("goals", "revoke G1 news");
   await alone.run("goals", "resume G1");

@@ -13,7 +13,7 @@ import { remember } from "../apps/words/database/memory.ts";
 import * as words from "../apps/words/index.ts";
 import * as news from "../apps/news/index.ts";
 
-const wordsApp = (db: DatabaseSync) => ({ id: words.id, tools: words.tools, ...words.parts(() => db) });
+const wordsApp = (db: DatabaseSync) => ({ id: words.id, toolUses: words.tools, ...words.parts(() => db) });
 
 test("Pi 补全先选角色，再补齐整条命令的第二个参数", async (t) => {
   const db = openDb(":memory:");

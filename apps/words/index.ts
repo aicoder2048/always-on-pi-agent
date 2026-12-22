@@ -1,9 +1,8 @@
 import {
   install,
   closeFailedGrades,
-  restoreUnreadHints,
   trialActive,
-  decide,
+  resolveChat,
   transaction,
   notes,
   preferences,
@@ -12,23 +11,23 @@ import {
 } from "./database/access.ts";
 import { queries } from "./database/queries.ts";
 import type { Words as WordsStore } from "./database/access.ts";
-import { defineTool, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { defineTool } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { readText } from "../../core/config.ts";
-import type { AppRuntime, SubAgentSpec } from "../../runtime/app-api.ts";
+import type { Planner } from "./database/words-goals.ts";
+import type { AppHost, AppRuntime, SubAgentSpec } from "../../runtime/app-api.ts";
 import { mainFragment, modelPath, workerModel, workerName, workerPrompt } from "./config.ts";
 import { checkWords } from "./preflight.ts";
 import { workerTools } from "./worker-runner.ts";
 import { toolRules, permissionCard } from "./ui/inspection.ts";
 import { timerState } from "./timers.ts";
 
-import type { Bridge } from "../../runtime/bridge.ts";
-export * as sessions from "./database/words-session.ts";
-export { renderStats } from "./ui/dashboard.ts";
+import { openPractice } from "./database/words-session.ts";
+export { renderStats as render } from "./ui/dashboard.ts";
 export { workerTools };
 export const id = "words";
 export const version = 1;
-export const capabilities = ["jobs", "mail", "files", "tts", "model", "tools", "telegram", "web"];
+export const capabilities = ["database", "goals", "sessions", "jobs", "mail", "files", "tts", "model", "tools", "telegram", "web"];
 export const channels = ["tui", "web", "telegram"];
 export { jobKinds } from "./database/access.ts";
 
@@ -117,7 +116,7 @@ import { statsSnapshot } from "./ui/dashboard.ts";
 import { timerCard } from "./timers.ts";
 import { checkTimers, initialize, runWords } from "./loop.ts";
 
-export function enqueueTool(dispatch: (callId: string, request: string, quiz: boolean) => string) {
+function enqueueTool(dispatch: (callId: string, request: string, quiz: boolean) => string) {
   return defineTool({
     name: "enqueue_task",
     label: "交给单词教练",
@@ -150,39 +149,51 @@ export function parts(store: () => WordsStore) {
   } satisfies AppRuntime;
 }
 
-export function mount(bridge: Bridge) {
-  const { unit, show, report } = bridge;
-  let db: WordsStore;
-  let ctx: ExtensionContext;
-  let host: ReturnType<Bridge["getHost"]>;
-  let signal: AbortSignal;
+export function start(host: AppHost<"words">): AppRuntime {
+  const { db, unit, signal, show, notify, report, tui } = host;
+  // 试验计划已冻结，只有测试会注入计划器。
+  install(db, host.double as Planner | undefined);
+  initialize(db, unit);
   let trial: { id: number; abort: AbortController } | undefined;
   let tool = "";
   let chatStop = new AbortController();
   let coaching: Promise<void> | undefined;
   let lastApproval = 0;
-  let plan: ReturnType<typeof studyPlan>;
-  function refresh() {
-    const previous = plan?.bookTitle;
-    plan = studyPlan(db);
-    if (ctx.mode === "tui" && previous && previous !== plan.bookTitle) {
+  let bookTitle = studyPlan(db).bookTitle;
+  const practice = openPractice(host, {
+    quizUnavailable,
+    approvals,
+    timer: (args) =>
+      timerCard(db, unit, args, {
+        ...practice.activity(),
+        cancelChat() {
+          chatStop.abort();
+          chatStop = new AbortController();
+        },
+      }),
+  });
+  /** 词库换了就提示一次。 */
+  function checkBook() {
+    const { bookTitle: title, words } = studyPlan(db);
+    if (tui && title !== bookTitle)
       show({
         title: "已切换词库",
-        badge: `共 ${plan.words.length} 词`,
-        rows: [{ text: `${previous} → ${plan.bookTitle}`, tone: "success" }],
+        badge: `共 ${words.length} 词`,
+        rows: [{ text: `${bookTitle} → ${title}`, tone: "success" }],
         hint: "/aoa:words open → 词库与学习进度",
       });
-    }
+    bookTitle = title;
   }
   function notifyApproval() {
     const request = queries.latestApproval(db);
     if (Number(request?.id) > lastApproval) {
       lastApproval = Number(request?.id);
-      ctx.ui.notify("✋ 等你批准，输入 /aoa:approvals 查看。", "warning");
+      notify("✋ 等你批准，输入 /aoa:approvals 查看。", "warning");
     }
   }
   function poll() {
-    const activity = host.activity();
+    checkBook();
+    const activity = practice.activity();
     checkTimers(db, unit, activity);
     if (!coaching) {
       coaching = runWords(
@@ -211,18 +222,14 @@ export function mount(bridge: Bridge) {
   }
   function quizUnavailable() {
     const quiz = queries.unread(db).find((item) => item.kind === "quiz");
-    if (quiz && describeOutput(db, "quiz", Number(quiz.job_id), plan.words).oldQuiz)
+    if (quiz && describeOutput(db, "quiz", Number(quiz.job_id), studyPlan(db).words).oldQuiz)
       return "还有旧词表的题。请先到练习页完成或退出旧练习。";
     const { due, available, used, limit } = studyPlan(db);
     if (due || available) return "上一组还在处理中或等你查看。用 /aoa:inbox 看进度，/aoa:outbox 看输出。";
     return `暂无到期词。今日全库已学新词 ${used}/${limit}，本册今天没有可加的新词。到学习进度页查看今日记录。`;
   }
-
-  function waiting() {
-    return queries.approvals(db);
-  }
   function approvals(): Card | string {
-    const jobs = waiting();
+    const jobs = queries.approvals(db);
     if (!jobs.length) return "没有待批准的任务。";
     return {
       title: "权限 · 等你批准",
@@ -240,48 +247,29 @@ export function mount(bridge: Bridge) {
     };
   }
   return {
-    start(database: WordsStore, context: ExtensionContext, abort: AbortSignal) {
-      db = database;
-      ctx = context;
-      signal = abort;
-      install(db);
-      initialize(db, unit);
-    },
-    attach() {
-      host = bridge.getHost();
-    },
-    refresh,
-    summary() {
-      const { due, available } = plan;
-      return {
-        text: [`待复习 ${due} 词 · 可学新词 ${available} 个`, tool].filter(Boolean).join(" · "),
-      };
-    },
-    poll,
-    close: () => coaching,
-    stats: () => statsSnapshot(db, unit),
-    approvals,
-    waiting,
-    decide(id: number, approve: boolean) {
-      decide(db, id, approve);
-      if (approve) return `已批准，任务 #${id} 重新排队。`;
-      transaction(db, () => closeFailedGrades(db));
-      return host.denied(id);
-    },
     ...parts(() => db),
-    hooks: { quizUnavailable, approvals, enqueueTool },
-    restore: () => transaction(db, () => restoreUnreadHints(db)),
-    interrupt() {
+    ...practice.runtime,
+    stats: () => ({ app: id, view: statsSnapshot(db, unit) }),
+    summary() {
+      const { due, available } = studyPlan(db);
+      return { text: [`待复习 ${due} 词 · 可学新词 ${available} 个`, tool].filter(Boolean).join(" · ") };
+    },
+    tools: (attempt) => [
+      enqueueTool((callId, request, quiz) => practice.dispatch(attempt, callId, request, quiz)),
+    ],
+    decided(job, approve) {
+      if (approve) return `已批准，任务 #${job} 重新排队。`;
+      transaction(db, () => closeFailedGrades(db));
+      return practice.denied(job);
+    },
+    resolve: (job) => resolveChat(db, job),
+    goalsChanged() {
       if (trial && !trialActive(db, trial.id)) trial.abort.abort();
     },
-    timer(args: string) {
-      return timerCard(db, unit, args, {
-        ...host.activity(),
-        cancelChat() {
-          chatStop.abort();
-          chatStop = new AbortController();
-        },
-      });
+    poll,
+    close() {
+      practice.reconcile();
+      return coaching;
     },
   };
 }

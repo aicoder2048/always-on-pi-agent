@@ -1,10 +1,11 @@
 import type { Receiver, TelegramActionSpec } from "../../../channels/telegram/index.ts";
 import type { DatabaseSync } from "node:sqlite";
-import type { Attempt } from "../../../runtime/sessions/index.ts";
-import type { HostOptions, SessionMail, SessionBridge } from "../../../runtime/session-host.ts";
+import type { Attempt } from "../../../runtime/app-api.ts";
+import type { Card } from "../../../channels/tui/cards.ts";
+import type { AppHost, AppRuntime, Display, SessionMail } from "../../../runtime/app-api.ts";
 import { agentName } from "../../../core/config.ts";
 import { enqueue, transaction } from "../../../runtime/db.ts";
-import { scopedDatabase } from "../../../runtime/storage.ts";
+import { connection } from "../../../runtime/storage.ts";
 import { restoreUnreadHints } from "./words-goals.ts";
 import { openRounds } from "./words-rounds.ts";
 import { describeOutput } from "../ui/inspection.ts";
@@ -17,7 +18,7 @@ import { createWordsWeb } from "./words-web.ts";
 import { chatBlocker } from "../smalltalk.ts";
 import { timerState } from "../timers.ts";
 
-export function install(db: DatabaseSync) {
+function install(db: DatabaseSync) {
   transaction(db, () => {
     db.exec("CREATE TABLE IF NOT EXISTS coach_schema(version INTEGER PRIMARY KEY, active INTEGER NOT NULL)");
     const schema = db.prepare("SELECT version FROM coach_schema").get();
@@ -48,12 +49,22 @@ function jobRef(job: number) {
   return `job:${job}`;
 }
 
-export function attach(opts: HostOptions, bridge: SessionBridge) {
-  const { db, unit, ctx, show, quizUnavailable, approvals, enqueueTool } = opts;
-  if (!quizUnavailable || !approvals || !enqueueTool) throw new Error("缺少 Words 会话配置。");
-  const { sm, selected, divider, displayHistory, activity, unread, consume } = bridge;
+type Options = {
+  quizUnavailable(): string;
+  approvals(): Display;
+  timer(args: string): Card | string;
+};
+
+/** 练习、任务归属和未读展示都绑定到主会话。 */
+export function openPractice(host: AppHost<"words">, { quizUnavailable, approvals, timer }: Options) {
+  const { db: store, unit, notify, show, sessions: bridge } = host;
+  const db = connection(store, "words");
+  install(db);
+  const { sm, selected, divider, displayHistory, unread, consume } = bridge;
   const rounds = openRounds(db, link, bridge.inputOwner);
   const { active, reconcile } = rounds;
+  reconcile();
+  const activity = () => ({ ...bridge.activity(), answering: !!active() });
   const webPractice =
     process.env.AOA_WEB === "off"
       ? "请取消 AOA_WEB=off 并重启，再进入 Words 练习。"
@@ -81,7 +92,7 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
         )
         .get();
       const owner = pending && sm.lookup(jobRef(Number(pending.id)));
-      if (!owner) return quizUnavailable!();
+      if (!owner) return quizUnavailable();
       return `会话 ${owner} 的练习还在处理中或等你打开。${webPractice}`;
     }
     const id = session ?? sm.ensure(jobRef(job), "单词练习", "quiz");
@@ -132,6 +143,7 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
   function open(mail: SessionMail, manual: boolean) {
     const { id, job_id, kind, body } = mail;
     if (kind === "quiz") {
+      transaction(db, () => restoreUnreadHints(db));
       if (process.env.AOA_WEB !== "off" && !active()) openWebQuiz(id);
       return show(webPractice);
     }
@@ -151,7 +163,7 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
       displayHistory(switchTo, preview);
     }
     if (!session) return show({ title: "历史输出 · 仅供查看", rows: [{ text: body }] });
-    if (kind === "approval") show(approvals!());
+    if (kind === "approval") show(approvals());
     else if (kind === "feedback") show(feedbackCard(body));
     else if (kind === "smalltalk") {
       show({
@@ -166,10 +178,11 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
 
   function describe(mail: SessionMail) {
     const session = owner(mail);
-    if (!session) return { text: "历史输出 · 仅供查看" };
+    const later = mail.kind === "quiz" && !!active();
+    if (!session) return { text: "历史输出 · 仅供查看", later };
     const book = mail.kind === "quiz" ? reviews(db) : [];
     const desc = describeOutput(db, mail.kind, mail.job_id!, book);
-    return { text: `会话 ${session} · ${desc.name}`, detail: mail.kind === "quiz" ? desc.text : undefined };
+    return { text: `会话 ${session} · ${desc.name}`, detail: mail.kind === "quiz" ? desc.text : undefined, later };
   }
 
   let lastReminder = 0;
@@ -182,7 +195,7 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
     for (const { session, mail } of items) {
       if (session && mail.kind === "quiz" && mail.id > lastReminder) {
         lastReminder = mail.id;
-        ctx.ui.notify(`会话 ${session} 的练习已出题。${webPractice}`, "info");
+        notify(`会话 ${session} 的练习已出题。${webPractice}`, "info");
       } else if (session && session !== current && mail.kind !== "smalltalk" && mail.id > lastReminder) {
         newMail.add(session);
         lastReminder = mail.id;
@@ -190,7 +203,7 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
     }
     for (const id of newMail) {
       const count = items.filter((item) => item.session === id).length;
-      ctx.ui.notify(`会话 ${id} 有 ${count} 项未读。用 /aoa:outbox list 查看。`, "info");
+      notify(`会话 ${id} 有 ${count} 项未读。用 /aoa:outbox list 查看。`, "info");
     }
     if (state.busy) return;
     const next = items.find(({ mail, session }) => {
@@ -334,7 +347,6 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
       }
       if (text === "/words review") {
         const { bookTitle, due, available } = studyPlan(db);
-        const store = scopedDatabase(db, "words");
         const reviewTimer = timerState(store, "review").text;
         const chatTimer = timerState(store, "smalltalk").text;
         const current = active();
@@ -396,40 +408,32 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
     start: (key) => transaction(db, () => newQuiz(key)),
     open: openWebQuiz,
     finish: rounds.finish,
-    timer: opts.timer,
+    timer,
   });
   return {
-    web,
-    telegram,
-    owner,
-    describe,
-    open,
-    deliver,
-    reconcile,
-    tools: (attempt: Attempt) => [enqueueTool((id, request, quiz) => dispatch(attempt, id, request, quiz))],
-    answering: () => !!active(),
+    activity,
+    dispatch,
+    runtime: {
+      web,
+      telegram,
+      mail: { describe, session: owner, open: (mail) => open(mail, true), deliver },
+      created: (event) =>
+        db
+          .prepare("SELECT job_id FROM coach_dispatches WHERE source_key LIKE ?")
+          .all(`tool:${event}:%`)
+          .map((row) => Number(row.job_id)),
+      status() {
+        const r = active();
+        if (!r) return;
+        const detail = r.gradeId ? "批改中" : `第 ${r.sheet.index + 1}/${r.sheet.total} 题`;
+        return { text: "网页练习中", session: r.session, detail };
+      },
+    } satisfies AppRuntime,
     denied(id: number) {
       const mail = unread().findLast((item) => item.job_id === id && item.kind === "info");
       if (mail && owner(mail) === selected()) return open(mail, false);
       return `已拒绝任务 #${id}。`;
     },
-    detail() {
-      const r = active();
-      if (r)
-        return {
-          session: r.session,
-          text: r.gradeId ? "批改中" : `第 ${r.sheet.index + 1}/${r.sheet.total} 题`,
-        };
-    },
-    jobs(interrupted: number) {
-      return (
-        db
-          .prepare("SELECT job_id FROM coach_dispatches WHERE source_key LIKE ?")
-          .all(`tool:${interrupted}:%`)
-          .map((row) => `#${row.job_id}`)
-          .join("、") || "无"
-      );
-    },
-    close: reconcile,
+    reconcile,
   };
 }

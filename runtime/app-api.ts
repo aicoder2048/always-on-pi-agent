@@ -1,22 +1,23 @@
-import type { Card, Row } from "../channels/tui/cards.ts";
+import type { Card, Palette, Row } from "../channels/tui/cards.ts";
 import type { AppApi } from "./capabilities.ts";
 import type { Display } from "./bridge.ts";
 import type { GoalApp } from "../core/goals.ts";
 import type { Receiver } from "../channels/telegram/index.ts";
 import type { WebApp } from "../channels/web/app.ts";
-import type { SessionMail } from "./session-host.ts";
-import type { ModelRegistry } from "@earendil-works/pi-coding-agent";
+import type { AppSessions, SessionMail } from "./session-host.ts";
+import type { Attempt } from "./sessions/index.ts";
+import type { ModelRegistry, ToolDefinition } from "@earendil-works/pi-coding-agent";
 export type { GoalApp } from "../core/goals.ts";
 export type { Receiver } from "../channels/telegram/index.ts";
 export type { WebApp } from "../channels/web/app.ts";
-export type { SessionMail } from "./session-host.ts";
+export type { Attempt } from "./sessions/index.ts";
+export type { AppSessions, SessionMail } from "./session-host.ts";
 export type { Row } from "../channels/tui/cards.ts";
 export type { AppApi } from "./capabilities.ts";
 export type { Display } from "./bridge.ts";
 
 /**
  * 应用与宿主之间的契约，写法见 apps/README.md。
- * 只写已经接通的部分。会话和工具的接口随取消特权通道一起补上，见 docs/specs/app-decoupling.md。
  */
 export type AppModule = {
   id: string;
@@ -28,8 +29,10 @@ export type AppModule = {
   tasks?: Record<string, AppTask>;
   /** 任务来源说明，键为 `种类` 或更具体的 `种类:来源`。 */
   jobLabels?: Record<string, string>;
-  /** 交给主智能体的工具和用途。目前只有会话已接通的应用能用。 */
+  /** 交给主智能体的工具和用途，与 `AppRuntime.tools` 实际给出的一致。能力 `tools`。 */
   tools?: Record<string, string>;
+  /** 画出 `stats` 等返回的 `{ app, view }`。 */
+  render?(view: any, theme: Palette, width: number): string[];
   /** 启动前检查，出错则不启动。此时没有数据库。 */
   preflight?(): void;
   /** 取得宿主锁后调用，与版本登记、任务恢复同一事务。 */
@@ -52,7 +55,17 @@ export type AppHost<Id extends string = string> = HostContext & {
 export type HostContext = {
   /** 模型登记，用来自行调用模型。能力 `model`。 */
   models: ModelRegistry;
+  /** 主会话：归属、送入内容、未读和忙闲。能力 `sessions`。 */
+  sessions: AppSessions;
   identityVersion: string;
+  /** 日常按天，演示按分钟。 */
+  unit: "day" | "minute";
+  /** 是否在终端界面中运行。 */
+  tui: boolean;
+  /** 在终端对话区显示一条内容。 */
+  show(content: Display): void;
+  /** 后台出错时提示，相同的错误只提示一次。 */
+  report(error: unknown): void;
   notify(message: string, level?: "info" | "warning" | "error"): void;
   channelStatus(): string;
   /** 本机网页现在能否打开。 */
@@ -74,6 +87,14 @@ export type AppRuntime = {
   agents?(mainModel: string): readonly SubAgentSpec[];
   timers?(): AppTimer[];
   permissions?(): Row[];
+  /** 每次运行主智能体时取工具。远程私聊不给工具。能力 `tools`。 */
+  tools?(attempt: Attempt): ToolDefinition[];
+  /** 主智能体的某次输入派出了哪些任务，用来说明中断的运行。 */
+  created?(event: number): number[];
+  /** 正在占用用户的长过程。`session` 和 `detail` 显示在会话清单里。 */
+  status?(): { text: string; session?: number; detail?: string } | undefined;
+  /** 审批已生效，做业务收尾并返回回执。省略时用宿主的回执。 */
+  decided?(job: number, approve: boolean): Display | void;
   notes?: { list(): Record<string, string>; set(key: string, value: string): void };
   /** `/aoa:<标识> open` 打开的本机网页。能力 `web`。 */
   web?: WebApp;
@@ -93,14 +114,22 @@ export type AppRuntime = {
 
 /** 声明能力 `deliver` 后，输出会主动送达：终端空闲时直接展示，Telegram 推给管理私聊。 */
 export type AppMail = {
-  /** 未读清单里的一行。 */
-  describe?(mail: SessionMail): { text: string; detail?: string };
+  /** 未读清单里的一行。`later` 表示现在不便打开，先开其他的。 */
+  describe?(mail: SessionMail): Pick<Row, "text" | "detail" | "tone"> & { later?: boolean };
   /** 打开时显示的卡片。显示成功后由宿主标为已读。 */
   card?(mail: SessionMail): Card;
+  /** 自己处理打开。显示和 `sessions.consume` 都由应用完成。 */
+  open?(mail: SessionMail): void;
+  /** 输出属于哪个会话，用来统计会话未读。 */
+  session?(mail: SessionMail): number | undefined;
+  /** 自己决定何时展示，宿主每次轮询后调用。省略时按能力 `deliver` 处理。 */
+  deliver?(): void;
 };
 
 /** 已启用的应用。宿主只遍历这些，不问是哪一个。 */
-export type LiveApp = Pick<AppModule, "id" | "tools"> & AppRuntime;
+export type LiveApp = Pick<AppModule, "id"> &
+  Partial<Pick<AppModule, "capabilities" | "channels">> &
+  AppRuntime & { toolUses?: AppModule["tools"] };
 
 export type AppCommand = (args: string, api: AppApi) => string | Promise<string>;
 export type AppTask = (text: string, signal: AbortSignal) => string | Promise<string>;
