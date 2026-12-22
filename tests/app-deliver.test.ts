@@ -78,6 +78,19 @@ test("没有获准主动送达时只增加未读", async (t) => {
   assert.match(await h.command("outbox"), /该吃药了/);
 });
 
+test("渠道关掉 notify 时，获准主动送达也不往 Telegram 推", async (t) => {
+  const c = setup(t, { AOA_TELEGRAM: "on" });
+  writeFileSync("context/channels.json", JSON.stringify({ telegram: { chatIds: ["7"], notify: false } }));
+  c.editor.text = "草稿";
+  await c.boot();
+  await c.until(() => assert.equal(c.count("telegram_offsets"), 1));
+  c.remind("该吃药了");
+  await c.settle();
+  assert.deepEqual(c.sent, []);
+  assert.equal(c.count("telegram_events WHERE kind='mail'"), 0);
+  assert.equal(c.count("outbox WHERE status='unread'"), 1);
+});
+
 test("Telegram 不推历史未读，同一任务的多条提醒各推一次，重放和重启不重复", async (t) => {
   const c = setup(t);
   const local = await c.boot();

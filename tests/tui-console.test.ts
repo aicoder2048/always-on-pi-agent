@@ -723,6 +723,9 @@ test("交互式控制台总览覆盖 4 个架构页签并遵守无应用隔离",
   }
   const appTab = buildInspectorTab(data, 3);
   assert.ok(appTab.items.some((item) => item.detail === "/aoa:hello open"));
+  const failed = { id: "tea", available: true, active: true, failure: "读不懂的代码" };
+  const { summary } = buildInspectorTab({ ...data, entries: [failed] }, 3);
+  assert.deepEqual(summary[1], { label: "tea", value: "✕ 启动失败 · 读不懂的代码", alert: true });
   const agentTab = buildInspectorTab(data, 1);
   assert.ok(agentTab.items.some((item) => item.detail === "/aoa:agent main last"));
   assert.ok(agentTab.items.some((item) => item.detail === "/aoa:agent last"));

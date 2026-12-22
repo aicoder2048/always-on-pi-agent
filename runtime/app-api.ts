@@ -122,7 +122,7 @@ export type AppMail = {
   open?(mail: SessionMail): void;
   /** 输出属于哪个会话，用来统计会话未读。 */
   session?(mail: SessionMail): number | undefined;
-  /** 自己决定何时展示，宿主每次轮询后调用。省略时按能力 `deliver` 处理。 */
+  /** 自己决定何时在终端展示，宿主每次轮询后调用。能力 `sessions`，不受 `deliver` 控制。省略时按 `deliver` 处理。 */
   deliver?(): void;
 };
 

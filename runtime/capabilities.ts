@@ -120,6 +120,8 @@ export function openApp(db: DB, app: App, signal: AbortSignal, context: Partial<
     throw new Error(app.id + " 的 Telegram 动作重复，或不属于这个应用");
   if (app.capabilities.includes("deliver") && !app.capabilities.includes("mail"))
     throw new Error(app.id + " 主动送达还需要 mail 能力");
+  if (own.mail?.deliver && !app.capabilities.includes("sessions"))
+    throw new Error(app.id + " 自行展示还需要 sessions 能力");
   if (own.goals) registerGoalApp(db, app.id, own.goals);
   let running: Promise<void> | undefined;
   let polling: Promise<void> | undefined;

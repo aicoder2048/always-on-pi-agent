@@ -55,6 +55,10 @@ const failures: Record<string, { source: string; allow?: string[]; reason: RegEx
     source: bad(`export const start = () => ({ summary() { throw new Error("摘要读不出"); } });`),
     reason: /摘要读不出/,
   },
+  "没有会话能力却要自己决定何时展示": {
+    source: bad(`export const start = () => ({ mail: { deliver() {} } });`),
+    reason: /自行展示还需要 sessions 能力/,
+  },
   "启动写成异步": {
     source: bad(`export async function start() { throw new Error("之后才报错"); }`),
     reason: /需返回普通对象/,

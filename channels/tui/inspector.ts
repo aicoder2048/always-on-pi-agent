@@ -20,7 +20,7 @@ export type InspectorData = {
   relationship?: string;
   mission?: string;
   principles?: readonly string[];
-  entries: readonly { id: string; available: boolean; active: boolean }[];
+  entries: readonly { id: string; available: boolean; active: boolean; failure?: string }[];
 };
 
 const tabs = [
@@ -186,6 +186,7 @@ export function buildInspectorTab(data: InspectorData, tab: number): {
     summary: [
       { label: "外部渠道", value: d.telegram ?? "Telegram 已关闭" },
       ...data.entries.map((entry) => {
+        if (entry.failure) return { label: entry.id, value: `✕ 启动失败 · ${entry.failure}`, alert: true };
         const live = d.apps.find((a) => a.id === entry.id);
         const text = live
           ? typeof live.summary === "string"

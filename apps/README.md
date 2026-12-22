@@ -103,6 +103,8 @@ export function start({ api }: AppHost): AppRuntime {
 - 终端空闲时逐条直接展示，用户打字或对话时等着，不会丢。
 - 声明了 `telegram` 渠道与能力，且 `context/channels.json` 开启 `notify` 时，每条推给管理私聊一次，本机未读不变。重启不重复，首次连接不推历史，离线期间只补推一天内仍未读的。
 
+`deliver` 管的是宿主代为展示和推送。获准 `sessions` 的应用可以用 `mail.deliver()` 自行决定何时在终端展示，Words 就是这样，它的题单和批改不会推到 Telegram。准许 `sessions` 就等于允许它自己弹出内容。
+
 宿主没有通用定时。到点提醒由应用在 `poll()` 中判断，再用 `api.submit()` 提交任务，任务结果就是提醒内容。
 
 ## 接入 Telegram

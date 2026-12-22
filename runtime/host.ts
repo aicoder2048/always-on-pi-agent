@@ -207,6 +207,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     ctx.ui.setTitle?.(`${agentName} · ${titleBadge}`);
     redraw?.();
   }
+  const entryViews = () => entries.map((entry) => ({ ...entry, failure: failed.get(entry.id) }));
   function inspectorData() {
     const sections = parseIdentitySections(workspace.identity.document);
     const relation = extractRelationship(workspace.identity.document);
@@ -221,7 +222,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       relationship: relation.full ?? relation.short,
       mission,
       principles,
-      entries,
+      entries: entryViews(),
     };
   }
   async function launchInspector() {
@@ -628,7 +629,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     return appHubCard({
       agentName,
       telegram: telegram?.status() ?? "Telegram 已关闭",
-      entries: entries.map((entry) => ({ ...entry, failure: failed.get(entry.id) })),
+      entries: entryViews(),
       views,
     });
   });
