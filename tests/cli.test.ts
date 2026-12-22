@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -252,6 +253,97 @@ test("just aoa 保留登记表的停用选择，不强制启用 Words", (t) => {
   assert.match(just(["aoa"]), /extensions\/main.ts/);
   process.env.AOA_WORDS = "on";
   assert.throws(() => just(["aoa"]), /worker-subagent/);
+});
+
+function appChoices(t: TestContext) {
+  const { cwd, run } = classroom(t);
+  const env = process.env;
+  t.after(() => {
+    process.env = env;
+  });
+  process.env = { ...env };
+  delete process.env.AOA_WORDS;
+  delete process.env.AOA_NEWS;
+  writeFileSync(
+    join(cwd, "caffeinate"),
+    '#!/bin/sh\nprintf "words=%s news=%s\\n" "${AOA_WORDS-默认}" "${AOA_NEWS-默认}"\n',
+    { mode: 0o700 },
+  );
+  const ok = (args: string[], sessions?: string) => {
+    const result = run(args, "", "", sessions);
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  return { cwd, run, ok, file: join(cwd, "context/apps.json") };
+}
+
+test("just apps 增减应用后，just aoa 按保存的选择启动", (t) => {
+  const { cwd, ok, file } = appChoices(t);
+  const manifest = readFileSync(join(cwd, "apps/installed.json"), "utf8");
+  assert.equal(ok(["aoa"]), "words=默认 news=默认");
+  assert.match(ok(["apps"]), /words +启用\nnews +启用/);
+  assert.equal(existsSync(file), false);
+
+  assert.match(ok(["apps", "remove", "news", "words"]), /words +停用\nnews +停用/);
+  assert.equal(ok(["aoa"]), "words=off news=off");
+  assert.equal(ok(["aoa", "demo"]), "words=off news=off");
+
+  ok(["apps", "add", "news"]);
+  ok(["apps", "add", "news"]);
+  assert.equal(ok(["aoa"]), "words=off news=默认");
+  ok(["apps", "add", "words"]);
+  assert.equal(ok(["aoa"]), "words=默认 news=默认");
+  assert.equal(readFileSync(join(cwd, "apps/installed.json"), "utf8"), manifest);
+});
+
+test("环境变量临时覆盖保存的选择，单会话仍自动跳过 News", (t) => {
+  const { ok } = appChoices(t);
+  ok(["apps", "remove", "words", "news"]);
+  process.env.AOA_WORDS = "on";
+  assert.equal(ok(["aoa"]), "words=on news=off");
+  assert.match(ok(["apps"]), /words +停用.*AOA_WORDS=on/);
+  delete process.env.AOA_WORDS;
+  ok(["apps", "add", "words", "news"]);
+  assert.equal(ok(["aoa"], "off"), "words=默认 news=默认");
+});
+
+test("清单默认停用的应用，添加后随 just aoa 启用", (t) => {
+  const { cwd, ok } = appChoices(t);
+  const manifest = join(cwd, "apps/installed.json");
+  const entries = JSON.parse(readFileSync(manifest, "utf8"));
+  entries.find((app: { id: string }) => app.id === "news").enabled = false;
+  writeFileSync(manifest, JSON.stringify(entries));
+  ok(["apps", "add", "news"]);
+  assert.equal(ok(["aoa"]), "words=默认 news=on");
+});
+
+test("just apps 拒绝未登记、未安装的应用和错误用法，不改动配置", (t) => {
+  const { cwd, run, ok, file } = appChoices(t);
+  ok(["apps", "remove", "words"]);
+  const saved = readFileSync(file, "utf8");
+  rmSync(join(cwd, "apps/news"), { recursive: true });
+  for (const [args, message] of [
+    [["remove", "news", "nope"], /nope.*words.*news/],
+    [["add", "news"], /news.*没有安装/],
+    [["add"], /用法/],
+    [["enable", "news"], /用法/],
+  ] as const) {
+    const result = run(["apps", ...args]);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, message);
+    assert.equal(readFileSync(file, "utf8"), saved);
+  }
+});
+
+test("应用选择文件损坏时，just aoa 停止启动并指出文件", (t) => {
+  const { run, file } = appChoices(t);
+  for (const text of ["{", "[]", "null", '{"words":"off"}']) {
+    writeFileSync(file, text);
+    const result = run(["aoa"]);
+    assert.notEqual(result.status, 0, text);
+    assert.match(result.stderr, /context\/apps\.json/);
+    assert.doesNotMatch(result.stdout, /words=/);
+  }
 });
 
 test("just aoa demo 默认关闭 Telegram，显式 AOA_TELEGRAM=on 可覆盖，正常 just aoa 不强行关闭", (t) => {

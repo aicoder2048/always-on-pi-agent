@@ -1,6 +1,6 @@
 # 安装一个受信任的应用
 
-宿主按 [installed.json](installed.json) 中的 `enabled` 启动应用，环境变量 `AOA_<大写标识>=on|off` 可覆盖默认值。缺少入口时，`/aoa:app` 显示未安装。退出 Pi 后再停用或移走应用，保留 `context/`。
+宿主按 [installed.json](installed.json) 中的 `enabled` 决定默认启动哪些应用。`just apps add|remove <标识>` 把本机选择存入 Git 忽略的 `context/apps.json`，由 `just aoa` 读取。环境变量 `AOA_<大写标识>=on|off` 优先于两者。缺少入口时，`/aoa:app` 显示未安装。退出 Pi 后再停用或移走应用，保留 `context/`。
 
 ## 固定回执示例
 

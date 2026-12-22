@@ -10,3 +10,4 @@ context/host.lock*
 context/reports/
 context/channels.json
 context/apps/
+context/apps.json

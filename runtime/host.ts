@@ -614,7 +614,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
   async function openWeb(id: string) {
     const entry = installed().find((entry) => entry.id === id);
     if (!entry?.available) return id + " 未安装。";
-    if (!entry.active) return id + " 已停用，数据保留。请用 AOA_" + id.toUpperCase() + "=on 重启。";
+    if (!entry.active) return id + " 已停用，数据保留。请退出后运行 just apps add " + id + "，再启动。";
     if (ctx.mode !== "tui") return "请在 TUI 打开应用。";
     if (process.env.AOA_WEB === "off") return "本机网页已关闭。请取消 AOA_WEB=off 后重启。";
     if (!sessions) return "本机网页需要多会话。请用 AOA_SESSIONS=on 重启。";

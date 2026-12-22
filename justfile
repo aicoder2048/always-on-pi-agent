@@ -5,7 +5,7 @@ alias aoa := always-on-agent
 list:
     @just --unsorted --list-heading '' --list-prefix '  just ' --list
 
-# AOA_WORDS=off just aoa 只启动青鸟。just aoa 按天，just aoa demo 按分钟，AOA_SESSIONS=off just aoa 用单会话
+# 启动青鸟和 just apps 选定的应用。just aoa 按天，just aoa demo 按分钟，AOA_SESSIONS=off just aoa 用单会话
 always-on-agent *args:
     #!/bin/sh
     set -eu
@@ -17,6 +17,8 @@ always-on-agent *args:
         *) export AOA_UNIT="${AOA_UNIT:-day}" ;;
     esac
     export AOA_SESSIONS="${AOA_SESSIONS:-on}"
+    apps="$(node just/apps.ts env)"
+    eval "$apps"
     model="$(node just/preflight.ts)"
     case "$AOA_SESSIONS" in
         on) set -- --no-tools "$@" ;;
@@ -28,6 +30,10 @@ always-on-agent *args:
     set -- --no-session --no-extensions --no-skills --no-context-files \
         --no-prompt-templates --no-mcp --offline --no-approve --model "$model" "$@"
     exec caffeinate -i pi -e extensions/main.ts --models "" "$@"
+
+# 查看随青鸟启动的应用，或用 add / remove 增减，如 just apps remove news words
+apps *args:
+    @node just/apps.ts "$@"
 
 # 查看主模型，或切换到 deepseek / openai-codex
 main-model provider='':

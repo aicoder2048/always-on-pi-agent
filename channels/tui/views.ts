@@ -436,7 +436,7 @@ export function appHubCard(params: {
     badge: `${activeCount}/${entries.length} 已启用`,
     badgeTone: activeCount > 0 ? "success" : "muted",
     rows,
-    hint: "网页打开用 /aoa:<应用> open    退出后调整 AOA_应用名=on|off，历史数据保留。",
+    hint: "网页打开用 /aoa:<应用> open    退出后用 just apps add|remove <应用> 增减，历史数据保留。",
   };
 }
 

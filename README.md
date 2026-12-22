@@ -207,7 +207,7 @@ Words 网页「学习进度」中的「今日新词」能解释当天的数字�
 
 News 定时调研的授权在 TUI 完成。例如 `/aoa:goals grant G1 news 7 3 1 flex` 为目标 G1 授权 7 天内最多 3 轮、兴趣编号 1 的自定义时段。用 `/aoa:goals revoke G1 news` 撤权，News 停用期间也可撤权。具体操作见 [News 使用指南](apps/news/README.md)。
 
-设置 `AOA_WORDS=off` 或 `AOA_NEWS=off` 后重启可停用对应应用。设置 `AOA_WEB=off` 后重启可关闭管理网页。Pi 自带的命令照常使用，例如 `/quit` 或连按两次 Ctrl+C 退出 Pi，停止防休眠和后台循环。
+用 `just apps remove news words` 停用应用，用 `just apps add news` 重新启用，下次 `just aoa` 生效，数据保留。两个都停用时只启动青鸟。`just apps` 查看当前选择。临时改一次用 `AOA_WORDS=on|off` 或 `AOA_NEWS=on|off`，优先于保存的选择。设置 `AOA_WEB=off` 后重启可关闭管理网页。Pi 自带的命令照常使用，例如 `/quit` 或连按两次 Ctrl+C 退出 Pi，停止防休眠和后台循环。
 
 ## 怎样看懂面板
 
