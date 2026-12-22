@@ -1,6 +1,6 @@
 import { openDb } from "../runtime/db.ts";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -17,6 +17,9 @@ function workspace(t: TestContext) {
     if (choice === undefined) delete process.env.AOA_IDENTITY;
     else process.env.AOA_IDENTITY = choice;
   });
+  // Words 的启动前检查要读这些文件，缺了会停用它。
+  for (const name of ["models", "prompts", "tools"])
+    cpSync(join("apps/words", name), join(dir, "apps/words", name), { recursive: true });
   process.chdir(dir);
   mkdirSync("context/apps/words", { recursive: true });
   writeFileSync("context/apps/words/words.txt", "hello: 你好");

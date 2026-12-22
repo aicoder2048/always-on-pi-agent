@@ -39,7 +39,7 @@ export type AppModule = Omit<AppManifest, "name"> & {
   tools?: Record<string, string>;
   /** 画出 `stats` 等返回的 `{ app, view }`。 */
   render?(view: any, theme: Palette, width: number): string[];
-  /** 启动前检查，出错则不启动。此时没有数据库。 */
+  /** 启动前检查，`just aoa` 和宿主各调用一次。抛错只停用这个应用。此时没有数据库。 */
   preflight?(): void;
   /** 取得宿主锁后调用，与版本登记、任务恢复同一事务。 */
   start?(host: AppHost): AppRuntime;
@@ -83,6 +83,7 @@ export type HostContext = {
 /** `start` 返回普通对象，成员不依赖 `this`。 */
 export type AppRuntime = {
   poll?(): Promise<void> | void;
+  /** 退出时收尾。`start` 返回后没能启动成功也会调用，那时数据库改动已撤回。 */
   close?(): Promise<unknown> | void;
   summary?(): AppSummary;
   /** `/aoa:<标识>` 的内容，省略时用摘要。 */

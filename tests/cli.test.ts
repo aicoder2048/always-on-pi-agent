@@ -229,8 +229,8 @@ test("未知服务商、缺失、重复或无效的模型配置均不改文件",
   }
 });
 
-test("仅青鸟只检查主模型", (t) => {
-  const { words, cwd, just, run } = classroom(t);
+test("Words 没通过启动前检查时只提示原因，照常启动，不改动数据", (t) => {
+  const { words, cwd, run } = classroom(t);
   for (const file of [
     words,
     join(cwd, "apps/words/models/worker-subagent.md"),
@@ -243,16 +243,23 @@ test("仅青鸟只检查主模型", (t) => {
   t.after(() => {
     delete process.env.AOA_WORDS;
   });
-  assert.match(just(["aoa"]), /--no-tools/);
+  const off = run(["aoa"]);
+  assert.match(off.stdout, /--no-tools/);
+  assert.equal(off.stderr, "");
   process.env.AOA_WORDS = "oops";
-  assert.match(run(["aoa"]).stderr, /AOA_WORDS.*on.*off/);
+  const typo = run(["aoa"]);
+  assert.notEqual(typo.status, 0);
+  assert.match(typo.stderr, /AOA_WORDS.*on.*off/);
   process.env.AOA_WORDS = "on";
-  assert.notEqual(run(["aoa"]).status, 0);
+  const broken = run(["aoa"]);
+  assert.equal(broken.status, 0, broken.stderr);
+  assert.equal(broken.stdout, off.stdout);
+  assert.match(broken.stderr, /Words 没有通过启动前检查，本次不启用。.*words\.txt/);
   assert.deepEqual(readdirSync(join(cwd, "context/apps/words")), []);
 });
 
 test("just aoa 保留登记表的停用选择，不强制启用 Words", (t) => {
-  const { cwd, just } = classroom(t);
+  const { cwd, run } = classroom(t);
   const file = join(cwd, "apps/installed.json");
   const entries = JSON.parse(readFileSync(file, "utf8"));
   entries.find((app: { id: string }) => app.id === "words").enabled = false;
@@ -264,9 +271,12 @@ test("just aoa 保留登记表的停用选择，不强制启用 Words", (t) => {
   });
   process.env = { ...env };
   delete process.env.AOA_WORDS;
-  assert.match(just(["aoa"]), /extensions\/main.ts/);
+  const { status, stdout, stderr } = run(["aoa"]);
+  assert.equal(status, 0);
+  assert.match(stdout, /extensions\/main.ts/);
+  assert.equal(stderr, "");
   process.env.AOA_WORDS = "on";
-  assert.throws(() => just(["aoa"]), /worker-subagent/);
+  assert.match(run(["aoa"]).stderr, /Words 没有通过启动前检查.*worker-subagent/);
 });
 
 function appChoices(t: TestContext) {

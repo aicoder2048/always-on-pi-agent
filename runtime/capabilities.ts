@@ -95,8 +95,25 @@ function hostFor(db: DB, app: App, api: AppApi, signal: AbortSignal, context: Pa
 /** 返回了这些成员，就要声明同名能力。 */
 const guarded = ["web", "mail", "goals", "telegram", "tools"] as const;
 
-/** 接上一个应用。只写了命令和任务的简单应用，也得到同样的运行接口。 */
-export function openApp(db: DB, app: App, signal: AbortSignal, context: Partial<HostContext> = {}) {
+/** 应用自己的启动前检查。`just aoa` 和宿主各做一次，没通过只停用这个应用。 */
+export function checkApp(app: App) {
+  const result: unknown = app.preflight?.();
+  if (!(result instanceof Promise)) return;
+  result.catch(() => {});
+  throw new Error(app.id + " 的 preflight 不能是异步函数");
+}
+
+/**
+ * 接上一个应用。只写了命令和任务的简单应用，也得到同样的运行接口。
+ * `started` 在 `start` 返回后立即收到结果，之后的核对没通过时，调用方据此收尾。
+ */
+export function openApp(
+  db: DB,
+  app: App,
+  signal: AbortSignal,
+  context: Partial<HostContext> = {},
+  started?: (own: AppRuntime) => void,
+) {
   const api = capabilities(db, app, signal);
   version(db, app.id, app.version);
   // 由宿主执行的任务由宿主恢复。自己执行任务的应用，在 start 中自己恢复。
@@ -104,6 +121,7 @@ export function openApp(db: DB, app: App, signal: AbortSignal, context: Partial<
   const own: AppRuntime = app.start?.(hostFor(db, app, api, signal, context)) ?? {};
   // 异步的 start 不被接受，它之后的报错也不能弄崩进程。
   if (own instanceof Promise) own.catch(() => {});
+  started?.(own);
   const proto = Object.getPrototypeOf(own);
   if (proto !== null && Object.getPrototypeOf(proto) !== null)
     throw new Error(app.id + " 的 start 需返回普通对象");

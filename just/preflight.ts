@@ -3,7 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { checkRetired, mainPrompt, readModel, readText } from "../core/config.ts";
-import { installed, loadApp } from "../runtime/registry.ts";
+import { checkApp } from "../runtime/capabilities.ts";
+import { appName, installed, loadApp } from "../runtime/registry.ts";
 function checkPiVersion() {
   const pkg = "@earendil-works/pi-coding-agent";
   const want = JSON.parse(readFileSync("package.json", "utf8")).devDependencies[pkg];
@@ -45,14 +46,15 @@ try {
   mainPrompt(readText("core/prompts/main-agent.system.md"), "同学");
   for (const { id, active } of installed()) {
     if (!active) continue;
-    let app;
+    // 应用自己的问题只停用它，宿主启动后还会在 /aoa:app 说明。提示走 stderr，stdout 只有主模型。
+    let problem = "无法加载";
     try {
-      app = loadApp(id);
+      const app = loadApp(id);
+      problem = "没有通过启动前检查";
+      if (app) checkApp(app);
     } catch (error) {
-      // 宿主启动后会停用它并说明原因，不影响其他应用。
-      console.error(`应用 ${id} 无法加载，本次不启用。${error}`);
+      console.error(`${appName(id)} ${problem}，本次不启用。${error instanceof Error ? error.message : error}`);
     }
-    app?.preflight?.();
   }
   const model = readModel();
   checkIdentityChoice();

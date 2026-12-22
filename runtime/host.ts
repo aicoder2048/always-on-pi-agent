@@ -1,6 +1,6 @@
 import { addonReceiver, connectTelegram } from "./telegram.ts";
 import { decide } from "./approvals.ts";
-import type { AppSessions, HostContext, LiveApp } from "./app-api.ts";
+import type { AppRuntime, AppSessions, HostContext, LiveApp } from "./app-api.ts";
 import { openIdentity } from "../core/identity.ts";
 import {
   goalsCommand,
@@ -18,7 +18,7 @@ import { appName, installed, loadApp } from "./registry.ts";
 import { transaction } from "./db.ts";
 import { complete, type Display, type Host } from "./bridge.ts";
 import { openSessionHost } from "./session-host.ts";
-import { jobLabel, openApp, type App } from "./capabilities.ts";
+import { checkApp, jobLabel, openApp, type App } from "./capabilities.ts";
 import { callHistory, forgetJobDetails } from "./calls.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -98,6 +98,8 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     }
   }
   const running = new Map<string, ReturnType<typeof openApp>>();
+  /** 启动失败的应用正在进行的收尾，退出时等它们结束。 */
+  const leaving: Promise<void>[] = [];
   let ready = false;
   let detach: (() => void) | undefined;
   let target = "";
@@ -293,8 +295,8 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     const tools = new Set<string>();
     for (const app of modules.values()) {
       if (failed.has(app.id)) continue;
-      const own = new AbortController();
-      stop.signal.addEventListener("abort", () => own.abort(), { once: true });
+      const halt = new AbortController();
+      stop.signal.addEventListener("abort", () => halt.abort(), { once: true });
       const context: Partial<HostContext> = {
         models: ctx.modelRegistry,
         sessions: sessions(app.id),
@@ -308,22 +310,25 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         hasWeb: () => !!page(app.id),
         double: doubles[app.id],
       };
+      let own: AppRuntime | undefined;
       try {
+        checkApp(app);
         const names = Object.keys(app.tools ?? {});
         const clash = names.find((name) => tools.has(name));
         if (clash) throw new Error("工具重复 " + clash);
         const started = transaction(db, () => {
-          const started = openApp(db, app, own.signal, context);
+          const started = openApp(db, app, halt.signal, context, (result) => (own = result));
           probe(started);
           return started;
         });
         running.set(app.id, started);
         for (const name of names) tools.add(name);
       } catch (error) {
-        own.abort();
+        halt.abort();
         forgetGoalApp(db, app.id);
         forgetJobDetails(db, app.id);
         fail(app.id, error);
+        leaving.push((async () => void (await own?.close?.()))().catch(report));
       }
     }
     for (const id of failed.keys()) ctx.ui.notify(failure(id), "error");
@@ -342,7 +347,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
   /** 会话先停，应用再收尾，不会有运行中的对话继续派单。一个关不掉不影响其他。 */
   async function closeApps() {
     const [session] = await Promise.allSettled([host?.close()]);
-    const apps = await Promise.allSettled(Array.from(running.values(), async (app) => app.close()));
+    const apps = await Promise.allSettled([...Array.from(running.values(), async (app) => app.close()), ...leaving]);
     const failure = [session, ...apps].find((result) => result.status === "rejected");
     if (failure) throw failure.reason;
   }

@@ -724,14 +724,18 @@ test("第三方应用按契约提供提示词、子智能体、定时、权限�
   `,
   });
   const preflight = () => spawnSync("node", ["just/preflight.ts"], { encoding: "utf8" });
-  assert.match(preflight().stderr, /缺少种子/);
+  const unready = preflight();
+  assert.equal(unready.status, 0);
+  assert.match(unready.stderr, /Garden 没有通过启动前检查，本次不启用。.*缺少种子/);
   writeFileSync("context/seeds.txt", "玫瑰");
-  assert.equal(preflight().status, 0, preflight().stderr);
+  const passed = preflight();
+  assert.deepEqual([passed.status, passed.stderr], [0, ""]);
+  assert.equal(unready.stdout, passed.stdout);
   const code = readFileSync("apps/garden/index.ts", "utf8");
   writeFileSync("apps/garden/index.ts", "写坏了(");
   const unreadable = preflight();
   assert.equal(unreadable.status, 0);
-  assert.match(unreadable.stderr, /应用 garden 无法加载，本次不启用/);
+  assert.match(unreadable.stderr, /Garden 无法加载，本次不启用/);
   assert.equal(unreadable.stdout, preflight().stdout);
   writeFileSync("apps/garden/index.ts", code);
   const h = await boot(t, "tui");

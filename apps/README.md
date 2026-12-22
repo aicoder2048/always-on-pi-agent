@@ -79,7 +79,7 @@ export function start({ api }: AppHost): AppRuntime {
 | `status()` | 控制台状态与会话清单，用于正在占用用户的长过程，如「网页练习中」 |
 | `poll()`、`close()` | 宿主每次轮询时调用，上一次未结束则跳过，报错只提示。退出时等待 `close()` 收尾 |
 
-模块还可导出 `jobLabels`（Inbox 中的任务来源，键为 `种类` 或 `种类:来源`）和 `preflight()`（`just aoa` 启动前检查，抛错则不启动，此时没有数据库）。
+模块还可导出 `jobLabels`（Inbox 中的任务来源，键为 `种类` 或 `种类:来源`）和 `preflight()`（启动前检查，`just aoa` 和宿主各调用一次，此时没有数据库。抛错只停用这个应用，原因写在启动提示和 `/aoa:app`，数据不变）。
 
 `start` 的参数还提供 `show`、`notify`、`report`、`unit`、`identityVersion` 等，见 `AppHost`。应用自己起的定时器和请求要监听 `signal`，退出或启动失败时立即停下。
 
