@@ -129,6 +129,10 @@ verify-news-skills:
 verify-v215: verify-v213 verify-v214
     @env -u AOA_IDENTITY -u AOA_DAILY_NEW -u AOA_NEWS_SOURCE -u AOA_WEB -u STUB_PI -u AOA_SESSIONS AOA_NEWS=off AOA_WORDS=on AOA_TELEGRAM=off AOA_NEWS_TTS=off node --test tests/news-host.test.ts apps/news/tests/news-skills.test.ts apps/news/tests/news-agent-reach.test.ts apps/news/tests/news-last30days.test.ts apps/news/tests/news-provider.test.ts apps/news/tests/news-web.test.ts apps/news/tests/news-settings.test.ts apps/news/tests/news-site.test.ts apps/news/tests/news-telegram.test.ts
 
+# 应用解耦离线守门。删得掉、不加载、不点名、不偷引、接得上、越不了权、不丢数据
+verify-plugins:
+    @env -u AOA_IDENTITY -u AOA_DAILY_NEW -u AOA_NEWS_SOURCE -u AOA_WEB -u STUB_PI -u AOA_SESSIONS -u AOA_WORDS -u AOA_NEWS -u AOA_CHANNELS -u AOA_NEWS_CHANNELS -u AOA_TELEGRAM_CHAT -u TELEGRAM_BOT_TOKEN AOA_TELEGRAM=off AOA_NEWS_TTS=off node --test tests/plugins.test.ts tests/dependencies.test.ts tests/app-boundaries.test.ts tests/app-contract.test.ts tests/app-deliver.test.ts tests/app-failure.test.ts tests/goals-boundary.test.ts tests/goals-migration.test.ts
+
 # 在临时工作区模拟 Bot，验证宿主、应用接入、旧记录迁移和退出
 verify-telegram:
     @env -u AOA_SESSIONS -u AOA_CHANNELS -u AOA_NEWS_CHANNELS -u AOA_TELEGRAM_CHAT -u TELEGRAM_BOT_TOKEN -u AOA_WORDS -u AOA_NEWS AOA_TELEGRAM=off AOA_NEWS_TTS=off node --test tests/telegram*.test.ts tests/session-entry.test.ts tests/session-host.test.ts apps/news/tests/news-telegram.test.ts apps/news/tests/news-delivery.test.ts

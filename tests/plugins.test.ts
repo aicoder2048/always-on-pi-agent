@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import ts from "typescript";
 import { workspace, type FixtureApp } from "./host-fixture.ts";
@@ -228,4 +229,48 @@ test("接得上 · 示例应用的每个成员都由宿主接通，宿主代码�
   writeFileSync("context/no-paper", "");
   h = await c.boot();
   assert.match(await h.command("app"), /地图册[^}]*启动失败.*没有纸了/);
+});
+
+test("不丢数据 · V2.1.1 旧库升级、停用再启用后，身份、目标、授权、未读、进度和简报编号不变", async (t) => {
+  const c = workspace(t, { AOA_IDENTITY: "", AOA_WORDS: "on", AOA_NEWS: "on" }, {});
+  cpSync("context/identity.example.md", "context/identity.md");
+  rmSync("context/apps", { recursive: true });
+  writeFileSync("context/words.txt", "apple: 苹果\nwalk: 步行\n");
+  mkdirSync("context/reports", { recursive: true });
+  const old = new DatabaseSync("context/memory.db");
+  old.exec(readFileSync(join(import.meta.dirname, "fixtures/v211.sql"), "utf8"));
+  const kept = {
+    身份: "agent_id FROM agent_identity",
+    目标: "id, objective, state FROM goals",
+    授权: "id, goal, expires, calls, revoked FROM goal_grants WHERE id=1",
+    "News 授权": "* FROM news_grants",
+    未读: "id, job_id, kind, body FROM outbox WHERE status='unread' ORDER BY id",
+    任务: "id, kind, status FROM inbox ORDER BY id",
+    进度: "* FROM progress ORDER BY word",
+    练习记录: "count(*) n FROM marks",
+    简报: "* FROM news_reports ORDER BY rowid",
+    兴趣: "* FROM news_interests ORDER BY rowid",
+    会话: "id FROM sm_sessions ORDER BY id",
+  };
+  const read = (db: DatabaseSync) =>
+    Object.fromEntries(Object.entries(kept).map(([name, from]) => [name, db.prepare("SELECT " + from).all()]));
+  const before = read(old);
+  old.close();
+  for (const [name, rows] of Object.entries(before)) assert.ok(rows.length, name);
+
+  for (const apps of ["on", "on", "off", "on"]) {
+    process.env.AOA_WORDS = process.env.AOA_NEWS = apps;
+    const h = await c.boot();
+    assert.deepEqual(read(c.db), before);
+    // News 的旧授权导入公共表一次，此后不重复。
+    assert.equal(c.count("goal_grants"), 2);
+    assert.doesNotMatch(await h.command("app"), /启动失败/);
+    if (apps === "on") {
+      assert.match(await h.command("outbox", "list"), /简报/);
+      assert.match(await h.command("thread"), /第 2\/2 题/);
+    }
+    await h.close();
+    assert.deepEqual(c.db.prepare("PRAGMA foreign_key_check").all(), []);
+  }
+  assert.deepEqual(c.requests, []);
 });
