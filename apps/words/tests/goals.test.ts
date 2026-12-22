@@ -10,10 +10,11 @@ import {
   installWordsGoals,
   endTrial,
   reserveTrial,
+  restoreUnreadHints,
   trialActive,
   type Planner,
 } from "../database/words-goals.ts";
-import { goalsCommand, history, installGoals } from "../../../core/goals.ts";
+import { addEvidence, addGoal, goalsCommand, history, installGoals } from "../../../core/goals.ts";
 
 const words = [
   { word: "launch", meanings: ["发射", "推出"], due: 1, stage: 1, mastered: false, last_mistake: null },
@@ -55,6 +56,9 @@ async function setup(t: TestContext) {
     run,
     requests,
     boot,
+    freeze() {
+      installWordsGoals(db);
+    },
     planWith(next: Planner) {
       planner = next;
     },
@@ -86,9 +90,6 @@ test("无授权或未启用时只保存。重复反馈及重启不再次规划�
   h.restart(false);
   await assert.rejects(h.run("plan E1"), /words 未启用/);
   h.restart();
-  installWordsGoals(h.db);
-  assert.match(await h.run("plan E1"), /未规划/);
-  h.restart();
   assert.equal(h.requests.length, 0);
   assert.match(await h.run(feedback), /G2.*E1.*检验例句/);
   await h.run(feedback);
@@ -114,6 +115,59 @@ test("无授权或未启用时只保存。重复反馈及重启不再次规划�
   h.db.exec("PRAGMA query_only=ON");
   assert.match(history(h.db, "E1"), /答对.*实际出题 #2.*无提示.*实际批改 #4 · 答错/s);
   assert.match(await h.run("G2"), /一次观察不足/);
+});
+
+test("冻结后不再接受授权、反馈和规划，已有记录可查可删可撤权", async (t) => {
+  const h = await setup(t);
+  const calls = () => h.requests.length;
+  await h.run("grant G1 words 2 5");
+  await h.run(feedback);
+  await h.run(feedback + "！");
+  h.freeze();
+  assert.doesNotMatch(await h.run(""), /words|plan E1/);
+  await assert.rejects(h.run("grant G1 words 2 1"), /words 不接受授权/);
+  await assert.rejects(h.run(feedback + "？"), /words 不接受反馈/);
+  for (const action of ["plan E1", "correct E1 改一下"]) await assert.rejects(h.run(action), /已冻结/);
+  assert.equal(calls(), 2);
+  assert.equal(h.reserve(h.queue()), undefined);
+  assert.match(await h.run("G1"), /已冻结.*E1 · 批改 #1/s);
+  assert.match(await h.run("G2"), /试验已冻结/);
+  assert.match(history(h.db, "E1"), /看到火箭/);
+  await h.run("retract E1 confirm");
+  assert.doesNotMatch(history(h.db, "E1"), /看到火箭/);
+  assert.match(await h.run("revoke G1 words"), /已撤回/);
+  await h.run("new 没有用过试验的目标");
+  assert.doesNotMatch(await h.run("G4"), /Words/);
+});
+
+for (const stage of ["出题中", "未打开"])
+  test(`冻结时${stage}的试验停下，恢复普通复习`, async (t) => {
+    const h = await setup(t);
+    await h.run(grant);
+    await h.run(feedback);
+    const job = h.queue();
+    assert.ok(h.reserve(job));
+    if (stage === "未打开") {
+      assert.ok(finishTrial(h.db, job, "shown"));
+      mail(h.db, job, "quiz", question);
+    }
+    h.freeze();
+    assert.equal(trialActive(h.db, job), false);
+    if (stage === "未打开") {
+      restoreUnreadHints(h.db);
+      assert.match(String(h.db.prepare("SELECT body FROM outbox").get()?.body), /rocket/);
+    } else finishTrial(h.db, job, "shown");
+    assert.match(history(h.db, "E1"), /已停止/);
+    assert.match(await h.run("G2"), /已结束/);
+  });
+
+test("其他应用提出的子目标，启用 Words 时也能查看", async (t) => {
+  const h = await setup(t);
+  const source = addEvidence(h.db, "garden", 1, "叶子黄了");
+  addGoal(h.db, "少浇水", "active", "根据 E1", source, 1);
+  assert.match(await h.run("G2"), /少浇水/);
+  h.freeze();
+  assert.match(await h.run("G2"), /少浇水/);
 });
 
 test("暂停、恢复和取消在重启后生效。父目标恢复不改变子目标原有的暂停决定", async (t) => {

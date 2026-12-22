@@ -13,7 +13,7 @@ export type Bridge = {
   unit: "minute" | "day";
   show(content: Display): void;
   report(e: unknown): void;
-  getHost(): Pick<Host, "activity" | "denied" | "model">;
+  getHost(): Pick<Host, "activity" | "denied">;
 };
 export function complete(options: string[], prefix: string) {
   if (options.includes(prefix.trim())) return null;

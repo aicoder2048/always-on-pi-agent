@@ -46,7 +46,6 @@ export const reserveTrial = operation(goals.reserveTrial);
 export const finishTrial = operation(goals.finishTrial);
 export const endTrial = operation(goals.endTrial);
 export const trialActive = operation(goals.trialActive);
-export const planningActive = operation(goals.planningActive);
 export const closeFailedGrades = operation(goals.closeFailedGrades);
 export const restoreUnreadHints = operation(goals.restoreUnreadHints);
 export const studyPlan = operation(memory.studyPlan);
@@ -57,15 +56,14 @@ export const preferences = operation(memory.preferences);
 export const notes = operation(memory.notes);
 export const remember = operation(memory.remember);
 export const markWord = operation(memory.markWord);
-export type { Planner } from "./words-goals.ts";
-export const install = operation((db, planner?: goals.Planner) => {
+export const install = operation((db) => {
   migrateFiles(db, "words", {
     "context/words.txt": "words.txt",
     "context/.audio": "audio",
     "context/last-prompt.md": "last-prompt.md",
   });
   installWords(db);
-  goals.installWordsGoals(db, planner);
+  goals.installWordsGoals(db);
 });
 
 export function workerStore(path?: string) {

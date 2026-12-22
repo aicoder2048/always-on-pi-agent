@@ -30,6 +30,7 @@ export type GoalApp = {
   evidence?: {
     summary(id: number): string;
     history(id: number): string;
+    actions: readonly string[];
     run(action: string, id: number, args: string[]): string | Promise<string>;
   };
   usage?: string;
@@ -390,7 +391,11 @@ export function goalUsages(db: DB, kind: "grant" | "feedback") {
   });
 }
 
-export const takesEvidence = (db: DB) => [...(apps.get(db)?.values() ?? [])].some((hooks) => hooks.evidence);
+/** 已有反馈可用的动作。没有反馈时不必提示。 */
+export function evidenceActions(db: DB) {
+  const rows = db.prepare("SELECT DISTINCT app FROM goal_evidence").all();
+  return [...new Set(rows.flatMap((row) => apps.get(db)?.get(String(row.app))?.evidence?.actions ?? []))];
+}
 
 function missingApp(db: DB, kind: "grant" | "feedback", prefix: string) {
   const choices = goalUsages(db, kind).map(({ app, usage }) => `/aoa:goals ${prefix} ${app} ${usage}`);

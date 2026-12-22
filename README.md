@@ -16,7 +16,7 @@
 
 **V2.1**　运行 `just verify-v21` 离线验证主动探索和多应用共存。授权、暂停和真实模型验收见 [V2.1 极简验收](docs/v2.1-quickstart.md)。
 
-**V2.0**　用 `just verify-v2 autonomy` 观察主模型怎样根据反馈提出试验，每题最多调用两次。用 `just verify-v2 autonomy list` 查看可选案例，`just verify-v2` 运行全部离线检查。见[极简验收指南](docs/v2-quickstart.md)。
+**V2.0**　用 `just verify-v2 autonomy` 观察主模型怎样根据反馈提出试验，每题最多调用两次。用 `just verify-v2 autonomy list` 查看可选案例，`just verify-v2` 运行全部离线检查。见[极简验收指南](docs/v2-quickstart.md)。Words 的反馈、规划与去提示试验现已冻结，只在这套验收里运行。
 
 ## 启动
 
@@ -196,7 +196,7 @@ Words 网页「学习进度」中的「今日新词」能解释当天的数字�
 | `/aoa:outbox list`、`/aoa:outbox`、`/aoa:outbox open 7` | 预览未读输出、打开下一项或按输出编号查看 |
 | `/aoa:timer` | 查看所有启用应用的定时计划，调整计划请到相应应用网页 |
 | `/aoa:memory`、`/name 小明`、`/aoa:memory set likes 恐龙`、`/aoa:memory set words.likes 恐龙` | 查看长期记忆，设置共享昵称、全局兴趣与 Words 学习偏好 |
-| `/aoa:goals`、`/aoa:goals G1`、`/aoa:goals history E1` | 管理目标和授权，查反馈、试验和结果。仅创建或采纳目标不会授权 |
+| `/aoa:goals`、`/aoa:goals G1`、`/aoa:goals history E1` | 管理目标和 News 授权，查看已有反馈。Words 去提示试验已冻结，旧记录仍可查看和撤权。仅创建或采纳目标不会授权 |
 | `/aoa:permissions` | 查看主 Agent 的工具和子 Agent 的放行、待批准、禁用规则 |
 | `/aoa:approvals`、`/aoa:approvals approve 5`、`/aoa:approvals deny 5` | 查看动作、批准或拒绝编号为 5 的任务 |
 | `/aoa:app` | 列出安装状态、已启用的应用与网页入口 |

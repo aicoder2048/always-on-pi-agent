@@ -416,7 +416,7 @@ test("V2.1.1 旧库停用撤权、恢复第二题、交卷一次、重复迁移�
   }
 });
 
-test("目标命令按已启用的应用补全，停用的应用只能撤权，规划由 Words 自己调用模型", async (t) => {
+test("目标命令按已启用的应用补全，Words 试验已冻结，旧授权与反馈仍可查可撤", async (t) => {
   copyWorkspace(t);
   mkdirSync("context/apps/words", { recursive: true });
   renameSync("context/words.txt", "context/apps/words/words.txt");
@@ -429,30 +429,27 @@ test("目标命令按已启用的应用补全，停用的应用只能撤权，�
   process.env.AOA_WORDS = process.env.AOA_NEWS = "on";
   const both = await boot(t);
   await both.run("goals", "new 记住单词");
-  assert.deepEqual(complete(both, "grant G1"), ["grant G1 words", "grant G1 news"]);
+  assert.deepEqual(complete(both, "grant G1"), ["grant G1 news"]);
   assert.deepEqual(complete(both, "grant G1 n"), ["grant G1 news"]);
-  assert.equal(complete(both, "grant G1 words 7"), null);
+  assert.equal(complete(both, "grant G1 news 7"), null);
   assert.equal(complete(both, "revoke G1"), null);
-  assert.deepEqual(complete(both, "fe"), ["feedback words "]);
-  await both.run("goals", "grant G1 words 7 1");
+  for (const prefix of ["fe", "plan", "retract"]) assert.equal(complete(both, prefix), null);
   const db = new DatabaseSync("context/memory.db");
   db.exec(`
     INSERT INTO inbox(id,app,kind,payload,status,created,updated) VALUES(50,'words','grade',
       '{"words":[{"word":"apple","meanings":["苹果"]}],"quiz":"1 | 中译英 | 苹果 | 水果","answer":"1. apple"}','done',1,1);
     INSERT INTO marks VALUES(50,'apple',1);
+    INSERT INTO goal_grants(goal,app,action,scope,expires,calls)
+      VALUES(1,'words','reduceHint','due-review',9999999999999,1);
+    INSERT INTO goal_evidence(id,app,goal,body,created) VALUES(1,'words',1,'看到水果就猜到了',1);
+    INSERT INTO goal_feedback(id,goal,grade,word,fingerprint,created,phase)
+      VALUES(1,1,50,'apple','f',1,'saved');
   `);
   db.close();
-  const script = resolve("apps/words/tests/fixtures/pi.mjs");
-  writeFileSync("pi", `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o700 });
-  process.env.STUB_PI = "plan";
-  process.env.PATH = process.cwd();
-  assert.match(await both.run("goals", "feedback words G1 50 apple 看到水果就猜到了"), /E1 · G1/);
-  const calls = new DatabaseSync("context/memory.db", { readOnly: true });
-  const call = calls.prepare("SELECT role,context,state FROM model_calls WHERE ref='E1'").get();
-  calls.close();
-  assert.equal(call?.role, "planner");
-  assert.match(String(call?.context), /E1 · 父目标和该题证据/);
-  assert.notEqual(call?.state, "调用中");
+  assert.match(await both.run("goals", "history E1"), /看到水果就猜到了/);
+  assert.deepEqual(complete(both, "ret"), ["retract "]);
+  assert.equal(complete(both, "plan"), null);
+  assert.deepEqual(complete(both, "revoke G1"), ["revoke G1 words"]);
   await both.close();
   process.env.AOA_WORDS = process.env.AOA_NEWS = "off";
   const alone = await boot(t);

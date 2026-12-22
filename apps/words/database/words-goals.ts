@@ -21,7 +21,7 @@ import {
   sentence,
 } from "../../../core/goals.ts";
 
-/** 规划由 Words 自己调用模型。没有规划器时只保存反馈。 */
+/** 去提示试验已冻结，正式运行不传规划器，只有离线验收会传。 */
 export type Planner = (prompt: string, evidenceId: number) => Promise<string>;
 
 type Feedback = {
@@ -64,6 +64,10 @@ const outcomes = {
   graded: "已批改，一次观察不足以证明教学效果",
 };
 
+/**
+ * 不传 planner 即冻结：不收授权、反馈和规划，未完成的试验停下并恢复普通复习。
+ * 旧记录仍可查看、撤回和核对。
+ */
 export function installWordsGoals(db: DB, planner?: Planner) {
   transaction(db, () => {
     db.exec(`
@@ -82,7 +86,8 @@ export function installWordsGoals(db: DB, planner?: Planner) {
       DROP VIEW IF EXISTS trial_rights;
       CREATE VIEW trial_rights AS
         SELECT p.id AS planId, p.state, p.child, p.quiz, f.word, p.sense, p.kind, p.text, a.id AS grant_id, a.expires,
-          CASE WHEN parent.state!='active' THEN '父目标已暂停或终止'
+          CASE WHEN ${planner ? 0 : 1} THEN '试验已冻结'
+               WHEN parent.state!='active' THEN '父目标已暂停或终止'
                WHEN child.state!='active' THEN '子目标已暂停或终止'
                WHEN f.phase!='planned' THEN '依据已失效'
                WHEN a.goal!=parent.id OR a.app!='words' OR a.action!='reduceHint' OR a.scope!='due-review'
@@ -98,24 +103,21 @@ export function installWordsGoals(db: DB, planner?: Planner) {
     db.exec("UPDATE goal_feedback SET phase='unknown' WHERE phase='planning'");
     registerGoalApp(db, "words", {
       change: (id, action) => change(db, id, action),
-      details: (id) => details(db, goal(db, id)),
-      grant: { usage: "有效天数 规划次数", run: (id, args) => grant(db, id, args) },
-      feedback: { usage: "G1 批改编号 单词 反馈", run: (args) => receive(db, args, planner) },
+      details: (id) => details(db, goal(db, id), !planner),
+      grant: planner && { usage: "有效天数 规划次数", run: (id, args) => grant(db, id, args) },
+      feedback: planner && { usage: "G1 批改编号 单词 反馈", run: (args) => receive(db, args, planner) },
       evidence: {
         summary(id) {
           const f = feedback(db, id);
           return `#${f.grade} · ${f.word} · ${phases[f.phase]}`;
         },
-        history: (id) => history(db, id),
+        history: (id) => history(db, id, !planner),
+        actions: planner ? ["plan", "correct", "retract", "resolve"] : ["retract", "resolve"],
         run: (action, id, args) => act(db, action, id, args, planner),
       },
-      usage,
+      usage: planner && usage,
     });
   });
-}
-
-export function planningActive(db: DB, id: number) {
-  return !!db.prepare("SELECT 1 FROM goal_feedback WHERE id=? AND phase='planning'").get(id);
 }
 
 function feedback(db: DB, id: number) {
@@ -496,8 +498,11 @@ function resolve(db: DB, f: Feedback) {
   return "已核对，额度按已用计，不再重试。";
 }
 
-function details(db: DB, g: Goal) {
-  const lines: string[] = [];
+function details(db: DB, g: Goal, frozen: boolean) {
+  // 子目标也可能由其他应用提出
+  if (g.parent && !db.prepare("SELECT 1 FROM goal_plans WHERE child=?").get(g.id)) return;
+  const feedbacks = db.prepare("SELECT * FROM goal_feedback WHERE goal=?").all(g.id) as Feedback[];
+  const lines = frozen ? ["Words 去提示试验已冻结，仅保留记录。"] : [];
   const grant = g.parent
     ? db
         .prepare(
@@ -512,7 +517,8 @@ function details(db: DB, g: Goal) {
     const status = grant.revoked ? "已撤回" : Number(grant.expires) <= Date.now() ? "已到期" : "监护人授权";
     const count = g.parent ? "" : ` · 规划剩余 ${grant.remaining}/${grant.calls}`;
     lines.push(`${status} · Words.reduceHint 试用 ${grant.used}/1 · 截止 ${date(grant.expires)}${count}`);
-  } else lines.push("Words 未授权，不调用模型或执行试验。");
+  } else if (!frozen) lines.push("Words 未授权，不调用模型或执行试验。");
+  else if (!g.parent && !feedbacks.length) return;
   if (g.parent) {
     const p = db
       .prepare(
@@ -534,13 +540,13 @@ function details(db: DB, g: Goal) {
     if (p.quiz) lines.push(`出题 #${p.quiz}${p.grade ? " · 批改 #" + p.grade : ""}`);
     if (p.state === "unknown") lines.push(`核对后 /aoa:goals resolve E${g.source} confirm`);
   } else {
-    for (const f of db.prepare("SELECT * FROM goal_feedback WHERE goal=?").all(g.id) as Feedback[])
+    for (const f of feedbacks)
       lines.push(`E${f.id} · 批改 #${f.grade} · ${f.word} · ${phases[f.phase]}`);
   }
   return lines.join("\n");
 }
 
-function history(db: DB, id: number) {
+function history(db: DB, id: number, frozen = false) {
   const f = feedback(db, id);
   const source = evidence(db, f);
   const q = source.question;
@@ -553,7 +559,7 @@ function history(db: DB, id: number) {
   if (f.revision) lines.push(`修订自 E${f.revision}`);
   const next = db.prepare("SELECT id FROM goal_feedback WHERE revision=?").get(f.id);
   if (next) lines.push(`已修订为 E${next.id}`);
-  if (f.phase === "saved") lines.push(`核对授权、目标和 Words 后，用 /aoa:goals plan E${f.id} 规划。`);
+  if (f.phase === "saved" && !frozen) lines.push(`核对授权、目标和 Words 后，用 /aoa:goals plan E${f.id} 规划。`);
   const g = db.prepare("SELECT * FROM goals WHERE source=?").get(f.id) as Goal | undefined;
   if (g) lines.push(`智能体推断 · ${brief(g)}`);
   const p = db.prepare("SELECT * FROM goal_plans WHERE child=?").get(g?.id ?? null);
@@ -595,6 +601,8 @@ const usage = `/aoa:goals plan E1 · /aoa:goals correct E1 更正内容 · /aoa:
 
 async function act(db: DB, action: string, id: number, rest: string[], planner?: Planner) {
   const f = feedback(db, id);
+  if (!planner && ["plan", "correct"].includes(action))
+    throw new Error("Words 去提示试验已冻结，只能查看、撤回（retract）或核对（resolve）旧反馈。");
   if (action === "plan" && !rest.length) return plan(db, f.id, planner);
   if (action === "correct" && rest.length) return transaction(db, () => revise(db, f, rest.join(" ")));
   if (action === "retract" && rest.join(" ") === "confirm") return transaction(db, () => revise(db, f));

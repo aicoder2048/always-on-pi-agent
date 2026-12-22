@@ -69,6 +69,7 @@ function garden(db: ReturnType<typeof openDb>, name = "garden") {
     },
     evidence: {
       summary: () => "观察",
+      actions: ["plan"],
       history: (id) => `${name} 的 E${id}`,
       run(action, id) {
         if (action !== "plan") return "用法 plan";

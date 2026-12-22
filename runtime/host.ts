@@ -9,7 +9,7 @@ import {
   grantedApps,
   history,
   installGoals,
-  takesEvidence,
+  evidenceActions,
 } from "../core/goals.ts";
 import { heartbeatMs, heartbeatCard, setHeartbeatState } from "./heartbeat.ts";
 import { notes, remember } from "../core/notes.ts";
@@ -282,7 +282,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
       db.exec("UPDATE model_calls SET state='结果未知' WHERE state='调用中'");
       transaction(db, () => {
         for (const app of [wordModule, newsModule]) if (app) version(db, app.id, app.version);
-        coach?.start(scopedDatabase(db, "words"), ctx, stop.signal, workspace.identity);
+        coach?.start(scopedDatabase(db, "words"), ctx, stop.signal);
         news?.start(scopedDatabase(db, "news"), ctx, workspace.identity.version, provider);
       });
       for (const app of addons) {
@@ -561,7 +561,7 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
         "accept ",
         "reject ",
         ...(ready ? goalUsages(db, "feedback").map(({ app }) => `feedback ${app} `) : []),
-        ...(ready && takesEvidence(db) ? ["plan ", "correct ", "retract ", "resolve "] : []),
+        ...(ready ? evidenceActions(db).map((action) => action + " ") : []),
       ];
       return complete(base, prefix);
     },

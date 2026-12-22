@@ -103,7 +103,7 @@ test("重复迁移、重启和依次启用应用后，目标数据不再变化",
   installWordsGoals(db);
   assert.equal(dump(db), before);
   const trial = db.prepare("SELECT word,blocked FROM trial_rights").get();
-  assert.deepEqual({ ...trial }, { word: "apple", blocked: "父目标已暂停或终止" });
+  assert.deepEqual({ ...trial }, { word: "apple", blocked: "试验已冻结" });
   installNews(db);
   assert.deepEqual(versions(db), [2]);
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);

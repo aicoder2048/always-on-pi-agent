@@ -1,6 +1,5 @@
 import {
   install,
-  planningActive,
   closeFailedGrades,
   restoreUnreadHints,
   trialActive,
@@ -9,8 +8,6 @@ import {
   notes,
   remember,
   studyPlan,
-  startCall,
-  type Planner,
 } from "./database/access.ts";
 import { queries } from "./database/queries.ts";
 import type { Words as WordsStore } from "./database/access.ts";
@@ -18,7 +15,7 @@ import { defineTool, type ExtensionContext } from "@earendil-works/pi-coding-age
 import { Type } from "typebox";
 import { readModel, readText, workerName, workerPrompt } from "../../core/config.ts";
 import type { SubAgentSpec } from "../../runtime/capabilities.ts";
-import { runPlanner, workerTools } from "./worker-runner.ts";
+import { workerTools } from "./worker-runner.ts";
 import { toolRules, permissionCard } from "./ui/inspection.ts";
 
 import type { Bridge } from "../../runtime/bridge.ts";
@@ -131,8 +128,6 @@ export function mount(bridge: Bridge) {
   let ctx: ExtensionContext;
   let host: ReturnType<Bridge["getHost"]>;
   let signal: AbortSignal;
-  let identity: { document: string; version: string };
-  const planning = new Map<number, AbortController>();
   let trial: { id: number; abort: AbortController } | undefined;
   let tool = "";
   let chatStop = new AbortController();
@@ -151,30 +146,6 @@ export function mount(bridge: Bridge) {
       });
     }
   }
-  const planner: Planner = async (prompt, id) => {
-    const abort = new AbortController();
-    planning.set(id, abort);
-    try {
-      return await runPlanner(prompt, host.model(), identity.document, {
-        signal: AbortSignal.any([signal, abort.signal]),
-        onRequest: (request) =>
-          startCall(
-            db,
-            {
-              role: "planner",
-              agent: "planner",
-              app: "words",
-              reference: "E" + id,
-              identity: identity.version,
-              context: `E${id} · 父目标和该题证据`,
-            },
-            request,
-          ),
-      });
-    } finally {
-      planning.delete(id);
-    }
-  };
   function notifyApproval() {
     const request = queries.latestApproval(db);
     if (Number(request?.id) > lastApproval) {
@@ -241,12 +212,11 @@ export function mount(bridge: Bridge) {
     };
   }
   return {
-    start(database: WordsStore, context: ExtensionContext, abort: AbortSignal, profile: typeof identity) {
+    start(database: WordsStore, context: ExtensionContext, abort: AbortSignal) {
       db = database;
       ctx = context;
       signal = abort;
-      identity = profile;
-      install(db, planner);
+      install(db);
       initialize(db, unit);
     },
     attach() {
@@ -275,9 +245,6 @@ export function mount(bridge: Bridge) {
     restore: () => transaction(db, () => restoreUnreadHints(db)),
     interrupt() {
       if (trial && !trialActive(db, trial.id)) trial.abort.abort();
-      for (const [id, abort] of planning) {
-        if (!planningActive(db, id)) abort.abort();
-      }
     },
     timer(args: string) {
       return timerCard(db, unit, args, {
