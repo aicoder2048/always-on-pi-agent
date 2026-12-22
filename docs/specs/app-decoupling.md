@@ -1,14 +1,26 @@
 # 应用解耦：让青鸟不认识任何一个应用
 
-**状态**　设计已确认，Stage 1 完成，Stage 2 待开始　｜　**日期**　2026-12-22　｜　**代码基线**　`681eaba`（Stage 1 完成后）
+**状态**　设计已确认，Stage 1 完成，Stage 2 待开始　｜　**更新**　2026-12-22　｜　**代码基线**　`8d69c27`
 
 **目标**　宿主只认一份应用契约。装上、停用、移走或换成第三方应用，都不改宿主代码。Words 和 News 与示例应用走同一条路。
 
 相关文档：[应用边界 V2.1.2](../architecture/v2.1.2-app-boundaries.md) · [接入应用](../../apps/README.md) · [路线图](../architecture/roadmap-handoff.md)
 
-## 1. 现状
+## 实施进度
 
-裸启动已经干净，宿主源码还没有。以下结果来自临时副本实测。
+| 阶段 | 状态 | 提交 |
+|---|---|---|
+| 1 收尾与瘦身 | 已完成 | `54735ab`、`d666f05`、`681eaba`、`4948487`、`8d69c27` |
+| 2 目标系统通用化 | 未开始，下一步 | |
+| 3 契约与只读贡献 | 未开始 | |
+| 4 取消特权通道 | 未开始 | |
+| 5 清单、守门与验收 | 未开始 | |
+
+提交都在本地 `main`，尚未推送。第 3 至 5 节描述的是目标设计，`AppModule`、`goal_evidence`、`app.json` 等目前都还没有实现。
+
+## 1. 开工前的情况
+
+裸启动已经干净，宿主源码还没有。以下结果是开工前在临时副本实测的，Stage 1 没有改变其中的结论。
 
 | 检查 | 结果 |
 |---|---|
@@ -26,8 +38,8 @@
 
 - 所有应用使用同一份契约，宿主删除按应用名写的分支。
 - 目标、授权和反馈归青鸟，具体动作归应用。
-- 退役单会话模式（已确认）。
-- News 一起改造，先收尾并提交工作区里的网页改动。
+- 退役单会话模式（已完成）。
+- News 一起改造。网页改动已收尾并提交，接入方式随后续阶段改造。
 
 **不做**
 
@@ -183,7 +195,7 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 | `runtime/session-host.ts` | 工具、未读、会话归属、网页、停用提示都调用 Words | `tools()`、`mail`、`web`、`status()` | 4 |
 | `runtime/host.ts` | 启动、轮询、关闭、审批、摘要、网页的专用分支 | 遍历 `AppRuntime` | 4 |
 | `/aoa:inbox resolve` | News 与 Words 各写一段核对逻辑 | `resolve()` | 4 |
-| `runtime/bridge.ts` | `statsSnapshot`、`round`、`quiz`、`skip` | 通用 `Display`，其余删除 | 4 |
+| `runtime/bridge.ts` | `statsSnapshot`（`round`、`quiz`、`skip`、`back`、`done` 已在 Stage 1 删除） | 通用 `Display` | 4 |
 | `runtime/host.ts` 渲染器 | `renderStats` 识别词表统计 | 应用返回通用卡片或自带渲染函数 | 4 |
 | `mountHost(pi, provider)` | News 的测试替身作为宿主参数 | 按应用标识注入测试替身 | 4 |
 | `channels/tui/views.ts` | `newsOutboxCard`、`readBrief` | News 的 `mail.open` | 4 |
@@ -197,11 +209,11 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 
 ## 7. 已确认的决定
 
-2026-12-22 用户确认全部按建议执行。
+2026-12-22 用户确认全部按建议执行。决定 1、2、3、6、7 已在 Stage 1 落实，决定 5 属于 Stage 2，决定 4 属于 Stage 4。
 
 | # | 问题 | 决定 | 理由 |
 |---|---|---|---|
-| 1 | 终端逐题作答要不要一起删除 | 删除 | `host.ts` 固定 `webOnly: true`，正式启动已经只能在网页作答，这条路径只有测试会走到。代价是改写一批测试，见 Stage 1。删除后契约不需要「应用接管终端输入」 |
+| 1 | 终端逐题作答要不要一起删除 | 删除 | 当时 `host.ts` 固定 `webOnly: true`，正式启动已经只能在网页作答，这条路径只有测试会走到。代价是改写一批测试，见 Stage 1。删除后契约不需要「应用接管终端输入」 |
 | 2 | 旧开关 `AOA_NEWS_TELEGRAM=on`（仅 News 使用 Telegram） | 退役，启动时提示改用 `context/channels.json` | 它要求宿主认识 News |
 | 3 | 旧变量 `AOA_NEWS_CHANNELS` | 退役，改用 `AOA_CHANNELS` | 同上 |
 | 4 | 单个应用启动失败时 | 停用该应用，青鸟继续启动 | 青鸟不应因应用而倒下。现有两项测试要求整体拒绝启动，需要改写 |
@@ -228,9 +240,21 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 5. 更新 README 和相关 quickstart。
 
 **Success Criteria**: 工作区没有未提交的 News 改动；`runtime/` 与 `apps/words/` 中不再有单会话、`webOnly` 和仅 News 使用 Telegram 的分支。
-**Tests**: 在副本中同时停掉单会话、终端作答和停用检查后，330 项测试有 26 项失败：`session-host` 19 项、`cli` 3 项、`session-entry` 2 项、`news-host` 与 `v2` 各 1 项。其中单会话入口本身只影响 2 项，其余多数借用旧路径验证恢复、去重和审批，要改从网页入口验证，不能直接删除。只验证单会话的用例才删除。`news-skills` 中切换 `AOA_SESSIONS` 的用例和 `telegram-host` 的仅 News 用例不在这 26 项里，也要改。保留「旧单会话留下的任务由多会话接管」用例。
+**Tests**（动手前的估计）: 在副本中同时停掉单会话、终端作答和停用检查后，330 项测试有 26 项失败：`session-host` 19 项、`cli` 3 项、`session-entry` 2 项、`news-host` 与 `v2` 各 1 项。其中单会话入口本身只影响 2 项，其余多数借用旧路径验证恢复、去重和审批，要改从网页入口验证，不能直接删除。只验证单会话的用例才删除。`news-skills` 中切换 `AOA_SESSIONS` 的用例和 `telegram-host` 的仅 News 用例不在这 26 项里，也要改。保留「旧单会话留下的任务由多会话接管」用例。
 **Status**: Complete（2026-12-22）
-**遗留**: `apps/words/ui/dashboard.ts` 的 `dashboard()` 与 `dashboard-view.ts` 的旧面板在控制台改版后只剩测试使用，仍含 `/skip`、`/done` 等旧提示，用户看不到。Stage 3 迁移 Words 展示时一并删除，保留仍在使用的 `statsSnapshot` 与 `renderStats`。
+
+**结果**
+
+- 五项都已完成，非测试代码净减约 600 行。没有改表结构，不需要迁移数据。
+- `just check`、`just test`（329 项）和全部离线 `verify-*` 通过。在临时副本用真实 Pi 验证了启动、查看应用、新建会话、打开输出和退出，`AOA_SESSIONS=off` 会报退役并拒绝启动。
+- 只设旧 Telegram 变量时，青鸟照常启动但不连接，并提示改法。「仅 News」没有等价开关：改用 `AOA_CHANNELS` 后，管理私聊也能使用宿主和 Words 的指令。
+- 原先没有「旧单会话留下的任务由多会话接管」用例，已补上，从没有任何会话表的旧库出发。
+
+**遗留**
+
+- News 断线补读只在浏览器里核对过，仓库内没有自动测试。
+- [架构图集](../archify/README.md)仍画有单会话，已在图集 README 注明，全部阶段完成后统一重画。
+- `apps/words/ui/dashboard.ts` 的 `dashboard()` 与 `dashboard-view.ts` 的旧面板在控制台改版后只剩测试使用，仍含 `/skip`、`/done` 等旧提示，用户看不到。Stage 3 迁移 Words 展示时一并删除，保留仍在使用的 `statsSnapshot` 与 `renderStats`。
 
 ### Stage 2: 目标系统通用化
 
@@ -251,6 +275,7 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 1. 新增 `runtime/app-api.ts`，把现有简单应用写法接到适配层。
 2. 迁移提示词、子智能体、定时概览、权限、记忆、任务文案和启动检查。
 3. 去掉数据库函数的默认应用名，把 Words 专用函数移走。
+4. 删除 Words 旧面板（见 Stage 1 遗留）。
 
 **Success Criteria**: 裸启动的提示词不含任何应用名；两个应用的定时、权限和子智能体信息都由应用自己提供。
 **Tests**: 四种启用组合下的提示词、`/aoa:agent`、`/aoa:timer`、`/aoa:permissions`、`/aoa:memory` 输出；原有 hello 应用用例不改即通过。
