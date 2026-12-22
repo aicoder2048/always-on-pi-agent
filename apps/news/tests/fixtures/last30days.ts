@@ -36,7 +36,7 @@ import sys
 import time
 
 assert sys.argv[1:4] == ["-I", "-S", "-B"]
-script, source, term, end = sys.argv[4:]
+script, source, term, *window = sys.argv[4:]
 sys.path.insert(0, str(pathlib.Path(script).parent))
 import search
 
@@ -68,7 +68,7 @@ class Connection:
         pass
 
 search.http.http.client.HTTPSConnection = Connection
-sys.argv = [script, source, term, end]
+sys.argv = [script, source, term, *window]
 sys.exit(search.main())
 `,
   );
@@ -112,6 +112,7 @@ export function validReplies(): Fixtures {
           story_text: "<p>Robot &amp; arm</p>",
           created_at_i: at,
           points: 10,
+          num_comments: 4,
           url: "https://example.com/robot",
         })),
       },
@@ -125,6 +126,7 @@ export function validReplies(): Fixtures {
         url: "https://dev.to/member/robot-" + id,
         canonical_url: "https://example.com/devto",
         public_reactions_count: 5,
+        comments_count: 1,
       })),
     },
     v2ex: {
@@ -153,6 +155,8 @@ export function validReplies(): Fixtures {
               brief_content: "Robot 文章",
               ctime: String(at),
               view_count: 10,
+              digg_count: 7,
+              comment_count: 3,
             },
           },
         })),

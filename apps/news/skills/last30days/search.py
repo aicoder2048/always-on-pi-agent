@@ -33,12 +33,12 @@ def _timestamp(source, value):
     return value
 
 
-def search(source, term, end):
+def search(source, term, end, days=30):
     if source not in _SOURCES or not isinstance(term, str) or not term.strip():
         raise ValueError("invalid search")
-    if type(end) is not int:
+    if type(end) is not int or type(days) is not int or not 1 <= days <= 30:
         raise ValueError("invalid time window")
-    start = end - 30 * 86400
+    start = end - days * 86400
     start_day = datetime.datetime.fromtimestamp(start, datetime.timezone.utc).date().isoformat()
     end_day = datetime.datetime.fromtimestamp(end, datetime.timezone.utc).date().isoformat()
 
@@ -62,7 +62,7 @@ def search(source, term, end):
             url = urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
         elif not re.fullmatch(r"[0-9]{1,20}", str(item["id"])):
             raise ValueError("invalid article ID")
-        hit = {"title": item["title"], "text": item["text"], "url": url, "at": at}
+        hit = {"title": item["title"], "text": item["text"], "url": url, "at": at, "heat": item.get("engagement")}
         origin = item["url"] if source == "hn" else item.get("origin")
         if origin:
             hit["origin"] = origin
@@ -72,8 +72,8 @@ def search(source, term, end):
 
 def main():
     try:
-        source, term, end = sys.argv[1:]
-        print(json.dumps(search(source, term, int(end)), ensure_ascii=True, allow_nan=False))
+        source, term, end, days = sys.argv[1:]
+        print(json.dumps(search(source, term, int(end), int(days)), ensure_ascii=True, allow_nan=False))
     except Exception:
         print("last30days source failed", file=sys.stderr)
         return 1

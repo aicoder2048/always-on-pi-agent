@@ -1,3 +1,5 @@
+import { parseHeat, type Heat } from "./heat.ts";
+
 const names = ["hn", "devto", "v2ex", "juejin"] as const;
 export type SourceName = (typeof names)[number];
 
@@ -8,7 +10,14 @@ export function parseSources(raw: string | undefined): SourceName[] {
   return names.filter((name) => requested.includes(name));
 }
 
-export type Hit = { title: unknown; text: unknown; url: string; origin?: unknown; at: number | null };
+export type Hit = {
+  title: unknown;
+  text: unknown;
+  url: string;
+  origin?: unknown;
+  at: number | null;
+  heat?: Heat | null;
+};
 
 function row(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
@@ -51,7 +60,7 @@ export function request(
     }
     case "devto": {
       const url = new URL("https://dev.to/api/articles/search");
-      url.search = new URLSearchParams({ q: query, top: "30", per_page: "8" }).toString();
+      url.search = new URLSearchParams({ q: query, top: String(Math.ceil((end - start) / 86400)), per_page: "8" }).toString();
       return { url, init: { headers: { Accept: "application/vnd.forem.api-v1+json" } } };
     }
     case "v2ex": {
@@ -97,6 +106,7 @@ export function hits(source: SourceName, body: unknown): Hit[] {
           at: r.created_at_i,
           url: "https://news.ycombinator.com/item?id=" + id(r.objectID),
           origin: r.url,
+          heat: parseHeat({ points: r.points, comments: r.num_comments }),
         };
       });
     case "devto":
@@ -111,6 +121,7 @@ export function hits(source: SourceName, body: unknown): Hit[] {
           at: seconds(r.published_at),
           url: link.origin + link.pathname,
           origin: r.canonical_url,
+          heat: parseHeat({ reactions: r.public_reactions_count, comments: r.comments_count }),
         };
       });
     case "v2ex":
@@ -121,6 +132,7 @@ export function hits(source: SourceName, body: unknown): Hit[] {
           text: r.content,
           at: seconds(r.created),
           url: "https://www.v2ex.com/t/" + id(r.id),
+          heat: parseHeat({ replies: r.replies }),
         };
       });
     case "juejin":
@@ -133,6 +145,7 @@ export function hits(source: SourceName, body: unknown): Hit[] {
           text: r.brief_content,
           at: Number(id(r.ctime)),
           url: "https://juejin.cn/post/" + id(article.article_id ?? r.article_id),
+          heat: parseHeat({ likes: r.digg_count, comments: r.comment_count }),
         };
       });
   }

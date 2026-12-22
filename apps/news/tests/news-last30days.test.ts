@@ -88,3 +88,27 @@ test("取消中止实际子进程及已经取消的请求", async (t) => {
   await assert.rejects(last30days("devto", "robot", end, controller.signal), /last30days 数据源查询失败/);
   assert.equal(requests().length, 1);
 });
+
+test("四源都带出热度，窗口可以缩短到七天", async (t) => {
+  const requests = fixture(t, validReplies());
+  const heat: Record<string, unknown> = {};
+  for (const source of names) {
+    const hits = await last30days(source, "robot", end, t.signal, 7);
+    assert.deepEqual(
+      hits.map((hit) => hit.at),
+      [end],
+    );
+    heat[source] = hits[0].heat;
+  }
+  assert.deepEqual(heat, {
+    hn: { points: 10, comments: 4 },
+    devto: { reactions: 5, comments: 1 },
+    v2ex: { replies: 2 },
+    juejin: { likes: 7, comments: 3 },
+  });
+  const url = new URL("https://hn" + requests()[0].path);
+  assert.equal(
+    url.searchParams.get("numericFilters"),
+    `created_at_i>=${end - 7 * 86400},created_at_i<=${end}`,
+  );
+});
