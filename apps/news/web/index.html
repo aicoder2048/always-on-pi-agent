@@ -2,16 +2,18 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="referrer" content="no-referrer" />
-    <title>News · 青鸟调研</title>
+    <title>青鸟 · News 简报工作台</title>
     <style>
       :root,
       [data-theme="light"] {
         color-scheme: light;
         --bg: #f6f3ea;
+        --paper: none;
         --surface: #fffdf9;
         --surface-subtle: #eff3ec;
+        --surface-rail: #f3f0e7;
         --ink: #143633;
         --muted: #5a6c66;
         --line: #dce0d6;
@@ -19,21 +21,53 @@
         --accent-hover: #0e5248;
         --accent-fg: #ffffff;
         --accent-soft: #e3efe9;
-        --gold: #9a6523;
+        --gold: #875719;
         --gold-soft: #f6ead2;
         --danger: #9e3f32;
         --danger-soft: #faeae5;
-        --mark: rgba(19, 105, 93, 0.14);
+        --mark: rgba(19, 105, 93, 0.13);
         --shadow-sm: 0 2px 8px rgba(20, 54, 51, 0.05);
-        --shadow-md: 0 10px 28px rgba(20, 54, 51, 0.09);
-        --header-bg: rgba(246, 243, 234, 0.88);
+        --shadow-md: 0 12px 32px rgba(20, 54, 51, 0.1);
+        --header-bg: rgba(246, 243, 234, 0.9);
         --backdrop: rgba(16, 30, 28, 0.45);
+        --font-body: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+        --font-head: Georgia, "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme]) {
+          color-scheme: dark;
+          --bg: #101514;
+          --paper: none;
+          --surface: #171e1c;
+          --surface-subtle: #1e2724;
+          --surface-rail: #131a18;
+          --ink: #edf2ef;
+          --muted: #93a49d;
+          --line: #283430;
+          --accent: #3fb8a4;
+          --accent-hover: #56cbb8;
+          --accent-fg: #0d1614;
+          --accent-soft: #17332e;
+          --gold: #e0a958;
+          --gold-soft: #312718;
+          --danger: #e4786a;
+          --danger-soft: #331c1a;
+          --mark: rgba(63, 184, 164, 0.18);
+          --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
+          --shadow-md: 0 16px 38px rgba(0, 0, 0, 0.5);
+          --header-bg: rgba(16, 21, 20, 0.9);
+          --backdrop: rgba(0, 0, 0, 0.65);
+          --font-body: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+          --font-head: Georgia, "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", serif;
+        }
       }
       [data-theme="dark"] {
         color-scheme: dark;
         --bg: #101514;
+        --paper: none;
         --surface: #171e1c;
         --surface-subtle: #1e2724;
+        --surface-rail: #131a18;
         --ink: #edf2ef;
         --muted: #93a49d;
         --line: #283430;
@@ -45,28 +79,73 @@
         --gold-soft: #312718;
         --danger: #e4786a;
         --danger-soft: #331c1a;
-        --mark: rgba(63, 184, 164, 0.2);
+        --mark: rgba(63, 184, 164, 0.18);
         --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
-        --shadow-md: 0 14px 34px rgba(0, 0, 0, 0.48);
-        --header-bg: rgba(16, 21, 20, 0.86);
+        --shadow-md: 0 16px 38px rgba(0, 0, 0, 0.5);
+        --header-bg: rgba(16, 21, 20, 0.9);
         --backdrop: rgba(0, 0, 0, 0.65);
+        --font-body: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+        --font-head: Georgia, "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", serif;
       }
+      [data-theme="ink"] {
+        color-scheme: light;
+        --bg: #f2ecdf;
+        --paper: radial-gradient(ellipse 70% 45% at 8% -5%, rgba(20, 24, 22, 0.08), transparent 60%),
+          radial-gradient(ellipse 50% 35% at 105% 105%, rgba(20, 24, 22, 0.06), transparent 60%),
+          radial-gradient(ellipse 30% 20% at 85% 10%, rgba(20, 24, 22, 0.04), transparent 70%);
+        --surface: #fbf7ee;
+        --surface-subtle: #efe7d6;
+        --surface-rail: #ede5d4;
+        --ink: #1a1a18;
+        --muted: #5f5a50;
+        --line: #d6ccb8;
+        --accent: #a8321f;
+        --accent-hover: #892717;
+        --accent-fg: #fff8ee;
+        --accent-soft: rgba(168, 50, 31, 0.1);
+        --gold: #74501a;
+        --gold-soft: #ebe0c9;
+        --danger: #9e2a22;
+        --danger-soft: rgba(158, 42, 34, 0.1);
+        --mark: rgba(168, 50, 31, 0.11);
+        --shadow-sm: 0 2px 8px rgba(60, 40, 10, 0.06);
+        --shadow-md: 0 12px 30px rgba(60, 40, 10, 0.12);
+        --header-bg: rgba(242, 236, 223, 0.9);
+        --backdrop: rgba(26, 22, 16, 0.48);
+        --font-body: Georgia, "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", serif;
+        --font-head: "Kaiti SC", "STKaiti", "KaiTi", "Songti SC", serif;
+      }
+
+      :root {
+        --topbar-h: 52px;
+        --bottomnav-h: 58px;
+      }
+
       * {
         box-sizing: border-box;
       }
       html {
         background: var(--bg);
         color: var(--ink);
-        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+        font-family: var(--font-body);
         font-size: 15px;
-        line-height: 1.58;
+        line-height: 1.6;
         -webkit-font-smoothing: antialiased;
+        text-size-adjust: 100%;
       }
       body {
         margin: 0;
-        background: var(--bg);
+        background: var(--paper), var(--bg);
+        background-attachment: fixed;
         color: var(--ink);
-        min-height: 100vh;
+        min-height: 100dvh;
+        overflow-x: hidden;
+      }
+      [data-theme="ink"] h1,
+      [data-theme="ink"] h2,
+      [data-theme="ink"] h3 {
+        font-weight: 600;
+        letter-spacing: 0.02em;
       }
       button,
       input,
@@ -87,7 +166,7 @@
       }
       button:disabled {
         cursor: default;
-        opacity: 0.48;
+        opacity: 0.45;
       }
       a {
         color: var(--accent);
@@ -106,145 +185,101 @@
       }
       code {
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        font-size: 0.88em;
+        font-size: 0.86em;
         background: var(--surface-subtle);
         border: 1px solid var(--line);
-        border-radius: 6px;
-        padding: 1px 6px;
+        border-radius: 5px;
+        padding: 1px 5px;
+      }
+      [hidden] {
+        display: none !important;
       }
 
-      /* Top Sticky Suite Shell */
+      /* Subtle scrollbars on desktop rails */
+      .col-scroll::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      .col-scroll::-webkit-scrollbar-thumb {
+        background: color-mix(in srgb, var(--muted) 28%, transparent);
+        border-radius: 999px;
+      }
+      .col-scroll::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      /* 1. Slim Top Bar (~52px, single row) */
       .topbar {
         position: sticky;
         top: 0;
-        z-index: 20;
+        z-index: 30;
+        height: calc(var(--topbar-h) + env(safe-area-inset-top));
+        padding-top: env(safe-area-inset-top);
         background: var(--header-bg);
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
         border-bottom: 1px solid var(--line);
       }
       .topbar-inner {
-        max-width: 1200px;
+        max-width: 1640px;
+        height: var(--topbar-h);
         margin: 0 auto;
-        min-height: 64px;
-        padding: 10px 24px;
+        padding: 0 16px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 16px;
-        flex-wrap: wrap;
-      }
-      .brand {
-        display: inline-flex;
-        align-items: center;
         gap: 10px;
-        flex-shrink: 0;
       }
-      .brand-crest {
-        width: 34px;
-        height: 34px;
-        border-radius: 10px;
-        background: var(--accent);
-        color: var(--accent-fg);
-        display: grid;
-        place-items: center;
-        box-shadow: var(--shadow-sm);
-      }
-      .brand-text {
-        display: flex;
-        flex-direction: column;
-        line-height: 1.15;
-      }
-      .brand-name {
-        font-family: Georgia, "Songti SC", serif;
-        font-size: 17px;
-        font-weight: 700;
-        letter-spacing: -0.01em;
-      }
-      .brand-sub {
-        font-size: 11px;
-        color: var(--muted);
-        letter-spacing: 0.04em;
-      }
-      nav.tabs {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 4px;
-        background: var(--surface-subtle);
-        border: 1px solid var(--line);
-        border-radius: 999px;
-        overflow-x: auto;
-        max-width: 100%;
-      }
-      nav.tabs button {
-        border: 0;
-        background: transparent;
-        color: var(--muted);
-        padding: 7px 14px;
-        border-radius: 999px;
-        font-size: 13.5px;
-        font-weight: 600;
-        white-space: nowrap;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
-      }
-      nav.tabs button:hover {
-        color: var(--ink);
-      }
-      nav.tabs button[aria-selected="true"] {
-        background: var(--surface);
-        color: var(--ink);
-        box-shadow: var(--shadow-sm);
-      }
-      .tab-badge {
-        font-size: 11px;
-        font-variant-numeric: tabular-nums;
-        padding: 1px 6px;
-        border-radius: 999px;
-        background: var(--accent-soft);
-        color: var(--accent);
-        font-weight: 700;
-      }
-      .tab-badge.pulse-dot {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        background: var(--gold-soft);
-        color: var(--gold);
-      }
-      .tab-badge.warn-dot {
-        width: 8px;
-        height: 8px;
-        padding: 0;
-        background: var(--danger);
-      }
+      .topbar-left,
       .topbar-right {
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        flex-wrap: wrap;
+        min-width: 0;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+        color: var(--ink);
+      }
+      .brand-crest {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--accent);
+        color: var(--accent-fg);
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+      }
+      .brand-name {
+        font-family: var(--font-head);
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
       }
       .conn-pill {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        font-size: 12px;
+        gap: 5px;
+        font-size: 11.5px;
         font-weight: 600;
         color: var(--muted);
         background: var(--surface);
         border: 1px solid var(--line);
         border-radius: 999px;
-        padding: 5px 11px;
+        padding: 3px 9px;
         white-space: nowrap;
       }
       .conn-dot {
-        width: 7px;
-        height: 7px;
+        width: 6px;
+        height: 6px;
         border-radius: 50%;
         background: var(--gold);
+        flex-shrink: 0;
       }
       .conn-pill[data-state="ok"] .conn-dot {
         background: var(--accent);
@@ -257,80 +292,970 @@
       .conn-pill[data-state="offline"] .conn-dot {
         background: var(--danger);
       }
-      .icon-btn {
+      .top-btn {
         display: inline-flex;
         align-items: center;
+        justify-content: center;
         gap: 5px;
         border: 1px solid var(--line);
         background: var(--surface);
         color: var(--ink);
         border-radius: 999px;
-        padding: 6px 12px;
-        font-size: 13px;
+        padding: 5px 11px;
+        font-size: 12.5px;
         font-weight: 600;
+        line-height: 1.2;
         white-space: nowrap;
         text-decoration: none;
-        transition: border-color 0.15s, background-color 0.15s;
+        transition: border-color 0.15s, background-color 0.15s, color 0.15s;
       }
-      .icon-btn:hover {
+      .top-btn:hover {
         border-color: var(--accent);
         background: var(--surface-subtle);
         text-decoration: none;
       }
+      .top-btn.accent {
+        background: var(--accent);
+        color: var(--accent-fg);
+        border-color: var(--accent);
+      }
+      .top-btn.accent:hover {
+        background: var(--accent-hover);
+        border-color: var(--accent-hover);
+      }
+      .top-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 17px;
+        height: 17px;
+        padding: 0 5px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        background: transparent;
+        box-shadow: inset 0 0 0 1px currentColor;
+        color: inherit;
+      }
+      .top-badge.live {
+        background: var(--gold-soft);
+        color: var(--gold);
+      }
+      .top-badge.warn {
+        background: var(--danger);
+        color: #ffffff;
+      }
+      .mobile-only {
+        display: none;
+      }
+      .medium-only {
+        display: none;
+      }
 
-      /* Main Container & Editorial Masthead */
-      main {
-        max-width: 1200px;
+      /* 2. Desktop 3-Column Editorial Workspace */
+      .workspace {
+        max-width: 1640px;
         margin: 0 auto;
-        padding: 26px 24px 80px;
-      }
-      .kpi-strip {
+        height: calc(100dvh - var(--topbar-h));
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 12px;
-        margin-bottom: 26px;
+        grid-template-columns: 284px minmax(0, 1fr) 294px;
+        align-items: stretch;
       }
-      .kpi {
-        text-align: left;
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-radius: 14px;
-        padding: 14px 18px;
+
+      /* Left Column: Briefing Index */
+      .index-col {
+        background: var(--surface-rail);
+        border-right: 1px solid var(--line);
         display: flex;
         flex-direction: column;
-        gap: 4px;
-        color: var(--ink);
-        box-shadow: var(--shadow-sm);
-        transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+        min-height: 0;
+        min-width: 0;
       }
-      .kpi:hover {
-        border-color: var(--accent);
-        transform: translateY(-1px);
-        box-shadow: var(--shadow-md);
+      .rail-head {
+        padding: 12px 14px 10px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex-shrink: 0;
       }
-      .kpi-head {
+      .rail-title-row {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: 8px;
+      }
+      .rail-title {
         font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
         color: var(--muted);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .rail-count {
+        font-variant-numeric: tabular-nums;
+        font-size: 11px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        color: var(--ink);
+      }
+      .index-search-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .index-search-row input[type="search"] {
+        flex: 1;
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: var(--surface);
+        color: var(--ink);
+        padding: 7px 10px;
+        font-size: 13px;
+      }
+      .index-search-row input[type="search"]:focus {
+        border-color: var(--accent);
+        outline: none;
+        box-shadow: 0 0 0 2px var(--accent-soft);
+      }
+      .audio-toggle-btn {
+        flex-shrink: 0;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--muted);
+        border-radius: 9px;
+        padding: 6px 9px;
+        font-size: 12px;
+        font-weight: 600;
+        transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+      }
+      .audio-toggle-btn[aria-pressed="true"] {
+        background: var(--accent);
+        color: var(--accent-fg);
+        border-color: var(--accent);
+      }
+      .topic-pills {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 5px;
+        padding-bottom: 2px;
+        scrollbar-width: none;
+      }
+      .topic-pills::-webkit-scrollbar {
+        display: none;
+      }
+      .topic-pills:empty {
+        display: none;
+      }
+      .topic-pill {
+        flex-shrink: 0;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--muted);
+        border-radius: 999px;
+        padding: 3px 9px;
+        font-size: 11.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+      }
+      .topic-pill.active {
+        background: var(--accent);
+        color: var(--accent-fg);
+        border-color: var(--accent);
+      }
+      .index-list {
+        flex: 1;
+        overflow-y: auto;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .brief-item {
+        width: 100%;
+        text-align: left;
+        border: 1px solid transparent;
+        border-left: 3px solid transparent;
+        background: transparent;
+        color: var(--ink);
+        border-radius: 10px;
+        padding: 10px 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        transition: background-color 0.14s, border-color 0.14s;
+      }
+      .brief-item:hover {
+        background: color-mix(in srgb, var(--surface) 75%, transparent);
+      }
+      .brief-item[aria-current="true"] {
+        background: var(--surface);
+        border-color: var(--line);
+        border-left-color: var(--accent);
+        box-shadow: var(--shadow-sm);
+      }
+      .brief-item-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        font-size: 11px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .brief-item-badges {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+      }
+      .brief-id {
+        font-weight: 700;
+        color: var(--accent);
+      }
+      .brief-topic {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 118px;
+      }
+      .brief-unread-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--accent);
+        flex-shrink: 0;
+      }
+      .brief-item-title {
+        font-family: var(--font-head);
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.38;
+        color: var(--ink);
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .brief-item-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        font-size: 11.5px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .index-empty {
+        padding: 28px 14px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 13px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+      }
+
+      /* Center Column: Briefing Reader (The Visual Hero) */
+      .reader-col {
+        background: var(--surface);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        min-width: 0;
+        position: relative;
+      }
+      .reader-bar {
+        position: relative;
+        flex-shrink: 0;
+        height: 44px;
+        padding: 0 20px;
+        border-bottom: 1px solid var(--line);
+        background: color-mix(in srgb, var(--surface) 92%, var(--bg));
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        z-index: 5;
+      }
+      .read-progress {
+        position: absolute;
+        left: 0;
+        bottom: -1px;
+        height: 2px;
+        width: 0%;
+        background: var(--accent);
+        transition: width 0.08s linear;
+        pointer-events: none;
+      }
+      .reader-bar-left {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        flex: 1;
+      }
+      .reader-bar-crumb {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .reader-bar-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .seg-toggle {
+        display: inline-flex;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--surface-subtle);
+        padding: 2px;
+      }
+      .seg-toggle button {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        border-radius: 999px;
+        padding: 3px 9px;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.2;
+        transition: background-color 0.14s, color 0.14s;
+      }
+      .seg-toggle button[aria-pressed="true"] {
+        background: var(--surface);
+        color: var(--ink);
+        box-shadow: var(--shadow-sm);
+      }
+      .reader-scroll {
+        flex: 1;
+        overflow-y: auto;
+        min-height: 0;
+        scroll-padding-top: 20px;
+      }
+      .reader-stage {
+        max-width: 72ch;
+        margin: 0 auto;
+        padding: 32px 32px 84px;
+        overflow-wrap: anywhere;
+      }
+
+      /* Editorial Article Typography */
+      .article-head {
+        padding-bottom: 20px;
+        margin-bottom: 24px;
+        border-bottom: 1px solid var(--line);
+      }
+      .article-kicker {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .article-kicker .k-id {
+        color: var(--accent);
+        background: var(--accent-soft);
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-weight: 700;
+      }
+      .article-kicker .k-topic {
+        color: var(--ink);
+        background: var(--surface-subtle);
+        padding: 2px 8px;
+        border-radius: 999px;
+      }
+      .article-head h1 {
+        font-family: var(--font-head);
+        font-size: clamp(24px, 2.8vw, 34px);
+        line-height: 1.26;
+        letter-spacing: -0.02em;
+        font-weight: 700;
+        margin: 12px 0 12px;
+        color: var(--ink);
+      }
+      .article-submeta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 14px;
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .article-delta {
+        margin-top: 14px;
+        padding: 11px 15px;
+        border-radius: 10px;
+        background: var(--accent-soft);
+        border-left: 3px solid var(--accent);
+        font-size: 13.5px;
+        line-height: 1.6;
+        color: var(--ink);
+      }
+      .article-delta strong {
+        color: var(--accent);
+        margin-right: 6px;
+      }
+
+      .reader-body {
+        font-size: 15.5px;
+        line-height: 1.82;
+        color: var(--ink);
+      }
+      .reader-body .tldr {
+        background: var(--surface-subtle);
+        border: 1px solid var(--line);
+        border-top: 3px solid var(--accent);
+        border-radius: 12px;
+        padding: 15px 18px;
+        margin: 0 0 26px;
+      }
+      .reader-body .tldr h4 {
+        font-size: 11.5px;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        text-transform: uppercase;
+        margin-bottom: 10px;
+        font-weight: 700;
+      }
+      .reader-body .tldr ol {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        counter-reset: tldr;
+        display: grid;
+        gap: 7px;
+      }
+      .reader-body .tldr li {
+        counter-increment: tldr;
+        display: flex;
+        align-items: baseline;
+        gap: 9px;
+        font-size: 14.5px;
+        line-height: 1.55;
+      }
+      .reader-body .tldr li::before {
+        content: counter(tldr);
+        flex: none;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        display: inline-grid;
+        place-items: center;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-size: 11.5px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .reader-body .tldr a {
+        color: var(--ink);
+      }
+      .reader-body .tldr a:hover {
+        color: var(--accent);
+      }
+      .reader-body h2 {
+        font-family: var(--font-head);
+        font-size: 20px;
+        font-weight: 700;
+        margin: 30px 0 14px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        color: var(--ink);
+      }
+      .reader-body h2::before {
+        content: "";
+        width: 4px;
+        height: 18px;
+        border-radius: 2px;
+        background: var(--accent);
+        flex-shrink: 0;
+      }
+      .reader-body .sec-overview {
+        background: linear-gradient(135deg, var(--accent-soft), var(--surface) 75%);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 4px 20px 16px;
+        margin-bottom: 14px;
+      }
+      .reader-body .sec-overview h2 {
+        margin-top: 14px;
+      }
+      .reader-body .sec-overview > p {
+        font-size: 16px;
+        color: var(--ink);
+      }
+      .reader-body .prev-link {
+        margin-top: 10px;
+        font-size: 13.5px;
+      }
+      .reader-body .callout {
+        background: var(--accent-soft);
+        border-left: 3px solid var(--accent);
+        border-radius: 10px;
+        padding: 12px 16px;
+        margin-top: 12px;
+        font-size: 14.5px;
+      }
+      .reader-body .callout b {
+        display: block;
+        color: var(--accent);
+        font-size: 12.5px;
+        margin-bottom: 3px;
+      }
+      .reader-body .finding {
+        position: relative;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-left: 3.5px solid var(--accent);
+        border-radius: 12px;
+        padding: 16px 20px 16px 58px;
+        margin-bottom: 13px;
+        transition: border-color 0.15s, box-shadow 0.15s;
+      }
+      .reader-body .finding .num {
+        position: absolute;
+        left: 16px;
+        top: 18px;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        display: grid;
+        place-items: center;
+        background: var(--accent);
+        color: var(--accent-fg);
+        font-size: 12px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      [data-theme="ink"] .reader-body .finding .num {
+        background: transparent;
+        color: var(--accent);
+        border: 1.5px solid var(--accent);
+        border-radius: 4px;
+        font-family: var(--font-head);
+      }
+      .reader-body .finding h3 {
+        font-family: var(--font-head);
+        font-size: 17px;
+        line-height: 1.42;
+        margin: 0 0 6px;
+        color: var(--ink);
+      }
+      .reader-body .finding p {
+        color: var(--muted);
+        margin: 0;
+      }
+      .reader-body .finding sup {
+        font-size: 0.78em;
+      }
+      .reader-body .finding sup a {
+        display: inline-block;
+        padding: 1px 4px;
+        border-radius: 4px;
         font-weight: 600;
       }
-      .kpi strong {
-        font-family: Georgia, "Songti SC", serif;
-        font-size: 28px;
+      .reader-body .sec-coverage,
+      .reader-body .sec-references,
+      .reader-body .sec-follow {
+        font-size: 14.5px;
+      }
+      .reader-body .sec-coverage h2,
+      .reader-body .sec-references h2,
+      .reader-body .sec-follow h2 {
+        font-size: 17.5px;
+        margin-top: 26px;
+      }
+      .reader-body details {
+        margin: 8px 0;
+        font-size: 13.5px;
+        color: var(--muted);
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 9px;
+      }
+      .reader-body summary {
+        cursor: pointer;
+        color: var(--accent);
         font-weight: 600;
+      }
+      .reader-body .say {
+        cursor: pointer;
+        border-radius: 6px;
+        transition: background-color 0.2s, box-shadow 0.2s;
+      }
+      .reader-body .say.speaking {
+        background: var(--mark) !important;
+        box-shadow: 0 0 0 3px var(--mark);
+      }
+      .reader-body[data-view="article"] .tldr {
+        display: none;
+      }
+      .reader-body[data-view="article"] .sec-overview {
+        background: none;
+        border: 0;
+        padding: 0;
+      }
+      .reader-body[data-view="article"] .finding {
+        background: none;
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+        margin-bottom: 15px;
+      }
+      .reader-body[data-view="article"] .finding .num {
+        display: none;
+      }
+      .reader-body[data-view="article"] .finding h3,
+      .reader-body[data-view="article"] .finding p {
+        display: inline;
+        font-size: inherit;
+        color: var(--ink);
+      }
+      .reader-body[data-view="article"] .finding h3 {
+        font-family: inherit;
+        font-weight: 700;
+      }
+      .reader-body[data-view="article"] .finding h3::after {
+        content: " — ";
+        font-weight: 400;
+        color: var(--muted);
+      }
+
+      /* Linked Follow-up Block inside Reader */
+      .reader-followups {
+        margin-top: 28px;
+        padding-top: 20px;
+        border-top: 1px solid var(--line);
+      }
+      .reader-followups h4 {
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 10px;
+      }
+      .followup-item {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        background: var(--surface-subtle);
+        margin-bottom: 8px;
+      }
+      .followup-item strong {
+        display: block;
+        font-size: 14px;
+      }
+
+      /* Reader Empty State */
+      .welcome-stage {
+        max-width: 520px;
+        margin: 64px auto;
+        text-align: center;
+        padding: 36px 24px;
+        border: 1.5px dashed var(--line);
+        border-radius: 18px;
+        background: var(--surface-subtle);
+      }
+      .welcome-stage h1 {
+        font-family: var(--font-head);
+        font-size: 24px;
+        margin: 12px 0 8px;
+      }
+      .welcome-stage p {
+        color: var(--muted);
+        font-size: 14.5px;
+        line-height: 1.7;
+        margin-bottom: 20px;
+      }
+
+      /* Docked Inline Audio Player */
+      .reader-player {
+        flex-shrink: 0;
+        border-top: 1px solid var(--line);
+        background: var(--surface-subtle);
+        padding: 10px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        z-index: 10;
+      }
+      .reader-sub {
+        font-size: 13px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 6px 11px;
+        color: var(--ink);
+        line-height: 1.48;
+        max-height: 3.4em;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+      }
+      .reader-sub:empty {
+        display: none;
+      }
+      .reader-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .reader-controls input[type="range"] {
+        flex: 1 1 140px;
+        min-width: 100px;
+        accent-color: var(--accent);
+        padding: 0;
+        border: 0;
+        background: transparent;
+      }
+
+      /* Right Column: Statistics, TOC & Config Entry */
+      .stats-col {
+        background: var(--surface-rail);
+        border-left: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        min-width: 0;
+      }
+      .stats-scroll {
+        flex: 1;
+        overflow-y: auto;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .side-box {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 13px 14px;
+      }
+      .side-box h3 {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .stat-cell {
+        background: var(--surface-subtle);
+        border-radius: 9px;
+        padding: 9px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+      .stat-cell span {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .stat-cell strong {
+        font-size: 15px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .stat-kv {
+        margin-top: 10px;
+        padding-top: 9px;
+        border-top: 1px solid var(--line);
+        display: grid;
+        gap: 6px;
+        font-size: 12px;
+      }
+      .stat-kv-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .stat-kv-row span {
+        color: var(--muted);
+        flex-shrink: 0;
+      }
+      .stat-kv-row strong {
+        color: var(--ink);
+        font-weight: 600;
+        text-align: right;
+        overflow-wrap: anywhere;
+      }
+      .inline-link-btn {
+        border: 0;
+        background: transparent;
+        color: var(--accent);
+        font-weight: 600;
+        font-size: 12px;
+        padding: 0;
+      }
+      .inline-link-btn:hover {
+        text-decoration: underline;
+      }
+
+      /* TOC inside Right Column */
+      .toc-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        max-height: 220px;
+        overflow-y: auto;
+      }
+      .toc-link {
+        display: block;
+        flex-shrink: 0;
+        font-size: 12.5px;
+        color: var(--muted);
+        padding: 4px 0 4px 10px;
+        border-left: 2px solid transparent;
+        line-height: 1.4;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-decoration: none;
+        transition: color 0.14s, border-color 0.14s;
+      }
+      .toc-link.sub {
+        padding-left: 19px;
+        font-size: 11.5px;
+      }
+      .toc-link:hover,
+      .toc-link.active {
+        color: var(--ink);
+        border-left-color: var(--accent);
+        text-decoration: none;
+      }
+      .toc-link.active {
+        font-weight: 600;
+      }
+
+      /* Calm Workspace Overview Mini-Grid */
+      .mini-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .mini-cell {
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 8px 10px;
+        background: var(--surface-subtle);
+        text-align: left;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        color: var(--ink);
+      }
+      .mini-cell .m-lbl {
+        font-size: 11px;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px;
+      }
+      .mini-cell strong {
+        font-family: var(--font-head);
+        font-size: 18px;
         line-height: 1.15;
         font-variant-numeric: tabular-nums;
       }
-      .kpi-note {
+      .mini-cell .m-sub {
+        font-size: 10.5px;
+        color: var(--muted);
+      }
+
+      /* Configuration Entry Card */
+      .config-entry-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .config-entry-btn {
+        width: 100%;
+        border: 1px solid var(--line);
+        background: var(--surface-subtle);
+        color: var(--ink);
+        border-radius: 10px;
+        padding: 9px 11px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        text-align: left;
+        transition: border-color 0.15s, background-color 0.15s;
+      }
+      .config-entry-btn:hover {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+      }
+      .config-entry-btn .ce-left {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        min-width: 0;
+      }
+      .config-entry-btn strong {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .config-entry-btn span {
         font-size: 11.5px;
         color: var(--muted);
       }
+      .config-entry-btn .ce-right {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        color: var(--muted);
+        font-size: 12px;
+        flex-shrink: 0;
+      }
+
       .pulse {
         display: inline-block;
-        width: 8px;
-        height: 8px;
+        width: 7px;
+        height: 7px;
         border-radius: 50%;
         background: var(--accent);
         animation: pulse 1.8s infinite;
@@ -340,88 +1265,182 @@
       }
       @keyframes pulse {
         0% {
-          box-shadow: 0 0 0 0 rgba(19, 105, 93, 0.55);
+          box-shadow: 0 0 0 0 rgba(19, 105, 93, 0.5);
         }
         70% {
-          box-shadow: 0 0 0 8px rgba(19, 105, 93, 0);
+          box-shadow: 0 0 0 7px rgba(19, 105, 93, 0);
         }
         100% {
           box-shadow: 0 0 0 0 rgba(19, 105, 93, 0);
         }
       }
 
-      /* Section Headers & Grid */
+      /* Slide-Over Backdrop & Drawers */
+      .sheet-backdrop {
+        position: fixed;
+        inset: 0;
+        background: var(--backdrop);
+        backdrop-filter: blur(3px);
+        z-index: 40;
+      }
+      .index-col .sheet-close-btn,
+      .stats-col .sheet-close-btn {
+        display: none;
+      }
+
+      /* Configuration Slide-Over Modal Drawer */
+      .config-drawer {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: min(880px, 100vw);
+        background: var(--bg);
+        border-left: 1px solid var(--line);
+        box-shadow: var(--shadow-md);
+        z-index: 50;
+        display: flex;
+        flex-direction: column;
+        padding-top: env(safe-area-inset-top);
+      }
+      .config-head {
+        flex-shrink: 0;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+        padding: 12px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .config-head h2 {
+        font-family: var(--font-head);
+        font-size: 18px;
+        font-weight: 700;
+      }
+      .config-tabs {
+        flex-shrink: 0;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+        padding: 8px 20px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        overflow-x: auto;
+      }
+      .config-tabs button {
+        border: 1px solid var(--line);
+        background: var(--surface-subtle);
+        color: var(--muted);
+        border-radius: 999px;
+        padding: 6px 13px;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: background-color 0.14s, color 0.14s, border-color 0.14s;
+      }
+      .config-tabs button[aria-selected="true"] {
+        background: var(--accent);
+        color: var(--accent-fg);
+        border-color: var(--accent);
+      }
+      .tab-badge {
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: var(--gold-soft);
+        color: var(--gold);
+        font-weight: 700;
+      }
+      .config-tabs button[aria-selected="true"] .tab-badge {
+        background: transparent;
+        box-shadow: inset 0 0 0 1px currentColor;
+        color: inherit;
+      }
+      .tab-badge.warn-dot {
+        width: 7px;
+        height: 7px;
+        padding: 0;
+        background: var(--danger);
+      }
+      .config-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 18px 20px calc(28px + env(safe-area-inset-bottom));
+      }
+
+      /* Shared Operational Components (Inside Config Drawer) */
       .section-head {
         display: flex;
-        align-items: baseline;
+        align-items: center;
         justify-content: space-between;
         flex-wrap: wrap;
-        gap: 12px;
-        margin-bottom: 18px;
+        gap: 10px;
+        margin-bottom: 14px;
       }
-      .section-head h1,
-      .section-head h2 {
-        font-family: Georgia, "Songti SC", serif;
-        font-size: 26px;
+      .section-head h3 {
+        font-family: var(--font-head);
+        font-size: 19px;
         font-weight: 600;
-        letter-spacing: -0.02em;
-        line-height: 1.2;
       }
       .section-sub {
-        font-size: 13.5px;
+        font-size: 13px;
         color: var(--muted);
-        margin-top: 4px;
+        margin-top: 2px;
       }
-      .layout {
+      .cfg-grid {
         display: grid;
-        grid-template-columns: minmax(300px, 370px) minmax(0, 1fr);
-        gap: 20px;
+        grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+        gap: 16px;
         align-items: start;
       }
-      .layout-wide {
+      .cfg-grid-wide {
         display: grid;
-        grid-template-columns: minmax(0, 1.3fr) minmax(280px, 0.75fr);
-        gap: 20px;
+        grid-template-columns: minmax(0, 1.3fr) minmax(240px, 0.75fr);
+        gap: 16px;
         align-items: start;
       }
       .stack {
         display: grid;
-        gap: 14px;
+        gap: 12px;
       }
       .list {
         display: grid;
-        gap: 12px;
+        gap: 10px;
       }
-
-      /* Cards, Forms & Controls */
       .card,
       .panel-box {
         background: var(--surface);
         border: 1px solid var(--line);
-        border-radius: 14px;
-        padding: 20px;
+        border-radius: 13px;
+        padding: 16px;
         box-shadow: var(--shadow-sm);
         overflow-wrap: anywhere;
       }
       .panel-tint {
         background: var(--accent-soft);
         border: 1px solid var(--line);
-        border-radius: 14px;
-        padding: 16px 18px;
+        border-radius: 13px;
+        padding: 14px 16px;
         overflow-wrap: anywhere;
       }
       .callout-box {
         background: var(--surface-subtle);
         border: 1px solid var(--line);
-        border-left: 4px solid var(--accent);
-        border-radius: 12px;
-        padding: 14px 18px;
-        font-size: 13.5px;
+        border-left: 3.5px solid var(--accent);
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-size: 13px;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
+        gap: 10px;
       }
       .callout-box.warn {
         border-left-color: var(--gold);
@@ -435,7 +1454,7 @@
       .row {
         display: flex;
         flex-wrap: wrap;
-        gap: 10px;
+        gap: 8px;
         align-items: center;
         justify-content: space-between;
         min-width: 0;
@@ -443,16 +1462,16 @@
       .actions {
         display: flex;
         flex-wrap: wrap;
-        gap: 8px;
+        gap: 7px;
         align-items: center;
       }
       label.field-label {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        font-size: 13.5px;
+        font-size: 13px;
         font-weight: 600;
-        margin-bottom: 6px;
+        margin-bottom: 5px;
         color: var(--ink);
       }
       input[type="text"],
@@ -464,10 +1483,10 @@
         width: 100%;
         min-width: 0;
         border: 1px solid var(--line);
-        border-radius: 10px;
+        border-radius: 9px;
         background: var(--surface);
         color: var(--ink);
-        padding: 10px 12px;
+        padding: 8px 11px;
         transition: border-color 0.15s, box-shadow 0.15s;
       }
       input:focus,
@@ -482,13 +1501,13 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
+        gap: 5px;
         border: 1px solid var(--line);
-        border-radius: 10px;
+        border-radius: 9px;
         background: var(--surface);
         color: var(--ink);
-        padding: 8px 14px;
-        font-size: 13.5px;
+        padding: 7px 12px;
+        font-size: 13px;
         font-weight: 600;
         white-space: nowrap;
         text-decoration: none;
@@ -525,12 +1544,10 @@
         border-color: var(--danger);
       }
       .btn.sm {
-        padding: 5px 10px;
-        font-size: 12.5px;
+        padding: 5px 9px;
+        font-size: 12px;
         border-radius: 8px;
       }
-
-      /* Chips & Pills */
       .chip-bar {
         display: flex;
         flex-wrap: wrap;
@@ -542,12 +1559,12 @@
         background: var(--surface);
         color: var(--muted);
         border-radius: 999px;
-        padding: 5px 12px;
-        font-size: 12.5px;
+        padding: 4px 11px;
+        font-size: 12px;
         font-weight: 600;
         display: inline-flex;
         align-items: center;
-        gap: 5px;
+        gap: 4px;
         transition: border-color 0.15s, background-color 0.15s, color 0.15s;
       }
       .chip:hover {
@@ -563,11 +1580,11 @@
       .pill {
         display: inline-flex;
         align-items: center;
-        gap: 5px;
-        font-size: 12px;
+        gap: 4px;
+        font-size: 11.5px;
         font-weight: 600;
         border-radius: 999px;
-        padding: 3px 10px;
+        padding: 2px 9px;
         background: var(--accent-soft);
         color: var(--accent);
         white-space: nowrap;
@@ -587,10 +1604,10 @@
       }
       .muted {
         color: var(--muted);
-        font-size: 13px;
+        font-size: 12.5px;
       }
       .meta {
-        font-size: 12.5px;
+        font-size: 12px;
         color: var(--muted);
         font-variant-numeric: tabular-nums;
       }
@@ -602,41 +1619,40 @@
         margin-top: 12px;
       }
       .spaced-sm {
-        margin-top: 8px;
+        margin-top: 7px;
       }
       .spaced-lg {
-        margin-top: 18px;
+        margin-top: 16px;
       }
       .divider {
         border-top: 1px solid var(--line);
-        padding-top: 16px;
-        margin-top: 16px;
+        padding-top: 14px;
+        margin-top: 14px;
       }
       .empty {
         border: 1.5px dashed var(--line);
-        border-radius: 14px;
-        padding: 28px 20px;
+        border-radius: 12px;
+        padding: 22px 16px;
         text-align: center;
         color: var(--muted);
-        font-size: 14px;
+        font-size: 13.5px;
       }
 
       /* Interest Cards */
       .interest-card {
         display: flex;
         flex-direction: column;
-        gap: 10px;
-        transition: border-color 0.15s;
+        gap: 8px;
       }
       .interest-card.next-up {
-        border-left: 4px solid var(--accent);
+        border-left: 3.5px solid var(--accent);
       }
       .interest-card.paused {
         opacity: 0.84;
       }
       .interest-title {
-        font-family: Georgia, "Songti SC", serif;
-        font-size: 18px;
+        font-family: var(--font-head);
+        font-size: 16.5px;
         font-weight: 600;
       }
 
@@ -645,17 +1661,17 @@
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 6px;
-        margin: 12px 0 4px;
+        margin: 10px 0 4px;
       }
       .stage-node {
         border: 1px solid var(--line);
         background: var(--surface-subtle);
-        border-radius: 10px;
-        padding: 7px 9px;
+        border-radius: 9px;
+        padding: 6px 8px;
         display: flex;
         flex-direction: column;
         gap: 2px;
-        font-size: 12px;
+        font-size: 11.5px;
       }
       .stage-node .st-head {
         display: flex;
@@ -664,7 +1680,7 @@
         font-weight: 600;
       }
       .stage-node .st-sub {
-        font-size: 11px;
+        font-size: 10.5px;
         color: var(--muted);
         font-variant-numeric: tabular-nums;
       }
@@ -688,18 +1704,18 @@
       }
       .trace-details {
         border-top: 1px solid var(--line);
-        margin-top: 12px;
-        padding-top: 10px;
+        margin-top: 10px;
+        padding-top: 8px;
       }
       .trace-details summary {
         cursor: pointer;
-        font-size: 13px;
+        font-size: 12.5px;
         font-weight: 600;
         color: var(--accent);
         list-style: none;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 5px;
       }
       .trace-details summary::before {
         content: "▸";
@@ -710,33 +1726,33 @@
         transform: rotate(90deg);
       }
       .trace-list {
-        margin: 10px 0 0;
+        margin: 8px 0 0;
         padding: 0;
         list-style: none;
         display: grid;
-        gap: 6px;
-        font-size: 12.5px;
+        gap: 5px;
+        font-size: 12px;
       }
       .trace-list li {
         background: var(--surface-subtle);
-        border-radius: 8px;
-        padding: 7px 10px;
+        border-radius: 7px;
+        padding: 6px 9px;
       }
 
-      /* Schedules & Quota Bar */
+      /* Schedules & Quota */
       .grant-card {
-        border-left: 4px solid var(--accent);
+        border-left: 3.5px solid var(--accent);
       }
       .grant-card.inactive {
         border-left-color: var(--line);
         opacity: 0.85;
       }
       .quota-bar {
-        height: 8px;
+        height: 7px;
         border-radius: 999px;
         background: var(--surface-subtle);
         overflow: hidden;
-        margin: 8px 0 4px;
+        margin: 7px 0 4px;
       }
       .quota-fill {
         height: 100%;
@@ -752,8 +1768,8 @@
       }
       .sched-row {
         border-top: 1px solid var(--line);
-        margin-top: 12px;
-        padding-top: 12px;
+        margin-top: 10px;
+        padding-top: 10px;
         display: flex;
         flex-direction: column;
         gap: 6px;
@@ -761,8 +1777,8 @@
       .builder-box {
         background: var(--surface-subtle);
         border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 12px;
+        border-radius: 9px;
+        padding: 10px;
         display: grid;
         gap: 8px;
       }
@@ -772,8 +1788,8 @@
         gap: 8px;
       }
       .rule-preview {
-        font-size: 12.5px;
-        padding: 6px 10px;
+        font-size: 12px;
+        padding: 6px 9px;
         border-radius: 8px;
         background: var(--accent-soft);
         color: var(--accent);
@@ -783,45 +1799,7 @@
         color: var(--danger);
       }
 
-      /* Reports Cards */
-      .filter-bar {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        align-items: center;
-        margin-bottom: 14px;
-      }
-      .filter-bar input[type="search"] {
-        flex: 1 1 240px;
-      }
-      .filter-bar select {
-        width: auto;
-        min-width: 160px;
-      }
-      .report-card {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        border-left: 4px solid var(--accent);
-        transition: transform 0.15s, box-shadow 0.15s;
-      }
-      .report-card:hover {
-        transform: translateY(-1px);
-        box-shadow: var(--shadow-md);
-      }
-      .report-card h3 {
-        font-family: Georgia, "Songti SC", serif;
-        font-size: 19px;
-        line-height: 1.38;
-        font-weight: 600;
-      }
-      .report-summary {
-        font-size: 14px;
-        color: var(--ink);
-        line-height: 1.65;
-      }
-
-      /* Settings Cards */
+      /* Settings */
       .settings-fieldset {
         border: 0;
         padding: 0;
@@ -831,15 +1809,15 @@
       .option-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
+        gap: 8px;
       }
       .check-card {
         display: flex;
         align-items: flex-start;
-        gap: 10px;
+        gap: 9px;
         border: 1px solid var(--line);
-        border-radius: 12px;
-        padding: 12px 14px;
+        border-radius: 10px;
+        padding: 10px 12px;
         cursor: pointer;
         background: var(--surface);
         transition: border-color 0.15s, background-color 0.15s;
@@ -852,19 +1830,19 @@
         border-color: var(--accent);
       }
       .check-card input {
-        width: 17px;
-        height: 17px;
+        width: 16px;
+        height: 16px;
         margin: 2px 0 0;
         flex-shrink: 0;
         accent-color: var(--accent);
       }
       .check-card strong {
         display: block;
-        font-size: 14px;
+        font-size: 13px;
       }
       .check-card span {
         display: block;
-        font-size: 12px;
+        font-size: 11.5px;
         color: var(--muted);
         margin-top: 2px;
       }
@@ -874,81 +1852,73 @@
       }
       #delivery-status {
         white-space: pre-wrap;
-        font-size: 13px;
-        line-height: 1.65;
+        font-size: 12.5px;
+        line-height: 1.6;
       }
 
-      /* Dialogs (Confirm, Full Record, Editorial Reader) */
+      /* Dialogs (Confirm & Trace Record) */
       dialog {
         border: 1px solid var(--line);
-        border-radius: 18px;
+        border-radius: 16px;
         background: var(--surface);
         color: var(--ink);
         padding: 0;
         box-shadow: var(--shadow-md);
-        max-height: 90vh;
-        width: min(520px, calc(100% - 28px));
+        max-height: 90dvh;
+        width: min(500px, calc(100% - 24px));
+        z-index: 60;
       }
       dialog::backdrop {
         background: var(--backdrop);
         backdrop-filter: blur(4px);
       }
       dialog.wide-dialog {
-        width: min(820px, calc(100% - 28px));
-      }
-      dialog.reader-dialog {
-        width: min(980px, calc(100% - 24px));
-        height: min(90vh, 880px);
+        width: min(800px, calc(100% - 24px));
       }
       .dialog-inner {
         display: flex;
         flex-direction: column;
-        max-height: 90vh;
-      }
-      .reader-dialog .dialog-inner {
-        height: 100%;
+        max-height: 90dvh;
       }
       .dialog-head {
-        padding: 16px 22px;
+        padding: 14px 18px;
         border-bottom: 1px solid var(--line);
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
+        gap: 10px;
         flex-wrap: wrap;
-        background: var(--surface);
         flex-shrink: 0;
       }
       .dialog-head h2 {
-        font-family: Georgia, "Songti SC", serif;
-        font-size: 20px;
-        line-height: 1.3;
+        font-family: var(--font-head);
+        font-size: 18px;
       }
       .dialog-body {
-        padding: 20px 24px;
+        padding: 16px 20px;
         overflow-y: auto;
         flex: 1;
       }
       .dialog-foot {
-        padding: 14px 22px;
+        padding: 12px 18px;
         border-top: 1px solid var(--line);
         display: flex;
         justify-content: flex-end;
-        gap: 10px;
-        background: var(--surface);
+        gap: 8px;
         flex-shrink: 0;
       }
       .confirm-kv {
         display: grid;
-        gap: 8px;
+        gap: 7px;
         background: var(--surface-subtle);
-        border-radius: 12px;
-        padding: 14px 16px;
-        font-size: 13.5px;
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-size: 13px;
+        margin: 0;
       }
       .confirm-kv div {
         display: grid;
-        grid-template-columns: 78px minmax(0, 1fr);
+        grid-template-columns: 74px minmax(0, 1fr);
         gap: 8px;
       }
       .confirm-kv dt {
@@ -963,271 +1933,282 @@
         white-space: pre-wrap;
         overflow-wrap: anywhere;
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        font-size: 13px;
-        line-height: 1.65;
+        font-size: 12.5px;
+        line-height: 1.6;
         background: var(--surface-subtle);
-        border-radius: 12px;
-        padding: 16px;
+        border-radius: 10px;
+        padding: 14px;
       }
 
-      /* Built-in Editorial Reader Styles */
-      .reader-hero {
-        border-left: 4px solid var(--accent);
-        background: linear-gradient(135deg, var(--accent-soft), var(--surface) 60%);
-        border-radius: 14px;
-        padding: 20px 24px;
-        margin-bottom: 22px;
-        border-top: 1px solid var(--line);
-        border-right: 1px solid var(--line);
-        border-bottom: 1px solid var(--line);
-      }
-      .reader-hero h1 {
-        font-family: Georgia, "Songti SC", serif;
-        font-size: clamp(22px, 3vw, 30px);
-        line-height: 1.25;
-        margin: 8px 0 12px;
-      }
-      .reader-body {
-        max-width: 760px;
-        margin: 0 auto;
-        font-size: 15.5px;
-        line-height: 1.78;
-      }
-      .reader-body .tldr {
-        background: var(--surface-subtle);
-        border: 1px solid var(--line);
-        border-top: 3px solid var(--accent);
-        border-radius: 14px;
-        padding: 16px 20px;
-        margin-bottom: 24px;
-      }
-      .reader-body .tldr h4 {
-        font-size: 12px;
-        letter-spacing: 0.08em;
-        color: var(--muted);
-        text-transform: uppercase;
-        margin-bottom: 8px;
-      }
-      .reader-body .tldr ol {
-        margin: 0;
-        padding-left: 20px;
-        display: grid;
-        gap: 6px;
-      }
-      .reader-body h2 {
-        font-family: Georgia, "Songti SC", serif;
-        font-size: 21px;
-        margin: 28px 0 12px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      .reader-body h2::before {
-        content: "";
-        width: 4px;
-        height: 18px;
-        border-radius: 2px;
-        background: var(--accent);
-      }
-      .reader-body .sec-overview {
-        background: var(--surface-subtle);
-        border: 1px solid var(--line);
-        border-radius: 14px;
-        padding: 4px 20px 14px;
-        margin-bottom: 10px;
-      }
-      .reader-body .sec-overview h2 {
-        margin-top: 14px;
-      }
-      .reader-body .callout {
-        background: var(--accent-soft);
-        border-left: 4px solid var(--accent);
-        border-radius: 10px;
-        padding: 12px 16px;
-        margin-top: 12px;
-      }
-      .reader-body .callout b {
-        display: block;
-        color: var(--accent);
-        font-size: 13px;
-        margin-bottom: 4px;
-      }
-      .reader-body .finding {
-        position: relative;
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-left: 4px solid var(--accent);
-        border-radius: 12px;
-        padding: 16px 20px 16px 60px;
-        margin-bottom: 14px;
-      }
-      .reader-body .finding .num {
-        position: absolute;
-        left: 16px;
-        top: 18px;
-        width: 30px;
-        height: 30px;
-        border-radius: 8px;
-        display: grid;
-        place-items: center;
-        background: var(--accent);
-        color: var(--accent-fg);
-        font-size: 12px;
-        font-weight: 700;
-        font-variant-numeric: tabular-nums;
-      }
-      .reader-body .finding h3 {
-        font-family: Georgia, "Songti SC", serif;
-        font-size: 17px;
-        margin: 0 0 6px;
-      }
-      .reader-body .finding p {
-        color: var(--muted);
-      }
-      .reader-body details {
-        margin: 8px 0;
-        font-size: 13.5px;
-        color: var(--muted);
-        border-bottom: 1px solid var(--line);
-        padding-bottom: 8px;
-      }
-      .reader-body summary {
-        cursor: pointer;
-        color: var(--accent);
-        font-weight: 600;
-      }
-      .reader-body .say {
-        cursor: pointer;
-        border-radius: 6px;
-        transition: background-color 0.2s;
-      }
-      .reader-body .say:hover {
-        background: color-mix(in srgb, var(--mark) 50%, transparent);
-      }
-      .reader-body .say.speaking {
-        background: var(--mark) !important;
-        box-shadow: 0 0 0 3px var(--mark);
-      }
-      .reader-body[data-view="article"] .tldr {
+      /* Mobile Bottom Navigation Bar */
+      .bottom-nav {
         display: none;
-      }
-      .reader-body[data-view="article"] .sec-overview {
-        background: none;
-        border: 0;
-        padding: 0;
-      }
-      .reader-body[data-view="article"] .finding {
-        background: none;
-        border: 0;
-        border-radius: 0;
-        padding: 0;
-        margin-bottom: 14px;
-      }
-      .reader-body[data-view="article"] .finding .num {
-        display: none;
-      }
-      .reader-body[data-view="article"] .finding h3,
-      .reader-body[data-view="article"] .finding p {
-        display: inline;
-        font-size: inherit;
-        color: var(--ink);
-      }
-      .reader-body[data-view="article"] .finding h3 {
-        font-family: inherit;
-        font-weight: 700;
-      }
-      .reader-body[data-view="article"] .finding h3::after {
-        content: " — ";
-        font-weight: 400;
-        color: var(--muted);
-      }
-      .reader-player {
-        border-top: 1px solid var(--line);
-        background: var(--surface-subtle);
-        padding: 10px 20px;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        flex-shrink: 0;
-      }
-      .reader-sub {
-        font-size: 13px;
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 7px 12px;
-        color: var(--ink);
-        line-height: 1.5;
-      }
-      .reader-sub:empty {
-        display: none;
-      }
-      .reader-controls {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-      .reader-controls input[type="range"] {
-        flex: 1 1 160px;
-        accent-color: var(--accent);
-        padding: 0;
-        border: 0;
-        background: transparent;
       }
 
       /* Live Notice Toast (required by channels/web/client.ts) */
       #notice {
         position: fixed;
-        right: 20px;
-        bottom: 20px;
-        max-width: min(460px, calc(100% - 32px));
+        right: 16px;
+        bottom: 16px;
+        max-width: min(440px, calc(100% - 32px));
         background: var(--ink);
         color: var(--surface);
-        border-radius: 12px;
-        padding: 12px 16px;
-        font-size: 13.5px;
+        border-radius: 11px;
+        padding: 11px 15px;
+        font-size: 13px;
         font-weight: 500;
         box-shadow: var(--shadow-md);
         overflow-wrap: anywhere;
         white-space: pre-wrap;
-        z-index: 50;
+        z-index: 70;
       }
       #notice:empty,
       #notice[data-connected] {
         display: none;
       }
 
-      footer {
-        font-size: 12.5px;
-        color: var(--muted);
-        margin-top: 40px;
-        border-top: 1px solid var(--line);
-        padding-top: 18px;
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        gap: 10px;
+      /* Hover-only niceties gated behind hover capability */
+      @media (hover: hover) {
+        .reader-body .say:hover {
+          background: color-mix(in srgb, var(--mark) 50%, transparent);
+        }
+        .reader-body .finding:hover {
+          box-shadow: var(--shadow-sm);
+        }
       }
-      [hidden] {
-        display: none !important;
+      @media (hover: none) {
+        .desktop-hint {
+          display: none;
+        }
+        body {
+          background-attachment: scroll;
+        }
       }
+
+      /* Medium Screens (901px–1180px): Collapse Right Column into Slide-Over Drawer */
+      @media (max-width: 1180px) and (min-width: 901px) {
+        .workspace {
+          grid-template-columns: 264px minmax(0, 1fr);
+        }
+        .medium-only {
+          display: inline-flex;
+        }
+        .stats-col {
+          position: fixed;
+          top: var(--topbar-h);
+          right: 0;
+          bottom: 0;
+          width: min(320px, 88vw);
+          z-index: 45;
+          box-shadow: var(--shadow-md);
+          transform: translateX(100%);
+          transition: transform 0.2s ease;
+        }
+        body[data-sheet="stats"] .stats-col {
+          transform: translateX(0);
+        }
+        .stats-col .sheet-close-btn {
+          display: inline-flex;
+        }
+      }
+
+      /* Mobile Portrait Layout (<= 900px, tailored for 375–430px phone / Telegram WebView) */
       @media (max-width: 900px) {
-        .kpi-strip {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
+        body {
+          background-attachment: scroll;
+          padding-bottom: calc(var(--bottomnav-h) + env(safe-area-inset-bottom));
         }
-        .layout,
-        .layout-wide {
-          grid-template-columns: 1fr;
+        .mobile-only {
+          display: inline-flex;
         }
-      }
-      @media (max-width: 640px) {
+        .desktop-only {
+          display: none !important;
+        }
         .topbar-inner {
-          padding: 10px 14px;
+          padding: 0 10px;
+          gap: 6px;
         }
-        main {
-          padding: 18px 14px 72px;
+        .brand-name {
+          font-size: 15px;
         }
+        .conn-pill {
+          padding: 3px 7px;
+          font-size: 11px;
+        }
+        .conn-pill #conn-text {
+          display: none;
+        }
+        .top-btn {
+          min-height: 40px;
+          padding: 6px 10px;
+        }
+        .workspace {
+          height: auto;
+          min-height: calc(100dvh - var(--topbar-h) - var(--bottomnav-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+          display: block;
+        }
+        .reader-col {
+          min-height: inherit;
+        }
+        .reader-bar {
+          position: sticky;
+          top: calc(var(--topbar-h) + env(safe-area-inset-top));
+          height: auto;
+          min-height: 46px;
+          padding: 6px 12px;
+          gap: 6px;
+        }
+        .reader-bar-crumb {
+          display: none;
+        }
+        .reader-bar-actions {
+          width: 100%;
+          justify-content: space-between;
+          gap: 5px;
+        }
+        .reader-scroll {
+          overflow: visible;
+        }
+        .reader-stage {
+          padding: 18px 16px 36px;
+        }
+        .article-head h1 {
+          font-size: 23px;
+          line-height: 1.3;
+        }
+        .reader-body {
+          font-size: 16px;
+          line-height: 1.8;
+        }
+        .reader-body .finding {
+          padding: 14px 15px 14px 50px;
+        }
+        .reader-body .finding .num {
+          left: 12px;
+          top: 15px;
+          width: 26px;
+          height: 26px;
+        }
+        .reader-body .finding sup a {
+          padding: 4px 6px;
+        }
+
+        /* Slide-over Left Index & Right Stats sheets on mobile */
+        .index-col,
+        .stats-col {
+          position: fixed;
+          top: 0;
+          bottom: 0;
+          width: min(340px, 90vw);
+          z-index: 46;
+          padding-top: env(safe-area-inset-top);
+          padding-bottom: env(safe-area-inset-bottom);
+          box-shadow: var(--shadow-md);
+          transition: transform 0.22s ease;
+        }
+        .index-col {
+          left: 0;
+          transform: translateX(-105%);
+        }
+        .stats-col {
+          right: 0;
+          transform: translateX(105%);
+        }
+        body[data-sheet="index"] .index-col {
+          transform: translateX(0);
+        }
+        body[data-sheet="stats"] .stats-col {
+          transform: translateX(0);
+        }
+        .index-col .sheet-close-btn,
+        .stats-col .sheet-close-btn {
+          display: inline-flex;
+        }
+
+        /* Docked Audio Player above Mobile Bottom Nav */
+        .reader-player {
+          position: fixed;
+          left: 0;
+          right: 0;
+          bottom: calc(var(--bottomnav-h) + env(safe-area-inset-bottom));
+          z-index: 35;
+          box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.12);
+          padding: 8px 12px;
+        }
+        body.audio-open {
+          padding-bottom: calc(var(--bottomnav-h) + 104px + env(safe-area-inset-bottom));
+        }
+
+        /* Mobile Bottom Navigation Bar */
+        .bottom-nav {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          position: fixed;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          z-index: 38;
+          background: var(--header-bg);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+          border-top: 1px solid var(--line);
+          padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+        }
+        .bnav-btn {
+          min-height: 48px;
+          border: 0;
+          background: transparent;
+          color: var(--muted);
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
+          font-size: 11px;
+          font-weight: 600;
+          border-radius: 10px;
+          position: relative;
+        }
+        .bnav-btn .bnav-ico {
+          font-size: 17px;
+          line-height: 1;
+        }
+        .bnav-btn[aria-current="true"] {
+          color: var(--accent);
+          background: var(--accent-soft);
+        }
+        .bnav-dot {
+          position: absolute;
+          top: 6px;
+          right: calc(50% - 16px);
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: var(--gold);
+        }
+
+        /* Touch targets >= 44px & 16px inputs (avoid iOS zoom) */
+        .btn,
+        .chip,
+        .topic-pill,
+        .audio-toggle-btn,
+        .seg-toggle button,
+        .config-tabs button,
+        .brief-item,
+        .config-entry-btn {
+          min-height: 44px;
+        }
+        input[type="text"],
+        input[type="search"],
+        input[type="time"],
+        input[type="number"],
+        input:not([type]),
+        select {
+          font-size: 16px;
+          min-height: 44px;
+        }
+        .cfg-grid,
+        .cfg-grid-wide,
         .option-grid,
         .builder-grid {
           grid-template-columns: 1fr;
@@ -1235,382 +2216,610 @@
         .stepper {
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
+        .config-drawer {
+          width: 100vw;
+          border-left: 0;
+        }
+        #notice {
+          left: 12px;
+          right: 12px;
+          bottom: calc(var(--bottomnav-h) + 10px + env(safe-area-inset-bottom));
+          max-width: none;
+        }
       }
     </style>
+    <script>
+      (function () {
+        var t = "";
+        try {
+          t = localStorage.getItem("news-theme") || "";
+        } catch (e) {}
+        if (!/^(light|dark|ink)$/.test(t)) {
+          t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        document.documentElement.setAttribute("data-theme", t);
+      })();
+    </script>
   </head>
   <body>
+    <!-- 1. Slim Single-Row Top Bar -->
     <header class="topbar">
       <div class="topbar-inner">
-        <div class="brand">
-          <span class="brand-crest" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M16 7h.01" />
-              <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20" />
-              <path d="m20 7 2 .5-2 .5" />
-              <path d="M10 18v3" />
-              <path d="M14 17.75V21" />
-              <path d="M7 18a6 6 0 0 0 3.84-10.61" />
-            </svg>
-          </span>
-          <div class="brand-text">
+        <div class="topbar-left">
+          <button id="mobile-index-btn" class="top-btn mobile-only" type="button" aria-label="打开简报索引">
+            ☰ 索引 <span id="mobile-index-count" class="top-badge">0</span>
+          </button>
+          <div class="brand">
+            <span class="brand-crest" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 7h.01" />
+                <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20" />
+                <path d="m20 7 2 .5-2 .5" />
+                <path d="M10 18v3" />
+                <path d="M14 17.75V21" />
+                <path d="M7 18a6 6 0 0 0 3.84-10.61" />
+              </svg>
+            </span>
             <span class="brand-name">青鸟 · News</span>
-            <span class="brand-sub">调研与简报工作台</span>
           </div>
+          <span id="conn-pill" class="conn-pill" data-state="connecting" title="连接状态">
+            <span class="conn-dot" aria-hidden="true"></span>
+            <span id="conn-text">连接中</span>
+          </span>
         </div>
-        <nav class="tabs" aria-label="News 页面">
-          <button type="button" data-tab="interests" aria-selected="true">兴趣</button>
-          <button type="button" data-tab="research" aria-selected="false">
-            调研 <span id="tab-active-badge" class="tab-badge pulse-dot" hidden></span>
-          </button>
-          <button type="button" data-tab="schedules" aria-selected="false">定时计划</button>
-          <button type="button" data-tab="reports" aria-selected="false">
-            简报 <span id="tab-report-badge" class="tab-badge" hidden></span>
-          </button>
-          <button type="button" data-tab="settings" aria-selected="false">
-            设置 <span id="tab-settings-dot" class="tab-badge warn-dot" hidden></span>
-          </button>
-        </nav>
         <div class="topbar-right">
-          <span id="conn-pill" class="conn-pill" data-state="connecting"
-            ><span class="conn-dot" aria-hidden="true"></span><span id="conn-text">正在连接…</span></span
-          >
-          <button id="theme-toggle" class="icon-btn" type="button" title="切换浅色 / 深色模式">☀️ 浅色</button>
-          <a class="icon-btn" href="archive/index.html" target="_blank" rel="noopener">归档站 ↗</a>
+          <button id="medium-stats-btn" class="top-btn medium-only" type="button" aria-label="打开统计与目录">
+            统计 / 目录
+          </button>
+          <button id="theme-toggle" class="top-btn" type="button" title="切换配色：浅色 / 深色 / 水墨">
+            ☀️ 浅色
+          </button>
+          <a id="top-archive-link" class="top-btn desktop-only" href="archive/index.html" target="_blank" rel="noopener">
+            归档 ↗
+          </a>
+          <button id="open-config-btn" class="top-btn accent desktop-only" type="button" data-open-config="interests">
+            配置 <span id="top-config-badge" class="top-badge" hidden></span>
+          </button>
         </div>
       </div>
     </header>
 
-    <main>
-      <div class="kpi-strip" aria-label="调研概览">
-        <button type="button" class="kpi" data-tab="interests">
-          <span class="kpi-head"><span>活跃兴趣</span><span>管理 →</span></span>
-          <strong id="interest-count">—</strong>
-          <span class="kpi-note">保存不触发检索</span>
-        </button>
-        <button type="button" class="kpi" data-tab="research">
-          <span class="kpi-head"><span>调研中</span><span id="kpi-active-dot" class="pulse amber" hidden></span></span>
-          <strong id="active-count">—</strong>
-          <span class="kpi-note">独立任务追踪</span>
-        </button>
-        <button type="button" class="kpi" data-tab="reports">
-          <span class="kpi-head"><span>终端未读简报</span><span>只读保护</span></span>
-          <strong id="unread-count">—</strong>
-          <span class="kpi-note">网页阅读保留终端未读</span>
-        </button>
-        <button type="button" class="kpi" data-tab="reports">
-          <span class="kpi-head"><span>累计简报</span><span>阅读与朗读 →</span></span>
-          <strong id="report-count">—</strong>
-          <span class="kpi-note">支持文章/卡片与语音</span>
-        </button>
+    <!-- 2. 3-Column Editorial Workspace -->
+    <div class="workspace">
+      <!-- Left Column: Briefing Index -->
+      <aside id="index-drawer" class="index-col" aria-label="简报索引">
+        <div class="rail-head">
+          <div class="rail-title-row">
+            <span class="rail-title">简报索引 <span id="index-count" class="rail-count">0</span></span>
+            <button type="button" class="btn sm sheet-close-btn" data-close-sheet>完成</button>
+          </div>
+          <div class="index-search-row">
+            <input
+              type="search"
+              id="report-query"
+              aria-label="搜索简报"
+              placeholder="搜索标题、主题、R号…"
+            />
+            <button
+              id="audio-filter-btn"
+              class="audio-toggle-btn"
+              type="button"
+              aria-pressed="false"
+              title="仅看有语音的简报"
+            >
+              🎧
+            </button>
+          </div>
+          <div id="report-topic-chips" class="topic-pills" role="group" aria-label="按主题筛选"></div>
+        </div>
+        <div id="report-list" class="index-list col-scroll" role="list"></div>
+      </aside>
+
+      <!-- Center Column: Briefing Reader (Main Visual Hero) -->
+      <main class="reader-col" aria-label="简报正文">
+        <div class="reader-bar">
+          <div class="reader-bar-left">
+            <span id="reader-crumb" class="reader-bar-crumb">准备载入最新简报…</span>
+            <button id="rd-prev-btn" class="btn sm soft" type="button" hidden>← 上份</button>
+          </div>
+          <div class="reader-bar-actions">
+            <div class="seg-toggle" role="group" aria-label="切换视图">
+              <button id="view-card-btn" type="button" data-view-mode="card" aria-pressed="true">卡片</button>
+              <button id="view-article-btn" type="button" data-view-mode="article" aria-pressed="false">文章</button>
+            </div>
+            <button id="rd-say-btn" class="btn sm primary" type="button" disabled>🔊 朗读</button>
+            <button id="rd-export" class="btn sm" type="button" disabled title="导出为 Markdown">导出 MD</button>
+            <a id="rd-archive-link" class="btn sm desktop-only" href="archive/index.html" target="_blank" rel="noopener">
+              独立页 ↗
+            </a>
+          </div>
+          <div id="read-progress" class="read-progress" aria-hidden="true"></div>
+        </div>
+
+        <div id="reader-scroll" class="reader-scroll col-scroll">
+          <article id="reader-stage" class="reader-stage">
+            <div id="reader-body" class="reader-body" data-view="card">
+              <div class="welcome-stage">
+                <span class="pill">青鸟 · News</span>
+                <h1>正在连接青鸟简报…</h1>
+                <p>连接就绪后将自动载入最新一份简报。</p>
+              </div>
+            </div>
+            <div id="reader-followups" class="reader-followups" hidden></div>
+          </article>
+        </div>
+
+        <!-- Collapsible Inline Audio / TTS Player -->
+        <div id="reader-player" class="reader-player" hidden>
+          <div id="rd-sub" class="reader-sub" aria-live="polite"></div>
+          <div class="reader-controls">
+            <button id="rd-play" class="btn sm primary" type="button" title="播放或暂停">▶</button>
+            <input id="rd-seek" type="range" min="0" max="1000" value="0" aria-label="播放进度" />
+            <span id="rd-time" class="meta mono" style="min-width: 76px; text-align: center">0:00</span>
+            <button id="rd-speed" class="btn sm" type="button" title="倍速">1×</button>
+            <button id="rd-follow" class="btn sm" type="button" title="跟随朗读滚动">📍 跟随</button>
+            <span id="rd-src" class="meta desktop-only"></span>
+            <button id="rd-stop" class="btn sm" type="button" title="停止并收起">✕</button>
+          </div>
+          <audio id="rd-audio" preload="none"></audio>
+        </div>
+      </main>
+
+      <!-- Right Column: Current Briefing Statistics, TOC & Config Entry -->
+      <aside id="stats-drawer" class="stats-col" aria-label="简报统计与配置">
+        <div class="stats-scroll col-scroll">
+          <div class="rail-title-row sheet-close-btn">
+            <span class="rail-title">简报统计与配置</span>
+            <button type="button" class="btn sm" data-close-sheet>完成</button>
+          </div>
+
+          <!-- Primary: Current Briefing Statistics -->
+          <section class="side-box" aria-label="当前简报统计">
+            <h3>
+              <span>当前简报统计</span>
+              <span id="stat-report-id" class="mono">—</span>
+            </h3>
+            <div class="stat-grid">
+              <div class="stat-cell">
+                <span>预计阅读</span>
+                <strong id="stat-read">—</strong>
+              </div>
+              <div class="stat-cell">
+                <span>引用来源</span>
+                <strong id="stat-cites">—</strong>
+              </div>
+              <div class="stat-cell">
+                <span>章节 / 要点</span>
+                <strong id="stat-structure">—</strong>
+              </div>
+              <div class="stat-cell">
+                <span>语音引擎</span>
+                <strong id="stat-audio">—</strong>
+              </div>
+            </div>
+            <div class="stat-kv">
+              <div class="stat-kv-row">
+                <span>数据源</span>
+                <strong id="stat-source">—</strong>
+              </div>
+              <div class="stat-kv-row">
+                <span>主模型</span>
+                <strong id="stat-model">—</strong>
+              </div>
+              <div class="stat-kv-row">
+                <span>更新时间</span>
+                <strong id="stat-time">—</strong>
+              </div>
+              <div class="stat-kv-row">
+                <span>执行记录</span>
+                <strong id="stat-job">—</strong>
+              </div>
+              <div class="stat-kv-row">
+                <span>独立归档</span>
+                <strong><a id="stat-archive-link" href="archive/index.html" target="_blank" rel="noopener">打开独立页 ↗</a></strong>
+              </div>
+            </div>
+          </section>
+
+          <!-- Briefing TOC -->
+          <section id="toc-box" class="side-box" aria-label="简报目录" hidden>
+            <h3><span>简报目录</span></h3>
+            <nav id="reader-toc" class="toc-list col-scroll" aria-label="章节跳转"></nav>
+          </section>
+
+          <!-- Secondary: Calm Workspace Overview 2x2 -->
+          <section class="side-box" aria-label="工作区概览">
+            <h3><span>工作区概览</span></h3>
+            <div class="mini-grid">
+              <div class="mini-cell" title="网页阅读不会清除青鸟终端的未读提醒">
+                <span class="m-lbl"><span>终端未读</span><span>只读</span></span>
+                <strong id="unread-count">—</strong>
+              </div>
+              <div class="mini-cell">
+                <span class="m-lbl"><span>累计简报</span></span>
+                <strong id="report-count">—</strong>
+              </div>
+              <div class="mini-cell">
+                <span class="m-lbl"><span>活跃兴趣</span></span>
+                <strong id="interest-count">—</strong>
+              </div>
+              <div class="mini-cell">
+                <span class="m-lbl">
+                  <span>调研中</span>
+                  <span id="kpi-active-dot" class="pulse amber" hidden></span>
+                </span>
+                <strong id="active-count">—</strong>
+              </div>
+            </div>
+          </section>
+
+          <!-- Configuration Entry Card -->
+          <section class="side-box" aria-label="配置入口">
+            <h3><span>配置入口</span></h3>
+            <div class="config-entry-list">
+              <button type="button" class="config-entry-btn" data-open-config="interests">
+                <div class="ce-left">
+                  <strong>兴趣管理</strong>
+                  <span id="ce-interests-sub">维护长期关注主题</span>
+                </div>
+                <span class="ce-right"><span id="ce-interests-badge" class="pill neutral">0</span> ›</span>
+              </button>
+              <button type="button" class="config-entry-btn" data-open-config="research">
+                <div class="ce-left">
+                  <strong>发起调研 / 任务</strong>
+                  <span id="ce-research-sub">指定主题、轮换与追踪</span>
+                </div>
+                <span class="ce-right"><span id="ce-research-badge" class="pill neutral">0</span> ›</span>
+              </button>
+              <button type="button" class="config-entry-btn" data-open-config="schedules">
+                <div class="ce-left">
+                  <strong>定时计划</strong>
+                  <span id="ce-schedules-sub">flex 授权与时段配置</span>
+                </div>
+                <span class="ce-right"><span id="ce-schedules-badge" class="pill neutral">0</span> ›</span>
+              </button>
+              <button type="button" class="config-entry-btn" data-open-config="settings">
+                <div class="ce-left">
+                  <strong>系统设置</strong>
+                  <span id="ce-settings-sub">数据源、语音与交付</span>
+                </div>
+                <span class="ce-right"><span id="ce-settings-warn" class="pill fail" hidden>需检查</span> ›</span>
+              </button>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Mobile Sticky Bottom Navigation Bar -->
+    <nav class="bottom-nav" aria-label="移动导航">
+      <button id="bnav-index" class="bnav-btn" type="button" data-mobile-nav="index" aria-current="false">
+        <span class="bnav-ico" aria-hidden="true">☰</span>
+        <span>索引</span>
+      </button>
+      <button id="bnav-reader" class="bnav-btn" type="button" data-mobile-nav="reader" aria-current="true">
+        <span class="bnav-ico" aria-hidden="true">📖</span>
+        <span>正文</span>
+      </button>
+      <button id="bnav-stats" class="bnav-btn" type="button" data-mobile-nav="stats" aria-current="false">
+        <span class="bnav-ico" aria-hidden="true">📊</span>
+        <span>统计</span>
+      </button>
+      <button id="bnav-config" class="bnav-btn" type="button" data-mobile-nav="config" aria-current="false">
+        <span class="bnav-ico" aria-hidden="true">⚙</span>
+        <span>配置</span>
+        <span id="bnav-config-dot" class="bnav-dot" hidden></span>
+      </button>
+    </nav>
+
+    <!-- Shared Backdrop for Slide-Over Sheets & Config Drawer -->
+    <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
+
+    <!-- 3. Configuration Slide-Over Drawer (4 Internal Tabs) -->
+    <section
+      id="config-drawer"
+      class="config-drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="config-drawer-title"
+      hidden
+    >
+      <div class="config-head">
+        <div>
+          <h2 id="config-drawer-title">工作台配置与管理</h2>
+        </div>
+        <div class="actions">
+          <a id="cfg-archive-link" class="btn sm" href="archive/index.html" target="_blank" rel="noopener">归档站 ↗</a>
+          <button id="config-close-btn" class="btn sm" type="button">关闭</button>
+        </div>
       </div>
-
-      <!-- 1. Interests -->
-      <section id="interests">
-        <div class="section-head">
-          <div>
-            <h1>我的兴趣</h1>
-            <p class="section-sub">维护你持续关注的主题。保存兴趣本身不会发起检索，需要时可随时委托一轮调研。</p>
-          </div>
-          <div class="chip-bar" id="interest-filter" role="group" aria-label="筛选兴趣状态">
-            <button type="button" class="chip active" data-ifilter="all" aria-pressed="true">全部</button>
-            <button type="button" class="chip" data-ifilter="active" aria-pressed="false">活跃</button>
-            <button type="button" class="chip" data-ifilter="paused" aria-pressed="false">已暂停</button>
-          </div>
-        </div>
-        <div class="layout">
-          <div class="stack">
-            <form id="interest-form" class="card">
-              <label class="field-label" for="interest-topic"
-                ><span>添加新兴趣</span><span id="interest-chars" class="muted mono">0/256</span></label
-              >
-              <input id="interest-topic" maxlength="256" required placeholder="例如：人形机器人、固态电池、端侧小模型" />
-              <div class="actions spaced">
-                <button class="btn primary" type="submit">保存兴趣</button>
-                <span class="muted">仅登记，不联网</span>
-              </div>
-            </form>
-            <div class="panel-tint" id="sources">正在连接青鸟…</div>
-          </div>
-          <div class="list" id="interest-list"></div>
-        </div>
-      </section>
-
-      <!-- 2. Research -->
-      <section id="research" hidden>
-        <div class="section-head">
-          <div>
-            <h2>委托调研与执行追踪</h2>
-            <p class="section-sub">每次委托生成独立任务号，公开来源与四阶段执行过程全程可核对。</p>
-          </div>
-          <div class="chip-bar" id="run-filter" role="group" aria-label="按结果筛选任务">
-            <button type="button" class="chip active" data-rfilter="all" aria-pressed="true">全部</button>
-            <button type="button" class="chip" data-rfilter="active" aria-pressed="false">进行中</button>
-            <button type="button" class="chip" data-rfilter="report" aria-pressed="false">有报告</button>
-            <button type="button" class="chip" data-rfilter="quiet" aria-pressed="false">无新证据</button>
-            <button type="button" class="chip" data-rfilter="issue" aria-pressed="false">异常 / 停止</button>
-          </div>
-        </div>
-        <div class="layout">
-          <div class="stack">
-            <form id="research-form" class="card">
-              <h3>指定主题调研</h3>
-              <label class="field-label spaced" for="research-topic"><span>想核实或了解的主题</span></label>
-              <input id="research-topic" maxlength="256" required placeholder="例如：新一代电池的实测数据与争议" />
-              <div id="research-source" class="callout-box spaced"></div>
-              <div class="actions spaced">
-                <button class="btn primary" id="research-submit" type="submit">核对并委托</button>
-              </div>
-            </form>
-            <div class="card" id="rotation">正在读取兴趣…</div>
-            <div class="card">
-              <div class="row">
-                <h3>跟进建议</h3>
-                <span id="suggestion-count" class="pill neutral">0</span>
-              </div>
-              <div id="suggestions" class="list spaced"></div>
+      <nav class="config-tabs" role="tablist" aria-label="配置模块">
+        <button type="button" role="tab" data-cfg-tab="interests" aria-selected="true">兴趣</button>
+        <button type="button" role="tab" data-cfg-tab="research" aria-selected="false">
+          调研 <span id="tab-active-badge" class="tab-badge" hidden></span>
+        </button>
+        <button type="button" role="tab" data-cfg-tab="schedules" aria-selected="false">定时计划</button>
+        <button type="button" role="tab" data-cfg-tab="settings" aria-selected="false">
+          设置 <span id="tab-settings-dot" class="tab-badge warn-dot" hidden></span>
+        </button>
+      </nav>
+      <div class="config-body col-scroll">
+        <!-- Tab 1: Interests -->
+        <section id="cfg-interests">
+          <div class="section-head">
+            <div>
+              <h3>我的兴趣</h3>
+              <p class="section-sub">保存兴趣不触发联网检索，需要时可随时委托一轮调研。</p>
+            </div>
+            <div class="chip-bar" id="interest-filter" role="group" aria-label="筛选兴趣状态">
+              <button type="button" class="chip active" data-ifilter="all" aria-pressed="true">全部</button>
+              <button type="button" class="chip" data-ifilter="active" aria-pressed="false">活跃</button>
+              <button type="button" class="chip" data-ifilter="paused" aria-pressed="false">已暂停</button>
             </div>
           </div>
-          <div class="stack">
-            <div class="card">
-              <form id="record-form" class="row">
-                <label class="field-label" style="margin: 0" for="record-job">按任务号回查完整调研记录</label>
-                <div class="actions" style="flex: 1; justify-content: flex-end">
-                  <input
-                    id="record-job"
-                    style="max-width: 180px"
-                    inputmode="numeric"
-                    pattern="[1-9][0-9]{0,14}"
-                    maxlength="15"
-                    required
-                    placeholder="输入任务号，如 12"
-                  />
-                  <button class="btn" type="submit">查看记录</button>
+          <div class="cfg-grid">
+            <div class="stack">
+              <form id="interest-form" class="card">
+                <label class="field-label" for="interest-topic">
+                  <span>添加新兴趣</span>
+                  <span id="interest-chars" class="muted mono">0/256</span>
+                </label>
+                <input id="interest-topic" maxlength="256" required placeholder="例如：人形机器人、固态电池、端侧小模型" />
+                <div class="actions spaced">
+                  <button class="btn primary" type="submit">保存兴趣</button>
+                  <span class="muted">仅登记，不联网</span>
                 </div>
               </form>
+              <div class="panel-tint" id="sources">正在连接青鸟…</div>
             </div>
-            <div id="runs" class="list"></div>
+            <div class="list" id="interest-list"></div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- 3. Schedules -->
-      <section id="schedules" hidden>
-        <div class="section-head">
-          <div>
-            <h2>定时计划与授权额度</h2>
-            <p class="section-sub">在已获准的 flex 授权范围内灵活调整时段；所有时段共享该授权剩余轮数。</p>
-          </div>
-        </div>
-        <div class="callout-box">
-          <div>
-            <strong>授权边界：</strong>新增授权、扩大兴趣范围或增加轮数请回到青鸟 TUI 执行
-            <code>/aoa:goals grant G1 news 7 3 1 flex</code>，撤回请执行 <code>/aoa:goals revoke G1 news</code>。
-          </div>
-          <div class="actions">
-            <button type="button" class="btn sm" data-copy="/aoa:goals grant G1 news 7 3 1 flex">复制授权命令</button>
-            <button type="button" class="btn sm" data-copy="/aoa:goals revoke G1 news">复制撤权命令</button>
-          </div>
-        </div>
-        <div class="layout spaced-lg">
-          <form id="schedule-form" class="card">
-            <div class="row">
-              <h3 id="schedule-heading">新增时段</h3>
-              <button id="cancel-edit" class="btn sm" type="button" hidden>取消调整</button>
+        <!-- Tab 2: Research -->
+        <section id="cfg-research" hidden>
+          <div class="section-head">
+            <div>
+              <h3>委托调研与执行追踪</h3>
+              <p class="section-sub">独立任务追踪，公开来源与四阶段执行过程全程可核对。</p>
             </div>
-            <label class="field-label spaced" for="grant-select"><span>所属 flex 授权</span></label>
-            <select id="grant-select" required></select>
-
-            <div class="builder-box spaced">
-              <span class="meta">常用时段快捷填入</span>
-              <div class="chip-bar">
-                <button type="button" class="chip" data-preset="daily 09:00,17:00">每天早晚</button>
-                <button type="button" class="chip" data-preset="weekdays 08:00-17:00 30m">工作日每30分</button>
-                <button type="button" class="chip" data-preset="every 2h">每 2 小时</button>
-                <button type="button" class="chip" data-preset="weekends 10:00">周末上午</button>
-              </div>
-              <div class="builder-grid">
-                <div>
-                  <label class="meta" for="builder-mode">周期模式</label>
-                  <select id="builder-mode">
-                    <option value="daily">每天 (daily)</option>
-                    <option value="weekdays">工作日 (weekdays)</option>
-                    <option value="weekends">周末 (weekends)</option>
-                    <option value="every">固定间隔 (every)</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="meta" for="builder-val">时间点或间隔</label>
-                  <input id="builder-val" type="text" value="09:00" placeholder="09:00,17:00 或 2h" />
-                </div>
-              </div>
-              <button type="button" id="builder-apply" class="btn sm soft">生成并填入时段表达式</button>
+            <div class="chip-bar" id="run-filter" role="group" aria-label="按结果筛选任务">
+              <button type="button" class="chip active" data-rfilter="all" aria-pressed="true">全部</button>
+              <button type="button" class="chip" data-rfilter="active" aria-pressed="false">进行中</button>
+              <button type="button" class="chip" data-rfilter="report" aria-pressed="false">有报告</button>
+              <button type="button" class="chip" data-rfilter="quiet" aria-pressed="false">无新证据</button>
+              <button type="button" class="chip" data-rfilter="issue" aria-pressed="false">异常 / 停止</button>
             </div>
-
-            <label class="field-label spaced" for="schedule-rule"><span>运行时段表达式</span></label>
-            <input id="schedule-rule" maxlength="256" required placeholder="daily 09:00,17:00" />
-            <div id="rule-preview" class="rule-preview spaced-sm" hidden></div>
-            <div class="actions spaced">
-              <button id="schedule-submit" class="btn primary" type="submit">保存时段</button>
+          </div>
+          <div class="cfg-grid">
+            <div class="stack">
+              <form id="research-form" class="card">
+                <h4>指定主题调研</h4>
+                <label class="field-label spaced" for="research-topic"><span>想核实或了解的主题</span></label>
+                <input id="research-topic" maxlength="256" required placeholder="例如：新一代电池的实测数据与争议" />
+                <div id="research-source" class="callout-box spaced"></div>
+                <div class="actions spaced">
+                  <button class="btn primary" id="research-submit" type="submit">核对并委托</button>
+                </div>
+              </form>
+              <div class="card" id="rotation">正在读取兴趣…</div>
+              <div class="card">
+                <div class="row">
+                  <h4>跟进建议</h4>
+                  <span id="suggestion-count" class="pill neutral">0</span>
+                </div>
+                <div id="suggestions" class="list spaced"></div>
+              </div>
             </div>
-          </form>
-          <div class="list" id="grants"></div>
-        </div>
-      </section>
-
-      <!-- 4. Reports -->
-      <section id="reports" hidden>
-        <div class="section-head">
-          <div>
-            <h2>简报档案</h2>
-            <p class="section-sub">支持站内编辑级阅读（文章 / 卡片视图）、来源核对、Edge TTS 语音同步字幕与 Markdown 导出。</p>
-          </div>
-          <a class="btn soft" href="archive/index.html" target="_blank" rel="noopener">独立归档与连播 ↗</a>
-        </div>
-        <div class="filter-bar">
-          <input
-            type="search"
-            id="report-query"
-            aria-label="搜索简报"
-            placeholder="搜索标题、主题、摘要、报告号（按 / 聚焦）"
-          />
-          <select id="report-topic" aria-label="按主题筛选">
-            <option value="">所有主题</option>
-          </select>
-          <div class="chip-bar" id="report-audio-filter" role="group" aria-label="按语音筛选">
-            <button type="button" class="chip active" data-afilter="all" aria-pressed="true">全部</button>
-            <button type="button" class="chip" data-afilter="audio" aria-pressed="false">🎧 有语音</button>
-          </div>
-        </div>
-        <div id="report-topic-chips" class="chip-bar" style="margin-bottom: 14px"></div>
-        <div id="report-list" class="list"></div>
-      </section>
-
-      <!-- 5. Settings -->
-      <section id="settings" hidden>
-        <div class="section-head">
-          <div>
-            <h2>News 设置与交付状态</h2>
-            <p class="section-sub">配置保存至本机 <code>context/apps/news/config.json</code>，重启青鸟后生效。</p>
-          </div>
-        </div>
-        <div class="layout-wide">
-          <form id="settings-form" class="card">
-            <fieldset id="settings-fields" class="settings-fieldset" disabled>
-              <h3>检索引擎</h3>
-              <p class="muted spaced-sm">选择公开讨论的检索与解析管线。</p>
-              <select id="settings-engine" class="spaced-sm" aria-label="检索引擎">
-                <option value="last30days">last30days · 最近 30 天多源解析（推荐）</option>
-                <option value="native">native · 内置 TypeScript 直连检索</option>
-              </select>
-
-              <div class="divider">
-                <h3>公开数据源</h3>
-                <p class="muted spaced-sm">至少选择 1 个来源；调研会向所选平台发送主题与补查标题词。</p>
-                <div class="option-grid spaced">
-                  <label class="check-card"
-                    ><input type="checkbox" name="news-source" value="hn" />
-                    <div><strong>Hacker News</strong><span>英文科技、工程与前沿讨论</span></div></label
-                  >
-                  <label class="check-card"
-                    ><input type="checkbox" name="news-source" value="devto" />
-                    <div><strong>DEV Community</strong><span>开发者实践与工程文章</span></div></label
-                  >
-                  <label class="check-card"
-                    ><input type="checkbox" name="news-source" value="v2ex" />
-                    <div><strong>V2EX</strong><span>中文技术社区与话题讨论</span></div></label
-                  >
-                  <label class="check-card"
-                    ><input type="checkbox" name="news-source" value="juejin" />
-                    <div><strong>掘金</strong><span>中文技术专栏与实战分享</span></div></label
-                  >
-                </div>
+            <div class="stack">
+              <div class="card">
+                <form id="record-form" class="row">
+                  <label class="field-label" style="margin: 0" for="record-job">按任务号回查完整记录</label>
+                  <div class="actions" style="flex: 1; justify-content: flex-end">
+                    <input
+                      id="record-job"
+                      style="max-width: 170px"
+                      inputmode="numeric"
+                      pattern="[1-9][0-9]{0,14}"
+                      maxlength="15"
+                      required
+                      placeholder="任务号，如 12"
+                    />
+                    <button class="btn sm" type="submit">查看记录</button>
+                  </div>
+                </form>
               </div>
+              <div id="runs" class="list"></div>
+            </div>
+          </div>
+        </section>
 
-              <div class="divider">
-                <h3>扩展检索</h3>
-                <label class="check-card spaced-sm"
-                  ><input type="checkbox" id="settings-agent" />
-                  <div>
-                    <strong>启用 Agent Reach（Exa 公开搜索）</strong>
-                    <span>需要本机 PATH 中可用 <code>agent-reach</code>；开启后检索词也会发往 Exa 公开搜索。</span>
-                  </div></label
-                >
-              </div>
-
-              <div class="divider">
-                <h3>简报语音（Microsoft Edge TTS）</h3>
-                <label class="check-card spaced-sm"
-                  ><input type="checkbox" id="settings-tts" />
-                  <div>
-                    <strong>自动为简报合成语音与字幕</strong>
-                    <span>启用后，简报朗读文本会发往 Microsoft 在线语音服务生成本机 MP3 与 SRT。</span>
-                  </div></label
-                >
-                <label class="field-label spaced" for="settings-voice"><span>朗读音色（Neural Voice）</span></label>
-                <div class="chip-bar" style="margin-bottom: 8px">
-                  <button type="button" class="chip" data-voice="zh-CN-XiaoxiaoNeural">晓晓 · 女声</button>
-                  <button type="button" class="chip" data-voice="zh-CN-YunxiNeural">云希 · 男声</button>
-                  <button type="button" class="chip" data-voice="zh-CN-YunyangNeural">云扬 · 新闻</button>
-                  <button type="button" class="chip" data-voice="zh-CN-XiaoyiNeural">晓伊 · 温和</button>
-                  <button type="button" class="chip" data-voice="en-US-AriaNeural">Aria · EN</button>
-                </div>
-                <input
-                  id="settings-voice"
-                  required
-                  maxlength="100"
-                  placeholder="zh-CN-XiaoxiaoNeural"
-                  pattern="[a-z]{2,3}-[A-Z]{2}-(?:[a-z]+-)?[A-Z][A-Za-z0-9]*Neural"
-                />
-              </div>
-            </fieldset>
-            <div class="divider">
+        <!-- Tab 3: Schedules -->
+        <section id="cfg-schedules" hidden>
+          <div class="section-head">
+            <div>
+              <h3>定时计划与授权额度</h3>
+              <p class="section-sub">在已获准的 flex 授权范围内调整时段；所有时段共享该授权剩余轮数。</p>
+            </div>
+          </div>
+          <div class="callout-box">
+            <div>
+              <strong>授权边界：</strong>新增授权、扩大兴趣范围或增加轮数请回到青鸟 TUI 执行
+              <code>/aoa:goals grant G1 news 7 3 1 flex</code>，撤回请执行 <code>/aoa:goals revoke G1 news</code>。
+            </div>
+            <div class="actions">
+              <button type="button" class="btn sm" data-copy="/aoa:goals grant G1 news 7 3 1 flex">复制授权命令</button>
+              <button type="button" class="btn sm" data-copy="/aoa:goals revoke G1 news">复制撤权命令</button>
+            </div>
+          </div>
+          <div class="cfg-grid spaced-lg">
+            <form id="schedule-form" class="card">
               <div class="row">
-                <p id="settings-status" class="muted" role="status">正在读取配置…</p>
-                <div class="actions">
-                  <button id="settings-reset" class="btn" type="button" disabled>重新载入</button>
-                  <button id="settings-save" class="btn primary" type="submit" disabled>保存配置</button>
+                <h4 id="schedule-heading">新增时段</h4>
+                <button id="cancel-edit" class="btn sm" type="button" hidden>取消调整</button>
+              </div>
+              <label class="field-label spaced" for="grant-select"><span>所属 flex 授权</span></label>
+              <select id="grant-select" required></select>
+
+              <div class="builder-box spaced">
+                <span class="meta">常用时段快捷填入</span>
+                <div class="chip-bar">
+                  <button type="button" class="chip" data-preset="daily 09:00,17:00">每天早晚</button>
+                  <button type="button" class="chip" data-preset="weekdays 08:00-17:00 30m">工作日每30分</button>
+                  <button type="button" class="chip" data-preset="every 2h">每 2 小时</button>
+                  <button type="button" class="chip" data-preset="weekends 10:00">周末上午</button>
+                </div>
+                <div class="builder-grid">
+                  <div>
+                    <label class="meta" for="builder-mode">周期模式</label>
+                    <select id="builder-mode">
+                      <option value="daily">每天 (daily)</option>
+                      <option value="weekdays">工作日 (weekdays)</option>
+                      <option value="weekends">周末 (weekends)</option>
+                      <option value="every">固定间隔 (every)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="meta" for="builder-val">时间点或间隔</label>
+                    <input id="builder-val" type="text" value="09:00" placeholder="09:00,17:00 或 2h" />
+                  </div>
+                </div>
+                <button type="button" id="builder-apply" class="btn sm soft">生成并填入表达式</button>
+              </div>
+
+              <label class="field-label spaced" for="schedule-rule"><span>运行时段表达式</span></label>
+              <input id="schedule-rule" maxlength="256" required placeholder="daily 09:00,17:00" />
+              <div id="rule-preview" class="rule-preview spaced-sm" hidden></div>
+              <div class="actions spaced">
+                <button id="schedule-submit" class="btn primary" type="submit">保存时段</button>
+              </div>
+            </form>
+            <div class="list" id="grants"></div>
+          </div>
+        </section>
+
+        <!-- Tab 4: Settings -->
+        <section id="cfg-settings" hidden>
+          <div class="section-head">
+            <div>
+              <h3>News 设置与交付状态</h3>
+              <p class="section-sub">保存至本机 <code>context/apps/news/config.json</code>，重启青鸟后生效。</p>
+            </div>
+          </div>
+          <div class="cfg-grid-wide">
+            <form id="settings-form" class="card">
+              <fieldset id="settings-fields" class="settings-fieldset" disabled>
+                <h4>检索引擎</h4>
+                <p class="muted spaced-sm">选择公开讨论的检索与解析管线。</p>
+                <select id="settings-engine" class="spaced-sm" aria-label="检索引擎">
+                  <option value="last30days">last30days · 最近 30 天多源解析（推荐）</option>
+                  <option value="native">native · 内置 TypeScript 直连检索</option>
+                </select>
+
+                <div class="divider">
+                  <h4>公开数据源</h4>
+                  <p class="muted spaced-sm">至少选择 1 个来源；调研会向所选平台发送主题与补查标题词。</p>
+                  <div class="option-grid spaced">
+                    <label class="check-card">
+                      <input type="checkbox" name="news-source" value="hn" />
+                      <div><strong>Hacker News</strong><span>英文科技、工程与前沿讨论</span></div>
+                    </label>
+                    <label class="check-card">
+                      <input type="checkbox" name="news-source" value="devto" />
+                      <div><strong>DEV Community</strong><span>开发者实践与工程文章</span></div>
+                    </label>
+                    <label class="check-card">
+                      <input type="checkbox" name="news-source" value="v2ex" />
+                      <div><strong>V2EX</strong><span>中文技术社区与话题讨论</span></div>
+                    </label>
+                    <label class="check-card">
+                      <input type="checkbox" name="news-source" value="juejin" />
+                      <div><strong>掘金</strong><span>中文技术专栏与实战分享</span></div>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="divider">
+                  <h4>扩展检索</h4>
+                  <label class="check-card spaced-sm">
+                    <input type="checkbox" id="settings-agent" />
+                    <div>
+                      <strong>启用 Agent Reach（Exa 公开搜索）</strong>
+                      <span>需要本机 PATH 中可用 <code>agent-reach</code>；开启后检索词也会发往 Exa 公开搜索。</span>
+                    </div>
+                  </label>
+                </div>
+
+                <div class="divider">
+                  <h4>简报语音（Microsoft Edge TTS）</h4>
+                  <label class="check-card spaced-sm">
+                    <input type="checkbox" id="settings-tts" />
+                    <div>
+                      <strong>自动为简报合成语音与字幕</strong>
+                      <span>启用后，简报朗读文本会发往 Microsoft 在线语音服务生成本机 MP3 与 SRT。</span>
+                    </div>
+                  </label>
+                  <label class="field-label spaced" for="settings-voice"><span>朗读音色（Neural Voice）</span></label>
+                  <div class="chip-bar" style="margin-bottom: 8px">
+                    <button type="button" class="chip" data-voice="zh-CN-XiaoxiaoNeural">晓晓 · 女声</button>
+                    <button type="button" class="chip" data-voice="zh-CN-YunxiNeural">云希 · 男声</button>
+                    <button type="button" class="chip" data-voice="zh-CN-YunyangNeural">云扬 · 新闻</button>
+                    <button type="button" class="chip" data-voice="zh-CN-XiaoyiNeural">晓伊 · 温和</button>
+                    <button type="button" class="chip" data-voice="en-US-AriaNeural">Aria · EN</button>
+                  </div>
+                  <input
+                    id="settings-voice"
+                    required
+                    maxlength="100"
+                    placeholder="zh-CN-XiaoxiaoNeural"
+                    pattern="[a-z]{2,3}-[A-Z]{2}-(?:[a-z]+-)?[A-Z][A-Za-z0-9]*Neural"
+                  />
+                </div>
+              </fieldset>
+              <div class="divider">
+                <div class="row">
+                  <p id="settings-status" class="muted" role="status">正在读取配置…</p>
+                  <div class="actions">
+                    <button id="settings-reset" class="btn sm" type="button" disabled>重新载入</button>
+                    <button id="settings-save" class="btn sm primary" type="submit" disabled>保存配置</button>
+                  </div>
                 </div>
               </div>
+            </form>
+
+            <div class="stack">
+              <article class="card">
+                <h4>当前运行状态</h4>
+                <div class="spaced">
+                  <div class="meta">生效数据源</div>
+                  <div id="settings-source" style="font-weight: 600; margin-top: 2px">—</div>
+                </div>
+                <div class="spaced">
+                  <div class="meta">主模型</div>
+                  <div id="settings-model" style="font-weight: 600; margin-top: 2px">—</div>
+                </div>
+                <div id="settings-blocked" class="callout-box fail spaced" hidden></div>
+                <div class="divider">
+                  <h4>简报交付与语音队列</h4>
+                  <p id="delivery-status" class="muted spaced-sm">—</p>
+                </div>
+              </article>
+              <article class="card">
+                <h4>配置优先级与边界</h4>
+                <p id="settings-new-only" class="muted spaced-sm">—</p>
+                <div id="settings-overrides-wrap" class="spaced" hidden>
+                  <div class="meta">环境变量优先覆盖（仅展示变量名）</div>
+                  <div id="settings-overrides" class="chip-bar spaced-sm"></div>
+                </div>
+                <p class="muted spaced">切换数据源或开启 Agent Reach 不会自动扩大既有定时授权，请在青鸟 TUI 核对并重新授权。</p>
+              </article>
             </div>
-          </form>
-
-          <div class="stack">
-            <article class="card">
-              <h3>当前运行状态</h3>
-              <div class="spaced">
-                <div class="meta">生效数据源</div>
-                <div id="settings-source" style="font-weight: 600; margin-top: 2px">—</div>
-              </div>
-              <div class="spaced">
-                <div class="meta">主模型</div>
-                <div id="settings-model" style="font-weight: 600; margin-top: 2px">—</div>
-              </div>
-              <div id="settings-blocked" class="callout-box fail spaced" hidden></div>
-              <div class="divider">
-                <h3>简报交付与语音队列</h3>
-                <p id="delivery-status" class="muted spaced-sm">—</p>
-              </div>
-            </article>
-            <article class="card">
-              <h3>配置优先级与边界</h3>
-              <p id="settings-new-only" class="muted spaced-sm">—</p>
-              <div id="settings-overrides-wrap" class="spaced" hidden>
-                <div class="meta">环境变量优先覆盖（仅展示变量名）</div>
-                <div id="settings-overrides" class="chip-bar spaced-sm"></div>
-              </div>
-              <p class="muted spaced">切换数据源或开启 Agent Reach 不会自动扩大既有定时授权，请在青鸟 TUI 核对并重新授权。</p>
-            </article>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
+    </section>
 
-      <footer>
-        <span>青鸟 · News 本机管理工作台</span>
-        <span>可在青鸟 TUI 使用 <code>/aoa:inbox 任务号</code> 核对来源与模型实际调用</span>
-      </footer>
-    </main>
-
-    <!-- Styled Confirmation / Research Dispatch Sheet -->
+    <!-- Styled Confirmation Dialog -->
     <dialog id="confirm-dialog" aria-labelledby="confirm-title">
       <div class="dialog-inner">
         <div class="dialog-head">
@@ -1641,41 +2850,7 @@
       </div>
     </dialog>
 
-    <!-- Built-in Editorial Report Reader + Audio Player -->
-    <dialog id="report-reader" class="reader-dialog" aria-labelledby="reader-title">
-      <div class="dialog-inner">
-        <div class="dialog-head">
-          <div style="min-width: 0; flex: 1">
-            <h2 id="reader-title">正在载入简报…</h2>
-            <div id="reader-submeta" class="meta"></div>
-          </div>
-          <div class="actions">
-            <button id="rd-view-toggle" class="btn sm" type="button" title="切换文章 / 卡片视图">📄 文章</button>
-            <button id="rd-say-btn" class="btn sm primary" type="button">🔊 朗读</button>
-            <button id="rd-export" class="btn sm" type="button">导出 MD</button>
-            <a id="rd-archive-link" class="btn sm" href="archive/index.html" target="_blank" rel="noopener">独立页 ↗</a>
-            <button id="reader-close" class="btn sm" type="button">关闭</button>
-          </div>
-        </div>
-        <div class="dialog-body" id="reader-scroll">
-          <div id="reader-body" class="reader-body" data-view="card"></div>
-        </div>
-        <div id="reader-player" class="reader-player" hidden>
-          <div id="rd-sub" class="reader-sub" aria-live="polite"></div>
-          <div class="reader-controls">
-            <button id="rd-play" class="btn sm primary" type="button" title="播放或暂停">▶</button>
-            <input id="rd-seek" type="range" min="0" max="1000" value="0" aria-label="播放进度" />
-            <span id="rd-time" class="meta mono" style="min-width: 82px; text-align: center">0:00</span>
-            <button id="rd-speed" class="btn sm" type="button" title="倍速">1×</button>
-            <button id="rd-follow" class="btn sm" type="button" title="跟随朗读滚动">📍 跟随</button>
-            <span id="rd-src" class="meta"></span>
-            <button id="rd-stop" class="btn sm" type="button" title="停止并收起">✕</button>
-          </div>
-          <audio id="rd-audio" preload="none"></audio>
-        </div>
-      </div>
-    </dialog>
-
+    <!-- Required by channels/web/client.ts -->
     <div id="notice" role="status"></div>
 
     <script>
@@ -1687,6 +2862,15 @@
         );
       const fmtDate = (v) =>
         v ? new Date(v).toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short" }) : "—";
+      const fmtShortDate = (v) => {
+        if (!v) return "";
+        const d = new Date(v);
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mi = String(d.getMinutes()).padStart(2, "0");
+        return mm + "-" + dd + " " + hh + ":" + mi;
+      };
       const fmtDur = (a, b) => {
         if (!a || !b || b < a) return "";
         const s = Math.round((b - a) / 1000);
@@ -1715,6 +2899,11 @@
         esc(text) +
         "</button>";
 
+      const THEMES = [
+        { id: "light", icon: "☀️", label: "浅色" },
+        { id: "dark", icon: "🌙", label: "深色" },
+        { id: "ink", icon: "🖌️", label: "水墨" },
+      ];
       const STAGES = [
         { key: "search", label: "检索" },
         { key: "pick", label: "选题" },
@@ -1734,33 +2923,36 @@
         quiet: "没有新证据",
       };
 
-      /* Theme sync (shared key "news-theme" with standalone archive pages) */
-      function initTheme() {
-        let t = "";
-        try {
-          t = localStorage.getItem("news-theme") || "";
-        } catch {}
-        if (t !== "dark" && t !== "light") {
-          t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        }
-        applyTheme(t, false);
+      /* Theme sync: light / dark / ink shared with static archive via localStorage["news-theme"] */
+      function currentTheme() {
+        const cur = document.documentElement.getAttribute("data-theme") || "light";
+        return THEMES.some((t) => t.id === cur) ? cur : "light";
+      }
+      function syncArchiveLinks() {
+        const hash = "#theme=" + currentTheme();
+        const reportHref = (activeReportId ? "archive/" + activeReportId + ".html" : "archive/index.html") + hash;
+        $("top-archive-link").href = "archive/index.html" + hash;
+        $("cfg-archive-link").href = "archive/index.html" + hash;
+        $("rd-archive-link").href = reportHref;
+        $("stat-archive-link").href = reportHref;
       }
       function applyTheme(t, persist = true) {
-        document.documentElement.setAttribute("data-theme", t);
-        $("theme-toggle").textContent = t === "dark" ? "🌙 深色" : "☀️ 浅色";
+        const next = THEMES.find((x) => x.id === t) || THEMES[0];
+        document.documentElement.setAttribute("data-theme", next.id);
+        $("theme-toggle").textContent = next.icon + " " + next.label;
         if (persist) {
           try {
-            localStorage.setItem("news-theme", t);
+            localStorage.setItem("news-theme", next.id);
           } catch {}
         }
+        syncArchiveLinks();
       }
-      initTheme();
-      $("theme-toggle").onclick = () => {
-        const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
-        applyTheme(cur === "dark" ? "light" : "dark");
-      };
+      $("theme-toggle").addEventListener("click", () => {
+        const idx = THEMES.findIndex((x) => x.id === currentTheme());
+        applyTheme(THEMES[(idx + 1) % THEMES.length].id, true);
+      });
 
-      /* Mirror #notice state into header connection indicator */
+      /* Connection Indicator mirrored from #notice (required by channels/web/client.ts) */
       function syncConn() {
         const area = $("notice");
         const pillEl = $("conn-pill");
@@ -1768,13 +2960,15 @@
         const msg = area.textContent || "";
         if (area.hasAttribute("data-connected")) {
           pillEl.dataset.state = "ok";
-          txt.textContent = "已连接青鸟";
+          txt.textContent = "已连接";
+          // 断线时没读到的简报，连上后补读一次
+          if (readerFailed && activeReportId) loadReport(activeReportId);
         } else if (msg.includes("断开")) {
           pillEl.dataset.state = "offline";
-          txt.textContent = "连接已断开";
+          txt.textContent = "已断开";
         } else if (state) {
           pillEl.dataset.state = "ok";
-          txt.textContent = "已连接青鸟";
+          txt.textContent = "已连接";
         }
       }
       new MutationObserver(syncConn).observe($("notice"), {
@@ -1783,6 +2977,96 @@
         subtree: true,
         attributes: true,
       });
+
+      /* App State */
+      let state, edit, settingsBase;
+      let settingsSaving = false;
+      let recordRequest = 0;
+      let interestFilter = "all";
+      let runFilter = "all";
+      let selectedTopic = "";
+      let audioOnly = false;
+      let activeReportId = null;
+      let activeReportHasAudio = false;
+      let readerData = null;
+      let readerReq = 0;
+      let readerFailed = false;
+      let activeSheet = ""; // "", "index", "stats", "config"
+      let activeConfigTab = "interests";
+      const htmlCache = new Map();
+
+      applyTheme(currentTheme(), false);
+
+      function patch(id, html) {
+        if (htmlCache.get(id) === html) return;
+        htmlCache.set(id, html);
+        const el = $(id);
+        const active = document.activeElement;
+        const focus =
+          el.contains(active) && active.dataset.action ? [active.dataset.action, active.dataset.id] : null;
+        const opened = new Set([...el.querySelectorAll("details[open]")].map((d) => d.dataset.job));
+        el.innerHTML = html;
+        for (const d of el.querySelectorAll("details")) {
+          if (d.dataset.job) d.open = opened.has(d.dataset.job);
+        }
+        if (focus) {
+          const next = [...el.querySelectorAll("[data-action]")].find(
+            (b) => b.dataset.action === focus[0] && b.dataset.id === focus[1],
+          );
+          if (next && !next.disabled) next.focus({ preventScroll: true });
+        }
+      }
+
+      /* Drawers & Mobile Bottom Navigation State */
+      function setSheet(name) {
+        activeSheet = name || "";
+        if (activeSheet === "index" || activeSheet === "stats") {
+          document.body.setAttribute("data-sheet", activeSheet);
+          $("config-drawer").hidden = true;
+          $("sheet-backdrop").hidden = false;
+        } else if (activeSheet === "config") {
+          document.body.removeAttribute("data-sheet");
+          $("config-drawer").hidden = false;
+          $("sheet-backdrop").hidden = false;
+        } else {
+          document.body.removeAttribute("data-sheet");
+          $("config-drawer").hidden = true;
+          $("sheet-backdrop").hidden = true;
+        }
+        const navMap = {
+          index: "bnav-index",
+          reader: "bnav-reader",
+          stats: "bnav-stats",
+          config: "bnav-config",
+        };
+        const currentNav = activeSheet || "reader";
+        for (const [k, btnId] of Object.entries(navMap)) {
+          $(btnId).setAttribute("aria-current", String(k === currentNav));
+        }
+      }
+
+      function showConfigTab(tab) {
+        activeConfigTab = tab;
+        for (const b of document.querySelectorAll("[data-cfg-tab]")) {
+          const sel = b.dataset.cfgTab === tab;
+          b.setAttribute("aria-selected", String(sel));
+          $("cfg-" + b.dataset.cfgTab).hidden = !sel;
+        }
+      }
+
+      function openConfig(tab = "interests") {
+        showConfigTab(tab);
+        setSheet("config");
+      }
+
+      $("sheet-backdrop").addEventListener("click", () => setSheet(""));
+      $("config-close-btn").addEventListener("click", () => setSheet(""));
+      $("mobile-index-btn").addEventListener("click", () =>
+        setSheet(activeSheet === "index" ? "" : "index"),
+      );
+      $("medium-stats-btn").addEventListener("click", () =>
+        setSheet(activeSheet === "stats" ? "" : "stats"),
+      );
 
       /* Styled Confirm Dialog */
       let confirmResolve = null;
@@ -1806,9 +3090,9 @@
           r(result);
         }
       }
-      $("confirm-ok").onclick = () => closeConfirm(true);
-      $("confirm-cancel").onclick = () => closeConfirm(false);
-      $("confirm-x").onclick = () => closeConfirm(false);
+      $("confirm-ok").addEventListener("click", () => closeConfirm(true));
+      $("confirm-cancel").addEventListener("click", () => closeConfirm(false));
+      $("confirm-x").addEventListener("click", () => closeConfirm(false));
       $("confirm-dialog").addEventListener("cancel", (e) => {
         e.preventDefault();
         closeConfirm(false);
@@ -1848,50 +3132,609 @@
         });
       }
 
-      /* App State */
-      let state, edit, settingsBase;
-      let settingsSaving = false;
-      let recordRequest = 0;
-      let interestFilter = "all";
-      let runFilter = "all";
-      let audioFilter = "all";
-      const htmlCache = new Map();
+      /* Left Column: Briefing Index Render */
+      function renderIndex() {
+        const reports = state.reports || [];
+        $("index-count").textContent = String(reports.length);
+        $("mobile-index-count").textContent = String(reports.length);
 
-      function patch(id, html) {
-        if (htmlCache.get(id) === html) return;
-        htmlCache.set(id, html);
-        const el = $(id);
-        const active = document.activeElement;
-        const focus =
-          el.contains(active) && active.dataset.action ? [active.dataset.action, active.dataset.id] : null;
-        const opened = new Set([...el.querySelectorAll("details[open]")].map((d) => d.dataset.job));
-        el.innerHTML = html;
-        for (const d of el.querySelectorAll("details")) {
-          if (d.dataset.job) d.open = opened.has(d.dataset.job);
+        const topicCounts = new Map();
+        for (const r of reports) topicCounts.set(r.topic, (topicCounts.get(r.topic) || 0) + 1);
+        const topics = [...topicCounts.keys()];
+        if (selectedTopic && !topicCounts.has(selectedTopic)) selectedTopic = "";
+
+        patch(
+          "report-topic-chips",
+          topics.length > 1
+            ? '<button type="button" class="topic-pill' +
+                (!selectedTopic ? " active" : "") +
+                '" data-topic-chip="">全部</button>' +
+                topics
+                  .slice(0, 10)
+                  .map(
+                    (t) =>
+                      '<button type="button" class="topic-pill' +
+                      (selectedTopic === t ? " active" : "") +
+                      '" data-topic-chip="' +
+                      esc(t) +
+                      '">' +
+                      esc(t) +
+                      "</button>",
+                  )
+                  .join("")
+            : "",
+        );
+
+        const query = $("report-query").value.trim().toLowerCase();
+        const unreadIds = new Set(reports.slice(0, Math.max(0, state.unread || 0)).map((r) => r.id));
+        const matching = reports.filter(
+          (r) =>
+            (!selectedTopic || r.topic === selectedTopic) &&
+            (!audioOnly || r.hasAudio) &&
+            (!query ||
+              [r.title, r.topic, r.summary, r.source, "R" + r.id, "#" + r.job_id].some((s) =>
+                String(s ?? "")
+                  .toLowerCase()
+                  .includes(query),
+              )),
+        );
+
+        patch(
+          "report-list",
+          matching
+            .map((r) => {
+              const title = r.title || r.topic;
+              const isSelected = activeReportId === r.id;
+              const isUnread = unreadIds.has(r.id);
+              return (
+                '<button type="button" class="brief-item" role="listitem" data-select-report="' +
+                r.id +
+                '" aria-current="' +
+                String(isSelected) +
+                '"><div class="brief-item-top"><span class="brief-item-badges">' +
+                (isUnread ? '<span class="brief-unread-dot" title="终端未读"></span>' : "") +
+                '<span class="brief-id">R' +
+                r.id +
+                '</span><span class="brief-topic">' +
+                esc(r.topic) +
+                "</span></span><span>" +
+                esc(fmtShortDate(r.updated)) +
+                '</span></div><div class="brief-item-title">' +
+                esc(title) +
+                '</div><div class="brief-item-foot"><span>' +
+                r.citations +
+                " 份引用</span><span>" +
+                (r.hasAudio ? "🎧 语音" : "文本") +
+                "</span></div></button>"
+              );
+            })
+            .join("") ||
+            (reports.length
+              ? '<div class="index-empty"><span>没有匹配的简报。</span><button type="button" class="btn sm" data-clear-filter>清空筛选</button></div>'
+              : '<div class="index-empty"><span>暂无简报</span><button type="button" class="btn sm primary" data-open-config="research">发起首次调研</button></div>'),
+        );
+      }
+
+      /* Center Column: Permanent Inline Editorial Reader & Audio Player */
+      const RATES = [1, 1.25, 1.5, 0.8];
+      let rdRateIdx = 0;
+      let rdFollow = true;
+      let rdCurK = -1;
+      let rdSpeechIdx = 0;
+      let rdSpeaking = false;
+
+      function getReaderView() {
+        try {
+          return localStorage.getItem("news-view") === "article" ? "article" : "card";
+        } catch {
+          return "card";
         }
-        if (focus) {
-          const next = [...el.querySelectorAll("[data-action]")].find(
-            (b) => b.dataset.action === focus[0] && b.dataset.id === focus[1],
-          );
-          if (next && !next.disabled) next.focus({ preventScroll: true });
+      }
+      function setReaderView(v) {
+        const mode = v === "article" ? "article" : "card";
+        $("reader-body").setAttribute("data-view", mode);
+        $("view-card-btn").setAttribute("aria-pressed", String(mode === "card"));
+        $("view-article-btn").setAttribute("aria-pressed", String(mode === "article"));
+        try {
+          localStorage.setItem("news-view", mode);
+        } catch {}
+      }
+      setReaderView(getReaderView());
+
+      function fmtClock(s) {
+        s = Math.max(0, Math.floor(s || 0));
+        return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+      }
+      function rdMark(k) {
+        if (k === rdCurK) return;
+        const body = $("reader-body");
+        const prev = body.querySelector('[data-say="' + rdCurK + '"]');
+        if (prev) prev.classList.remove("speaking");
+        rdCurK = k;
+        const next = body.querySelector('[data-say="' + k + '"]');
+        const block = readerData?.blocks?.find((b) => b.k === k);
+        $("rd-sub").textContent = block ? block.text : "";
+        if (next) {
+          const det = next.closest("details");
+          if (det) det.open = true;
+          next.classList.add("speaking");
+          if (rdFollow) next.scrollIntoView({ block: "center", behavior: "smooth" });
+        }
+      }
+      function setPlayerVisible(show) {
+        $("reader-player").hidden = !show;
+        document.body.classList.toggle("audio-open", !!show);
+      }
+      function syncPlayButtons(playing) {
+        $("rd-play").textContent = playing ? "⏸" : "▶";
+        $("rd-say-btn").textContent = playing ? "⏸ 暂停" : readerData?.audio ? "🔊 语音" : "🔊 朗读";
+      }
+      function stopReaderAudio(hidePlayer = true) {
+        const au = $("rd-audio");
+        au.pause();
+        window.speechSynthesis?.cancel();
+        rdSpeaking = false;
+        syncPlayButtons(false);
+        rdMark(-1);
+        if (hidePlayer) setPlayerVisible(false);
+      }
+      function rdSpeakFrom(i) {
+        const blocks = readerData?.blocks || [];
+        window.speechSynthesis.cancel();
+        rdSpeechIdx = i;
+        if (i >= blocks.length) {
+          rdSpeaking = false;
+          syncPlayButtons(false);
+          rdMark(-1);
+          return;
+        }
+        const u = new SpeechSynthesisUtterance(blocks[i].text);
+        u.lang = readerData.lang === "zh" ? "zh-CN" : "en";
+        u.rate = RATES[rdRateIdx];
+        u.addEventListener("error", (e) => {
+          if (e.error !== "interrupted" && e.error !== "canceled") {
+            rdSpeaking = false;
+            syncPlayButtons(false);
+            rdMark(-1);
+            $("rd-src").textContent = "语音暂不可用";
+          }
+        });
+        u.addEventListener("end", () => {
+          if (rdSpeaking && rdSpeechIdx === i) rdSpeakFrom(i + 1);
+        });
+        rdMark(blocks[i].k);
+        $("rd-seek").value = String(Math.round((i / Math.max(1, blocks.length)) * 1000));
+        $("rd-time").textContent = i + 1 + " / " + blocks.length;
+        window.speechSynthesis.speak(u);
+      }
+      function toggleReaderPlayback() {
+        if (!readerData) return;
+        setPlayerVisible(true);
+        const au = $("rd-audio");
+        if (readerData.audio) {
+          if (au.paused) {
+            au.play().catch(() => {
+              $("rd-src").textContent = "录音加载失败，可稍后重试";
+              syncPlayButtons(false);
+            });
+          } else {
+            au.pause();
+          }
+          return;
+        }
+        if (!("speechSynthesis" in window)) {
+          $("rd-src").textContent = "浏览器不支持朗读";
+          return;
+        }
+        if (rdSpeaking && window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+          window.speechSynthesis.pause();
+          syncPlayButtons(false);
+          return;
+        }
+        if (rdSpeaking && window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+          syncPlayButtons(true);
+          return;
+        }
+        rdSpeaking = true;
+        syncPlayButtons(true);
+        const startIdx = Math.max(
+          0,
+          readerData.blocks.findIndex((b) => b.k === rdCurK),
+        );
+        rdSpeakFrom(rdCurK >= 0 ? startIdx : 0);
+      }
+
+      $("rd-audio").addEventListener("play", () => syncPlayButtons(true));
+      $("rd-audio").addEventListener("pause", () => syncPlayButtons(false));
+      $("rd-audio").addEventListener("ended", () => {
+        syncPlayButtons(false);
+        rdMark(-1);
+      });
+      $("rd-audio").addEventListener("timeupdate", () => {
+        const au = $("rd-audio");
+        const t = au.currentTime;
+        $("rd-time").textContent = fmtClock(t) + (au.duration ? " / " + fmtClock(au.duration) : "");
+        if (au.duration) $("rd-seek").value = String(Math.round((t / au.duration) * 1000));
+        const cues = readerData?.audio?.cues || [];
+        for (let i = 0; i < cues.length; i++) {
+          if (t >= cues[i][0] && t < cues[i][1]) {
+            rdMark(cues[i][2]);
+            break;
+          }
+        }
+      });
+      $("rd-seek").addEventListener("input", () => {
+        const au = $("rd-audio");
+        if (readerData?.audio && au.duration) {
+          au.currentTime = (Number($("rd-seek").value) / 1000) * au.duration;
+        }
+      });
+      $("rd-seek").addEventListener("change", () => {
+        if (!readerData?.audio && rdSpeaking) {
+          rdSpeakFrom(Math.floor((Number($("rd-seek").value) / 1000) * (readerData?.blocks?.length || 1)));
+        }
+      });
+      $("rd-say-btn").addEventListener("click", toggleReaderPlayback);
+      $("rd-play").addEventListener("click", toggleReaderPlayback);
+      $("rd-stop").addEventListener("click", () => stopReaderAudio(true));
+      $("rd-speed").addEventListener("click", () => {
+        rdRateIdx = (rdRateIdx + 1) % RATES.length;
+        $("rd-speed").textContent = RATES[rdRateIdx] + "×";
+        $("rd-audio").playbackRate = RATES[rdRateIdx];
+        if (!readerData?.audio && rdSpeaking) rdSpeakFrom(rdSpeechIdx);
+      });
+      $("rd-follow").addEventListener("click", () => {
+        rdFollow = !rdFollow;
+        $("rd-follow").style.opacity = rdFollow ? "1" : "0.45";
+      });
+      $("rd-export").addEventListener("click", async () => {
+        if (readerData) await aoa.act("report-export", String(readerData.id));
+      });
+      $("rd-prev-btn").addEventListener("click", () => {
+        if (readerData?.previous) loadReport(readerData.previous);
+      });
+
+      /* Reading Progress & TOC Scrollspy */
+      function updateReadingProgress() {
+        const isMobile = window.matchMedia("(max-width: 900px)").matches;
+        const scroller = $("reader-scroll");
+        let pct = 0;
+        if (isMobile) {
+          const max = document.documentElement.scrollHeight - window.innerHeight;
+          pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
+        } else {
+          const max = scroller.scrollHeight - scroller.clientHeight;
+          pct = max > 0 ? Math.min(100, Math.max(0, (scroller.scrollTop / max) * 100)) : 0;
+        }
+        $("read-progress").style.width = pct.toFixed(1) + "%";
+
+        const headings = [...$("reader-body").querySelectorAll("h2[id]")];
+        if (!headings.length) return;
+        const baseTop = isMobile ? 120 : scroller.getBoundingClientRect().top + 80;
+        let currentId = headings[0].id;
+        for (const h of headings) {
+          if (h.getBoundingClientRect().top <= baseTop) currentId = h.id;
+        }
+        for (const a of $("reader-toc").querySelectorAll("a[href]")) {
+          a.classList.toggle("active", a.getAttribute("href") === "#" + currentId);
+        }
+      }
+      $("reader-scroll").addEventListener("scroll", updateReadingProgress, { passive: true });
+      window.addEventListener("scroll", updateReadingProgress, { passive: true });
+
+      function renderReaderFollowups() {
+        const wrap = $("reader-followups");
+        if (!readerData || !state?.suggestions?.length) {
+          wrap.hidden = true;
+          return;
+        }
+        const linked = state.suggestions.filter(
+          (q) => q.state === "suggested" && q.job_id === readerData.job,
+        );
+        if (!linked.length) {
+          wrap.hidden = true;
+          return;
+        }
+        wrap.hidden = false;
+        wrap.innerHTML =
+          "<h4>后续可跟进问题</h4>" +
+          linked
+            .map(
+              (q) =>
+                '<div class="followup-item"><div><strong>' +
+                esc(q.question) +
+                '</strong><span class="meta">等待条件：' +
+                esc(q.needed) +
+                " · 最早 " +
+                fmtDate(q.earliest) +
+                "</span></div>" +
+                btn("research-follow", q.id, "跟进调研", "primary sm", !!state.adapter.blocked) +
+                "</div>",
+            )
+            .join("");
+      }
+
+      function renderCurrentStats(data) {
+        if (!data) {
+          $("stat-report-id").textContent = "—";
+          $("stat-read").textContent = "—";
+          $("stat-cites").textContent = "—";
+          $("stat-structure").textContent = "—";
+          $("stat-audio").textContent = "—";
+          $("stat-source").textContent = "—";
+          $("stat-model").textContent = state?.adapter?.model || "—";
+          $("stat-time").textContent = "—";
+          $("stat-job").textContent = "—";
+          $("toc-box").hidden = true;
+          $("reader-toc").innerHTML = "";
+          return;
+        }
+        const voiceName =
+          data.audio?.voice === "zh-CN-XiaoxiaoNeural" ? "晓晓" : data.audio?.voice || "";
+        const audioLabel = data.audio
+          ? voiceName
+            ? "Edge · " + voiceName
+            : "Edge TTS"
+          : "浏览器朗读";
+        $("stat-report-id").textContent = "R" + data.id;
+        $("stat-read").textContent = data.readingMinutes + " 分钟";
+        $("stat-cites").textContent = (data.citations?.length || 0) + " 份";
+        $("stat-structure").textContent =
+          (data.sections?.length || 0) + " 节 · " + (data.findings?.length || 0) + " 条";
+        $("stat-audio").textContent = audioLabel;
+        $("stat-source").textContent = data.source || "—";
+        $("stat-model").textContent = state?.adapter?.model || "已配置主模型";
+        $("stat-time").textContent = fmtDate(data.at);
+        $("stat-job").innerHTML =
+          '<button type="button" class="inline-link-btn" data-action="research-record" data-id="' +
+          data.job +
+          '">任务 #' +
+          data.job +
+          " 完整记录 →</button>";
+
+        const sections = data.sections || [];
+        if (sections.length) {
+          $("toc-box").hidden = false;
+          $("reader-toc").innerHTML = sections
+            .map((s) => {
+              const subs = (s.findings || [])
+                .map(
+                  (f) =>
+                    '<a class="toc-link sub" href="#' + esc(f.id) + '">' + esc(f.lead) + "</a>",
+                )
+                .join("");
+              return '<a class="toc-link" href="#' + esc(s.id) + '">' + esc(s.heading) + "</a>" + subs;
+            })
+            .join("");
+        } else {
+          $("toc-box").hidden = true;
+          $("reader-toc").innerHTML = "";
         }
       }
 
-      function showTab(tab) {
-        sessionStorage.setItem(location.pathname, tab);
-        for (const b of document.querySelectorAll("nav.tabs button[data-tab]")) {
-          const selected = b.dataset.tab === tab;
-          b.setAttribute("aria-selected", String(selected));
-          $(b.dataset.tab).hidden = !selected;
+      function renderEmptyReader() {
+        stopReaderAudio(true);
+        activeReportId = null;
+        readerData = null;
+        $("reader-crumb").textContent = "暂无简报";
+        $("rd-prev-btn").hidden = true;
+        $("rd-say-btn").disabled = true;
+        $("rd-say-btn").textContent = "🔊 朗读";
+        $("rd-export").disabled = true;
+        $("reader-followups").hidden = true;
+        $("read-progress").style.width = "0%";
+        syncArchiveLinks();
+        renderCurrentStats(null);
+        $("reader-body").innerHTML =
+          '<div class="welcome-stage">' +
+          pill("欢迎使用青鸟 · News") +
+          "<h1>还没有生成第一份简报</h1>" +
+          "<p>先添加你持续关注的主题，或直接发起一轮指定主题调研。完成后简报会自动呈现在这里，支持文章/卡片切换与语音朗读。</p>" +
+          '<div class="actions" style="justify-content:center">' +
+          '<button type="button" class="btn primary" data-open-config="interests">添加关注兴趣</button>' +
+          '<button type="button" class="btn" data-open-config="research">发起一次调研</button>' +
+          "</div></div>";
+      }
+
+      async function loadReport(id, opts = {}) {
+        const req = ++readerReq;
+        readerFailed = false;
+        const keepAudio = !!opts.silentRefresh;
+        activeReportId = id;
+        const metaRow = state?.reports?.find((r) => r.id === id);
+        activeReportHasAudio = !!metaRow?.hasAudio;
+        if (!keepAudio) stopReaderAudio(true);
+        syncArchiveLinks();
+        if (state) renderIndex();
+        $("reader-crumb").textContent = "正在载入简报 R" + id + "…";
+        $("rd-say-btn").disabled = true;
+        $("rd-export").disabled = true;
+        if (!keepAudio) {
+          $("reader-body").innerHTML = '<p class="empty" style="margin-top:40px">正在读取简报 R' + id + "…</p>";
+          $("reader-followups").hidden = true;
+        }
+        try {
+          const data = await aoa.read("report", String(id));
+          if (req !== readerReq) return;
+          if (!data || data.error) {
+            readerData = null;
+            $("reader-crumb").textContent = "简报不可用";
+            $("reader-body").innerHTML = empty(data?.error || "未找到该简报。");
+            renderCurrentStats(null);
+            return;
+          }
+          readerData = data;
+          activeReportHasAudio = !!data.audio;
+          $("reader-crumb").textContent = "R" + data.id + " · " + data.title;
+          $("rd-prev-btn").hidden = !data.previous;
+          if (data.previous) $("rd-prev-btn").textContent = "← 上份 R" + data.previous;
+          $("rd-say-btn").disabled = false;
+          $("rd-export").disabled = false;
+
+          const voiceName =
+            data.audio?.voice === "zh-CN-XiaoxiaoNeural" ? "晓晓" : data.audio?.voice || "";
+          const audioLabel = data.audio
+            ? voiceName
+              ? "Edge · " + voiceName
+              : "Edge 语音"
+            : "浏览器朗读";
+          $("rd-say-btn").textContent = data.audio ? "🔊 语音" : "🔊 朗读";
+          $("rd-say-btn").title = audioLabel;
+          $("rd-src").textContent = audioLabel;
+          const au = $("rd-audio");
+          if (data.audio) {
+            if (!keepAudio || au.paused) {
+              au.src = data.audio.src;
+              au.playbackRate = RATES[rdRateIdx];
+            }
+          } else {
+            au.removeAttribute("src");
+          }
+
+          const sectionsHtml = (data.sections || [])
+            .map(
+              (s) =>
+                "<section" + (s.kind ? ' class="sec-' + esc(s.kind) + '"' : "") + ">" + s.html + "</section>",
+            )
+            .join("\n");
+          const titleSay =
+            data.blocks?.length && !sectionsHtml.includes('data-say="0"') ? ' class="say" data-say="0"' : "";
+          const showDeltaBanner = data.sinceLast && !sectionsHtml.includes('class="callout"');
+          const headerHtml =
+            '<header class="article-head">' +
+            '<div class="article-kicker">' +
+            '<span class="k-id">简报 R' +
+            data.id +
+            "</span>" +
+            '<span class="k-topic">' +
+            esc(data.topic) +
+            "</span>" +
+            "<span>约 " +
+            data.readingMinutes +
+            " 分钟阅读</span>" +
+            "<span>·</span>" +
+            "<span>" +
+            esc(fmtDate(data.at)) +
+            "</span>" +
+            "</div>" +
+            "<h1" +
+            titleSay +
+            ">" +
+            esc(data.title) +
+            "</h1>" +
+            '<div class="article-submeta">' +
+            "<span>来源：" +
+            esc(data.source) +
+            "</span>" +
+            "<span>任务 #" +
+            data.job +
+            "</span>" +
+            "<span>" +
+            (data.citations?.length || 0) +
+            " 份引用</span>" +
+            "<span>点击任意段落可从该处朗读</span>" +
+            "</div>" +
+            (showDeltaBanner
+              ? '<div class="article-delta"><strong>自上次以来</strong>' + esc(data.sinceLast) + "</div>"
+              : "") +
+            "</header>";
+          const tldr = data.findings?.length
+            ? '<nav class="tldr" aria-label="要点速览"><h4>要点速览</h4><ol>' +
+              data.findings
+                .map((f) => '<li><a href="#' + esc(f.id) + '">' + esc(f.lead) + "</a></li>")
+                .join("") +
+              "</ol></nav>"
+            : "";
+
+          $("reader-body").innerHTML = headerHtml + tldr + sectionsHtml;
+          renderCurrentStats(data);
+          renderReaderFollowups();
+          if (!keepAudio) {
+            $("reader-scroll").scrollTop = 0;
+            if (window.matchMedia("(max-width: 900px)").matches) window.scrollTo({ top: 0 });
+          }
+          requestAnimationFrame(updateReadingProgress);
+        } catch (err) {
+          if (req === readerReq) {
+            readerFailed = true;
+            readerData = null;
+            renderCurrentStats(null);
+            $("reader-crumb").textContent = "载入失败";
+            $("reader-body").innerHTML = empty(err?.message || "读取失败，请检查与青鸟的连接。");
+          }
         }
       }
 
-      /* 1. Interests Render */
+      /* Reader body clicks: internal report links, anchors, click-to-speak */
+      $("reader-body").addEventListener("click", (e) => {
+        const a = e.target.closest("a[href]");
+        if (a) {
+          const href = a.getAttribute("href") || "";
+          const rel = /^(\d+)\.html$/.exec(href);
+          if (rel) {
+            e.preventDefault();
+            loadReport(Number(rel[1]));
+            return;
+          }
+          if (href.startsWith("#")) {
+            const target = $("reader-body").querySelector(href);
+            if (target) {
+              e.preventDefault();
+              target.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+            return;
+          }
+          if (/^https?:\/\//i.test(href)) {
+            a.setAttribute("target", "_blank");
+            a.setAttribute("rel", "noopener noreferrer");
+          }
+          return;
+        }
+        if (e.target.closest("summary,button")) return;
+        const sayEl = e.target.closest("[data-say]");
+        if (!sayEl || !readerData) return;
+        const k = Number(sayEl.getAttribute("data-say"));
+        if (Number.isNaN(k)) return;
+        setPlayerVisible(true);
+        if (readerData.audio) {
+          const cue = (readerData.audio.cues || []).find((c) => c[2] === k);
+          if (cue) {
+            const au = $("rd-audio");
+            au.currentTime = cue[0];
+            if (au.paused) au.play().catch(() => {});
+            rdMark(k);
+          }
+        } else if ("speechSynthesis" in window) {
+          const idx = readerData.blocks.findIndex((b) => b.k === k);
+          if (idx >= 0) {
+            rdSpeaking = true;
+            syncPlayButtons(true);
+            rdSpeakFrom(idx);
+          }
+        }
+      });
+
+      /* TOC clicks */
+      $("reader-toc").addEventListener("click", (e) => {
+        const a = e.target.closest("a[href]");
+        if (!a) return;
+        const href = a.getAttribute("href") || "";
+        if (!href.startsWith("#")) return;
+        const target = $("reader-body").querySelector(href);
+        if (target) {
+          e.preventDefault();
+          if (activeSheet === "stats") setSheet("");
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+
+      /* Config Drawer Tab 1: Interests */
       function renderInterests() {
         const blocked = !!state.adapter.blocked;
         patch(
           "sources",
-          '<div class="row"><strong>当前公开数据源</strong><button type="button" class="btn sm" data-tab="settings">调整设置 →</button></div>' +
+          '<div class="row"><strong>当前公开数据源</strong><button type="button" class="btn sm" data-cfg-tab="settings">调整设置 →</button></div>' +
             '<p class="spaced-sm" style="font-weight:600">' +
             esc(state.adapter.source || "未配置") +
             '</p><p class="muted spaced-sm">' +
@@ -1954,7 +3797,7 @@
         );
       }
 
-      /* 2. Research Render */
+      /* Config Drawer Tab 2: Research */
       function renderStepper(r) {
         const byStage = new Map(r.steps.map((s) => [s.stage, s]));
         return (
@@ -2012,7 +3855,7 @@
         const next = state.nextInterest;
         patch(
           "rotation",
-          '<div class="row"><h3>轮换兴趣调研</h3>' +
+          '<div class="row"><h4>轮换兴趣调研</h4>' +
             (next ? pill("兴趣 #" + next.id) : pill("无活跃兴趣", "neutral")) +
             "</div>" +
             (next
@@ -2030,7 +3873,7 @@
           state.suggestions
             .map(
               (q) =>
-                '<article class="panel-box" style="padding:14px"><div class="row"><strong>' +
+                '<article class="panel-box" style="padding:12px"><div class="row"><strong>' +
                 esc(q.question) +
                 "</strong>" +
                 pill(q.state === "waiting" ? "授权跟踪" : "建议", q.state === "waiting" ? "" : "neutral") +
@@ -2089,7 +3932,11 @@
                 .map((s) => {
                   const href = safeHref(s.url);
                   const linkHtml = href
-                    ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(s.title) + " ↗</a>"
+                    ? '<a href="' +
+                      esc(href) +
+                      '" target="_blank" rel="noopener noreferrer">' +
+                      esc(s.title) +
+                      " ↗</a>"
                     : esc(s.title);
                   return (
                     "<li><code>" +
@@ -2121,9 +3968,9 @@
               return (
                 '<article class="card"><div class="row"><div class="actions"><span class="mono muted">#' +
                 r.job_id +
-                "</span><h3>" +
+                "</span><h4>" +
                 esc(r.topic) +
-                "</h3></div>" +
+                "</h4></div>" +
                 pill((active ? "● " : "") + (STATE_NAME[outcome] || outcome), pillCss) +
                 '</div><div class="meta spaced-sm">' +
                 esc(r.source) +
@@ -2135,11 +3982,13 @@
                 reasonBanner +
                 '<div class="actions spaced">' +
                 (active ? btn("research-stop", r.job_id, "停止任务", "danger sm") : "") +
-                (r.report ? btn("report-open", r.report, "站内阅读 R" + r.report, "primary sm") : "") +
+                (r.report ? btn("report-open", r.report, "打开简报 R" + r.report, "primary sm") : "") +
                 (r.report
                   ? '<a class="btn sm" target="_blank" rel="noopener" href="archive/' +
                     r.report +
-                    '.html">独立页 ↗</a>'
+                    ".html#theme=" +
+                    currentTheme() +
+                    '">独立页 ↗</a>'
                   : "") +
                 btn("research-record", r.job_id, "完整记录", "sm") +
                 '</div><details data-job="' +
@@ -2149,7 +3998,9 @@
                 " 次检索 · " +
                 r.sources.length +
                 " 条材料）</summary>" +
-                (fetches ? '<ul class="trace-list">' + fetches + "</ul>" : '<p class="muted spaced-sm">暂无检索记录。</p>') +
+                (fetches
+                  ? '<ul class="trace-list">' + fetches + "</ul>"
+                  : '<p class="muted spaced-sm">暂无检索记录。</p>') +
                 (materials ? '<ul class="trace-list">' + materials + "</ul>" : "") +
                 '<p class="muted spaced-sm">TUI 审计命令：<code>/aoa:inbox ' +
                 r.job_id +
@@ -2160,7 +4011,7 @@
         );
       }
 
-      /* 3. Schedules Render & Visual Builder */
+      /* Config Drawer Tab 3: Schedules */
       function previewRule(raw) {
         const text = raw.trim().toLowerCase().replace(/\s*,\s*/g, ",");
         const el = $("rule-preview");
@@ -2276,11 +4127,11 @@
               return (
                 '<article class="card grant-card ' +
                 (valid ? "" : "inactive") +
-                '"><div class="row"><h3>G' +
+                '"><div class="row"><h4>G' +
                 g.goal +
                 " · " +
                 esc(g.objective) +
-                "</h3>" +
+                "</h4>" +
                 pill(g.state, valid ? "" : "warn") +
                 '</div><div class="meta spaced-sm">授权 N' +
                 g.id +
@@ -2319,95 +4170,7 @@
         );
       }
 
-      /* 4. Reports Render */
-      function renderReports() {
-        const select = $("report-topic");
-        const old = select.value;
-        const topicCounts = new Map();
-        for (const r of state.reports) topicCounts.set(r.topic, (topicCounts.get(r.topic) || 0) + 1);
-        const topics = [...topicCounts.keys()];
-        patch(
-          "report-topic",
-          '<option value="">所有主题</option>' +
-            topics
-              .map((t) => '<option value="' + esc(t) + '">' + esc(t) + " (" + topicCounts.get(t) + ")</option>")
-              .join(""),
-        );
-        select.value = topics.includes(old) ? old : "";
-        const selectedTopic = select.value;
-        patch(
-          "report-topic-chips",
-          topics.length > 1
-            ? '<button type="button" class="chip' +
-                (!selectedTopic ? " active" : "") +
-                '" data-topic-chip="">全部主题 (' +
-                state.reports.length +
-                ")</button>" +
-                topics
-                  .slice(0, 8)
-                  .map(
-                    (t) =>
-                      '<button type="button" class="chip' +
-                      (selectedTopic === t ? " active" : "") +
-                      '" data-topic-chip="' +
-                      esc(t) +
-                      '">' +
-                      esc(t) +
-                      " (" +
-                      topicCounts.get(t) +
-                      ")</button>",
-                  )
-                  .join("")
-            : "",
-        );
-        const query = $("report-query").value.trim().toLowerCase();
-        const matching = state.reports.filter(
-          (r) =>
-            (!selectedTopic || r.topic === selectedTopic) &&
-            (audioFilter !== "audio" || r.hasAudio) &&
-            [r.title, r.topic, r.summary, r.source, "R" + r.id, "#" + r.job_id].some((s) =>
-              String(s ?? "")
-                .toLowerCase()
-                .includes(query),
-            ),
-        );
-        patch(
-          "report-list",
-          matching
-            .map((r) => {
-              const title = r.title || r.topic;
-              return (
-                '<article class="card report-card"><div class="row"><div class="actions">' +
-                pill("R" + r.id) +
-                (title !== r.topic ? pill(r.topic, "neutral") : "") +
-                (r.hasAudio ? pill("🎧 语音", "") : "") +
-                '</div><span class="meta">' +
-                fmtDate(r.updated) +
-                "</span></div><h3>" +
-                esc(title) +
-                '</h3><p class="report-summary">' +
-                esc(r.summary) +
-                '</p><div class="meta">任务 #' +
-                r.job_id +
-                " · " +
-                esc(r.source) +
-                " · " +
-                r.citations +
-                ' 份引用</div><div class="actions spaced-sm">' +
-                btn("report-open", r.id, "站内阅读", "primary sm") +
-                '<a class="btn sm" target="_blank" rel="noopener" href="archive/' +
-                r.id +
-                '.html">独立页 ↗</a>' +
-                btn("report-export", r.id, "导出 Markdown", "sm") +
-                (r.previous ? btn("report-open", r.previous, "对比上份 R" + r.previous, "soft sm") : "") +
-                "</div></article>"
-              );
-            })
-            .join("") || empty(state.reports.length ? "没有匹配的简报。" : "暂无已生成的简报。"),
-        );
-      }
-
-      /* 5. Settings Render */
+      /* Config Drawer Tab 4: Settings */
       function settingsDraft() {
         return {
           engine: $("settings-engine").value,
@@ -2490,316 +4253,16 @@
           "settings-overrides",
           overrides.map((k) => pill(k, "warn")).join(""),
         );
-        $("tab-settings-dot").hidden = !state.adapter.blocked && !error && !dirty;
+        const needsAttn = !!(state.adapter.blocked || error || dirty);
+        $("tab-settings-dot").hidden = !needsAttn;
+        $("ce-settings-warn").hidden = !state.adapter.blocked && !error;
       }
 
-      /* Built-in Editorial Reader + Synced Audio Player */
-      let readerData = null;
-      let readerReq = 0;
-      const RATES = [1, 1.25, 1.5, 0.8];
-      let rdRateIdx = 0;
-      let rdFollow = true;
-      let rdCurK = -1;
-      let rdSpeechIdx = 0;
-      let rdSpeaking = false;
-
-      function getReaderView() {
-        try {
-          return localStorage.getItem("news-view") === "article" ? "article" : "card";
-        } catch {
-          return "card";
-        }
-      }
-      function setReaderView(v) {
-        $("reader-body").setAttribute("data-view", v);
-        $("rd-view-toggle").textContent = v === "article" ? "🗂 卡片" : "📄 文章";
-        try {
-          localStorage.setItem("news-view", v);
-        } catch {}
-      }
-      setReaderView(getReaderView());
-
-      function fmtClock(s) {
-        s = Math.max(0, Math.floor(s || 0));
-        return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-      }
-      function rdMark(k) {
-        if (k === rdCurK) return;
-        const body = $("reader-body");
-        const prev = body.querySelector('[data-say="' + rdCurK + '"]');
-        if (prev) prev.classList.remove("speaking");
-        rdCurK = k;
-        const next = body.querySelector('[data-say="' + k + '"]');
-        const block = readerData?.blocks?.find((b) => b.k === k);
-        $("rd-sub").textContent = block ? block.text : "";
-        if (next) {
-          const det = next.closest("details");
-          if (det) det.open = true;
-          next.classList.add("speaking");
-          if (rdFollow) next.scrollIntoView({ block: "center", behavior: "smooth" });
-        }
-      }
-      function stopReaderAudio(hidePlayer = true) {
-        const au = $("rd-audio");
-        au.pause();
-        window.speechSynthesis?.cancel();
-        rdSpeaking = false;
-        $("rd-play").textContent = "▶";
-        rdMark(-1);
-        if (hidePlayer) $("reader-player").hidden = true;
-      }
-      function rdSpeakFrom(i) {
-        const blocks = readerData?.blocks || [];
-        window.speechSynthesis.cancel();
-        rdSpeechIdx = i;
-        if (i >= blocks.length) {
-          rdSpeaking = false;
-          $("rd-play").textContent = "▶";
-          rdMark(-1);
-          return;
-        }
-        const u = new SpeechSynthesisUtterance(blocks[i].text);
-        u.lang = readerData.lang === "zh" ? "zh-CN" : "en";
-        u.rate = RATES[rdRateIdx];
-        u.onerror = (e) => {
-          if (e.error !== "interrupted" && e.error !== "canceled") {
-            rdSpeaking = false;
-            $("rd-play").textContent = "▶";
-            rdMark(-1);
-            $("rd-src").textContent = "语音暂不可用";
-          }
-        };
-        u.onend = () => {
-          if (rdSpeaking && rdSpeechIdx === i) rdSpeakFrom(i + 1);
-        };
-        rdMark(blocks[i].k);
-        $("rd-seek").value = String(Math.round((i / Math.max(1, blocks.length)) * 1000));
-        $("rd-time").textContent = i + 1 + " / " + blocks.length;
-        window.speechSynthesis.speak(u);
-      }
-      function toggleReaderPlayback() {
-        if (!readerData) return;
-        $("reader-player").hidden = false;
-        const au = $("rd-audio");
-        if (readerData.audio) {
-          if (au.paused) {
-            au.play().catch(() => {
-              $("rd-src").textContent = "录音加载失败，可稍后重试";
-              $("rd-play").textContent = "▶";
-            });
-          } else {
-            au.pause();
-          }
-          return;
-        }
-        if (!("speechSynthesis" in window)) {
-          $("rd-src").textContent = "浏览器不支持朗读";
-          return;
-        }
-        if (rdSpeaking && window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
-          window.speechSynthesis.pause();
-          $("rd-play").textContent = "▶";
-          return;
-        }
-        if (rdSpeaking && window.speechSynthesis.paused) {
-          window.speechSynthesis.resume();
-          $("rd-play").textContent = "⏸";
-          return;
-        }
-        rdSpeaking = true;
-        $("rd-play").textContent = "⏸";
-        const startIdx = Math.max(
-          0,
-          readerData.blocks.findIndex((b) => b.k === rdCurK),
-        );
-        rdSpeakFrom(rdCurK >= 0 ? startIdx : 0);
-      }
-
-      $("rd-audio").addEventListener("play", () => ($("rd-play").textContent = "⏸"));
-      $("rd-audio").addEventListener("pause", () => ($("rd-play").textContent = "▶"));
-      $("rd-audio").addEventListener("ended", () => {
-        $("rd-play").textContent = "▶";
-        rdMark(-1);
-      });
-      $("rd-audio").addEventListener("timeupdate", () => {
-        const au = $("rd-audio");
-        const t = au.currentTime;
-        $("rd-time").textContent = fmtClock(t) + (au.duration ? " / " + fmtClock(au.duration) : "");
-        if (au.duration) $("rd-seek").value = String(Math.round((t / au.duration) * 1000));
-        const cues = readerData?.audio?.cues || [];
-        for (let i = 0; i < cues.length; i++) {
-          if (t >= cues[i][0] && t < cues[i][1]) {
-            rdMark(cues[i][2]);
-            break;
-          }
-        }
-      });
-      $("rd-seek").addEventListener("input", () => {
-        const au = $("rd-audio");
-        if (readerData?.audio && au.duration) au.currentTime = (Number($("rd-seek").value) / 1000) * au.duration;
-      });
-      $("rd-seek").addEventListener("change", () => {
-        if (!readerData?.audio && rdSpeaking) {
-          rdSpeakFrom(Math.floor((Number($("rd-seek").value) / 1000) * (readerData?.blocks?.length || 1)));
-        }
-      });
-      $("rd-say-btn").onclick = toggleReaderPlayback;
-      $("rd-play").onclick = toggleReaderPlayback;
-      $("rd-stop").onclick = () => stopReaderAudio(true);
-      $("rd-speed").onclick = () => {
-        rdRateIdx = (rdRateIdx + 1) % RATES.length;
-        $("rd-speed").textContent = RATES[rdRateIdx] + "×";
-        $("rd-audio").playbackRate = RATES[rdRateIdx];
-        if (!readerData?.audio && rdSpeaking) rdSpeakFrom(rdSpeechIdx);
-      };
-      $("rd-follow").onclick = () => {
-        rdFollow = !rdFollow;
-        $("rd-follow").style.opacity = rdFollow ? "1" : "0.45";
-      };
-      $("rd-view-toggle").onclick = () => setReaderView(getReaderView() === "article" ? "card" : "article");
-      $("rd-export").onclick = async () => {
-        if (readerData) await aoa.act("report-export", String(readerData.id));
-      };
-      $("reader-close").onclick = () => {
-        stopReaderAudio(true);
-        $("report-reader").close();
-      };
-      $("report-reader").addEventListener("close", () => stopReaderAudio(true));
-
-      $("reader-body").addEventListener("click", (e) => {
-        const a = e.target.closest("a[href]");
-        if (a) {
-          const href = a.getAttribute("href") || "";
-          const rel = /^(\d+)\.html$/.exec(href);
-          if (rel) {
-            e.preventDefault();
-            openReportReader(Number(rel[1]));
-            return;
-          }
-          if (href.startsWith("#")) {
-            const target = $("reader-body").querySelector(href);
-            if (target) {
-              e.preventDefault();
-              target.scrollIntoView({ behavior: "smooth", block: "start" });
-            }
-            return;
-          }
-          if (/^https?:\/\//i.test(href)) {
-            a.setAttribute("target", "_blank");
-            a.setAttribute("rel", "noopener noreferrer");
-          }
-          return;
-        }
-        if (e.target.closest("summary,button")) return;
-        const sayEl = e.target.closest("[data-say]");
-        if (!sayEl || !readerData) return;
-        const k = Number(sayEl.getAttribute("data-say"));
-        if (Number.isNaN(k)) return;
-        $("reader-player").hidden = false;
-        if (readerData.audio) {
-          const cue = (readerData.audio.cues || []).find((c) => c[2] === k);
-          if (cue) {
-            const au = $("rd-audio");
-            au.currentTime = cue[0];
-            if (au.paused) au.play().catch(() => {});
-            rdMark(k);
-          }
-        } else if ("speechSynthesis" in window) {
-          const idx = readerData.blocks.findIndex((b) => b.k === k);
-          if (idx >= 0) {
-            rdSpeaking = true;
-            $("rd-play").textContent = "⏸";
-            rdSpeakFrom(idx);
-          }
-        }
-      });
-
-      async function openReportReader(id) {
-        const dialog = $("report-reader");
-        const req = ++readerReq;
-        stopReaderAudio(true);
-        readerData = null;
-        $("reader-title").textContent = "正在载入简报 R" + id + "…";
-        $("reader-submeta").textContent = "";
-        $("reader-body").innerHTML = '<p class="empty">正在读取简报内容…</p>';
-        $("rd-archive-link").href = "archive/" + id + ".html";
-        if (!dialog.open) dialog.showModal();
-        try {
-          const data = await aoa.read("report", String(id));
-          if (!dialog.open || req !== readerReq) return;
-          if (!data || data.error) {
-            $("reader-title").textContent = "简报不可用";
-            $("reader-body").innerHTML = empty(data?.error || "未找到该简报。");
-            return;
-          }
-          readerData = data;
-          $("reader-title").textContent = data.title;
-          $("reader-submeta").textContent =
-            "简报 R" +
-            data.id +
-            " · 任务 #" +
-            data.job +
-            " · " +
-            data.source +
-            " · " +
-            fmtDate(data.at) +
-            " · 约 " +
-            data.readingMinutes +
-            " 分钟阅读";
-          const voiceName =
-            data.audio?.voice === "zh-CN-XiaoxiaoNeural" ? "晓晓" : data.audio?.voice || "";
-          const audioLabel = data.audio
-            ? voiceName
-              ? "Edge · " + voiceName
-              : "Edge 语音"
-            : "浏览器朗读";
-          $("rd-say-btn").textContent = "🔊 " + audioLabel;
-          $("rd-src").textContent = audioLabel;
-          const au = $("rd-audio");
-          if (data.audio) {
-            au.src = data.audio.src;
-            au.playbackRate = RATES[rdRateIdx];
-          } else {
-            au.removeAttribute("src");
-          }
-          const tldr = data.findings?.length
-            ? '<nav class="tldr"><h4>要点速览</h4><ol>' +
-              data.findings
-                .map((f) => '<li><a href="#' + esc(f.id) + '">' + esc(f.lead) + "</a></li>")
-                .join("") +
-              "</ol></nav>"
-            : "";
-          const sectionsHtml = (data.sections || [])
-            .map((s) => "<section" + (s.kind ? ' class="sec-' + esc(s.kind) + '"' : "") + ">" + s.html + "</section>")
-            .join("\n");
-          const titleSay = data.blocks?.length && !sectionsHtml.includes('data-say="0"') ? ' class="say" data-say="0"' : "";
-          const hero =
-            '<div class="reader-hero"><div class="actions">' +
-            pill("R" + data.id) +
-            pill(data.topic, "neutral") +
-            pill(data.readingMinutes + " 分钟阅读", "neutral") +
-            (data.links ? pill(data.links + " 个出处链接", "neutral") : "") +
-            "</div><h1" +
-            titleSay +
-            ">" +
-            esc(data.title) +
-            "</h1>" +
-            '<p class="muted">提示：点击任意正文段落可直接从该处开始朗读；网页阅读不会清除青鸟终端的未读提醒。</p></div>';
-          $("reader-body").innerHTML = hero + tldr + sectionsHtml;
-          $("reader-scroll").scrollTop = 0;
-        } catch (err) {
-          if (dialog.open && req === readerReq) {
-            $("reader-title").textContent = "载入失败";
-            $("reader-body").innerHTML = empty(err?.message || "读取失败，请检查与青鸟的连接。");
-          }
-        }
-      }
-
-      /* Form & Interaction Handlers */
-      $("interest-topic").oninput = () => {
+      /* Form & Control Event Listeners */
+      $("interest-topic").addEventListener("input", () => {
         $("interest-chars").textContent = $("interest-topic").value.length + "/256";
-      };
-      $("interest-form").onsubmit = async (e) => {
+      });
+      $("interest-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         const field = $("interest-topic");
         const topic = field.value.trim();
@@ -2807,9 +4270,9 @@
           field.value = "";
           $("interest-chars").textContent = "0/256";
         }
-      };
+      });
 
-      $("research-form").onsubmit = async (e) => {
+      $("research-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         const field = $("research-topic");
         const topic = field.value.trim();
@@ -2821,7 +4284,7 @@
         ) {
           field.value = "";
         }
-      };
+      });
 
       function resetEdit() {
         edit = undefined;
@@ -2831,36 +4294,36 @@
         $("rule-preview").hidden = true;
         if (state) renderSchedules();
       }
-      $("cancel-edit").onclick = resetEdit;
-      $("schedule-rule").oninput = () => previewRule($("schedule-rule").value);
-      $("builder-mode").onchange = () => {
+      $("cancel-edit").addEventListener("click", resetEdit);
+      $("schedule-rule").addEventListener("input", () => previewRule($("schedule-rule").value));
+      $("builder-mode").addEventListener("change", () => {
         const mode = $("builder-mode").value;
         $("builder-val").value = mode === "every" ? "2h" : "09:00";
-      };
-      $("builder-apply").onclick = () => {
+      });
+      $("builder-apply").addEventListener("click", () => {
         const mode = $("builder-mode").value;
         const val = $("builder-val").value.trim() || (mode === "every" ? "2h" : "09:00");
         $("schedule-rule").value = mode + " " + val;
         previewRule($("schedule-rule").value);
         $("schedule-rule").focus();
-      };
-      $("schedule-form").onsubmit = async (e) => {
+      });
+      $("schedule-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         const rule = $("schedule-rule").value;
         const ok = edit
           ? await aoa.act("schedule-edit", String(edit.id), { rule, previousRule: edit.rule })
           : await aoa.act("schedule-add", $("grant-select").value, { rule });
         if (ok && $("schedule-rule").value === rule) resetEdit();
-      };
+      });
 
-      $("settings-form").oninput = () => state && renderSettings();
-      $("settings-reset").onclick = () => {
+      $("settings-form").addEventListener("input", () => state && renderSettings());
+      $("settings-reset").addEventListener("click", () => {
         if (state?.settings && !state.settings.error) {
           loadSettings(state.settings);
           renderSettings();
         }
-      };
-      $("settings-form").onsubmit = async (e) => {
+      });
+      $("settings-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         if ($("settings-save").disabled) return;
         const draft = { revision: settingsBase.revision, ...settingsDraft() };
@@ -2870,7 +4333,7 @@
         settingsSaving = false;
         if (ok && state?.settings && !state.settings.error) loadSettings(state.settings);
         renderSettings();
-      };
+      });
 
       async function openRecord(id) {
         const dialog = $("run-record");
@@ -2886,27 +4349,35 @@
         }
         if (dialog.open && req === recordRequest) $("record-content").textContent = text;
       }
-      $("record-close").onclick = () => $("run-record").close();
-      $("record-copy").onclick = async () => {
+      $("record-close").addEventListener("click", () => $("run-record").close());
+      $("record-copy").addEventListener("click", async () => {
         try {
           await navigator.clipboard.writeText($("record-content").textContent || "");
           $("record-copy").textContent = "已复制 ✓";
           setTimeout(() => ($("record-copy").textContent = "复制文本"), 1500);
         } catch {}
-      };
-      $("record-form").onsubmit = (e) => {
+      });
+      $("record-form").addEventListener("submit", (e) => {
         e.preventDefault();
         openRecord($("record-job").value);
-      };
+      });
 
-      $("report-query").oninput = () => state && renderReports();
-      $("report-topic").onchange = () => state && renderReports();
+      $("report-query").addEventListener("input", () => state && renderIndex());
+      $("audio-filter-btn").addEventListener("click", () => {
+        audioOnly = !audioOnly;
+        $("audio-filter-btn").setAttribute("aria-pressed", String(audioOnly));
+        if (state) renderIndex();
+      });
 
-      /* Keyboard "/" search shortcut in Briefings */
+      /* Keyboard Shortcuts: "/" focuses search, "Escape" closes open drawers */
       addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && activeSheet && !$("confirm-dialog").open && !$("run-record").open) {
+          setSheet("");
+          return;
+        }
         if (
           e.key === "/" &&
-          !$("reports").hidden &&
+          !activeSheet &&
           !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)
         ) {
           e.preventDefault();
@@ -2916,6 +4387,54 @@
 
       /* Delegated Clicks */
       document.addEventListener("click", async (e) => {
+        const viewBtn = e.target.closest("[data-view-mode]");
+        if (viewBtn) {
+          setReaderView(viewBtn.dataset.viewMode);
+          return;
+        }
+        const closeSheetBtn = e.target.closest("[data-close-sheet]");
+        if (closeSheetBtn) {
+          setSheet("");
+          return;
+        }
+        const mobileNav = e.target.closest("[data-mobile-nav]");
+        if (mobileNav) {
+          const dest = mobileNav.dataset.mobileNav;
+          if (dest === "reader") {
+            setSheet("");
+          } else if (dest === "config") {
+            openConfig(activeConfigTab);
+          } else {
+            setSheet(activeSheet === dest ? "" : dest);
+          }
+          return;
+        }
+        const openCfg = e.target.closest("[data-open-config]");
+        if (openCfg) {
+          openConfig(openCfg.dataset.openConfig || "interests");
+          return;
+        }
+        const cfgTab = e.target.closest("[data-cfg-tab]");
+        if (cfgTab) {
+          showConfigTab(cfgTab.dataset.cfgTab);
+          return;
+        }
+        const selectReport = e.target.closest("[data-select-report]");
+        if (selectReport) {
+          const rid = Number(selectReport.dataset.selectReport);
+          if (activeSheet === "index") setSheet("");
+          if (rid !== activeReportId || readerFailed) await loadReport(rid);
+          return;
+        }
+        const clearFlt = e.target.closest("[data-clear-filter]");
+        if (clearFlt) {
+          $("report-query").value = "";
+          selectedTopic = "";
+          audioOnly = false;
+          $("audio-filter-btn").setAttribute("aria-pressed", "false");
+          if (state) renderIndex();
+          return;
+        }
         const copyBtn = e.target.closest("[data-copy]");
         if (copyBtn) {
           const orig = copyBtn.textContent;
@@ -2943,9 +4462,9 @@
         if (iflt) {
           interestFilter = iflt.dataset.ifilter;
           for (const c of document.querySelectorAll("[data-ifilter]")) {
-            const on = c.dataset.ifilter === interestFilter;
-            c.classList.toggle("active", on);
-            c.setAttribute("aria-pressed", String(on));
+            const matched = c.dataset.ifilter === interestFilter;
+            c.classList.toggle("active", matched);
+            c.setAttribute("aria-pressed", String(matched));
           }
           if (state) renderInterests();
           return;
@@ -2954,40 +4473,28 @@
         if (rflt) {
           runFilter = rflt.dataset.rfilter;
           for (const c of document.querySelectorAll("[data-rfilter]")) {
-            const on = c.dataset.rfilter === runFilter;
-            c.classList.toggle("active", on);
-            c.setAttribute("aria-pressed", String(on));
+            const matched = c.dataset.rfilter === runFilter;
+            c.classList.toggle("active", matched);
+            c.setAttribute("aria-pressed", String(matched));
           }
           if (state) renderResearch();
           return;
         }
-        const aflt = e.target.closest("[data-afilter]");
-        if (aflt) {
-          audioFilter = aflt.dataset.afilter;
-          for (const c of document.querySelectorAll("[data-afilter]")) {
-            const on = c.dataset.afilter === audioFilter;
-            c.classList.toggle("active", on);
-            c.setAttribute("aria-pressed", String(on));
-          }
-          if (state) renderReports();
-          return;
-        }
         const tchip = e.target.closest("[data-topic-chip]");
         if (tchip) {
-          $("report-topic").value = tchip.dataset.topicChip;
-          if (state) renderReports();
+          selectedTopic = tchip.dataset.topicChip;
+          if (state) renderIndex();
           return;
         }
         const jumpTopic = e.target.closest("[data-filter-topic]");
         if (jumpTopic) {
-          showTab("reports");
-          $("report-topic").value = jumpTopic.dataset.filterTopic;
-          if (state) renderReports();
-          return;
-        }
-        const tab = e.target.closest("[data-tab]");
-        if (tab) {
-          showTab(tab.dataset.tab);
+          selectedTopic = jumpTopic.dataset.filterTopic;
+          setSheet("");
+          if (state) {
+            renderIndex();
+            const first = state.reports.find((r) => r.topic === selectedTopic);
+            if (first) await loadReport(first.id);
+          }
           return;
         }
         const b = e.target.closest("[data-action]");
@@ -2996,7 +4503,8 @@
         const id = Number(b.dataset.id);
 
         if (action === "report-open") {
-          await openReportReader(id);
+          setSheet("");
+          await loadReport(id);
           return;
         }
         if (action === "schedule-edit") {
@@ -3026,7 +4534,7 @@
             (await confirmResearch(topic, action !== "research-follow")) &&
             (await aoa.act(action, String(id), { topic, source: state.adapter.source }))
           ) {
-            showTab("research");
+            openConfig("research");
           }
           return;
         }
@@ -3062,28 +4570,75 @@
         await aoa.act(action, String(id));
       });
 
+      /* Live Watch Loop */
       aoa.watch((next) => {
-        if (!state) showTab(sessionStorage.getItem(location.pathname) || "interests");
+        const firstLoad = !state;
         state = next;
         syncConn();
+
         const activeInterests = state.interests.filter((i) => i.state === "active").length;
-        $("interest-count").textContent = activeInterests;
-        $("active-count").textContent = state.active;
-        $("unread-count").textContent = state.unread;
-        $("report-count").textContent = state.reports.length;
+        const activeSchedules = state.schedules.filter((s) => s.state === "active").length;
+        $("interest-count").textContent = String(activeInterests);
+        $("active-count").textContent = String(state.active);
+        $("unread-count").textContent = String(state.unread);
+        $("report-count").textContent = String(state.reports.length);
         $("kpi-active-dot").hidden = !state.active;
+
+        /* Right-column Config Entry counters */
+        $("ce-interests-badge").textContent = String(activeInterests);
+        $("ce-interests-sub").textContent = state.nextInterest
+          ? "下一轮：" + state.nextInterest.name
+          : "维护长期关注主题";
+        $("ce-research-badge").textContent = state.active ? "● " + state.active : String(state.runs.length);
+        $("ce-research-badge").className = state.active ? "pill warn" : "pill neutral";
+        $("ce-research-sub").textContent = state.active
+          ? state.active + " 项调研进行中"
+          : "指定主题、轮换与追踪";
+        $("ce-schedules-badge").textContent = String(activeSchedules);
+        $("ce-schedules-sub").textContent =
+          state.grants.filter((g) => g.state === "有效").length + " 项有效授权";
+
+        /* Top bar & Mobile Config badges */
+        const topBadge = $("top-config-badge");
+        if (state.active > 0) {
+          topBadge.hidden = false;
+          topBadge.className = "top-badge live";
+          topBadge.textContent = "● " + state.active;
+        } else if (state.adapter.blocked || state.settings?.error) {
+          topBadge.hidden = false;
+          topBadge.className = "top-badge warn";
+          topBadge.textContent = "!";
+        } else if (activeInterests > 0) {
+          topBadge.hidden = false;
+          topBadge.className = "top-badge";
+          topBadge.textContent = String(activeInterests);
+        } else {
+          topBadge.hidden = true;
+        }
+        $("bnav-config-dot").hidden = !state.active && !state.adapter.blocked && !state.settings?.error;
 
         const ab = $("tab-active-badge");
         ab.hidden = !state.active;
         ab.textContent = state.active ? "● " + state.active : "";
-        const rb = $("tab-report-badge");
-        rb.hidden = !state.reports.length;
-        rb.textContent = String(state.reports.length);
 
+        /* Briefing-first Auto-selection */
+        if (!state.reports.length) {
+          if (firstLoad || activeReportId !== null) renderEmptyReader();
+        } else {
+          const currentRow = activeReportId ? state.reports.find((r) => r.id === activeReportId) : null;
+          if (!currentRow) {
+            loadReport(state.reports[0].id);
+          } else if (currentRow.hasAudio && !activeReportHasAudio && $("rd-audio").paused) {
+            loadReport(currentRow.id, { silentRefresh: true });
+          } else {
+            renderReaderFollowups();
+          }
+        }
+
+        renderIndex();
         renderInterests();
         renderResearch();
         renderSchedules();
-        renderReports();
         renderSettings();
       });
     </script>
