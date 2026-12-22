@@ -295,7 +295,7 @@ export function formatGoalsCard(raw: string, args: string): Card {
       else eventRows.push({ label: "└ " + match[1], text: match[2], tone: goalTone(match[2]) });
     } else if (/^\d{4}\//.test(line)) {
       eventRows.push({ label: "记录", text: line, tone: "muted" });
-    } else if (/^(Words|News|[A-Z][a-z]+)\./.test(line) || line.includes("规划剩余") || line.includes("授权")) {
+    } else if (/^[A-Z][a-z]+\./.test(line) || line.includes("规划剩余") || line.includes("授权")) {
       grantRows.push({ label: "授权", text: line, tone: goalTone(line) ?? "accent" });
     } else {
       coreRows.push({ label: index === 1 ? "说明" : "详情", text: line, tone: goalTone(line) });
@@ -397,11 +397,11 @@ export function callAuditCard(args: string, raw: string): Card {
 export function appHubCard(params: {
   agentName: string;
   telegram: string;
-  entries: readonly { id: string; available: boolean; active: boolean }[];
+  entries: readonly { id: string; available: boolean; active: boolean; failure?: string }[];
   views: ReadonlyMap<string, ConsoleApp>;
 }): Card {
   const { agentName, telegram, entries, views } = params;
-  const activeCount = entries.filter((e) => e.active).length;
+  const activeCount = entries.filter((e) => e.active && !e.failure).length;
   const tgOn =
     telegram !== "Telegram 已关闭" &&
     telegram !== "Telegram 未配置" &&
@@ -410,9 +410,10 @@ export function appHubCard(params: {
     { label: agentName, text: "本体对话 · 身份 · 目标 · 多会话 · 心跳", tone: "brand" },
     { label: "渠道", text: telegram, tone: tgOn ? "success" : "muted" },
     { divider: true, label: "已登记应用", text: "" },
-    ...entries.map(({ id, available, active }) => {
+    ...entries.map(({ id, available, active, failure }): Row => {
       const app = views.get(id);
       const label = id[0].toUpperCase() + id.slice(1);
+      if (failure) return { label, text: "✕ 启动失败 · 数据未动", tone: "error", detail: failure };
       const text = !available
         ? "✕ 不可用 · 未安装"
         : active

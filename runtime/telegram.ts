@@ -40,12 +40,6 @@ const reserved = new Set([
   "deny",
   "grant",
   "revoke",
-  "news",
-  "interest",
-  "timer",
-  "reports",
-  "words",
-  "quiz",
 ]);
 
 function escapeRegex(value: string) {
@@ -77,12 +71,23 @@ function addonNlRule(appId: string, subcommand?: string, keywords?: readonly str
   };
 }
 
-export function addonReceiver(db: DatabaseSync, app: App, api: AppApi): Receiver | undefined {
+/** 简单应用只写了处理函数时，由宿主接成接收器。`others` 已占用的命令不能再用。 */
+export function addonReceiver(
+  db: DatabaseSync,
+  app: App,
+  api: AppApi,
+  others: readonly Receiver[] = [],
+): Receiver | undefined {
+  const taken = others.flatMap(({ app, actions = [] }) => [
+    "/" + app,
+    ...actions.flatMap(({ slash, aliases = [] }) => [slash, ...aliases].map((text) => text.split(" ")[0])),
+  ]);
   const handler = app.telegram;
   const declared = app.telegramActions?.length ? app.telegramActions : undefined;
   if (
     (!handler && !declared) ||
     reserved.has(app.id) ||
+    taken.includes("/" + app.id) ||
     !app.channels.includes("telegram") ||
     !app.capabilities.includes("telegram")
   )
@@ -656,7 +661,7 @@ export function connectTelegram(
     env.AOA_NEWS_CHANNELS && !env.AOA_CHANNELS && "AOA_NEWS_CHANNELS",
   ].filter(Boolean);
   if (retired.length) {
-    // 继续启动可能连到另一个机器人，或把仅限 News 的权限放宽到整个宿主。
+    // 继续启动可能连到另一个机器人，或把仅限某个应用的权限放宽到整个宿主。
     const names = retired.join("、");
     warn(
       `${names} 已退役，本次不连接 Telegram。请去掉它，改用 context/channels.json（或用 AOA_CHANNELS 指定路径）。`,

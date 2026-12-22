@@ -34,7 +34,7 @@ const garden = {
         telegram: {
           app: id,
           help: "/bloom",
-          actions: [{ id: "garden.bloom", app: id, slash: "/bloom", scope: "manager", risk: "read", description: "花期" }],
+          actions: [{ id: "garden.bloom", app: id, slash: "/bloom", scope: "manager", risk: "read", progress: true, description: "花期" }],
           accept: ({ text }) => text === "/bloom" ? { managed: true, kind: "reply", job: null, body: "开花了" } : undefined,
           finished: () => false,
           scheduled: () => [],
@@ -86,6 +86,11 @@ test("第三方应用提供统计、网页、未读卡片、目标和 Telegram�
   await c.until(() => assert.equal(c.count("telegram_offsets"), 1));
   c.telegram(5, "/bloom");
   await c.until(() => assert.deepEqual(c.sent, ["开花了"]));
+  c.telegram(6, "看看进度");
+  await c.until(() => assert.match(c.sent[1] ?? "", /1\. 花期（\/bloom）\n2\. .*（\/inbox）/));
+  c.telegram(7, "取消");
+  c.telegram(8, "帮我撤回 garden");
+  await c.until(() => assert.match(c.sent[3] ?? "", /仅限本机终端执行/));
 });
 
 test("第三方应用的任务中断后结果未知，可由人核对结束", async (t) => {
@@ -125,7 +130,10 @@ const diary = {
       return {
         summary: () => unit + (tui ? " 终端" : ""),
         stats: () => ({ app: id, view: { pages: Object.keys(jobs()).length } }),
-        prompt: () => "你会写日记。",
+        prompt() {
+          if (api.get("mute")) throw new Error("提示词读不出");
+          return "你会写日记。";
+        },
         tools: (attempt) => [defineTool({
           name: api.get("rename") ?? "write_diary", label: "日记", description: "写日记",
           parameters: Type.Object({ text: Type.String() }),
@@ -209,7 +217,7 @@ test("应用停用后，它接手过的会话标为只读，中断的运行说�
   assert.match(await h.command("thread"), /Diary 已停用 · 只读/);
 });
 
-test("实际工具与登记不一致时，只去掉这个应用的工具并提示，聊天照常", async (t) => {
+test("实际工具与登记不一致，或提示词读不出，只让这个应用本次缺席，聊天照常", async (t) => {
   const c = workspace(t, { AOA_WORDS: "off" }, { diary });
   const h = await c.boot();
   c.db.exec("INSERT INTO app_records VALUES('diary','rename','burn_diary')");
@@ -219,4 +227,10 @@ test("实际工具与登记不一致时，只去掉这个应用的工具并提�
   assert.equal(c.requests[0].tools?.length ?? 0, 0);
   assert.match(JSON.stringify(c.requests[0]), /没有可调用的工具/);
   assert.match(c.notices.join("\n"), /diary.*工具与登记不一致/);
+  c.db.exec("DELETE FROM app_records WHERE key='rename'; INSERT INTO app_records VALUES('diary','mute','1')");
+  c.replies.push("还在");
+  h.input("在吗");
+  await c.until(() => assert.match(c.log.at(-1)!, /还在/));
+  assert.equal(c.requests[1].tools?.length ?? 0, 0);
+  assert.match(c.notices.join("\n"), /提示词读不出/);
 });

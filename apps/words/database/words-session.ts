@@ -237,6 +237,7 @@ export function openPractice(host: AppHost<"words">, { quizUnavailable, approval
       slash: "/words",
       aliases: ["/words status"],
       menuCommand: { command: "words", description: "查看 Words 学习进度与统计" },
+      progress: true,
       scope: "manager",
       risk: "read",
       description: "Words 学习进度与统计",

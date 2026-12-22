@@ -10,6 +10,7 @@ import {
   history,
   installGoals,
   evidenceActions,
+  forgetGoalApp,
 } from "../core/goals.ts";
 import { heartbeatMs, heartbeatCard, setHeartbeatState } from "./heartbeat.ts";
 import { notes, remember } from "../core/notes.ts";
@@ -18,7 +19,7 @@ import { transaction } from "./db.ts";
 import { complete, type Display, type Host } from "./bridge.ts";
 import { openSessionHost } from "./session-host.ts";
 import { jobLabel, openApp, type App } from "./capabilities.ts";
-import { callHistory } from "./calls.ts";
+import { callHistory, forgetJobDetails } from "./calls.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
@@ -82,11 +83,21 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
   const registered = new Set<string>();
   const commandRunners = new Map<string, (args: string) => Promise<void>>();
   const appActions = new Map<string, string[]>();
+  const completing: string[] = [];
   const entries = installed();
-  const modules = new Map(entries.flatMap(({ id }) => {
-    const app = loadApp(id);
-    return app ? [[id, app] as const] : [];
-  }));
+  const modules = new Map<string, App>();
+  /** 没能启动的应用和原因。它的数据保持原样，任务、审批和命令都暂不处理。 */
+  const failed = new Map<string, string>();
+  const fail = (id: string, error: unknown) => failed.set(id, error instanceof Error ? error.message : String(error));
+  const failure = (id: string) => `${appName(id)} 启动失败：${failed.get(id)}。数据没有改动，修好后重启${agentName}。`;
+  for (const { id } of entries) {
+    try {
+      const app = loadApp(id);
+      if (app) modules.set(id, app);
+    } catch (error) {
+      fail(id, error);
+    }
+  }
   const running = new Map<string, ReturnType<typeof openApp>>();
   let ready = false;
   let detach: (() => void) | undefined;
@@ -230,7 +241,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
   }
   function mountDashboard() {
     ctx.ui.setEditorComponent(
-      (tui, theme, keybindings) => new CommandEditor(tui, theme, keybindings, { embedWorkingStatus: true }),
+      (tui, theme, keybindings) => new CommandEditor(tui, theme, keybindings, { embedWorkingStatus: true, completing: () => completing }),
     );
     ctx.ui.setHeader((_tui, theme) => ({
       render: (width) => renderConsoleHeader(consoleView, theme, width),
@@ -256,6 +267,16 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     if (message !== lastError) ctx.ui.notify(message, "error");
     lastError = message;
   }
+  /** 逐个通知应用，一个出错只提示。 */
+  function each(run: (app: LiveApp) => void) {
+    for (const app of live) {
+      try {
+        run(app);
+      } catch (error) {
+        report(error);
+      }
+    }
+  }
   function poll() {
     for (const app of running.values()) app.poll().catch(report);
     telegram?.poll();
@@ -267,9 +288,13 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     }
   }
 
-  /** 按安装顺序逐个启动，每个应用一个事务。宿主不问是哪一个。 */
+  /** 按安装顺序逐个启动，每个应用一个事务。出错的应用撤回全部登记，不影响其他应用。 */
   function startApps(sessions: (app: string) => AppSessions) {
+    const tools = new Set<string>();
     for (const app of modules.values()) {
+      if (failed.has(app.id)) continue;
+      const own = new AbortController();
+      stop.signal.addEventListener("abort", () => own.abort(), { once: true });
       const context: Partial<HostContext> = {
         models: ctx.modelRegistry,
         sessions: sessions(app.id),
@@ -283,10 +308,35 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         hasWeb: () => !!page(app.id),
         double: doubles[app.id],
       };
-      running.set(app.id, transaction(db, () => openApp(db, app, stop.signal, context)));
+      try {
+        const names = Object.keys(app.tools ?? {});
+        const clash = names.find((name) => tools.has(name));
+        if (clash) throw new Error("工具重复 " + clash);
+        const started = transaction(db, () => {
+          const started = openApp(db, app, own.signal, context);
+          probe(started);
+          return started;
+        });
+        running.set(app.id, started);
+        for (const name of names) tools.add(name);
+      } catch (error) {
+        own.abort();
+        forgetGoalApp(db, app.id);
+        forgetJobDetails(db, app.id);
+        fail(app.id, error);
+      }
     }
+    for (const id of failed.keys()) ctx.ui.notify(failure(id), "error");
     live = [...running.values()];
     return live;
+  }
+
+  /** 首屏马上要读这些，读不出来就算没启动成功。 */
+  function probe(app: LiveApp) {
+    app.summary?.();
+    app.timers?.();
+    app.agents?.("");
+    app.status?.();
   }
 
   /** 会话先停，应用再收尾，不会有运行中的对话继续派单。一个关不掉不影响其他。 */
@@ -318,11 +368,13 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         paint,
         busy,
         open: startApps,
+        absence: (id) => (failed.has(id) ? "启动失败" : "已停用"),
         identityVersion: workspace.identity.version,
       });
       if (options.telegram !== false) {
+        const own = live.flatMap((app) => app.telegram ?? []);
         const receivers = [...running.values()].flatMap(
-          (app) => app.telegram ?? addonReceiver(db, modules.get(app.id)!, app.api) ?? [],
+          (app) => app.telegram ?? addonReceiver(db, modules.get(app.id)!, app.api, own) ?? [],
         );
         const pushes = live
           .filter(({ capabilities = [], channels = [] }) =>
@@ -331,11 +383,11 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         telegram = connectTelegram(db, {
           receivers,
           pushes,
-          apps: entries.filter((e) => e.active).map((e) => e.id),
+          apps: entries.filter((e) => e.active && !failed.has(e.id)).map((e) => e.id),
           remote: host.remote,
           warn: (text) => ctx.ui.notify(text, "warning"),
           onReady(config) {
-            for (const app of live) app.channelReady?.(config);
+            each((app) => app.channelReady?.(config));
           },
           identity: workspace.identity,
           summaries: () =>
@@ -498,7 +550,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       const work = goalsCommand(db, args);
       pending.add(work);
       try {
-        for (const app of live) app.goalsChanged?.();
+        each((app) => app.goalsChanged?.());
         return formatGoalsCard(await work, args);
       } finally {
         pending.delete(work);
@@ -576,7 +628,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     return appHubCard({
       agentName,
       telegram: telegram?.status() ?? "Telegram 已关闭",
-      entries,
+      entries: entries.map((entry) => ({ ...entry, failure: failed.get(entry.id) })),
       views,
     });
   });
@@ -586,6 +638,8 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       .all() as WaitingApprovalRow[];
   }
   function decideApproval(id: number, approve: boolean) {
+    const owner = String(db.prepare("SELECT app FROM inbox WHERE id=? AND status='waiting'").get(id)?.app);
+    if (failed.has(owner)) return `${failure(owner)}任务 #${id} 暂不处理。`;
     const app = running.get(decide(db, id, approve));
     if (app?.decided) return app.decided(id, approve);
     return approve ? `已批准，任务 #${id} 重新排队。` : `已拒绝，任务 #${id} 不会执行。`;
@@ -614,6 +668,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         const owner = entries.find((entry) => key.startsWith(entry.id + "."))?.id;
         if (owner) {
           const app = live.find(({ id }) => id === owner);
+          if (failed.has(owner)) return failure(owner);
           if (!app) return `请先启用 ${owner}，再设置它的偏好。`;
           if (!app.notes) return `${owner} 没有可设置的偏好。`;
           app.notes.set(key.slice(owner.length + 1), value);
@@ -692,6 +747,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       if (resolve) {
         const owner = db.prepare("SELECT app FROM inbox WHERE id=?").get(resolve[1])?.app;
         const app = running.get(String(owner));
+        if (failed.has(String(owner))) return `${failure(String(owner))}任务 #${resolve[1]} 暂不处理。`;
         if (owner && !app) return `请先启用 ${owner}，再核对它的任务。`;
         return app?.resolve?.(Number(resolve[1])) ?? "没有这项待核对的操作。";
       }
@@ -738,16 +794,18 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
   function appCommands({ id, channels, commands = {} }: App) {
     function add(name: string, ...spec: CommandSpec) {
       command(name, ...spec);
+      if (spec[2]) completing.push(name);
       appActions.set(id, [...(appActions.get(id) ?? []), "/aoa:" + name]);
     }
     if (!channels.includes("tui")) return;
     for (const [name, spec] of Object.entries(commands))
-      add(name, typeof spec === "function" ? id : spec.description, (args) => running.get(id)!.run(name, args));
+      add(name, typeof spec === "function" ? id : spec.description, (args) => running.get(id)?.run(name, args) ?? (failed.has(id) ? failure(id) : undefined));
     if (commands[id]) return;
     add(
       id,
       `[应用] 查看统计 · /aoa:${id} open 打开网页`,
       (args) => {
+        if (failed.has(id)) return failure(id);
         if (args === "open") return openWeb(id);
         if (args) return `用 /aoa:${id} 看统计。` + (page(id) ? `/aoa:${id} open 打开网页。` : "网页当前不可用。");
         const app = running.get(id)!;
@@ -758,5 +816,12 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       (prefix) => (page(id) ? complete(["open"], prefix) : null),
     );
   }
-  for (const app of modules.values()) appCommands(app);
+  for (const { id, active } of entries) {
+    const app = modules.get(id);
+    // Pi 的命令登记后撤不掉，先查完这个应用的全部命令名再登记。
+    const clash = app?.channels.includes("tui") && [id, ...Object.keys(app.commands ?? {})].find((name) => registered.has(name));
+    if (clash) fail(id, "命令重复 /aoa:" + clash);
+    if (app && !clash) appCommands(app);
+    else if (active && !registered.has(id)) command(id, "[应用] 启动失败，查看原因", () => failure(id));
+  }
 }

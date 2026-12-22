@@ -172,6 +172,7 @@ const newsActions: readonly TelegramActionSpec[] = [
   },
   {
     id: "news.status",
+    progress: true,
     app: "news",
     slash: "/news status",
     scope: "manager",

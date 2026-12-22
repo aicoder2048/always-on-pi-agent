@@ -56,7 +56,7 @@ function copyWorkspace(t: TestContext) {
   return root;
 }
 
-async function boot(t: TestContext, mode = "print") {
+async function boot(t: TestContext, mode = "print", broken = false) {
   const { mountHost } = await import(pathToFileURL(resolve("extensions/main.ts")).href);
   const commands = new Map<string, { handler(args: string): Promise<void> }>();
   const events = new Map<string, (event: unknown, ctx?: unknown) => Promise<void>>();
@@ -136,6 +136,8 @@ async function boot(t: TestContext, mode = "print") {
     await events.get("session_shutdown")!({});
   };
   t.after(close);
+  // 预期有应用没启动成功时，只此一条提示。
+  if (broken) assert.match(errors.splice(0).join("\n"), /^[^\n]*启动失败[^\n]*$/);
   assert.deepEqual(errors, []);
   return {
     close,
@@ -267,12 +269,15 @@ test("只加目录与登记，第三个应用通过宿主命令、任务和 Outb
 });
 
 for (const duplicate of [true, false])
-  test(duplicate ? "拒绝覆盖已有命令" : "安装登记未准许的能力不可用", async (t) => {
+  test(duplicate ? "拒绝覆盖已有命令，只停用这个应用" : "安装登记未准许的能力不可用，只停用这个应用", async (t) => {
     copyWorkspace(t);
     process.env.AOA_WORDS = process.env.AOA_NEWS = "off";
     if (duplicate) addApp("identity");
     else addApp("hello", ["mail"]);
-    await assert.rejects(boot(t), duplicate ? /重复.*identity/ : /未获准.*jobs/);
+    const h = await boot(t, "tui", true);
+    assert.match(await h.run("app"), duplicate ? /启动失败.*重复.*identity/ : /启动失败.*未获准.*jobs/);
+    assert.match(await h.run("hello"), /Hello 启动失败/);
+    assert.match(await h.run("identity"), /使命/);
   });
 
 test("同名任务、表、文件、未读和未声明能力互相隔离", async (t) => {
@@ -731,6 +736,13 @@ test("第三方应用按契约提供提示词、子智能体、定时、权限�
   assert.match(preflight().stderr, /缺少种子/);
   writeFileSync("context/seeds.txt", "玫瑰");
   assert.equal(preflight().status, 0, preflight().stderr);
+  const code = readFileSync("apps/garden/index.ts", "utf8");
+  writeFileSync("apps/garden/index.ts", "写坏了(");
+  const unreadable = preflight();
+  assert.equal(unreadable.status, 0);
+  assert.match(unreadable.stderr, /应用 garden 无法加载，本次不启用/);
+  assert.equal(unreadable.stdout, preflight().stdout);
+  writeFileSync("apps/garden/index.ts", code);
   const h = await boot(t, "tui");
   assert.match(await h.run("app"), /三盆花/);
   assert.match(await h.run("agent"), /gardener.*园丁/);

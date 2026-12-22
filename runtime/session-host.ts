@@ -64,6 +64,8 @@ export type HostOptions = {
   /** 会话就绪后、处理排队输入前启动应用。必须同步完成。 */
   open?(sessions: (app: string) => AppSessions): readonly LiveApp[];
   report?(error: unknown): void;
+  /** 应用为什么不在场，省略时为已停用。 */
+  absence?(app: string): string;
   runtime?: Runtime;
   modelRuntime?: ModelRuntime;
   identityVersion?: string;
@@ -114,21 +116,23 @@ export async function openSessionHost(opts: HostOptions) {
         };
       },
     }));
-  /** 本次运行的工具。实际工具与登记不符的应用本次不给工具，不影响对话。 */
+  /** 本次运行的提示词和工具。读不出或与登记不符的应用本次缺席，不影响对话。 */
   function equip(attempt: Attempt) {
     const tools: ToolDefinition[] = [];
     const apps = live.map((app) => {
-      if (!app.tools) return app;
       try {
+        const prompt = app.prompt?.();
+        const ready = { ...app, prompt: prompt === undefined ? undefined : () => prompt };
+        if (!app.tools) return ready;
         const own = app.tools(attempt);
         const names = own.map((tool) => tool.name).sort();
         if (names.join() !== Object.keys(app.toolUses ?? {}).sort().join())
           throw new Error(`${app.id} 的工具与登记不一致，本次不提供`);
         tools.push(...own);
-        return app;
+        return ready;
       } catch (error) {
         opts.report?.(error);
-        return { ...app, toolUses: undefined };
+        return { ...app, prompt: undefined, toolUses: undefined };
       }
     });
     return { apps, tools };
@@ -213,7 +217,7 @@ export async function openSessionHost(opts: HostOptions) {
       .prepare("SELECT app, session_id FROM sm_app_inputs")
       .all()
       .filter((row) => !appOf(String(row.app)))
-      .map((row) => [Number(row.session_id), `${appName(String(row.app))} 已停用 · 只读`]),
+      .map((row) => [Number(row.session_id), `${appName(String(row.app))} ${opts.absence?.(String(row.app)) ?? "已停用"} · 只读`]),
   );
   function activity() {
     const { running, queued } = sm.snapshot();

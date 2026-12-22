@@ -157,11 +157,12 @@ export function workspace(
 
   async function boot() {
     const hooks = new Map<string, (event: unknown, ctx?: unknown) => unknown>();
-    const commands = new Map<string, { handler(args: string): Promise<void> }>();
+    type Spec = { handler(args: string): Promise<void>; getArgumentCompletions?(prefix: string): unknown };
+    const commands = new Map<string, Spec>();
     let opened: URL | undefined;
     const pi = {
       on: (name: string, run: (event: unknown) => unknown) => hooks.set(name, run),
-      registerCommand: (name: string, spec: { handler(args: string): Promise<void> }) => commands.set(name, spec),
+      registerCommand: (name: string, spec: Spec) => commands.set(name, spec),
       registerEntryRenderer(_: string, view: typeof renderer) {
         renderer = view;
       },
@@ -209,6 +210,7 @@ export function workspace(
       down: () => down,
       close,
       commands,
+      complete: (name: string, prefix: string) => commands.get("aoa:" + name)!.getArgumentCompletions?.(prefix) ?? null,
       input: (text: string) => hooks.get("input")!({ text }),
       /** 运行命令，返回它新显示的内容。 */
       async command(name: string, args = "") {

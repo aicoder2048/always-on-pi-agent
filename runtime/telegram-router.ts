@@ -10,6 +10,7 @@ import type {
   TelegramMessagePayload,
 } from "../channels/telegram/index.ts";
 import { transaction } from "./db.ts";
+import { installed } from "./registry.ts";
 import {
   consumeConfirmation,
   createConfirmation,
@@ -156,10 +157,16 @@ const LOCAL_ONLY_APPROVAL_NL =
   /(?:帮我|请|立即|直接|马上)?(?:批准|通过|拒绝|驳回)(?:一下)?(?:\s*(?:任务|审批|待审批|请求))?(?:\s*#?\d+|\s*全部|\s*所有)?$/i;
 const LOCAL_ONLY_APPROVAL_QUERY = /(?:什么|哪|有没有|吗|查看|看看|查一下|列出|列表)/;
 
-const LOCAL_ONLY_GRANT_NL =
-  /(?:帮我|请)?(?:授予|授权|赋予|撤回|撤销|收回|取消)(?:一下)?.*(?:权限|授权|长期目标|目标\s*G?\d*|G\d+|news|words)/i;
+/** 停用的应用也算，免得换个说法就绕过。 */
+const localOnlyGrant = () =>
+  new RegExp(
+    String.raw`(?:帮我|请)?(?:授予|授权|赋予|撤回|撤销|收回|取消)(?:一下)?.*(?:权限|授权|长期目标|目标\s*G?\d*|G\d+|${installed()
+      .map(({ id }) => id)
+      .join("|")})`,
+    "i",
+  );
 
-function checkLocalOnlyGuard(text: string, manager: boolean): { actionId: string; message: string } | undefined {
+function checkLocalOnlyGuard(text: string, manager: boolean, grant: RegExp): { actionId: string; message: string } | undefined {
   if (!manager) return undefined;
   if (LOCAL_ONLY_APPROVAL_SLASH.test(text)) {
     return {
@@ -180,7 +187,7 @@ function checkLocalOnlyGuard(text: string, manager: boolean): { actionId: string
         message: "🔒 审批操作仅限本机终端执行，无法在 Telegram 远程批准或拒绝。\n请回本机使用 /aoa:approvals 核对参数并审批。",
       };
     }
-    if (!LOCAL_ONLY_APPROVAL_QUERY.test(text) && LOCAL_ONLY_GRANT_NL.test(text.trim())) {
+    if (!LOCAL_ONLY_APPROVAL_QUERY.test(text) && grant.test(text.trim())) {
       return {
         actionId: "core.local_only_goal",
         message: "🔒 长期授权、撤权与目标修改仅限本机终端执行。\n请回本机使用 /aoa:goals 查看并操作。",
@@ -201,11 +208,11 @@ function matchSlash(
   actions: readonly TelegramActionSpec[],
 ): { action: TelegramActionSpec; args: string } | undefined {
   if (!text.startsWith("/")) return undefined;
-  // Reject @botname syntax and multi-line/control tricks (preserves news-telegram security invariant).
+  // Reject @botname syntax and multi-line/control tricks (security invariant).
   const firstToken = text.split(/\s+/, 1)[0];
   if (firstToken.includes("@")) return undefined;
 
-  // Prefer longest slash/alias match first (e.g. "/words quiz" before "/words").
+  // Prefer longest slash/alias match first (e.g. "/tea brew" before "/tea").
   const candidates: Array<{ trigger: string; action: TelegramActionSpec }> = [];
   for (const action of actions) {
     candidates.push({ trigger: action.slash, action });
@@ -259,6 +266,7 @@ const AMBIGUOUS_PROGRESS_QUERY = /^(?:(?:看看|查一下|查看)?(?:我的?)?(?
 export function createTelegramRouter(options: RouterOptions) {
   const { db, registry, appReceivers, coreExecute, chat, classifier } = options;
   const now = options.now ?? (() => Date.now());
+  const grant = localOnlyGrant();
   installTelegramActionTables(db);
 
   function executeCanonical(
@@ -340,10 +348,8 @@ export function createTelegramRouter(options: RouterOptions) {
 
     // Explicit disambiguation for generic "看看进度/统计" when multiple progress-like actions are active.
     if (manager && AMBIGUOUS_PROGRESS_QUERY.test(text)) {
-      const progressIds = ["words.stats", "news.status", "core.inbox"];
-      const available = progressIds
-        .map((id) => registry.get(id))
-        .filter((a): a is TelegramActionSpec => !!a && a.risk !== "local_only");
+      const inbox = registry.get("core.inbox");
+      const available = [...executable.filter((action) => action.progress), ...(inbox ? [inbox] : [])];
       if (available.length >= 2) {
         return {
           kind: "clarify",
@@ -458,7 +464,7 @@ export function createTelegramRouter(options: RouterOptions) {
     if (pendingReply) return pendingReply;
 
     // Stage 2: Local-only security guard (both Slash & NL)
-    const blocked = checkLocalOnlyGuard(text, manager);
+    const blocked = checkLocalOnlyGuard(text, manager, grant);
     if (blocked) {
       recordAudit(db, {
         eventKey: input.key,

@@ -148,6 +148,7 @@ function createWordsStubReceiver(onQuiz?: () => number): Receiver {
   const actions: readonly TelegramActionSpec[] = [
     {
       id: "words.stats",
+      progress: true,
       app: "words",
       slash: "/words",
       aliases: ["/words status"],

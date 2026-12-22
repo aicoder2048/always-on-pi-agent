@@ -27,12 +27,14 @@ function setup() {
       },
     },
     getKeybindings() as KeybindingsManager,
+    { completing: () => ["words", "tea"] },
   );
   editor.setAutocompleteProvider(
     new CombinedAutocompleteProvider(
       [
         { name: "aoa:" + inspectCommand, getArgumentCompletions: (p) => completeAgent(p, [{ id: "words", agents: () => [worker] }]) },
         { name: "aoa:words", getArgumentCompletions: (p) => complete(["open"], p) },
+        { name: "aoa:tea", getArgumentCompletions: (p) => complete(["brew"], p) },
         { name: "aoa:news", getArgumentCompletions: (p) => complete(["open"], p) },
         { name: "aoa:inbox", getArgumentCompletions: (p) => complete(["main", "12", "11"], p) },
         {
@@ -125,4 +127,15 @@ test("手打空格自动补全 inbox 和 goals 二级参数", async () => {
   assert.deepEqual(await second.type("/aoa:goals "), ["new", "pause", "G1"]);
   await second.type("\x1b");
   assert.deepEqual(await second.type("pause "), ["G1", "G2"]);
+});
+
+test("补齐任意应用的命令后立即列出参数，没有参数的命令不列", async () => {
+  for (const [command, option] of [["tea", "brew"], ["words", "open"]]) {
+    const { type } = setup();
+    await type("/aoa:" + command.slice(0, -1));
+    assert.ok((await type("\t")).includes(option), command);
+  }
+  const { type } = setup();
+  await type("/aoa:new");
+  assert.equal((await type("\t")).includes("open"), false);
 });

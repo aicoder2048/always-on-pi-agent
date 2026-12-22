@@ -220,6 +220,11 @@ export function registerGoalApp(db: DB, app: string, hooks: GoalApp) {
   }
 }
 
+/** 应用没能启动时撤掉它的登记，之后按未启用处理。 */
+export function forgetGoalApp(db: DB, app: string) {
+  apps.get(db)?.delete(app);
+}
+
 export function log(db: DB, id: number, actor: string, detail: string, action?: string, app?: string) {
   db.prepare("INSERT INTO goal_events(goal,actor,detail,created,action,app) VALUES(?,?,?,?,?,?)").run(
     id,

@@ -164,6 +164,10 @@ test("第三方应用只接收显式授权的专属命令，不获得私聊或�
   const { api } = openApp(db, app, new AbortController().signal);
   assert.equal(addonReceiver(db, { ...app, capabilities: [] }, api), undefined);
   assert.equal(addonReceiver(db, { ...app, channels: [] }, api), undefined);
+  const other = { app: "tea", actions: [{ slash: "/tea brew", aliases: ["/hello"] }] } as unknown as Receiver;
+  assert.equal(addonReceiver(db, app, api, [other]), undefined);
+  assert.equal(addonReceiver(db, { ...app, id: "tea" }, api, [other]), undefined);
+  assert.equal(addonReceiver(db, { ...app, id: "status" }, api), undefined);
   const bot = connect([addonReceiver(db, app, api)!], { AOA_TELEGRAM: "on", AOA_CHANNELS: path });
   await poll(bot);
   await poll(

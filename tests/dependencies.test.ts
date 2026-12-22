@@ -91,15 +91,11 @@ test("生产依赖不跨应用，公共入口不静态装载应用，业务层�
 // 宿主里还剩多少处写死的应用标识。逐阶段减少，减少后要同步改小这里，不许新增。
 // 清单与去向见 docs/specs/app-decoupling.md 第 6 节。
 const named: Record<string, number> = {
-  "channels/telegram/index.ts": 8,
-  "channels/tui/command-editor.ts": 2,
-  "channels/tui/views.ts": 2,
+  "channels/telegram/index.ts": 8, // 旧库升级 · 早期通知表改名
   "core/goals.ts": 2, // 旧库升级 · 授权列的历史默认值、反馈回填
   "runtime/db.ts": 7, // 旧库升级 · 归属回填
-  "runtime/migrate.ts": 1,
-  "runtime/registry.ts": 4,
-  "runtime/telegram-router.ts": 7,
-  "runtime/telegram.ts": 3,
+  "runtime/migrate.ts": 1, // 旧库升级 · 题单归属
+  "runtime/registry.ts": 4, // loadApp 的类型重载，第五阶段去掉
 };
 
 function hostFiles() {

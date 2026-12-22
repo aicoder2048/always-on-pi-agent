@@ -45,6 +45,8 @@ export type TelegramActionSpec = {
   slash: string;
   aliases?: readonly string[];
   menuCommand?: BotCommand;
+  /** 能回答笼统的「看看进度」。多个应用都能答时，请用户挑一个。 */
+  progress?: true;
   scope: ActionScope;
   risk: ActionRisk;
   confirmOnNL?: boolean;

@@ -127,6 +127,10 @@ export function registerJobDetails(db: DB, app: string, describe: Describe) {
   descriptions.set(db, hooks);
 }
 
+export function forgetJobDetails(db: DB, app: string) {
+  descriptions.get(db)?.delete(app);
+}
+
 export function callHistory(db: DB, args: string) {
   if (!/^(?:#?\d+|main|E\d+)$/i.test(args)) return "用法 /aoa:inbox 任务号 · /aoa:inbox main · /aoa:inbox E1";
   const main = args.toLowerCase() === "main";

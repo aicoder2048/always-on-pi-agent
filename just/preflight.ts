@@ -43,7 +43,17 @@ try {
     db.close();
   }
   mainPrompt(readText("core/prompts/main-agent.system.md"), "同学");
-  for (const { id, active } of installed()) if (active) loadApp(id)?.preflight?.();
+  for (const { id, active } of installed()) {
+    if (!active) continue;
+    let app;
+    try {
+      app = loadApp(id);
+    } catch (error) {
+      // 宿主启动后会停用它并说明原因，不影响其他应用。
+      console.error(`应用 ${id} 无法加载，本次不启用。${error}`);
+    }
+    app?.preflight?.();
+  }
   const model = readModel();
   checkIdentityChoice();
   console.log(model);

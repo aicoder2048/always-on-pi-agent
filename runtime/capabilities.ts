@@ -102,12 +102,22 @@ export function openApp(db: DB, app: App, signal: AbortSignal, context: Partial<
   // 由宿主执行的任务由宿主恢复。自己执行任务的应用，在 start 中自己恢复。
   if (app.tasks) db.prepare("UPDATE inbox SET status='unknown' WHERE app=? AND status='running'").run(app.id);
   const own: AppRuntime = app.start?.(hostFor(db, app, api, signal, context)) ?? {};
+  // 异步的 start 不被接受，它之后的报错也不能弄崩进程。
+  if (own instanceof Promise) own.catch(() => {});
   const proto = Object.getPrototypeOf(own);
   if (proto !== null && Object.getPrototypeOf(proto) !== null)
     throw new Error(app.id + " 的 start 需返回普通对象");
   for (const name of guarded)
     if (own[name] && !app.capabilities.includes(name)) throw new Error(app.id + " 未获准使用 " + name);
   if (!own.tools !== !app.tools) throw new Error(app.id + " 登记的工具与 start 返回的不一致");
+  const actions = own.telegram?.actions ?? [];
+  const ids = [...actions.map(({ id }) => id), ...(app.telegramActions ?? []).map(({ id }) => `${app.id}.${id}`)];
+  if (
+    (own.telegram && own.telegram.app !== app.id) ||
+    actions.some((action) => action.app !== app.id || !action.id.startsWith(app.id + ".")) ||
+    new Set(ids).size !== ids.length
+  )
+    throw new Error(app.id + " 的 Telegram 动作重复，或不属于这个应用");
   if (app.capabilities.includes("deliver") && !app.capabilities.includes("mail"))
     throw new Error(app.id + " 主动送达还需要 mail 能力");
   if (own.goals) registerGoalApp(db, app.id, own.goals);
