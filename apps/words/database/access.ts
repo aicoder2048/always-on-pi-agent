@@ -3,7 +3,6 @@ import { connection, scopedDatabase, type Store } from "../../../runtime/storage
 import { authorize } from "../../../runtime/permissions.ts";
 import * as jobs from "../../../runtime/db.ts";
 import * as calls from "../../../runtime/calls.ts";
-import * as pulse from "../../../runtime/heartbeat.ts";
 import { migrateFiles } from "../../../runtime/migrate.ts";
 import type { Task } from "../prompts.ts";
 import { installWords } from "./words-db.ts";
@@ -16,8 +15,6 @@ function operation<A extends unknown[], R>(fn: (db: DatabaseSync, ...args: A) =>
 }
 
 export const startCall = operation(calls.startCall);
-export const setHeartbeatState = operation(pulse.setHeartbeatState);
-export const heartbeat = operation(pulse.heartbeat);
 export const takeMail = operation(jobs.takeMail);
 export const decide = operation(jobs.decide);
 export const expireSmalltalk = operation(jobs.expireSmalltalk);

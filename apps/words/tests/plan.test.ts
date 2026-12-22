@@ -6,7 +6,8 @@ import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { openWordsDb as openDb } from "../database/words-db.ts";
 import { enqueue, mail, takeMail } from "../../../runtime/db.ts";
-import { dashboard, statsSnapshot } from "../ui/dashboard.ts";
+import { statsSnapshot } from "../ui/dashboard.ts";
+import { describeOutput } from "../ui/inspection.ts";
 import { notebook } from "../ui/learning.ts";
 import { initialize, queueQuiz } from "../loop.ts";
 import { dailyLimit, dueWords, markWord, reviews, studyPlan, type Review } from "../database/memory.ts";
@@ -125,52 +126,44 @@ test("允许将每日新词设为零，仍可以复习，非法额度报错", (t
   }
 });
 
-test("面板、进度卡与出题共享额度，未学词不计入到期数", (t) => {
+test("学习概览、进度卡与出题共享额度，未学词不计入到期数", (t) => {
   book(t);
   process.env.AOA_DAILY_NEW = "2";
   const now = new Date(2026, 10, 7, 14).getTime();
   const db = openDb();
   t.after(() => db.close());
   initialize(db, "minute");
-  db.prepare("INSERT INTO heartbeat VALUES ('main', 42, '', '', ?, 0, ?)").run(now, now);
-  const home = () => dashboard(db, "idle", "", "minute", now);
-  const view = home();
-  assert.equal(view.book.due, 0);
-  assert.equal(view.book.fresh, 50);
-  assert.match(view.headline, /可学新词 2/);
+  const { book: before } = statsSnapshot(db, "minute", now);
+  assert.equal(before.due, 0);
+  assert.equal(before.fresh, 50);
+  assert.equal(studyPlan(db, now).available, 2);
   const card = notebook(studyPlan(db, now), "minute", "progress", "", now);
   assert.equal(card.rows.filter((row) => row.text.includes("今天可学")).length, 2);
   assert.equal(card.rows.filter((row) => row.text.includes("待安排")).length, 4);
   markWord(db, "w0", true, undefined, now, "minute");
   markWord(db, "w1", false, "拼写", now, "minute");
-  assert.match(home().headline, /新词计划已完成/);
-  assert.doesNotMatch(home().hint, /quiz/);
-  const later = dashboard(db, "idle", "", "minute", now + 60_000);
-  assert.equal(later.book.due, 1);
-  assert.equal(later.plan.available, 0);
-  assert.match(later.hint, /quiz/);
+  const { plan } = statsSnapshot(db, "minute", now);
+  assert.deepEqual([plan.used, plan.limit], [2, 2]);
+  assert.deepEqual(dueWords(db, now), []);
+  const later = now + 60_000;
+  assert.equal(statsSnapshot(db, "minute", later).book.due, 1);
+  assert.equal(studyPlan(db, later).available, 0);
+  assert.deepEqual(dueWords(db, later).map((w) => w.word), ["w1"]);
 });
 
-test("换书后标明未打开的旧题，保留原题并提示跳过方法", (t) => {
+test("换书后标明未打开的旧题，保留原题，新任务改出新词表的题", (t) => {
   book(t);
   const db = openDb();
   t.after(() => db.close());
   initialize(db, "day");
-  const now = Date.now();
-  db.prepare("INSERT INTO heartbeat VALUES ('main', 42, '', '', ?, 0, ?)").run(now, now);
-  const home = () => dashboard(db, "idle", "", "day", now);
-  const previous = dueWords(db);
   const id = queueQuiz(db)!;
   db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(id);
   mail(db, id, "quiz", "本轮练习");
-  assert.equal(home().next, "练习题");
+  const name = () => describeOutput(db, "quiz", id, reviews(db)).name;
+  assert.equal(name(), "练习题");
   writeFileSync("context/apps/words/words.txt", "# 生物医药 · 专题精选\ncell: 细胞\ntissue: 组织");
-  assert.equal(home().next, "旧词表练习题");
-  assert.match(home().hint, /outbox.*done/);
-  assert.equal(home().unread, 1);
+  assert.equal(name(), "旧词表练习题");
   assert.equal(takeMail(db)?.job_id, id);
-  const answering = dashboard(db, "answering", "", "day", now, previous);
-  assert.match(answering.hint, /done.*quiz/);
   const next = queueQuiz(db)!;
   const payload = db.prepare("SELECT payload FROM inbox WHERE id=?").get(next)!.payload;
   assert.deepEqual(
@@ -179,21 +172,17 @@ test("换书后标明未打开的旧题，保留原题并提示跳过方法", (t
   );
 });
 
-test("/stats 与 Header 共用学习统计，查询不改变任务和未读输出，也不复制词表", (t) => {
+test("学习概览只读统计，查询不改变任务和未读输出，也不复制词表", (t) => {
   book(t);
   const db = openDb(":memory:");
   t.after(() => db.close());
   const now = new Date(2026, 11, 19, 17, 30, 10).getTime();
   initialize(db, "minute");
-  db.prepare("INSERT INTO heartbeat VALUES ('main', 42, '待命', '', ?, 0, ?)").run(now, now);
   markWord(db, "w0", false, "答错", now - 60_000, "minute");
   markWord(db, "w1", true, undefined, now, "minute");
   mail(db, 1, "info", "未读消息");
-  const header = dashboard(db, "idle", "", "minute", now);
   db.exec("PRAGMA query_only = ON");
   const stats = statsSnapshot(db, "minute", now);
-  assert.deepEqual(stats.book, header.book);
-  assert.deepEqual(stats.rounds, header.rounds);
   assert.deepEqual(stats.rounds, [1, 1, 0, 0, 0]);
   assert.equal(stats.book.due, 1);
   assert.equal(stats.plan.used, 2);

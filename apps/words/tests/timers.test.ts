@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { openWordsDb as openDb } from "../database/words-db.ts";
 
 import { initialize } from "../loop.ts";
-import { heartbeatCard, origin } from "../ui/dashboard.ts";
+import { heartbeatCard, origin } from "../../../runtime/heartbeat.ts";
 import { timerCard, timerState } from "../timers.ts";
 
 test("Timer 的两种任务独立暂停与恢复，心跳快照同步显示闲聊状态", (t) => {

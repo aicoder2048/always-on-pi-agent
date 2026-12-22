@@ -176,22 +176,6 @@ export const queries = {
       .run(...args),
   waitingCount: (db: Store<"words">) =>
     words(db).prepare(`SELECT COUNT(*) AS n FROM inbox WHERE app='words' AND status='waiting'`).get(),
-  recentTasks: (db: Store<"words">) =>
-    words(db)
-      .prepare(
-        `SELECT id, kind, json_extract(payload, '$.source') AS source, status,
-      strftime('%m-%d %H:%M', created / 1000, 'unixepoch', 'localtime') AS time
-    FROM inbox WHERE app='words' ORDER BY id DESC LIMIT 3`,
-      )
-      .all(),
-  pendingTasks: (db: Store<"words">) =>
-    words(db)
-      .prepare(
-        `SELECT id, kind, json_extract(payload, '$.source') AS source, status
-    FROM inbox WHERE app='words' AND status IN ('waiting', 'running', 'pending')
-    ORDER BY status='running' DESC, id`,
-      )
-      .all(),
   unread: (db: Store<"words">) =>
     words(db)
       .prepare(`SELECT kind, job_id FROM outbox WHERE app='words' AND status='unread' ORDER BY id`)

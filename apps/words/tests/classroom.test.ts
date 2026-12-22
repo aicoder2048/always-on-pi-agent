@@ -1,15 +1,9 @@
-import {sampleBook} from "./fixtures/book.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { dashboard, heartbeat, state } from "../ui/dashboard.ts";
-import { openWordsDb as openDb } from "../database/words-db.ts";
-import { enqueue, mail } from "../../../runtime/db.ts";
-import { initialize } from "../loop.ts";
-import { remember } from "../database/memory.ts";
 import { readWords } from "../words.ts";
 
 const books = {
@@ -76,30 +70,4 @@ test("正式词库和课堂词表都需要确认才替换已有词表", (t) => {
     assert.notEqual(choose("y\n", ...args).status, 0);
     assert.equal(readFileSync(path, "utf8"), old);
   }
-});
-
-test("心跳超时优先于审批、工具、答题和新输出", (t) => {
-  sampleBook(t);
-  const db = openDb(":memory:");
-  t.after(() => db.close());
-  initialize(db, "minute");
-  db.prepare("INSERT INTO heartbeat VALUES ('main', 42, '', '', ?, 0, ?)").run(Date.now(), Date.now());
-  remember(db, "name", "小明");
-  const title = (answering = false) => {
-    const view = dashboard(db, answering ? "answering" : "idle", "mark_word", "minute");
-    return view.title + " " + view.status;
-  };
-  assert.match(title(), /青鸟 · 小明的常驻智能体.*待命/);
-  const id = enqueue(db, { kind: "chat_task", request: "查进度" });
-  mail(db, id, "info", "进度");
-  assert.match(title(), /有新输出/);
-  assert.match(title(true), /答题中/);
-  db.exec("UPDATE inbox SET status='running'");
-  assert.match(title(true), /执行中.*mark_word/);
-  enqueue(db, { kind: "chat_task", request: "删词" });
-  db.exec("UPDATE inbox SET status='waiting' WHERE status='pending'");
-  assert.match(title(true), /等你批准/);
-  const h = heartbeat(db)!;
-  assert.match(state(h, h.beat + 12000), /等你批准/);
-  assert.match(state(h, h.beat + 12001), /晕倒了/);
 });
