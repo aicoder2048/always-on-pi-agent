@@ -3,13 +3,13 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { clean } from "../channels/tui/cards.ts";
-import { callHistory } from "../runtime/calls.ts";
-import { readModel } from "../core/config.ts";
-import { openDb } from "../runtime/db.ts";
-import { installGoals } from "../core/goals.ts";
-import { createNews } from "../apps/news/engine.ts";
-import { caseNames, verifyExploration } from "../apps/news/tests/fixtures/exploration.ts";
+import { clean } from "../../../channels/tui/cards.ts";
+import { callHistory } from "../../../runtime/calls.ts";
+import { readModel } from "../../../core/config.ts";
+import { openDb } from "../../../runtime/db.ts";
+import { installGoals } from "../../../core/goals.ts";
+import { createNews } from "../engine.ts";
+import { caseNames, verifyExploration } from "../tests/fixtures/exploration.ts";
 
 function checks(files: string[]) {
   const result = spawnSync(

@@ -59,7 +59,7 @@ verify-v2 target='all' example='':
         all)
             if [ -n "$2" ]; then echo '指定案例请用 just verify-v2 autonomy 或 autonomy-offline' >&2; exit 2; fi
             exec node --test tests/identity.test.ts tests/session-entry.test.ts tests/session-host.test.ts apps/words/tests/goals.test.ts tests/v2.test.ts apps/words/tests/autonomy-cases.test.ts ;;
-        autonomy|autonomy-offline) exec node just/verify-autonomy.ts "$1" ${2:+"$2"} ;;
+        autonomy|autonomy-offline) exec node apps/words/just/verify-autonomy.ts "$1" ${2:+"$2"} ;;
         *) echo '用法  just verify-v2 [autonomy | autonomy-offline] [案例名 | list | random | all | holdout]' >&2; exit 2 ;;
     esac
 
@@ -68,7 +68,7 @@ verify-v21 target='all' example='':
     #!/bin/sh
     set -eu
     unset AOA_IDENTITY AOA_SESSIONS AOA_WORDS AOA_NEWS AOA_DAILY_NEW STUB_PI
-    exec node just/verify-v21.ts "$1" ${2:+"$2"}
+    exec node apps/news/just/verify-v21.ts "$1" ${2:+"$2"}
 
 # V2.1.1 离线验收。demo 创建独立样例网页，在 macOS 上用本机语音制作样例音频
 verify-v211 target='all':

@@ -1,8 +1,8 @@
-import { clean } from "../channels/tui/cards.ts";
-import { agentName, readModel } from "../core/config.ts";
-import { runPlanner } from "../apps/words/worker-runner.ts";
-import { caseNames, loadCases } from "../apps/words/tests/fixtures/autonomy-cases.ts";
-import { offlinePlanner, verifyAutonomy } from "../apps/words/tests/fixtures/autonomy.ts";
+import { clean } from "../../../channels/tui/cards.ts";
+import { agentName, readModel } from "../../../core/config.ts";
+import { runPlanner } from "../worker-runner.ts";
+import { caseNames, loadCases } from "../tests/fixtures/autonomy-cases.ts";
+import { offlinePlanner, verifyAutonomy } from "../tests/fixtures/autonomy.ts";
 
 async function main() {
   const [mode, selector, ...extra] = process.argv.slice(2);

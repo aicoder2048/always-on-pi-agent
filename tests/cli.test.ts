@@ -113,8 +113,8 @@ test("verify-v2 默认离线，只有指定 autonomy 才进入真实规划，未
   assert.match(all, /^--test\n.*tests\/v2\.test\.ts/s);
   assert.equal(just(["verify-v2", "all"]), all);
   for (const target of ["autonomy", "autonomy-offline"]) {
-    assert.equal(just(["verify-v2", target]), `just/verify-autonomy.ts\n${target}\n`);
-    assert.equal(just(["verify-v2", target, "rhythm"]), `just/verify-autonomy.ts\n${target}\nrhythm\n`);
+    assert.equal(just(["verify-v2", target]), `apps/words/just/verify-autonomy.ts\n${target}\n`);
+    assert.equal(just(["verify-v2", target, "rhythm"]), `apps/words/just/verify-autonomy.ts\n${target}\nrhythm\n`);
   }
   assert.notEqual(run(["verify-v2", "all", "rhythm"]).status, 0);
   const typo = run(["verify-v2", "autonom"]);
