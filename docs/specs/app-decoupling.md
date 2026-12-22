@@ -1,6 +1,6 @@
 # 应用解耦：让青鸟不认识任何一个应用
 
-**状态**　设计已确认，Stage 1 至 4 完成，Stage 5 待开始　｜　**更新**　2026-12-22　｜　**代码基线**　`0600cf3`
+**状态**　五个阶段全部完成，真实工作区待升级　｜　**更新**　2026-12-22　｜　**代码基线**　见下表
 
 **目标**　宿主只认一份应用契约。装上、停用、移走或换成第三方应用，都不改宿主代码。Words 和 News 与示例应用走同一条路。
 
@@ -14,11 +14,11 @@
 | 2 目标系统通用化 | 已完成，Words 试验已冻结 | `1767698`、`67dc0ae`、`4d1d409`、`5b60480`、`b2a2932` |
 | 3 契约与只读贡献 | 已完成 | `93b9aec`、`fd69108`、`5972c94`、`0f76188`、`02b43c5`、`e2b0b7c` |
 | 4 取消特权通道 | 已完成 | `2942578`、`2117788`、`5733c76`、`76a3e08`、`0600cf3` |
-| 5 清单、守门与验收 | 未开始，下一步 | |
+| 5 清单、守门与验收 | 已完成 | `bee3eab`、`b1947cb`、`c0f5fc1`、`eb4cbbf`、`aa10787`、`ed109c0`、`68de95d` |
 
 提交都在本地 `main`，尚未推送。真实数据库还没有升级，首次用新代码启动时才会迁移。
 
-第 5 节已实现，其中 Words 的授权、反馈和规划随后冻结。第 4 节的契约已接通，以 [app-api.ts](../../runtime/app-api.ts) 为准，与最初设计的差异见 [Stage 4 的出入](#stage-4-取消特权通道)。`app.json` 尚未实现。
+第 5 节已实现，其中 Words 的授权、反馈和规划随后冻结。第 4 节的契约已接通，以 [app-api.ts](../../runtime/app-api.ts) 为准，与最初设计的差异见 [Stage 4](#stage-4-取消特权通道) 和 [Stage 5](#stage-5-清单守门与验收) 的出入。
 
 ## 1. 开工前的情况
 
@@ -64,7 +64,7 @@
 
 | 问题 | 谁决定 | 存在哪里 |
 |---|---|---|
-| 应用想用什么能力 | 应用作者 | `apps/<id>/app.json` 的 `capabilities`（新增） |
+| 应用想用什么能力 | 应用作者 | `apps/<id>/app.json` 的 `capabilities` |
 | 宿主准许什么能力 | 安装者 | [installed.json](../../apps/installed.json) 的 `allow` |
 | 这台机器要不要启动 | 使用者 | `context/apps.json`，由 `just apps` 管理 |
 
@@ -79,7 +79,7 @@
   "capabilities": ["jobs", "mail", "tools", "web"], "channels": ["tui", "web"] }
 ```
 
-入口 `index.ts` 导出一个模块（`AppModule`），`start(host)` 返回运行接口（`AppRuntime`），除标识、版本、能力和渠道外都可以省略。完整类型与说明只写在 [app-api.ts](../../runtime/app-api.ts)，这里不再抄一份。
+五项都必填，只写在这里，`index.ts` 不重复。入口 `index.ts` 导出命令、任务和 `start` 等，与清单合成一个模块（`AppModule`），`start(host)` 返回运行接口（`AppRuntime`），都可以省略。完整类型与说明只写在 [app-api.ts](../../runtime/app-api.ts)，这里不再抄一份。
 
 | 类别 | `AppRuntime` 的成员 |
 |---|---|
@@ -93,11 +93,11 @@
 
 规则：
 
-1. **简单应用保持简单。** 现有 `commands`、`tasks`、`summary` 写法继续可用，由适配层转成上述结构。[接入文档](../../apps/README.md)里的 hello 应用不改也能跑。
+1. **简单应用保持简单。** 现有 `commands`、`tasks`、`summary` 写法继续可用，由适配层转成上述结构。[接入文档](../../apps/README.md)里的 hello 应用只需补一份 `app.json`，代码不变。
 2. **宿主只遍历，不点名。** 需要应用参与时，遍历已启动的 `AppRuntime`。
 3. **命令先登记，后启用。** Pi 命令在挂载扩展时登记，那时应用还没启动，所以命令名和说明必须是静态的。宿主为每个应用自动登记 `/aoa:<id>` 和 `open`。
 4. **坏应用不拖垮青鸟。** 单个应用启动失败时回滚它的事务，青鸟继续启动，`/aoa:app` 和该应用的命令都说明失败原因。与宿主或其他应用重名的命令、未获准的能力，也只停用这个应用，不覆盖已有命令。运行中 `poll` 报错只提示。
-5. **应用只从一处引用宿主。** 新增 `runtime/app-api.ts` 汇总公开接口，宿主内部重构不再牵动应用。
+5. **应用只从一处引用宿主。** `runtime/app-api.ts` 汇总公开的类型和函数，宿主内部重构不再牵动应用。
 
 ## 5. 目标系统
 
@@ -178,14 +178,14 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 | `channels/tui/command-editor.ts` | 命令正则里的应用名 | 已完成 · 由已登记且有补全的命令生成 | 4 |
 | `runtime/telegram.ts`、`telegram-router.ts` | 保留词、`progressIds`、`startSite` | 已完成 · 保留词取自其他接收器，动作声明 `progress`，`channelReady()` | 4 |
 | `apps/news/database/schema.ts` | 在公共 `outbox` 上建 `one_news_delivery` 索引 | 已完成 · 加上 `app='news'` 条件，由 News 保留 | 4 |
-| `runtime/registry.ts` | `loadApp` 的 Words、News 类型重载 | 统一返回 `AppModule` | 5 |
-| `just/verify-autonomy.ts`、`verify-v21.ts`、`justfile` | 应用专用脚本 | 移到 `apps/<id>/just/`，原命令名保留 | 5 |
+| `runtime/registry.ts` | `loadApp` 的 Words、News 类型重载 | 已完成 · 统一返回 `AppModule` | 5 |
+| `just/verify-autonomy.ts`、`verify-v21.ts`、`justfile` | 应用专用脚本 | 已完成 · 移到 `apps/<id>/just/`，原命令名保留 | 5 |
 
 **允许保留应用名的地方**：旧库迁移（`runtime/db.ts` 的归属回填、`runtime/migrate.ts`、`channels/telegram/index.ts` 的旧表搬迁、第 5 节的反馈回填）、测试、文档、`justfile` 中转发到应用目录的命令。
 
 ## 7. 已确认的决定
 
-2026-12-22 用户确认全部按建议执行。决定 1、2、3、6、7 已在 Stage 1 落实，决定 5 已在 Stage 2 落实，决定 4 和 8 已在 Stage 4 落实，决定 9 待 Stage 5 落实。
+2026-12-22 用户确认全部按建议执行。决定 1、2、3、6、7 已在 Stage 1 落实，决定 5 已在 Stage 2 落实，决定 4 和 8 已在 Stage 4 落实，决定 9 已在 Stage 5 落实。
 
 | # | 问题 | 决定 | 理由 |
 |---|---|---|---|
@@ -381,19 +381,43 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 
 **Success Criteria**: 第 9 节全部通过。
 **Tests**: 见第 9 节。
-**Status**: Not Started
+**Status**: Complete（2026-12-22）
+
+**结果**
+
+- `just check`、`just test`（408 项，原 390 项）和全部离线 `verify-*` 通过，其中新增的 `just verify-plugins` 有 87 项。
+- 例外名单剩 4 个文件，都是第 6 节允许的旧库升级代码。
+- [示例应用](../../tests/fixtures/atlas/index.ts)用到契约的每个成员，参与类型检查。以后契约加了成员而示例没用到，测试会失败。
+- 应用没通过启动前检查，或在 `start` 返回后才失败，都只停用它自己。后一种情况会调用它的 `close()`，退出时等它收尾。
+- 真实库副本演练：四种组合依次启动，身份、目标、进度、练习记录、简报、任务、未读和记忆都不变，外键与完整性正常。Telegram 沿用旧游标和回执，网络全部用替身，没有重发。
+- 回退演练：旧代码拒绝打开升级后的库，提示「目标数据库版本不兼容」。代码连同 `context/` 备份一起恢复后正常。
+- 真实 Pi 在真实库副本上跑通四种组合，另加「启用 Words 但词表缺失」：青鸟和 News 照常，启动提示与 `/aoa:app` 都写明原因。没有触发模型调用。
+
+**与原计划的出入**
+
+- 缺 `app.json` 的应用不会加载，也不回退到执行代码再看能力。第三方应用升级时要补这份文件。
+- 清单里的 `name` 用在所有显示应用名的地方，停用的应用也一样。
+- 应用原先直接引用约 20 个宿主文件，现在全部经过 `runtime/app-api.ts`，它因此转出函数，不再只有类型。代价是每次启动子智能体多约 0.05 秒。
+- `apps/<id>/tests` 与 `apps/<id>/just` 不受「只经契约引用」的限制，它们要搭建宿主环境。
+- Words 不再自己查启停开关。没启用时宿主本来就不会启动它。
+
+**没有验证**
+
+- 真实 Telegram 机器人、真实模型回复和线上检索。
+- 真实工作区还没有升级，见[风险与回退](#10-风险与回退)。
+- Stage 1 遗留的 News 断线补读自动测试和架构图集重画仍未做，不影响使用。
 
 ## 9. 完成标准
 
-下列检查都写成自动测试。
+下列检查都写成自动测试，用 `just verify-plugins` 运行。
 
-- [ ] **删得掉。** 副本中删除 `apps/words` 与 `apps/news` 后，对 `core`、`runtime`、`channels`、`services`、`extensions`、`just` 做类型检查并通过，青鸟正常启动和聊天。顶层 `tests/` 中的跨应用测试不在检查范围内。
-- [ ] **不加载。** 裸启动加载的应用文件为 0，不建应用数据表，提示词不含应用名。
-- [ ] **不点名。** 扫描 `core`、`runtime`、`channels`、`services`、`extensions`，除第 6 节允许的迁移代码外没有应用标识。这项从 Stage 2 起使用逐阶段缩短的例外名单，不允许新增。名单已在 Stage 2 建立，Stage 4 后余 5 个文件，只剩 `registry.ts` 一处待清。
-- [ ] **不偷引。** [依赖测试](../../tests/dependencies.test.ts) 目前放行仅类型引用，改为宿主对应用的任何引用都算违规。反向也检查：应用引用宿主只能经过 `runtime/app-api.ts`。
-- [ ] **接得上。** 一个测试用应用用到契约中的每个接口，包括工具、网页、定时概览、未读展示、Telegram 和目标授权，宿主代码零改动。
-- [ ] **越不了权。** 应用声明了未获准的能力时，在执行其代码前拒绝；未登记的目录不会加载。
-- [ ] **不丢数据。** 旧库升级后，身份、目标、授权、未读、练习进度和简报编号保持不变；停用再启用后仍可继续。
+- [x] **删得掉。** 副本中删除 `apps/words` 与 `apps/news` 后，对 `core`、`runtime`、`channels`、`services`、`extensions`、`just` 做类型检查并通过，青鸟正常启动和聊天。顶层 `tests/` 中的跨应用测试不在检查范围内。
+- [x] **不加载。** 裸启动加载的应用文件为 0，不建应用数据表，提示词不含应用名。
+- [x] **不点名。** 扫描 `core`、`runtime`、`channels`、`services`、`extensions`，除第 6 节允许的迁移代码外没有应用标识。这项从 Stage 2 起使用逐阶段缩短的例外名单，不允许新增。名单在 Stage 2 建立，现余 4 个旧库升级文件。
+- [x] **不偷引。** [依赖测试](../../tests/dependencies.test.ts) 把宿主对应用的任何引用都算违规，仅类型引用也不例外。反向也检查：应用引用宿主只能经过 `runtime/app-api.ts`。
+- [x] **接得上。** 一个测试用应用用到契约中的每个接口，包括工具、网页、定时概览、未读展示、Telegram 和目标授权，宿主代码零改动。
+- [x] **越不了权。** 应用声明了未获准的能力时，在执行其代码前拒绝；未登记的目录不会加载。
+- [x] **不丢数据。** 旧库升级后，身份、目标、授权、未读、练习进度和简报编号保持不变；停用再启用后仍可继续。
 
 ## 10. 风险与回退
 

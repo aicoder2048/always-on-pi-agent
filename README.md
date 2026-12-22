@@ -8,9 +8,11 @@
 
 **V2.1.3 至 V2.1.5**　[极简验收](docs/v2.1.5-quickstart.md) · [交互设计](docs/architecture/v2.1.3-v2.1.5-interaction-plan.md)。运行 `just verify-v215` 离线验证独立控制台、跨端答题和并行调研。
 
+**应用解耦**　青鸟不认识任何一个应用，Words、News 和第三方应用走同一份契约。[接入应用](apps/README.md) · [设计与结果](docs/specs/app-decoupling.md)。运行 `just verify-plugins` 离线验证移走、停用、越权和旧库升级。应用没通过自己的启动前检查时，青鸟照常启动，用 `/aoa:app` 看原因。
+
 **V2.1.2**　[极简验收](docs/v2.1.2-quickstart.md) · [应用登记](apps/README.md) · [架构与迁移](docs/architecture/v2.1.2-app-boundaries.md)。运行 `just verify-v212`，验证移走两个应用后青鸟仍能恢复会话，装回后保留进度并遵守撤权。
 
-首次升级前退出 Pi，备份整个 `context/`、旧的 `models/` 和外部渠道配置。应用首次启用时复制并校验旧文件，原件保留。新旧内容冲突时先核对两份文件再重启。
+首次升级前退出 Pi，备份整个 `context/`、旧的 `models/` 和外部渠道配置。应用解耦会升级数据库，升级后旧代码打不开它，回退时要把代码和 `context/` 备份一起恢复。应用首次启用时复制并校验旧文件，原件保留。新旧内容冲突时先核对两份文件再重启。
 
 **V2.1.1**　News 支持多源调研、定时简报、网页检索、朗读和 Telegram。用 `just verify-v211` 离线检查，用 `just verify-v211 demo` 直接试读、试听。[极简验收与配置](docs/v2.1.1-quickstart.md) · [迁移范围](docs/architecture/v2.1.1-news.md)。
 

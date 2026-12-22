@@ -30,6 +30,8 @@ export const tasks = { greet: () => "固定回执" };
 
 `allow` 是你准许的能力。`app.json` 要的超出 `allow`、缺项或标识对不上时，宿主不执行它的代码，只停用它。没有登记的目录不会加载。
 
+这份示例、完整的[示例应用](../tests/fixtures/atlas/index.ts)和守门测试用 `just verify-plugins` 验证。
+
 重启后在控制台或 `/aoa:app` 查看摘要，输入 `/aoa:hello`，稍等一秒用 `/aoa:outbox` 读取回执。[集成测试](../tests/app-boundaries.test.ts) 会在副本中自动完成这一步，另测重复命令和越权声明。应用启动失败时只停用它自己，用 `/aoa:app` 或 `/aoa:<标识>` 看原因，数据不变，修好后重启。
 
 控制台接受纯文本摘要，或返回 `{ text, shortcuts, timers }`。例如 `{ text: "问候服务准备就绪", shortcuts: ["/aoa:hello"] }`。快捷命令必须由该应用注册，省略时取前两条。应用自行管理定时器时，可通过 `timers: { active, paused }` 补充宿主未统计的数量。
@@ -80,6 +82,8 @@ export function start({ api }: AppHost): AppRuntime {
 | `poll()`、`close()` | 宿主每次轮询时调用，上一次未结束则跳过，报错只提示。退出时等待 `close()` 收尾 |
 
 模块还可导出 `jobLabels`（Inbox 中的任务来源，键为 `种类` 或 `种类:来源`）和 `preflight()`（启动前检查，`just aoa` 和宿主各调用一次，此时没有数据库。抛错只停用这个应用，原因写在启动提示和 `/aoa:app`，数据不变）。
+
+应用引用宿主代码只能经过 [app-api.ts](../runtime/app-api.ts)，仅类型引用也一样。`transaction`、`connection` 等数据库函数只能在应用自己的 `database/` 目录里使用。宿主不引用任何应用。这几条由[依赖测试](../tests/dependencies.test.ts)检查。
 
 `start` 的参数还提供 `show`、`notify`、`report`、`unit`、`identityVersion` 等，见 `AppHost`。应用自己起的定时器和请求要监听 `signal`，退出或启动失败时立即停下。
 
