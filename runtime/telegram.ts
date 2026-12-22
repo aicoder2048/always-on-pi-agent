@@ -372,6 +372,8 @@ function buildCoreActions(): readonly TelegramActionSpec[] {
 export type ConnectTelegramOptions = {
   apps: string[];
   receivers: Receiver[];
+  /** 主动推送输出的应用。没有自己的接收器时，只发不收。 */
+  pushes?: readonly { app: string; title: string }[];
   remote?: Host["remote"];
   warn(message: string): void;
   /** 连接成功且能发消息时调用。 */
@@ -670,7 +672,18 @@ export function connectTelegram(
       env.AOA_TELEGRAM_CHAT === "on" || (env.AOA_TELEGRAM_CHAT !== "off" && config.chat !== false);
     const chat = chatEnabled ? remote : undefined;
     const { receiver, registry } = buildCoreHostReceiver(db, options, receivers, chat);
-    const channel = openTelegram(db, config, [receiver, ...receivers], {
+    const { pushes = [] } = options;
+    const silent = pushes
+      .filter(({ app }) => !receivers.some((receiver) => receiver.app === app))
+      .map(({ app }): Receiver => ({
+        app,
+        accept: () => undefined,
+        finished: () => false,
+        scheduled: () => [],
+        message: () => false,
+      }));
+    const channel = openTelegram(db, config, [receiver, ...receivers, ...silent], {
+      pushes,
       syncMenu: env.AOA_TELEGRAM_MENU !== "off",
       menuCommands: registry.menuCommands(),
     });

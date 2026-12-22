@@ -100,6 +100,8 @@ export type Receiver = {
 export type OpenTelegramOptions = {
   syncMenu?: boolean;
   menuCommands?: readonly BotCommand[];
+  /** 这些应用的输出主动推给管理私聊，每条一次。 */
+  pushes?: readonly { app: string; title: string }[];
 };
 
 function install(db: DB) {
@@ -153,9 +155,14 @@ export function openTelegram(
     install(db);
     const suppress = db.prepare(
       `UPDATE telegram_events SET state='silent', body=''
-      WHERE app=? AND bot=? AND job IS NULL AND kind!='receipt' AND state='pending'`,
+      WHERE app=? AND bot=? AND job IS NULL AND kind NOT IN ('receipt','mail') AND state='pending'`,
     );
     for (const app of routes.keys()) suppress.run(app, bot);
+    if (!options.pushes?.length) return;
+    db.exec(`CREATE TABLE IF NOT EXISTS telegram_pushes(
+      bot TEXT NOT NULL, app TEXT NOT NULL, cursor INTEGER NOT NULL, PRIMARY KEY(bot,app)
+    )`);
+    queuePushes(true);
   });
 
   function eventState(kind: string): "silent" | "acked" | "pending" {
@@ -249,7 +256,28 @@ export function openTelegram(
     return config.chatIds.includes(chat) && (!managed || chat === manager);
   }
 
+  /**
+   * 把新输出排进发送队列。位置与事件同一事务保存，重启和重放都不重复。
+   * 刚连接时，离线期间的输出只补推一天内仍未读的，首次连接不推历史。
+   */
+  function queuePushes(connecting = false) {
+    if (!manager || !authorized(manager, true)) return;
+    for (const { app, title } of options.pushes ?? []) {
+      const last = Number(db.prepare("SELECT max(id) id FROM outbox WHERE app=?").get(app)?.id ?? 0);
+      const cursor = db.prepare("SELECT cursor FROM telegram_pushes WHERE bot=? AND app=?").get(bot, app)?.cursor;
+      if (cursor === last) continue;
+      if (cursor !== undefined)
+        db.prepare(
+          `INSERT OR IGNORE INTO telegram_events(event,app,bot,chat,managed,job,kind,body)
+          SELECT 'mail:'||app||':'||?||':'||id,app,?,?,1,NULL,'mail',substr(?||char(10)||body,1,4000) FROM outbox
+          WHERE app=? AND id>? AND (?=0 OR (status='unread' AND created>?)) ORDER BY id`,
+        ).run(bot, bot, manager, title, app, cursor, Number(connecting), Date.now() - 86_400_000);
+      db.prepare("INSERT OR REPLACE INTO telegram_pushes VALUES(?,?,?)").run(bot, app, last);
+    }
+  }
+
   function queueResults() {
+    queuePushes();
     const insert = db.prepare(
       "INSERT OR IGNORE INTO telegram_events(event,app,bot,chat,managed,job,kind) VALUES (?,?,?,?,?,?,'done')",
     );
@@ -392,13 +420,16 @@ export function openTelegram(
       const receiver = routes.get(String(row.app));
       const chat = String(row.chat);
       if (!receiver || !authorized(chat, Boolean(row.managed))) continue;
-      const message = receiver.message({
-        kind: String(row.kind),
-        job: row.job === null ? null : Number(row.job),
-        body: String(row.body),
-        manager: chat === manager,
-        site: origin(receiver),
-      });
+      const message =
+        row.kind === "mail"
+          ? { text: String(row.body) }
+          : receiver.message({
+              kind: String(row.kind),
+              job: row.job === null ? null : Number(row.job),
+              body: String(row.body),
+              manager: chat === manager,
+              site: origin(receiver),
+            });
       if (message === false) {
         db.prepare("UPDATE telegram_events SET state='silent',body='' WHERE event=? AND state='pending'").run(
           row.event,

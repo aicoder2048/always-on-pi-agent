@@ -110,6 +110,7 @@ export function workspace(
   const replies: Reply[] = [];
   const updates: { update_id: number }[] = [];
   const sent: string[] = [];
+  let limited = 0;
   const real = globalThis.fetch;
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
@@ -127,7 +128,10 @@ export function workspace(
       const body = JSON.parse(String(init!.body));
       if (url.endsWith("/getUpdates"))
         return Response.json({ ok: true, result: updates.filter((u) => u.update_id >= body.offset) });
-      if (url.endsWith("/sendMessage")) sent.push(body.text);
+      if (url.endsWith("/sendMessage")) {
+        if (limited-- > 0) return Response.json({ ok: false, error_code: 429, parameters: { retry_after: 60 } });
+        sent.push(body.text);
+      }
       return Response.json({ ok: true, result: true });
     }
     if (!/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])[:/]/.test(url)) assert.fail("不应联网 " + url);
@@ -240,6 +244,10 @@ export function workspace(
     requests,
     replies,
     sent,
+    /** 让接下来几次发送被 Telegram 限流。 */
+    limit(times: number) {
+      limited = times;
+    },
     tick,
     get db() {
       return reader!;

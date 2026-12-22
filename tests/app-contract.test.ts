@@ -66,6 +66,9 @@ test("第三方应用提供统计、网页、未读卡片、目标和 Telegram�
 
   assert.match(await h.command("water", "月季"), /任务 #1/);
   await c.until(() => assert.equal(c.count("outbox WHERE status='unread'"), 1));
+  for (let i = 0; i < 3; i++) await c.until(() => {});
+  assert.equal(c.count("outbox WHERE status='unread'"), 1);
+  assert.deepEqual(c.sent, []);
   assert.match(await h.command("outbox", "list"), /花园日志.*浇了 月季/);
   assert.match(await h.command("outbox"), /花园 #1.*浇了 月季.*true/);
   assert.equal(c.count("outbox WHERE status='unread'"), 0);

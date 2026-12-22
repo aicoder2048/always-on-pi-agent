@@ -99,6 +99,8 @@ export function openApp(db: DB, app: App, signal: AbortSignal, context: Partial<
     throw new Error(app.id + " 的 start 需返回普通对象");
   for (const name of guarded)
     if (own[name] && !app.capabilities.includes(name)) throw new Error(app.id + " 未获准使用 " + name);
+  if (app.capabilities.includes("deliver") && !app.capabilities.includes("mail"))
+    throw new Error(app.id + " 主动送达还需要 mail 能力");
   if (own.goals) registerGoalApp(db, app.id, own.goals);
   let running: Promise<void> | undefined;
   let polling: Promise<void> | undefined;

@@ -91,6 +91,7 @@ export type AppRuntime = {
   channelReady?(config: { tailscaleReports?: string }): void;
 };
 
+/** 声明能力 `deliver` 后，输出会主动送达：终端空闲时直接展示，Telegram 推给管理私聊。 */
 export type AppMail = {
   /** 未读清单里的一行。 */
   describe?(mail: SessionMail): { text: string; detail?: string };

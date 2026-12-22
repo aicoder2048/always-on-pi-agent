@@ -60,6 +60,8 @@ export type HostOptions = {
   busy(): boolean;
   apps?: readonly LiveApp[];
   mailApps?: readonly string[];
+  /** 空闲时直接展示输出的应用。 */
+  deliverApps?: readonly string[];
   timer?(args: string): Card | string;
   quizUnavailable?(): string;
   approvals?(): Display;
@@ -240,6 +242,20 @@ export async function openSessionHost(opts: HostOptions) {
     if (mail.app === "words") return words!.open(mail, true);
     show(appOf(mail.app)?.mail?.card?.(mail) ?? card(`${mail.app} · #${mail.id}`, clean(mail.body)));
     consume(mail.app, mail.id);
+  }
+  /** 空闲时逐条展示主动送达的输出。画不出来的留在未读，不挡住后面的。 */
+  function deliver() {
+    words?.deliver();
+    if (!opts.deliverApps?.length || sm.snapshot().running || opts.busy()) return;
+    let failure: unknown;
+    for (const mail of unread([...opts.deliverApps])) {
+      try {
+        return readMail(mail);
+      } catch (error) {
+        failure ??= error;
+      }
+    }
+    if (failure) throw failure;
   }
   function outbox(args: string): Display | void {
     if (!mailApps.size) return "Outbox 暂无输出，应用已停用或未安装。";
@@ -439,7 +455,7 @@ export async function openSessionHost(opts: HostOptions) {
     destination: () => (target ? status() : undefined),
     currentSession: () => status(true),
     activity,
-    deliver: () => words?.deliver(),
+    deliver,
     denied: (id: number) => (words ? words.denied(id) : paused),
     input,
     outbox,

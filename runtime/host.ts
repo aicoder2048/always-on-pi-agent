@@ -82,6 +82,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
   const mailApps = addons
     .filter((app) => app.channels.includes("tui") && app.capabilities.includes("mail"))
     .map((app) => app.id);
+  const deliverApps = addons.filter((app) => app.capabilities.includes("deliver"));
   const extra = new Map<string, ReturnType<typeof openApp>>();
   const modules = new Map(
     [wordModule, ...addons].flatMap((app) => (app ? [[app.id, app] as const] : [])),
@@ -304,6 +305,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         timer: coach?.timer,
         apps: live,
         mailApps,
+        deliverApps: deliverApps.map((app) => app.id).filter((id) => mailApps.includes(id)),
         ...coach?.hooks,
         identityVersion: workspace.identity.version,
       });
@@ -316,6 +318,9 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         });
         telegram = connectTelegram(db, {
           receivers,
+          pushes: deliverApps
+            .filter((app) => app.channels.includes("telegram") && app.capabilities.includes("telegram"))
+            .map(({ id }) => ({ app: id, title: appName(id) })),
           apps: entries.filter((e) => e.active).map((e) => e.id),
           remote: host.remote,
           warn: (text) => ctx.ui.notify(text, "warning"),
