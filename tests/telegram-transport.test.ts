@@ -315,3 +315,76 @@ test("rejected sends retry, closing during a send leaves its result unknown and 
   assert.match(next.status(), /1 条投递失败或结果未知/);
   await next.close();
 });
+
+test("callback_query auth, answerCallbackQuery, cross-app reply routing and opt-in setMyCommands", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  const previous = process.env.TELEGRAM_BOT_TOKEN;
+  process.env.TELEGRAM_BOT_TOKEN = "123:fake";
+  t.after(() => {
+    db.close();
+    if (previous === undefined) delete process.env.TELEGRAM_BOT_TOKEN;
+    else process.env.TELEGRAM_BOT_TOKEN = previous;
+  });
+  let counter = 0;
+  let updates: unknown[] = [];
+  const calls: Array<{ method: string; body: Record<string, unknown> }> = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    const method = url.split("/").pop()!;
+    const body = JSON.parse(String(init.body));
+    calls.push({ method, body });
+    if (method === "getUpdates") return Response.json({ ok: true, result: updates.splice(0) });
+    return Response.json({ ok: true, result: true });
+  });
+
+  const target = receiver("target", {
+    accept: () => undefined,
+    finished: (job) => job === 7,
+    message: ({ kind, job, body }) => ({ text: kind === "done" ? `target done ${job}` : body }),
+  });
+  const router = receiver("router", {
+    accept: () => undefined,
+    acceptCallback(cb) {
+      if (cb.data === "go")
+        return { app: "target", managed: true, job: 7, kind: "reply", body: "routed", toast: "ok" };
+    },
+    finished: () => false,
+  });
+
+  const client = openTelegram(db, parseTelegram(settings), [router, target], {
+    syncMenu: true,
+    menuCommands: [{ command: "help", description: "帮助" }],
+  });
+
+  // Initial watermark poll triggers one-time setMyCommands
+  client.poll();
+  await client.idle();
+  assert.equal(calls.filter((c) => c.method === "setMyCommands").length, 1);
+
+  // Deliver callback_query -> routes job #7 under app='target', acks callback, then queues target completion
+  updates = [
+    {
+      update_id: ++counter,
+      callback_query: {
+        id: "cb-1",
+        from: { id: 11, is_bot: false },
+        message: { message_id: 1, chat: { id: 11, type: "private" } },
+        data: "go",
+      },
+    },
+  ];
+  client.poll();
+  await client.idle();
+  client.poll();
+  await client.idle();
+
+  assert.equal(calls.filter((c) => c.method === "setMyCommands").length, 1);
+  assert.deepEqual(
+    calls.filter((c) => c.method === "answerCallbackQuery").map((c) => c.body),
+    [{ callback_query_id: "cb-1", text: "ok" }],
+  );
+  assert.deepEqual(
+    calls.filter((c) => c.method === "sendMessage").map((c) => c.body.text),
+    ["routed", "target done 7"],
+  );
+  await client.close();
+});

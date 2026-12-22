@@ -321,6 +321,25 @@ export function mountHost(pi: ExtensionAPI, provider?: Provider, launch = launch
           remote: "remote" in host ? host.remote : undefined,
           warn: (text) => ctx.ui.notify(text, "warning"),
           startSite: news?.startSite,
+          identity: workspace.identity,
+          summaries: () =>
+            appViews().map((app) => ({
+              id: app.id,
+              text: typeof app.summary === "string" ? app.summary : app.summary.text,
+            })),
+          timers: () => {
+            const rows: Array<{ label: string; text: string }> = [];
+            if (wordModule) {
+              const store = scopedDatabase(db, "words");
+              rows.push(
+                { label: "Words · 复习", text: wordModule.timerState(store, "review").text },
+                { label: "Words · 闲聊", text: wordModule.timerState(store, "smalltalk").text },
+              );
+            }
+            if (news) rows.push({ label: "News · 调研", text: news.timerSummary() });
+            return rows;
+          },
+          model: () => host.model(),
         });
       }
       if (ctx.mode === "tui" && process.env.AOA_WEB !== "off") {

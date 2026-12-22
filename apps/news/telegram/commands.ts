@@ -21,6 +21,37 @@ export function accept(store: Notices, hooks: Hooks, { binding, manager, key, te
   let reply: string;
   let job: number | null = null;
   if (name === "news") {
+    // 统一 /news 子命令（仅管理者）：interests / timers / reports / latest / status
+    const sub = /^(interests|timers|reports|latest|status)(?:\s+(.*))?$/i.exec(args);
+    if (sub) {
+      if (!manager) return;
+      const subName = sub[1].toLowerCase();
+      const subArgs = (sub[2] ?? "").trim();
+      if (subName === "interests") {
+        if (subArgs && !/^(?:list(?: [1-9]\d*)?|help|add .+|(?:pause|resume|remove) 0*[1-9]\d*)$/.test(subArgs))
+          return;
+        return { managed: true, job: null, kind: "reply", body: hooks.command("interest", subArgs, key) };
+      }
+      if (subName === "timers") {
+        if (
+          subArgs &&
+          !/^(?:list(?: [1-9]\d*)?|help|(?:pause|resume|remove|cancel)(?: 0*[1-9]\d*)?)$/.test(subArgs) &&
+          !parseRule(subArgs.replace(/^G[1-9]\d* +/i, ""))
+        )
+          return;
+        return { managed: true, job: null, kind: "reply", body: hooks.command("timer", subArgs, key, binding) };
+      }
+      if (subArgs) return;
+      if (subName === "reports") return { managed: true, job: null, kind: "index", body: "" };
+      if (subName === "latest") return { managed: true, job: null, kind: "latest", body: "" };
+      const counts = store.counts();
+      return {
+        managed: true,
+        job: null,
+        kind: "reply",
+        body: `News 共 ${counts.total} 项，待完成 ${counts.pending} 项。\n${hooks.command("timer", "list", key, binding)}`,
+      };
+    }
     // 远程输入只进入一次委托。明确保留本地管理命令，避免意外拿它们做公开检索。
     if (/^(?:open|reports|grant|revoke|suggestions|follow|resolve|export|show|stop|help|status)(?:\s|$)/i.test(args))
       return;

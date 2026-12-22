@@ -1,0 +1,310 @@
+import { randomBytes } from "node:crypto";
+import type { DatabaseSync as DB } from "node:sqlite";
+import type {
+  BotCommand,
+  TelegramActionSpec,
+  TelegramInlineButton,
+  TelegramMessagePayload,
+} from "../channels/telegram/index.ts";
+import { agentName } from "../core/config.ts";
+
+export type IntentSource = "slash" | "nl-rule" | "nl-llm" | "callback" | "confirm" | "chat" | "blocked";
+
+export type PendingConfirmPayload = {
+  actionId: string;
+  args: string;
+  canonicalSlash: string;
+  label: string;
+  source: "nl-rule" | "nl-llm";
+};
+
+export type PendingClarifyCandidate = {
+  actionId: string;
+  args: string;
+  canonicalSlash: string;
+  label: string;
+};
+
+export type PendingClarifyPayload = {
+  originalText: string;
+  candidates: PendingClarifyCandidate[];
+  allowChat: boolean;
+};
+
+export type ConfirmationRecord =
+  | { token: string; kind: "confirm"; payload: PendingConfirmPayload }
+  | { token: string; kind: "clarify"; payload: PendingClarifyPayload };
+
+export function installTelegramActionTables(db: DB) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS telegram_confirmations(
+      token TEXT PRIMARY KEY,
+      bot TEXT NOT NULL,
+      chat TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK(kind IN ('confirm','clarify')),
+      payload TEXT NOT NULL,
+      created INTEGER NOT NULL,
+      expires INTEGER NOT NULL,
+      used INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS telegram_confirmations_chat ON telegram_confirmations(bot, chat, used, expires);
+    CREATE TABLE IF NOT EXISTS telegram_intent_audit(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_key TEXT NOT NULL UNIQUE,
+      bot TEXT NOT NULL,
+      chat TEXT NOT NULL,
+      source TEXT NOT NULL,
+      action_id TEXT NOT NULL,
+      canonical_text TEXT NOT NULL,
+      created INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS telegram_pending_intents(
+      event_key TEXT PRIMARY KEY,
+      bot TEXT NOT NULL,
+      chat TEXT NOT NULL,
+      binding TEXT NOT NULL,
+      managed INTEGER NOT NULL,
+      text TEXT NOT NULL,
+      state TEXT NOT NULL DEFAULT 'pending',
+      created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS telegram_pending_intents_state ON telegram_pending_intents(bot, state);
+  `);
+}
+
+export function encodeRichMessage(payload: TelegramMessagePayload): string {
+  const text =
+    payload.text.length > 3400
+      ? Array.from(payload.text).slice(0, 3350).join("") + "\n…完整内容请到本机查看。"
+      : payload.text;
+  return JSON.stringify({ ...payload, text });
+}
+
+export function decodeRichMessage(body: string): TelegramMessagePayload {
+  try {
+    const parsed = JSON.parse(body) as Partial<TelegramMessagePayload>;
+    if (typeof parsed?.text === "string") {
+      return {
+        text: parsed.text,
+        entities: Array.isArray(parsed.entities) ? parsed.entities : undefined,
+        reply_markup: parsed.reply_markup,
+      };
+    }
+  } catch {
+    // fall back to plain text
+  }
+  return { text: body };
+}
+
+export function createConfirmation(
+  db: DB,
+  params: {
+    bot: string;
+    chat: string;
+    kind: "confirm" | "clarify";
+    payload: PendingConfirmPayload | PendingClarifyPayload;
+    ttlMs?: number;
+    now?: number;
+  },
+): string {
+  const now = params.now ?? Date.now();
+  const ttl = params.ttlMs ?? 300_000;
+  const token = randomBytes(6).toString("hex");
+  // Supersede older unused confirmations for the same (bot, chat) so plain-text "确认"/"取消" is unambiguous.
+  db.prepare("UPDATE telegram_confirmations SET used=1 WHERE bot=? AND chat=? AND used=0").run(
+    params.bot,
+    params.chat,
+  );
+  db.prepare(
+    "INSERT INTO telegram_confirmations(token,bot,chat,kind,payload,created,expires,used) VALUES (?,?,?,?,?,?,?,0)",
+  ).run(token, params.bot, params.chat, params.kind, JSON.stringify(params.payload), now, now + ttl);
+  return token;
+}
+
+function parseConfirmationRow(row: Record<string, unknown> | undefined): ConfirmationRecord | undefined {
+  if (!row) return undefined;
+  const kind = String(row.kind);
+  const token = String(row.token);
+  const payload = JSON.parse(String(row.payload));
+  if (kind === "confirm") return { token, kind: "confirm", payload };
+  if (kind === "clarify") return { token, kind: "clarify", payload };
+  return undefined;
+}
+
+export function consumeConfirmation(
+  db: DB,
+  params: { token: string; bot: string; chat: string; now?: number },
+): ConfirmationRecord | undefined {
+  const now = params.now ?? Date.now();
+  const row = db
+    .prepare(
+      `UPDATE telegram_confirmations SET used=1
+       WHERE token=? AND bot=? AND chat=? AND used=0 AND expires>?
+       RETURNING token, kind, payload`,
+    )
+    .get(params.token, params.bot, params.chat, now) as Record<string, unknown> | undefined;
+  return parseConfirmationRow(row);
+}
+
+export function peekLatestConfirmation(
+  db: DB,
+  params: { bot: string; chat: string; now?: number },
+): ConfirmationRecord | undefined {
+  const now = params.now ?? Date.now();
+  const row = db
+    .prepare(
+      `SELECT token, kind, payload FROM telegram_confirmations
+       WHERE bot=? AND chat=? AND used=0 AND expires>?
+       ORDER BY created DESC, rowid DESC LIMIT 1`,
+    )
+    .get(params.bot, params.chat, now) as Record<string, unknown> | undefined;
+  return parseConfirmationRow(row);
+}
+
+export function recordAudit(
+  db: DB,
+  entry: {
+    eventKey: string;
+    bot: string;
+    chat: string;
+    source: IntentSource;
+    actionId: string;
+    canonicalText: string;
+    now?: number;
+  },
+) {
+  db.prepare(
+    `INSERT OR IGNORE INTO telegram_intent_audit(event_key,bot,chat,source,action_id,canonical_text,created)
+     VALUES (?,?,?,?,?,?,?)`,
+  ).run(
+    entry.eventKey,
+    entry.bot,
+    entry.chat,
+    entry.source,
+    entry.actionId,
+    entry.canonicalText.slice(0, 500),
+    entry.now ?? Date.now(),
+  );
+}
+
+export function parseBotFromBinding(binding: string): string {
+  const parts = binding.split(":");
+  return parts.length >= 3 ? parts[1] : "";
+}
+
+export class TelegramActionRegistry {
+  readonly #actions: TelegramActionSpec[] = [];
+  readonly #byId = new Map<string, TelegramActionSpec>();
+
+  register(spec: TelegramActionSpec) {
+    if (this.#byId.has(spec.id)) throw new Error("Telegram 动作重复: " + spec.id);
+    this.#actions.push(spec);
+    this.#byId.set(spec.id, spec);
+  }
+
+  registerMany(specs: readonly TelegramActionSpec[]) {
+    for (const spec of specs) this.register(spec);
+  }
+
+  all(): readonly TelegramActionSpec[] {
+    return this.#actions;
+  }
+
+  get(id: string): TelegramActionSpec | undefined {
+    return this.#byId.get(id);
+  }
+
+  permitted(manager: boolean): TelegramActionSpec[] {
+    return this.#actions.filter((action) => action.scope === "whitelist" || manager);
+  }
+
+  executable(manager: boolean): TelegramActionSpec[] {
+    return this.permitted(manager).filter((action) => action.risk !== "local_only");
+  }
+
+  menuCommands(): BotCommand[] {
+    const seen = new Set<string>();
+    const result: BotCommand[] = [];
+    for (const action of this.#actions) {
+      const cmd = action.menuCommand;
+      if (!cmd) continue;
+      if (!/^[a-z0-9_]{1,32}$/.test(cmd.command) || seen.has(cmd.command)) continue;
+      seen.add(cmd.command);
+      result.push({
+        command: cmd.command,
+        description: cmd.description.slice(0, 256),
+      });
+    }
+    return result;
+  }
+
+  buildClassifierCatalog(manager: boolean) {
+    return this.executable(manager).map((a) => ({
+      id: a.id,
+      app: a.app,
+      slash: a.slash,
+      description: a.description,
+      examples: a.examples,
+      risk: a.risk,
+    }));
+  }
+
+  buildHelpPayload(options: {
+    hasChat: boolean;
+    extraHelpLines?: readonly string[];
+  }): TelegramMessagePayload {
+    const byApp = new Map<string, TelegramActionSpec[]>();
+    for (const action of this.#actions) {
+      if (action.risk === "local_only" || action.id === "core.help") continue;
+      const list = byApp.get(action.app) ?? [];
+      list.push(action);
+      byApp.set(action.app, list);
+    }
+
+    const lines: string[] = [];
+    lines.push(`🕊️ ${agentName} · /status · /apps · /goals · /inbox · /outbox · /approvals · /timers · /identity`);
+
+    for (const [app, actions] of byApp.entries()) {
+      if (app === "core") continue;
+      const label = app[0].toUpperCase() + app.slice(1);
+      const commands = [...new Set(actions.map((a) => a.slash))].join(" · ");
+      lines.push(`${label} · ${commands}`);
+    }
+
+    if (options.extraHelpLines?.length) {
+      for (const line of options.extraHelpLines) {
+        if (line && !lines.includes(line)) lines.push(line);
+      }
+    }
+
+    const nlExamples: string[] = ["「状态怎么样」", "「有什么待审批」"];
+    for (const [app, actions] of byApp.entries()) {
+      if (app === "core") continue;
+      const firstExample = actions.find((a) => a.examples?.length)?.examples?.[0];
+      if (firstExample) nlExamples.push(`「${firstExample}」`);
+    }
+    lines.push(`💬 可直接用自然语言：${nlExamples.slice(0, 4).join("、")}`);
+    if (options.hasChat) lines.push("直接发文字与我聊天（独立远程会话，不开放工具）。");
+    lines.push("🔒 批准/拒绝工具与长期授权仅限本机终端（/aoa:approvals、/aoa:goals）。");
+
+    const row1: TelegramInlineButton[] = [
+      { text: "📊 系统状态", callback_data: "cb:run:core.status" },
+      { text: "📋 任务 / 审批", callback_data: "cb:run:core.approvals" },
+    ];
+    const row2: TelegramInlineButton[] = [];
+    for (const [app, actions] of byApp.entries()) {
+      if (app === "core") continue;
+      const primary = actions.find((a) => a.risk === "read") ?? actions[0];
+      if (!primary) continue;
+      const label = app[0].toUpperCase() + app.slice(1);
+      const cb = `cb:run:${primary.id}`;
+      if (cb.length <= 64) row2.push({ text: `🔹 ${label}`, callback_data: cb });
+    }
+    const keyboard = row2.length ? [row1, row2.slice(0, 3)] : [row1];
+
+    return {
+      text: lines.join("\n"),
+      reply_markup: { inline_keyboard: keyboard },
+    };
+  }
+}

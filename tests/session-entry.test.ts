@@ -251,6 +251,7 @@ test("Telegram 由宿主轮询，两应用都停用仍可查状态，停用和�
   const sent: string[] = [];
   const batch = ["/help", "/apps", "/inbox", "/news 机器人", "/quiz", "/approvals", "你好"];
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    if (url.endsWith("/setMyCommands")) return Response.json({ ok: true, result: true });
     if (url.endsWith("/sendMessage")) {
       sent.push(JSON.parse(String(init.body)).text);
       return Response.json({ ok: true });

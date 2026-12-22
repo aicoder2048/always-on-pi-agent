@@ -8,6 +8,16 @@ type Task = (text: string, signal: AbortSignal) => string | Promise<string>;
 export type AppSummary =
   | string
   | { text: string; shortcuts?: readonly string[]; timers?: { active: number; paused: number } };
+export type AppTelegramAction = {
+  id: string;
+  subcommand?: string;
+  description: string;
+  examples?: readonly string[];
+  keywords?: readonly string[];
+  risk?: "read" | "write" | "costly";
+  confirm?: boolean;
+  run(args: string, api: AppApi): string;
+};
 export type App = {
   id: string;
   version: number;
@@ -15,6 +25,7 @@ export type App = {
   channels: readonly string[];
   commands: Record<string, Command>;
   telegram?(args: string, api: AppApi): string;
+  telegramActions?: readonly AppTelegramAction[];
   tasks: Record<string, Task>;
   summary?: (api: Pick<AppApi, "get" | "read">) => AppSummary;
 };

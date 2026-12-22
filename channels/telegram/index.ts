@@ -1,12 +1,89 @@
 import type { DatabaseSync as DB } from "node:sqlite";
 import { transaction } from "../../runtime/db.ts";
-import { authenticate, credential, type Incoming, type TelegramConfig } from "./config.ts";
+import {
+  authenticate,
+  authenticateCallback,
+  credential,
+  type Incoming,
+  type IncomingCallback,
+  type TelegramConfig,
+} from "./config.ts";
+
+export type BotCommand = {
+  command: string;
+  description: string;
+};
+
+export type TelegramInlineButton = {
+  text: string;
+  url?: string;
+  callback_data?: string;
+};
+
+export type TelegramMessagePayload = {
+  text: string;
+  entities?: unknown[];
+  reply_markup?: { inline_keyboard: TelegramInlineButton[][] };
+};
+
+export type ActionScope = "manager" | "whitelist";
+export type ActionRisk = "read" | "write" | "costly" | "local_only";
+
+export type NLMatch = {
+  args: string;
+  confidence: number;
+  confirm?: boolean;
+};
+
+export type NLRule = {
+  match(text: string): NLMatch | undefined;
+};
+
+export type TelegramActionSpec = {
+  id: string;
+  app: string;
+  slash: string;
+  aliases?: readonly string[];
+  menuCommand?: BotCommand;
+  scope: ActionScope;
+  risk: ActionRisk;
+  confirmOnNL?: boolean;
+  description: string;
+  examples?: readonly string[];
+  nlRules?: readonly NLRule[];
+  toSlash?(args: string): string;
+};
+
+export type AsyncSink = {
+  bot: string;
+  enqueue(entry: {
+    key: string;
+    app: string;
+    chat: string;
+    managed: boolean;
+    job: number | null;
+    kind: string;
+    body: string;
+  }): void;
+};
+
+export type AcceptReply = {
+  app?: string;
+  managed: boolean;
+  job: number | null;
+  kind: string;
+  body: string;
+  toast?: string;
+};
 
 export type Receiver = {
   app: string;
   help?: string;
+  actions?: readonly TelegramActionSpec[];
   origin?(): string | undefined;
-  accept(input: Incoming): { managed: boolean; job: number | null; kind: string; body: string } | undefined;
+  accept(input: Incoming): AcceptReply | undefined;
+  acceptCallback?(input: IncomingCallback): AcceptReply | undefined;
+  processAsync?(signal: AbortSignal, sink: AsyncSink): Promise<void>;
   finished(job: number): boolean;
   scheduled(binding: string): number[];
   message(input: {
@@ -15,7 +92,12 @@ export type Receiver = {
     body: string;
     manager: boolean;
     site?: string;
-  }): { text: string } | false | undefined;
+  }): TelegramMessagePayload | false | undefined;
+};
+
+export type OpenTelegramOptions = {
+  syncMenu?: boolean;
+  menuCommands?: readonly BotCommand[];
 };
 
 function install(db: DB) {
@@ -47,7 +129,12 @@ function install(db: DB) {
     `);
 }
 
-export function openTelegram(db: DB, config: TelegramConfig, receivers: Receiver[]) {
+export function openTelegram(
+  db: DB,
+  config: TelegramConfig,
+  receivers: Receiver[],
+  options: OpenTelegramOptions = {},
+) {
   const routes = new Map(receivers.map((receiver) => [receiver.app, receiver]));
   if (routes.size !== receivers.length) throw new Error("Telegram 应用接收器重复。");
   const { bot, token } = credential(config.keychainBotId);
@@ -58,6 +145,7 @@ export function openTelegram(db: DB, config: TelegramConfig, receivers: Receiver
   const controller = new AbortController();
   const { signal } = controller;
   let work: Promise<void> | undefined;
+  let menuSynced = false;
   let state = "等待首次轮询";
   transaction(db, () => {
     install(db);
@@ -68,6 +156,32 @@ export function openTelegram(db: DB, config: TelegramConfig, receivers: Receiver
     for (const app of routes.keys()) suppress.run(app, bot);
   });
 
+  function insertEvent(
+    eventKey: string,
+    targetApp: string,
+    chat: string,
+    managed: boolean,
+    job: number | null,
+    kind: string,
+    body: string,
+  ) {
+    if (!routes.has(targetApp)) throw new Error("未知的 Telegram 应用路由。");
+    const silent = !config.notify || kind === "deferred";
+    db.prepare(
+      "INSERT INTO telegram_events(event,app,bot,chat,managed,job,kind,body,state) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run(
+      eventKey,
+      targetApp,
+      bot,
+      chat,
+      Number(managed),
+      job,
+      kind,
+      silent ? "" : body.slice(0, 4000),
+      silent ? "silent" : "pending",
+    );
+  }
+
   function receiveMessage(message: unknown) {
     const input = authenticate(config, bot, manager, message);
     if (!input || db.prepare("SELECT 1 FROM telegram_events WHERE event=?").get(input.key)) return;
@@ -75,19 +189,36 @@ export function openTelegram(db: DB, config: TelegramConfig, receivers: Receiver
       const reply = receiver.accept(input);
       if (reply === undefined) continue;
       if (reply.managed && !input.manager) throw new Error("私聊无管理权限。");
-      db.prepare(
-        "INSERT INTO telegram_events(event,app,bot,chat,managed,job,kind,body,state) VALUES (?,?,?,?,?,?,?,?,?)",
-      ).run(
+      insertEvent(
         input.key,
-        receiver.app,
-        bot,
+        reply.app ?? receiver.app,
         input.chat,
-        Number(reply.managed),
+        reply.managed,
         reply.job,
         reply.kind,
-        config.notify ? reply.body.slice(0, 4000) : "",
-        config.notify ? "pending" : "silent",
+        reply.body,
       );
+      return;
+    }
+  }
+
+  function receiveCallback(callbackQuery: unknown, acks: Array<{ id: string; text?: string }>) {
+    const input = authenticateCallback(config, bot, manager, callbackQuery);
+    if (!input || db.prepare("SELECT 1 FROM telegram_events WHERE event=?").get(input.key)) return;
+    for (const receiver of routes.values()) {
+      const reply = receiver.acceptCallback?.(input);
+      if (reply === undefined) continue;
+      if (reply.managed && !input.manager) throw new Error("私聊无管理权限。");
+      insertEvent(
+        input.key,
+        reply.app ?? receiver.app,
+        input.chat,
+        reply.managed,
+        reply.job,
+        reply.kind,
+        reply.body,
+      );
+      acks.push({ id: input.callbackId, text: reply.toast });
       return;
     }
   }
@@ -122,7 +253,10 @@ export function openTelegram(db: DB, config: TelegramConfig, receivers: Receiver
     }
   }
 
-  async function api(method: "getUpdates" | "sendMessage", body: object) {
+  async function api(
+    method: "getUpdates" | "sendMessage" | "answerCallbackQuery" | "setMyCommands",
+    body: object,
+  ) {
     const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: "POST",
       redirect: "error",
@@ -135,10 +269,48 @@ export function openTelegram(db: DB, config: TelegramConfig, receivers: Receiver
     return data;
   }
 
+  async function syncMenu() {
+    if (!config.notify || !options.menuCommands?.length || signal.aborted) return false;
+    try {
+      const result = await api("setMyCommands", { commands: options.menuCommands });
+      menuSynced = true;
+      return result?.ok === true;
+    } catch {
+      return false;
+    }
+  }
+
+  const asyncSink: AsyncSink = {
+    bot,
+    enqueue(entry) {
+      if (!authorized(entry.chat, entry.managed)) throw new Error("私聊无管理权限。");
+      if (!routes.has(entry.app)) throw new Error("未知的 Telegram 应用路由。");
+      const silent = !config.notify || entry.kind === "deferred";
+      db.prepare(
+        "INSERT OR IGNORE INTO telegram_events(event,app,bot,chat,managed,job,kind,body,state) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run(
+        entry.key,
+        entry.app,
+        bot,
+        entry.chat,
+        Number(entry.managed),
+        entry.job,
+        entry.kind,
+        silent ? "" : entry.body.slice(0, 4000),
+        silent ? "silent" : "pending",
+      );
+    },
+  };
+
   async function receive() {
     const cursor = db.prepare("SELECT cursor FROM telegram_offsets WHERE bot=?").get(bot)?.cursor;
-    const data = await api("getUpdates", { offset: cursor ?? -1, allowed_updates: ["message"] });
+    const hasCallbacks = [...routes.values()].some((r) => !!r.acceptCallback);
+    const data = await api("getUpdates", {
+      offset: cursor ?? -1,
+      allowed_updates: hasCallbacks ? ["message", "callback_query"] : ["message"],
+    });
     if (data.ok !== true || !Array.isArray(data.result)) throw new Error("轮询失败");
+    const acks: Array<{ id: string; text?: string }> = [];
     transaction(db, () => {
       // 首次只记录水位。空响应意味着旧消息均已确认，允许 Telegram 在长期闲置后换序号。
       let next = 0;
@@ -146,10 +318,20 @@ export function openTelegram(db: DB, config: TelegramConfig, receivers: Receiver
         if (!Number.isSafeInteger(update.update_id) || update.update_id < next)
           throw new Error("更新编号无效");
         next = update.update_id + 1;
-        if (cursor !== undefined && update.update_id >= Number(cursor)) receiveMessage(update.message);
+        if (cursor !== undefined && update.update_id >= Number(cursor)) {
+          if (update.message) receiveMessage(update.message);
+          else if (update.callback_query) receiveCallback(update.callback_query, acks);
+        }
       }
       db.prepare("INSERT OR REPLACE INTO telegram_offsets VALUES(?,?)").run(bot, next);
     });
+    for (const ack of acks) {
+      if (signal.aborted) break;
+      await api(
+        "answerCallbackQuery",
+        ack.text ? { callback_query_id: ack.id, text: ack.text.slice(0, 180) } : { callback_query_id: ack.id },
+      ).catch(() => {});
+    }
   }
 
   async function deliver() {
@@ -209,7 +391,17 @@ export function openTelegram(db: DB, config: TelegramConfig, receivers: Receiver
     work = receive()
       .then(async () => {
         state = config.notify ? "收件与回执已开启" : "仅接收";
-        if (config.notify && !signal.aborted) await deliver();
+        if (config.notify && !signal.aborted) {
+          if (options.syncMenu && !menuSynced && options.menuCommands?.length) {
+            menuSynced = true;
+            await api("setMyCommands", { commands: options.menuCommands }).catch(() => {});
+          }
+          for (const receiver of routes.values()) {
+            if (signal.aborted) return;
+            if (receiver.processAsync) await receiver.processAsync(signal, asyncSink);
+          }
+          if (!signal.aborted) await deliver();
+        }
       })
       .catch(() => {
         state = "轮询或投递失败，请检查网络和机器人配置。";
@@ -237,6 +429,7 @@ export function openTelegram(db: DB, config: TelegramConfig, receivers: Receiver
   return {
     poll,
     status,
+    syncMenu,
     async idle() {
       await work;
     },

@@ -32,9 +32,15 @@ function fixture(t: TestContext) {
   writeFileSync(path, config);
   let counter = 0;
   let batch: unknown[] = [];
-  const sent: { text: string; chat_id: string }[] = [];
+  const sent: { text: string; chat_id: string; reply_markup?: unknown }[] = [];
+  const menus: { commands: { command: string; description: string }[] }[] = [];
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     if (url.endsWith("/getUpdates")) return Response.json({ ok: true, result: batch.splice(0) });
+    if (url.endsWith("/setMyCommands")) {
+      menus.push(JSON.parse(String(init.body)));
+      return Response.json({ ok: true, result: true });
+    }
+    if (url.endsWith("/answerCallbackQuery")) return Response.json({ ok: true, result: true });
     sent.push(JSON.parse(String(init.body)));
     return Response.json({ ok: true });
   });
@@ -65,7 +71,7 @@ function fixture(t: TestContext) {
     bot.poll();
     await bot.idle();
   }
-  return { path, config, db, sites, warnings, sent, connect, poll };
+  return { path, config, db, sites, warnings, sent, menus, connect, poll };
 }
 
 test("旧开关和原渠道路径仅启用 News，新开关优先，不改旧文件", async (t) => {
@@ -99,8 +105,8 @@ test("旧开关和原渠道路径仅启用 News，新开关优先，不改旧文
   await bot.close();
 });
 
-test("管理者明确开启远程聊天，仅回复原会话，不把未知命令交给模型", async (t) => {
-  const { path, sent, poll, connect } = fixture(t);
+test("管理者明确开启远程聊天，仅回复原会话，不把未知命令或本机审批命令交给模型", async (t) => {
+  const { path, sent, menus, poll, connect } = fixture(t);
   const received: string[][] = [];
   const remote = {
     submit: (...args: string[]) => received.push(args),
@@ -109,14 +115,19 @@ test("管理者明确开启远程聊天，仅回复原会话，不把未知命�
   };
   const bot = connect([], { AOA_TELEGRAM: "on", AOA_CHANNELS: path, AOA_TELEGRAM_CHAT: "on" }, remote);
   await poll(bot);
-  await poll(bot, [11, "你好"], [11, "/inbox"], [10, "/approve 1"], [10, "你好"]);
+  await poll(bot, [11, "你好"], [11, "/inbox"], [10, "/unknowncmd"], [10, "/approve 1"], [10, "你好"]);
   await poll(bot);
-  assert.deepEqual(received, [["telegram:123:10", "telegram:123:10:4", "你好"]]);
+  assert.deepEqual(received, [["telegram:123:10", "telegram:123:10:5", "你好"]]);
   assert.deepEqual(
     sent.map((r) => r.chat_id),
-    ["10", "10"],
+    ["10", "10", "10"],
   );
-  assert.equal(sent[1].text, "会话回复 1");
+  assert.match(sent[0].text, /本机终端[\s\S]*\/aoa:approvals/);
+  assert.equal(sent[1].text, "已收到，正在处理。");
+  assert.equal(sent[2].text, "会话回复 1");
+  assert.equal(menus.length, 1);
+  assert.ok(menus[0].commands.some((c) => c.command === "status"));
+  assert.equal(menus[0].commands.some((c) => c.command === "words" || c.command === "news"), false);
   assert.match(bot.status(), /管理私聊已开启/);
   await bot.close();
 });

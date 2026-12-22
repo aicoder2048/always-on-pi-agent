@@ -83,3 +83,46 @@ export function authenticate(
 }
 
 export type Incoming = NonNullable<ReturnType<typeof authenticate>>;
+
+const privateCallback = Type.Object({
+  id: Type.String({ minLength: 1, maxLength: 128 }),
+  from: Type.Object({ id: positive, is_bot: Type.Literal(false) }),
+  message: Type.Object({
+    message_id: positive,
+    chat: Type.Object({ id: positive, type: Type.Literal("private") }),
+  }),
+  data: Type.String({ minLength: 1, maxLength: 64 }),
+});
+
+export function authenticateCallback(
+  config: TelegramConfig,
+  bot: string,
+  manager: string | undefined,
+  callbackQuery: unknown,
+) {
+  if (
+    !Value.Check(privateCallback, callbackQuery) ||
+    callbackQuery.message.chat.id !== callbackQuery.from.id ||
+    "forward_origin" in callbackQuery.message ||
+    "via_bot" in callbackQuery.message
+  )
+    return;
+  const chat = String(callbackQuery.message.chat.id);
+  if (
+    !config.chatIds.includes(chat) ||
+    /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(callbackQuery.data) ||
+    /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(callbackQuery.id)
+  )
+    return;
+  const binding = `telegram:${bot}:${chat}`;
+  return {
+    callbackId: callbackQuery.id,
+    chat,
+    binding,
+    key: `${binding}:cb:${callbackQuery.id}`,
+    manager: manager === chat,
+    data: callbackQuery.data.trim(),
+  };
+}
+
+export type IncomingCallback = NonNullable<ReturnType<typeof authenticateCallback>>;

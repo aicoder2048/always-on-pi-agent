@@ -1,6 +1,16 @@
 # 在 Telegram 上使用青鸟
 
-Telegram 和 TUI 共同连接到青鸟宿主。停用或移走 News 后，管理私聊仍能查看宿主状态、与青鸟对话和使用已启用的应用。Pi 退出时停止收发。
+Telegram 和 TUI 共同连接到青鸟宿主。停用或移走任意应用后，管理私聊仍能查看宿主状态、与青鸟对话和使用已启用的应用。Pi 退出时停止收发。
+
+## 架构：统一意图与命令层
+
+Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动作注册表 + 混合自然语言路由**（`runtime/telegram-actions.ts`、`runtime/telegram-router.ts`）：
+
+1. **同一套规范执行管线**：无论是斜杠命令（如 `/news 人形机器人`）还是自然语言（如「帮我调研一下人形机器人最新进展」），最终都归一化为同一个规范动作，共享同一套权限校验、参数校验、确认门禁、幂等去重与审计日志（`telegram_intent_audit`）。
+2. **两级自然语言路由**：
+   - **一级确定性规则路由**（0 延迟、0 Token、离线可测）：直接匹配清晰的中英文请求并提取参数；对模糊请求（如同时启用 Words 和 News 时发「看看进度」）给出内联按钮消歧；对高风险写操作（如自然语言「删除兴趣 2」「每 2 小时调研一次」）要求一键确认或回复「确认/取消」。
+   - **二级可选模型分类器**（`IntentClassifier`，异步非阻塞、无工具权限）：仅从当前已启用应用的动作清单中选择候选动作，结果仍须经过同一套权限、参数与确认校验。
+3. **隔离对话兜底**：开启 `AOA_TELEGRAM_CHAT=on` 后，未命中结构化动作的日常对话进入独立的远程私聊会话（`tools: []`，与本机 TUI 话题隔离）。未知斜杠命令和本机独占审批命令绝不进入模型对话。
 
 ## 已有机器人
 
@@ -8,38 +18,49 @@ Telegram 和 TUI 共同连接到青鸟宿主。停用或移走 News 后，管理
 
 1. 将原来的 `channels.json` 放在项目的 `context/channels.json`，或用 `AOA_CHANNELS` 指定路径。保留原 macOS 钥匙串项目，无需重复录入 Token。
 2. 在项目目录执行 `AOA_TELEGRAM=on just aoa`。
-3. 在终端输入 `/aoa:app`。等渠道显示「Telegram 收件与回执已开启」，再从管理私聊发 `/help` 和 `/apps`。首次接入新工作区会跳过积压消息。
-4. 要单独验证宿主，退出 Pi 后运行 `AOA_TELEGRAM=on AOA_NEWS=off AOA_WORDS=off just aoa`。此时 `/apps` 会回复「暂无启用的应用」，`/help` 只列宿主功能。
+3. 在终端输入 `/aoa:app`。等渠道显示「Telegram 收件与回执已开启」，宿主会自动同步当前启用能力的 Bot 命令菜单（设置 `AOA_TELEGRAM_MENU=off` 可关闭自动同步）。再从管理私聊发 `/help`、`状态怎么样` 或 `/apps`。首次接入新工作区会跳过积压消息。
+4. 要单独验证宿主，退出 Pi 后运行 `AOA_TELEGRAM=on AOA_NEWS=off AOA_WORDS=off just aoa`。此时 `/apps` 回复「暂无启用的应用」，`/help` 和 Bot 菜单仅包含宿主功能，已停用应用的自然语言和命令均不可用。
 
-**开启文字对话**　运行 `AOA_TELEGRAM=on AOA_TELEGRAM_CHAT=on just aoa`，使用默认多会话模式。管理员直接发文字会使用主模型额度，文字和该话题历史交给配置的模型，回复经 Telegram 发回原私聊。每个机器人和管理私聊有独立会话，重启后可继续。本机用 `/aoa:thread` 查找「远程私聊」，再用 `/aoa:thread open 编号` 只读预览，终端继续向原话题发送输入。远程聊天不开放模型工具，未知斜杠命令不会进入模型。
+**开启文字对话**　运行 `AOA_TELEGRAM=on AOA_TELEGRAM_CHAT=on just aoa`，使用默认多会话模式。管理员发出的明确指令仍优先由规范动作层直接执行，其余自由对话交给主模型并经 Telegram 发回原私聊。本机用 `/aoa:thread` 查找「远程私聊」，再用 `/aoa:thread open 编号` 只读预览，终端继续向原话题发送输入。远程聊天不开放模型工具。
 
-## 私聊命令
+## 命令与自然语言示例
 
-| 使用者 | 在 Telegram 发送 | 效果 |
-| --- | --- | --- |
-| 管理员 | `/help` 或 `/start`、`/apps` | 查看当前入口和启用的应用 |
-| 管理员 | `/inbox`、`/approvals` | 查看最近 8 项任务和最多 10 个待审批编号。核对参数、批准和拒绝请回本机使用 `/aoa:approvals` |
-| 管理员 | `/words`、`/quiz` | 查看学习统计、发起一次出题。就绪后收到通知，在本机用 `/aoa:words open` 作答。需开启多会话和对应网页 |
-| 白名单私聊 | `/news 人形机器人` | 发起一次调研，可能消耗模型额度 |
-| 管理员 | `/interest list`、`/news`、`/news 1` | 查看兴趣、轮换兴趣、按兴趣编号 1 调研 |
-| 管理员 | `/status`、`/timer list`、`/reports` | 查看 News 状态、调研时段、简报入口。定时授权和手机阅读见 [News 指南](../../docs/v2.1.1-quickstart.md#4-简报朗读和-telegram) |
+| 归属 | 规范斜杠命令（含兼容别名） | 自然语言示例 | 权限与边界 |
+| --- | --- | --- | --- |
+| 青鸟宿主 | `/help`（`/start`） | 「你能做什么」「帮助」 | 管理员 · 附快捷内联按钮 |
+| 青鸟宿主 | `/status` | 「状态怎么样」「青鸟在线吗」「心跳正常吗」 | 管理员 · 汇总心跳、任务与已启用应用 |
+| 青鸟宿主 | `/identity`、`/goals`、`/apps` | 「你是谁」「看看长期目标」「有哪些应用」 | 管理员 · 只读 |
+| 青鸟宿主 | `/inbox`、`/outbox`、`/approvals`、`/timers` | 「最近有什么任务」「有未读输出吗」「有什么待审批」「看看定时任务」 | 管理员 · 只读，**不把本机 Outbox 标为已读** |
+| Words | `/words`（`/words status`）、`/words review` | 「看看背单词进度」「还有多少单词要复习」 | 管理员 · 仅 Words 启用时可见 |
+| Words | `/words quiz`（`/quiz`）、`/words open` | 「给我出一套单词题」「打开单词网页」 | 管理员 · 网页仅限本机回环访问 |
+| News | `/news <主题>` | 「帮我调研人形机器人最新进展」「research solid state batteries」 | **白名单私聊 & 管理员** · 消耗模型额度 |
+| News | `/news`、`/news <编号>` | 「跑一次新闻简报」「按兴趣 1 调研」 | 管理员 |
+| News | `/news interests ...`（`/interest ...`） | 「看看新闻兴趣」「添加兴趣 固态电池」「删除兴趣 2」 | 管理员 · 自然语言删除需二次确认 |
+| News | `/news timers ...`（`/timer ...`） | 「查看新闻调研时段」「暂停新闻定时调研」「每 2 小时调研一次」 | 管理员 · 仅限已有本机授权范围内 |
+| News | `/news latest`、`/reports`（`/news reports`）、`/news status` | 「查看最新简报」「News 状态怎么样」 | 管理员 · 仅返回标题/链接，不发送正文 |
+| 第三方应用 | `/<appId> [子命令] [参数]` | 「用 hello 早上好」或应用声明的关键词 | 管理员 · 需显式授权 `telegram` 能力 |
 
-应用停用后，对应指令不再处理。终端的 `/aoa:` 命令保留在终端。Telegram 回执不会把本机 Outbox 标为已读。
+**本机独占安全边界**：批准/拒绝工具调用（`/aoa:approvals`）、授予或撤回长期授权、取消目标（`/aoa:goals`）均严格限制在本机终端执行。Telegram 发送 `/approve`、`/grant` 或自然语言「帮我批准任务 1」「授权 news 7 天」会被直接拦截并提示回到本机处理。
+
+## 第三方应用接入
+
+在应用的 `channels`、`capabilities` 和 `apps/installed.json` 的 `allow` 中加入 `"telegram"`：
+
+- **最简方式**：导出 `telegram(args, api): string`，自动注册 `/<id>`、Bot 菜单项以及「用 `<id>` …」自然语言触发。
+- **声明式多动作方式**：导出 `telegramActions: AppTelegramAction[]`，声明子命令、描述、自然语言关键词/示例与是否需要二次确认，无需修改宿主或渠道代码。
 
 ## 新建配置
 
 把 [示例](channels.example.json) 复制到 `context/channels.json`，仅允许本机账户读写。不要提交此文件或把 Token 写入文件。所有编号都用带引号的数字。
 
-- `chatIds` 是允许使用机器人的私聊账号列表。只接受本人直接发送的私聊文本。
-- `interestChatId` 指定管理者，必须在白名单内。只有一个账号时可以省略。多账号未指定时没有管理者。
-- `notify: true` 开启回执、通知和管理权限。省略或设为 `false` 时仅接收白名单的指定主题调研，不回信。
-- `keychainBotId` 填 Token 冒号前的机器人编号，运行 `just telegram-token` 写入钥匙串。也可移除这个字段并从环境提供 `TELEGRAM_BOT_TOKEN`。
-- `tailscaleReports` 可选。仅在 News 和通知都开启时尝试启动简报私有站点。网页和录音地址不授予管理权限。
+- `chatIds`：允许使用机器人的私聊账号列表，只接受本人直接发送的私聊文本或本人点击的内联按钮。
+- `interestChatId`：管理者账号，必须在白名单内。单账号时可省略；多账号未指定时无管理者。
+- `notify: true`：开启回执、通知、命令菜单与管理权限；省略或设为 `false` 时仅接收白名单的主题调研，不回信。
+- `keychainBotId`：Token 冒号前的机器人编号，运行 `just telegram-token` 写入钥匙串；也可省略并用 `TELEGRAM_BOT_TOKEN` 提供。
+- `tailscaleReports`：可选，仅在 News 和通知都开启时启动简报私有站点。
 
 ## 兼容和排查
 
-默认关闭。显式的 `AOA_TELEGRAM=off` 可覆盖旧开关。只设置旧 `AOA_NEWS_TELEGRAM=on` 时仅接入 News，保留旧机器人的权限范围。文件查找顺序为 `AOA_CHANNELS`、`AOA_NEWS_CHANNELS`、`context/channels.json`。启动后修改开关或文件需重启。
+默认关闭。显式 `AOA_TELEGRAM=off` 可覆盖旧开关。只设置旧 `AOA_NEWS_TELEGRAM=on` 时保持仅 News 模式与原有权限范围。文件查找顺序为 `AOA_CHANNELS`、`AOA_NEWS_CHANNELS`、`context/channels.json`。
 
-第一次成功打开渠道时，宿主在同一数据库事务中将旧表 `news_telegram_offsets` 和 `news_telegram` 迁移到 `telegram_offsets` 和 `telegram_events`。保留游标、原消息编号、投递状态和定时绑定。旧的无任务即时回执不补发。第三方应用的成功回执在限流后可跨重启重试，发送结果未知的消息不自动重发。回退旧程序前请恢复整份备份。单独复制渠道配置不会导入其他工作区的数据。
-
-如果 `/aoa:app` 提示未启动，核对文件路径、白名单和钥匙串。若轮询或投递失败，检查网络、Webhook 和旧程序是否仍在运行。运行 `just verify-telegram` 可用模拟 Bot 离线检查迁移、收发和权限。
+运行 `just verify-telegram` 可使用模拟 Bot 离线验证路由、自然语言解析、权限边界、旧表迁移与收发去重。

@@ -21,6 +21,18 @@ export function notices(db: DB) {
     },
     finished: (job: number) =>
       !!db.prepare("SELECT 1 FROM news_runs WHERE job_id=? AND outcome IS NOT NULL").get(job),
+    latestReports(limit = 3) {
+      return db
+        .prepare(
+          `SELECT p.id, r.job_id, coalesce(q.question, r.topic) AS topic, i.updated
+           FROM news_reports p
+           JOIN news_runs r ON r.job_id=p.job_id
+           JOIN inbox i ON i.id=r.job_id AND i.app='news'
+           LEFT JOIN news_questions q ON q.id=r.question_id
+           ORDER BY p.id DESC LIMIT ?`,
+        )
+        .all(limit) as Array<{ id: number; job_id: number; topic: string; updated: number }>;
+    },
     scheduled(binding: string) {
       return db
         .prepare(

@@ -1,0 +1,842 @@
+import type { DatabaseSync as DB } from "node:sqlite";
+import type { Incoming, IncomingCallback } from "../channels/telegram/config.ts";
+import { agentName } from "../core/config.ts";
+import type {
+  AcceptReply,
+  AsyncSink,
+  Receiver,
+  TelegramActionSpec,
+  TelegramInlineButton,
+  TelegramMessagePayload,
+} from "../channels/telegram/index.ts";
+import { transaction } from "./db.ts";
+import {
+  consumeConfirmation,
+  createConfirmation,
+  encodeRichMessage,
+  installTelegramActionTables,
+  parseBotFromBinding,
+  peekLatestConfirmation,
+  recordAudit,
+  TelegramActionRegistry,
+  type IntentSource,
+  type PendingClarifyCandidate,
+} from "./telegram-actions.ts";
+
+export type IntentClassification =
+  | { kind: "action"; actionId: string; args?: string; confidence: number }
+  | { kind: "clarify"; candidates: Array<{ actionId: string; args?: string; label?: string }> }
+  | { kind: "chat" }
+  | { kind: "ignore" };
+
+export type IntentClassifier = (request: {
+  text: string;
+  manager: boolean;
+  actions: readonly {
+    id: string;
+    app: string;
+    slash: string;
+    description: string;
+    examples?: readonly string[];
+    risk: string;
+  }[];
+  signal: AbortSignal;
+}) => Promise<IntentClassification>;
+
+export function buildClassifierPrompt(request: {
+  text: string;
+  actions: readonly {
+    id: string;
+    app: string;
+    slash: string;
+    description: string;
+    examples?: readonly string[];
+    risk: string;
+  }[];
+}): string {
+  const catalog = request.actions.map((a) => ({
+    id: a.id,
+    slash: a.slash,
+    description: a.description,
+    risk: a.risk,
+    examples: a.examples ?? [],
+  }));
+  return [
+    "你是 Telegram 意图路由器。你不能调用任何工具，只能根据可用动作清单输出严格 JSON。",
+    "规则：",
+    "1. 只能选择下方 actions 中的 id；禁止编造动作，禁止执行本机审批/授权/撤权/取消目标。",
+    "2. 明确对应某个动作时输出：{\"kind\":\"action\",\"actionId\":\"...\",\"args\":\"...\",\"confidence\":0.0-1.0}",
+    "3. 存在多个合理候选时输出：{\"kind\":\"clarify\",\"candidates\":[{\"actionId\":\"...\",\"args\":\"...\",\"label\":\"...\"}]}",
+    "4. 普通聊天或无匹配动作时输出：{\"kind\":\"chat\"}",
+    "",
+    "可用动作清单：",
+    JSON.stringify(catalog),
+    "",
+    `用户输入：${request.text}`,
+  ].join("\n");
+}
+
+export function parseClassifierResponse(raw: string): IntentClassification {
+  const trimmed = raw.trim();
+  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
+  const candidate = fenced ? fenced[1].trim() : trimmed;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(candidate);
+  } catch {
+    return { kind: "chat" };
+  }
+  if (!parsed || typeof parsed !== "object") return { kind: "chat" };
+  const record = parsed as Record<string, unknown>;
+  if (record.kind === "ignore") return { kind: "ignore" };
+  if (record.kind === "chat") return { kind: "chat" };
+  if (
+    record.kind === "action" &&
+    typeof record.actionId === "string" &&
+    record.actionId.trim() &&
+    typeof record.confidence === "number" &&
+    Number.isFinite(record.confidence)
+  ) {
+    return {
+      kind: "action",
+      actionId: record.actionId.trim(),
+      args: typeof record.args === "string" ? record.args.trim() : "",
+      confidence: Math.max(0, Math.min(1, record.confidence)),
+    };
+  }
+  if (record.kind === "clarify" && Array.isArray(record.candidates)) {
+    const candidates = record.candidates
+      .filter((item): item is Record<string, unknown> => !!item && typeof item === "object")
+      .filter((item) => typeof item.actionId === "string" && item.actionId.trim().length > 0)
+      .slice(0, 4)
+      .map((item) => ({
+        actionId: String(item.actionId).trim(),
+        args: typeof item.args === "string" ? item.args.trim() : "",
+        label: typeof item.label === "string" ? item.label.trim() : undefined,
+      }));
+    if (candidates.length) return { kind: "clarify", candidates };
+  }
+  return { kind: "chat" };
+}
+
+export type CoreExecutor = (
+  actionId: string,
+  args: string,
+  input: { chat: string; binding: string; key: string; manager: boolean },
+) => AcceptReply | undefined;
+
+export type RemoteChatBridge = {
+  submit(binding: string, key: string, text: string): number;
+  finished(event: number): boolean;
+  result(event: number): string | undefined;
+};
+
+export type RouterOptions = {
+  db: DB;
+  registry: TelegramActionRegistry;
+  appReceivers: ReadonlyMap<string, Receiver>;
+  coreExecute: CoreExecutor;
+  chat?: RemoteChatBridge;
+  classifier?: IntentClassifier;
+  confirmMode?: "smart" | "always";
+  now?: () => number;
+};
+
+const CASUAL_GREETING =
+  /^(?:你好|您好|嗨|哈喽|早安|晚安|早上好|中午好|下午好|晚上好|在吗|在不在|谢谢|多谢|感谢|辛苦了|再见|拜拜|嗯|哦|哈哈+|hi|hello|hey|thanks|thank you|bye|ok|okay)[!！。.~～?？\s]*$/i;
+
+const CONFIRM_YES = /^(?:\/confirm|确认|确认执行|好的?|是的?|执行|同意执行|yes|y)[!！。.\s]*$/i;
+const CONFIRM_NO = /^(?:\/cancel|取消|算了|不用了?|不要|否|no|n)[!！。.\s]*$/i;
+
+const LOCAL_ONLY_APPROVAL_SLASH = /^\/(?:approve|deny)(?:\s|$)/i;
+const LOCAL_ONLY_GOAL_SLASH =
+  /^\/(?:grant|revoke)(?:\s|$)|^\/goals\s+(?:grant|revoke|cancel|new|pause|resume|accept|reject)(?:\s|$)/i;
+
+const LOCAL_ONLY_APPROVAL_NL =
+  /(?:帮我|请|立即|直接|马上)?(?:批准|通过|拒绝|驳回)(?:一下)?(?:\s*(?:任务|审批|待审批|请求))?(?:\s*#?\d+|\s*全部|\s*所有)?$/i;
+const LOCAL_ONLY_APPROVAL_QUERY = /(?:什么|哪|有没有|吗|查看|看看|查一下|列出|列表)/;
+
+const LOCAL_ONLY_GRANT_NL =
+  /(?:帮我|请)?(?:授予|授权|赋予|撤回|撤销|收回|取消)(?:一下)?.*(?:权限|授权|长期目标|目标\s*G?\d*|G\d+|news|words)/i;
+
+function checkLocalOnlyGuard(text: string, manager: boolean): { actionId: string; message: string } | undefined {
+  if (!manager) return undefined;
+  if (LOCAL_ONLY_APPROVAL_SLASH.test(text)) {
+    return {
+      actionId: "core.local_only_approval",
+      message: "🔒 审批操作仅限本机终端执行，无法在 Telegram 远程批准或拒绝。\n请回本机使用 /aoa:approvals 核对参数并审批。",
+    };
+  }
+  if (LOCAL_ONLY_GOAL_SLASH.test(text)) {
+    return {
+      actionId: "core.local_only_goal",
+      message: "🔒 长期目标变更与授权/撤权仅限本机终端执行。\n请回本机使用 /aoa:goals 查看并操作。",
+    };
+  }
+  if (!text.startsWith("/")) {
+    if (!LOCAL_ONLY_APPROVAL_QUERY.test(text) && LOCAL_ONLY_APPROVAL_NL.test(text.trim())) {
+      return {
+        actionId: "core.local_only_approval",
+        message: "🔒 审批操作仅限本机终端执行，无法在 Telegram 远程批准或拒绝。\n请回本机使用 /aoa:approvals 核对参数并审批。",
+      };
+    }
+    if (!LOCAL_ONLY_APPROVAL_QUERY.test(text) && LOCAL_ONLY_GRANT_NL.test(text.trim())) {
+      return {
+        actionId: "core.local_only_goal",
+        message: "🔒 长期授权、撤权与目标修改仅限本机终端执行。\n请回本机使用 /aoa:goals 查看并操作。",
+      };
+    }
+  }
+  return undefined;
+}
+
+function canonicalSlashFor(action: TelegramActionSpec, args: string): string {
+  const cleanArgs = args.trim();
+  if (action.toSlash) return action.toSlash(cleanArgs);
+  return cleanArgs ? `${action.slash} ${cleanArgs}` : action.slash;
+}
+
+function matchSlash(
+  text: string,
+  actions: readonly TelegramActionSpec[],
+): { action: TelegramActionSpec; args: string } | undefined {
+  if (!text.startsWith("/")) return undefined;
+  // Reject @botname syntax and multi-line/control tricks (preserves news-telegram security invariant).
+  const firstToken = text.split(/\s+/, 1)[0];
+  if (firstToken.includes("@")) return undefined;
+
+  // Prefer longest slash/alias match first (e.g. "/words quiz" before "/words").
+  const candidates: Array<{ trigger: string; action: TelegramActionSpec }> = [];
+  for (const action of actions) {
+    candidates.push({ trigger: action.slash, action });
+    for (const alias of action.aliases ?? []) candidates.push({ trigger: alias, action });
+  }
+  candidates.sort((a, b) => b.trigger.length - a.trigger.length);
+
+  for (const { trigger, action } of candidates) {
+    if (text === trigger) return { action, args: "" };
+    if (text.startsWith(trigger + " ")) return { action, args: text.slice(trigger.length + 1).trim() };
+  }
+  return undefined;
+}
+
+function formatConfirmCard(label: string, canonicalSlash: string, token: string): TelegramMessagePayload {
+  return {
+    text: `⚠️ 请确认执行以下操作：\n• ${label}\n• 命令：${canonicalSlash}\n\n点击按钮或回复「确认」执行，「取消」放弃（5 分钟内有效）。`,
+    reply_markup: {
+      inline_keyboard: [
+        [
+          { text: "✅ 确认执行", callback_data: `cb:confirm:${token}` },
+          { text: "❌ 取消", callback_data: `cb:cancel:${token}` },
+        ],
+      ],
+    },
+  };
+}
+
+function formatClarifyCard(
+  candidates: readonly PendingClarifyCandidate[],
+  token: string,
+  allowChat: boolean,
+): TelegramMessagePayload {
+  const lines = ["🤔 请选择你想执行的操作（点击按钮或回复序号）："];
+  const buttons: TelegramInlineButton[][] = [];
+  candidates.forEach((item, index) => {
+    lines.push(`${index + 1}. ${item.label}（${item.canonicalSlash}）`);
+    buttons.push([{ text: `${index + 1}. ${item.label}`, callback_data: `cb:pick:${token}:${index}` }]);
+  });
+  const footer: TelegramInlineButton[] = [{ text: "❌ 取消", callback_data: `cb:cancel:${token}` }];
+  if (allowChat) footer.unshift({ text: `💬 直接和${agentName}聊`, callback_data: `cb:chat:${token}` });
+  buttons.push(footer);
+  return {
+    text: lines.join("\n"),
+    reply_markup: { inline_keyboard: buttons },
+  };
+}
+
+const AMBIGUOUS_PROGRESS_QUERY = /^(?:(?:看看|查一下|查看)?(?:我的?)?(?:进度|统计|情况))[?？!！。]*$/;
+
+export function createTelegramRouter(options: RouterOptions) {
+  const { db, registry, appReceivers, coreExecute, chat, classifier } = options;
+  const now = options.now ?? (() => Date.now());
+  installTelegramActionTables(db);
+
+  function executeCanonical(
+    action: TelegramActionSpec,
+    args: string,
+    input: { chat: string; binding: string; key: string; manager: boolean },
+    source: IntentSource,
+  ): AcceptReply | undefined {
+    if (action.risk === "local_only") return undefined;
+    if (action.scope === "manager" && !input.manager) return undefined;
+    const bot = parseBotFromBinding(input.binding);
+    const canonicalSlash = canonicalSlashFor(action, args);
+
+    let reply: AcceptReply | undefined;
+    if (action.app === "core") {
+      reply = coreExecute(action.id, args.trim(), input);
+    } else {
+      const target = appReceivers.get(action.app);
+      if (!target) return undefined;
+      const accepted = target.accept({
+        chat: input.chat,
+        binding: input.binding,
+        key: input.key,
+        manager: input.manager,
+        text: canonicalSlash,
+      });
+      if (!accepted) return undefined;
+      const showPrefix = (source === "nl-rule" || source === "nl-llm") && accepted.kind === "reply";
+      reply = {
+        ...accepted,
+        app: accepted.app ?? target.app,
+        body: showPrefix ? `🧭 ${canonicalSlash}\n${accepted.body}` : accepted.body,
+      };
+    }
+
+    if (reply) {
+      recordAudit(db, {
+        eventKey: input.key,
+        bot,
+        chat: input.chat,
+        source,
+        actionId: action.id,
+        canonicalText: canonicalSlash,
+        now: now(),
+      });
+    }
+    return reply;
+  }
+
+  function submitChat(input: { chat: string; binding: string; key: string; manager: boolean }, text: string): AcceptReply | undefined {
+    if (!chat || !input.manager) return undefined;
+    const bot = parseBotFromBinding(input.binding);
+    try {
+      const event = chat.submit(input.binding, input.key, text);
+      recordAudit(db, {
+        eventKey: input.key,
+        bot,
+        chat: input.chat,
+        source: "chat",
+        actionId: "core.chat",
+        canonicalText: text,
+        now: now(),
+      });
+      return { app: "core", managed: true, kind: "reply", job: event, body: "已收到，正在处理。" };
+    } catch {
+      return { app: "core", managed: true, kind: "reply", job: null, body: "无法接收对话，请在本机检查远程私聊。" };
+    }
+  }
+
+  function matchTierA(
+    text: string,
+    manager: boolean,
+  ):
+    | { kind: "match"; action: TelegramActionSpec; args: string; confidence: number; confirm: boolean }
+    | { kind: "clarify"; candidates: PendingClarifyCandidate[] }
+    | undefined {
+    if (!text || text.startsWith("/") || CASUAL_GREETING.test(text)) return undefined;
+    const executable = registry.executable(manager);
+
+    // Explicit disambiguation for generic "看看进度/统计" when multiple progress-like actions are active.
+    if (manager && AMBIGUOUS_PROGRESS_QUERY.test(text)) {
+      const progressIds = ["words.stats", "news.status", "core.inbox"];
+      const available = progressIds
+        .map((id) => registry.get(id))
+        .filter((a): a is TelegramActionSpec => !!a && a.risk !== "local_only");
+      if (available.length >= 2) {
+        return {
+          kind: "clarify",
+          candidates: available.map((a) => ({
+            actionId: a.id,
+            args: "",
+            canonicalSlash: canonicalSlashFor(a, ""),
+            label: a.description,
+          })),
+        };
+      }
+      if (available.length === 1) {
+        return { kind: "match", action: available[0], args: "", confidence: 0.9, confirm: false };
+      }
+    }
+
+    const hits: Array<{ action: TelegramActionSpec; args: string; confidence: number; confirm: boolean }> = [];
+    for (const action of executable) {
+      if (!action.nlRules?.length) continue;
+      for (const rule of action.nlRules) {
+        const matched = rule.match(text);
+        if (!matched) continue;
+        hits.push({
+          action,
+          args: matched.args.trim(),
+          confidence: matched.confidence,
+          confirm: Boolean(matched.confirm || action.confirmOnNL),
+        });
+        break;
+      }
+    }
+    if (!hits.length) return undefined;
+    hits.sort((a, b) => b.confidence - a.confidence);
+
+    if (
+      hits.length >= 2 &&
+      hits[0].confidence < 0.9 &&
+      Math.abs(hits[0].confidence - hits[1].confidence) <= 0.1
+    ) {
+      return {
+        kind: "clarify",
+        candidates: hits.slice(0, 3).map((h) => ({
+          actionId: h.action.id,
+          args: h.args,
+          canonicalSlash: canonicalSlashFor(h.action, h.args),
+          label: h.action.description,
+        })),
+      };
+    }
+
+    return { kind: "match", ...hits[0] };
+  }
+
+  function handlePendingTextReply(input: Incoming): AcceptReply | undefined {
+    const bot = parseBotFromBinding(input.binding);
+    const pending = peekLatestConfirmation(db, { bot, chat: input.chat, now: now() });
+    if (!pending) return undefined;
+
+    if (CONFIRM_NO.test(input.text)) {
+      consumeConfirmation(db, { token: pending.token, bot, chat: input.chat, now: now() });
+      return { app: "core", managed: input.manager, kind: "reply", job: null, body: "已取消操作。" };
+    }
+
+    if (pending.kind === "confirm" && CONFIRM_YES.test(input.text)) {
+      const consumed = consumeConfirmation(db, { token: pending.token, bot, chat: input.chat, now: now() });
+      if (!consumed || consumed.kind !== "confirm") return undefined;
+      const action = registry.get(consumed.payload.actionId);
+      if (!action) {
+        return { app: "core", managed: input.manager, kind: "reply", job: null, body: "对应功能已停用，操作已取消。" };
+      }
+      return (
+        executeCanonical(action, consumed.payload.args, input, "confirm") ?? {
+          app: "core",
+          managed: input.manager,
+          kind: "reply",
+          job: null,
+          body: "参数无效或无权执行该操作。",
+        }
+      );
+    }
+
+    if (pending.kind === "clarify" && /^[1-5]$/.test(input.text)) {
+      const idx = Number(input.text) - 1;
+      const choice = pending.payload.candidates[idx];
+      if (!choice) return undefined;
+      consumeConfirmation(db, { token: pending.token, bot, chat: input.chat, now: now() });
+      const action = registry.get(choice.actionId);
+      if (!action) {
+        return { app: "core", managed: input.manager, kind: "reply", job: null, body: "对应功能已停用，操作已取消。" };
+      }
+      return (
+        executeCanonical(action, choice.args, input, "confirm") ?? {
+          app: "core",
+          managed: input.manager,
+          kind: "reply",
+          job: null,
+          body: "参数无效或无权执行该操作。",
+        }
+      );
+    }
+
+    return undefined;
+  }
+
+  function accept(input: Incoming): AcceptReply | undefined {
+    const { text, manager } = input;
+    if (!text) return undefined;
+    const bot = parseBotFromBinding(input.binding);
+
+    // Stage 1: Pending confirmation / disambiguation text replies ("确认" / "取消" / "1")
+    const pendingReply = handlePendingTextReply(input);
+    if (pendingReply) return pendingReply;
+
+    // Stage 2: Local-only security guard (both Slash & NL)
+    const blocked = checkLocalOnlyGuard(text, manager);
+    if (blocked) {
+      recordAudit(db, {
+        eventKey: input.key,
+        bot,
+        chat: input.chat,
+        source: "blocked",
+        actionId: blocked.actionId,
+        canonicalText: text,
+        now: now(),
+      });
+      return { app: "core", managed: true, kind: "reply", job: null, body: blocked.message };
+    }
+
+    // Stage 3: Explicit slash commands (NEVER fall through to NL or remote chat!)
+    if (text.startsWith("/")) {
+      const slashHit = matchSlash(text, registry.executable(manager));
+      if (!slashHit) return undefined;
+      return executeCanonical(slashHit.action, slashHit.args, input, "slash");
+    }
+
+    // Stage 4: Tier-A deterministic NL-to-command parser (0ms, 0 tokens, sync)
+    const tierA = matchTierA(text, manager);
+    if (tierA?.kind === "clarify") {
+      const allowChat = Boolean(chat && manager);
+      const token = createConfirmation(db, {
+        bot,
+        chat: input.chat,
+        kind: "clarify",
+        payload: { originalText: text, candidates: tierA.candidates, allowChat },
+        now: now(),
+      });
+      return {
+        app: "core",
+        managed: manager,
+        kind: "rich",
+        job: null,
+        body: encodeRichMessage(formatClarifyCard(tierA.candidates, token, allowChat)),
+      };
+    }
+
+    if (tierA?.kind === "match") {
+      const canonicalSlash = canonicalSlashFor(tierA.action, tierA.args);
+      const needConfirm =
+        tierA.confirm || (options.confirmMode === "always" && tierA.action.risk !== "read");
+      if (needConfirm) {
+        const token = createConfirmation(db, {
+          bot,
+          chat: input.chat,
+          kind: "confirm",
+          payload: {
+            actionId: tierA.action.id,
+            args: tierA.args,
+            canonicalSlash,
+            label: tierA.action.description,
+            source: "nl-rule",
+          },
+          now: now(),
+        });
+        return {
+          app: "core",
+          managed: tierA.action.scope === "manager" || manager,
+          kind: "rich",
+          job: null,
+          body: encodeRichMessage(formatConfirmCard(tierA.action.description, canonicalSlash, token)),
+        };
+      }
+      const executed = executeCanonical(tierA.action, tierA.args, input, "nl-rule");
+      if (executed) return executed;
+      // If canonical validation failed (e.g. invalid args), do not silently lose manager's intent.
+      if (manager) {
+        return {
+          app: "core",
+          managed: true,
+          kind: "reply",
+          job: null,
+          body: `未能执行「${canonicalSlash}」，请检查参数或发送 /help 查看用法。`,
+        };
+      }
+      return undefined;
+    }
+
+    // Stage 5: Tier-B optional async LLM IntentClassifier (non-blocking, outside SQLite offset tx)
+    if (classifier && !CASUAL_GREETING.test(text) && registry.executable(manager).length > 0) {
+      db.prepare(
+        `INSERT OR IGNORE INTO telegram_pending_intents(event_key,bot,chat,binding,managed,text,state,created)
+         VALUES (?,?,?,?,?,?,'pending',?)`,
+      ).run(input.key, bot, input.chat, input.binding, Number(manager), text, now());
+      return { app: "core", managed: manager, kind: "deferred", job: null, body: "" };
+    }
+
+    // Stage 6: Safe fallback to isolated Qingniao remote chat (manager only, tools: [])
+    return submitChat(input, text);
+  }
+
+  function acceptCallback(input: IncomingCallback): AcceptReply | undefined {
+    const bot = parseBotFromBinding(input.binding);
+    const data = input.data;
+
+    if (data.startsWith("cb:run:")) {
+      const actionId = data.slice("cb:run:".length);
+      const action = registry.get(actionId);
+      if (!action || action.risk !== "read") return undefined;
+      if (action.scope === "manager" && !input.manager) return undefined;
+      const reply = executeCanonical(action, "", input, "callback");
+      return reply ? { ...reply, toast: action.description } : undefined;
+    }
+
+    if (data.startsWith("cb:cancel:")) {
+      const token = data.slice("cb:cancel:".length);
+      const consumed = consumeConfirmation(db, { token, bot, chat: input.chat, now: now() });
+      return {
+        app: "core",
+        managed: input.manager,
+        kind: "reply",
+        job: null,
+        body: consumed ? "已取消操作。" : "该确认已过期或已处理。",
+        toast: consumed ? "已取消" : "已过期",
+      };
+    }
+
+    if (data.startsWith("cb:confirm:")) {
+      const token = data.slice("cb:confirm:".length);
+      const consumed = consumeConfirmation(db, { token, bot, chat: input.chat, now: now() });
+      if (!consumed || consumed.kind !== "confirm") {
+        return {
+          app: "core",
+          managed: input.manager,
+          kind: "reply",
+          job: null,
+          body: "该确认已过期或已执行，请重新发起。",
+          toast: "确认已过期",
+        };
+      }
+      const action = registry.get(consumed.payload.actionId);
+      if (!action) {
+        return {
+          app: "core",
+          managed: input.manager,
+          kind: "reply",
+          job: null,
+          body: "对应功能已停用，操作已取消。",
+          toast: "功能已停用",
+        };
+      }
+      const reply = executeCanonical(action, consumed.payload.args, input, "confirm");
+      return reply
+        ? { ...reply, toast: "已执行" }
+        : {
+            app: "core",
+            managed: input.manager,
+            kind: "reply",
+            job: null,
+            body: "参数无效或无权执行该操作。",
+            toast: "无法执行",
+          };
+    }
+
+    if (data.startsWith("cb:pick:")) {
+      const rest = data.slice("cb:pick:".length);
+      const sep = rest.lastIndexOf(":");
+      if (sep <= 0) return undefined;
+      const token = rest.slice(0, sep);
+      const idx = Number(rest.slice(sep + 1));
+      if (!Number.isInteger(idx) || idx < 0) return undefined;
+      const consumed = consumeConfirmation(db, { token, bot, chat: input.chat, now: now() });
+      if (!consumed || consumed.kind !== "clarify") {
+        return {
+          app: "core",
+          managed: input.manager,
+          kind: "reply",
+          job: null,
+          body: "该选项已过期或已处理，请重新输入。",
+          toast: "已过期",
+        };
+      }
+      const choice = consumed.payload.candidates[idx];
+      if (!choice) return undefined;
+      const action = registry.get(choice.actionId);
+      if (!action) {
+        return {
+          app: "core",
+          managed: input.manager,
+          kind: "reply",
+          job: null,
+          body: "对应功能已停用，操作已取消。",
+          toast: "功能已停用",
+        };
+      }
+      const reply = executeCanonical(action, choice.args, input, "confirm");
+      return reply ? { ...reply, toast: choice.label } : undefined;
+    }
+
+    if (data.startsWith("cb:chat:")) {
+      const token = data.slice("cb:chat:".length);
+      const consumed = consumeConfirmation(db, { token, bot, chat: input.chat, now: now() });
+      if (!consumed || consumed.kind !== "clarify" || !consumed.payload.allowChat || !input.manager) {
+        return {
+          app: "core",
+          managed: input.manager,
+          kind: "reply",
+          job: null,
+          body: "该选项已过期或远程对话未开启。",
+          toast: "不可用",
+        };
+      }
+      const reply = submitChat(input, consumed.payload.originalText);
+      return reply ? { ...reply, toast: `已转交${agentName}对话` } : undefined;
+    }
+
+    return undefined;
+  }
+
+  async function processAsync(signal: AbortSignal, sink: AsyncSink) {
+    if (!classifier) return;
+    const rows = db
+      .prepare(
+        `SELECT event_key, bot, chat, binding, managed, text FROM telegram_pending_intents
+         WHERE bot=? AND state='pending' ORDER BY created ASC LIMIT 5`,
+      )
+      .all(sink.bot) as Array<{
+      event_key: string;
+      bot: string;
+      chat: string;
+      binding: string;
+      managed: number;
+      text: string;
+    }>;
+
+    for (const row of rows) {
+      if (signal.aborted) return;
+      const claimed = db
+        .prepare("UPDATE telegram_pending_intents SET state='processing' WHERE event_key=? AND state='pending'")
+        .run(row.event_key);
+      if (!claimed.changes) continue;
+
+      const manager = Boolean(row.managed);
+      const catalog = registry.buildClassifierCatalog(manager);
+      let decision: IntentClassification = { kind: "chat" };
+      try {
+        decision = await classifier({
+          text: row.text,
+          manager,
+          actions: catalog,
+          signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+        });
+      } catch {
+        if (signal.aborted) {
+          db.prepare("UPDATE telegram_pending_intents SET state='pending' WHERE event_key=?").run(row.event_key);
+          return;
+        }
+        decision = { kind: "chat" };
+      }
+
+      if (signal.aborted) {
+        db.prepare("UPDATE telegram_pending_intents SET state='pending' WHERE event_key=?").run(row.event_key);
+        return;
+      }
+
+      const validIds = new Set(catalog.map((a) => a.id));
+      const syntheticInput = {
+        chat: row.chat,
+        binding: row.binding,
+        key: `${row.event_key}:nl`,
+        manager,
+      };
+
+      transaction(db, () => {
+        let reply: AcceptReply | undefined;
+
+        if (decision.kind === "action" && validIds.has(decision.actionId)) {
+          const action = registry.get(decision.actionId)!;
+          const args = (decision.args ?? "").trim();
+          const canonicalSlash = canonicalSlashFor(action, args);
+          const confidence = Number.isFinite(decision.confidence) ? decision.confidence : 0;
+
+          if (confidence >= 0.85 && action.risk === "read" && options.confirmMode !== "always") {
+            reply = executeCanonical(action, args, syntheticInput, "nl-llm");
+          } else if (confidence >= 0.55) {
+            const token = createConfirmation(db, {
+              bot: row.bot,
+              chat: row.chat,
+              kind: "confirm",
+              payload: {
+                actionId: action.id,
+                args,
+                canonicalSlash,
+                label: action.description,
+                source: "nl-llm",
+              },
+              now: now(),
+            });
+            reply = {
+              app: "core",
+              managed: action.scope === "manager" || manager,
+              kind: "rich",
+              job: null,
+              body: encodeRichMessage(formatConfirmCard(action.description, canonicalSlash, token)),
+            };
+          } else {
+            reply = submitChat(syntheticInput, row.text);
+          }
+        } else if (decision.kind === "clarify") {
+          const candidates: PendingClarifyCandidate[] = [];
+          for (const c of decision.candidates.slice(0, 4)) {
+            if (!validIds.has(c.actionId)) continue;
+            const action = registry.get(c.actionId)!;
+            const args = (c.args ?? "").trim();
+            candidates.push({
+              actionId: action.id,
+              args,
+              canonicalSlash: canonicalSlashFor(action, args),
+              label: c.label?.trim() || action.description,
+            });
+          }
+          if (candidates.length >= 2) {
+            const allowChat = Boolean(chat && manager);
+            const token = createConfirmation(db, {
+              bot: row.bot,
+              chat: row.chat,
+              kind: "clarify",
+              payload: { originalText: row.text, candidates, allowChat },
+              now: now(),
+            });
+            reply = {
+              app: "core",
+              managed: manager,
+              kind: "rich",
+              job: null,
+              body: encodeRichMessage(formatClarifyCard(candidates, token, allowChat)),
+            };
+          } else if (candidates.length === 1) {
+            const only = candidates[0];
+            const token = createConfirmation(db, {
+              bot: row.bot,
+              chat: row.chat,
+              kind: "confirm",
+              payload: {
+                actionId: only.actionId,
+                args: only.args,
+                canonicalSlash: only.canonicalSlash,
+                label: only.label,
+                source: "nl-llm",
+              },
+              now: now(),
+            });
+            reply = {
+              app: "core",
+              managed: manager,
+              kind: "rich",
+              job: null,
+              body: encodeRichMessage(formatConfirmCard(only.label, only.canonicalSlash, token)),
+            };
+          } else {
+            reply = submitChat(syntheticInput, row.text);
+          }
+        } else if (decision.kind !== "ignore") {
+          reply = submitChat(syntheticInput, row.text);
+        }
+
+        if (reply && reply.kind !== "deferred") {
+          sink.enqueue({
+            key: syntheticInput.key,
+            app: reply.app ?? "core",
+            chat: row.chat,
+            managed: reply.managed,
+            job: reply.job,
+            kind: reply.kind,
+            body: reply.body,
+          });
+        }
+        db.prepare("UPDATE telegram_pending_intents SET state='done' WHERE event_key=?").run(row.event_key);
+      });
+    }
+  }
+
+  return {
+    accept,
+    acceptCallback,
+    processAsync,
+  };
+}

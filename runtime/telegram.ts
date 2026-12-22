@@ -1,46 +1,158 @@
 import { readFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { parseTelegram } from "../channels/telegram/config.ts";
-import { openTelegram, type Receiver } from "../channels/telegram/index.ts";
+import {
+  openTelegram,
+  type AcceptReply,
+  type NLRule,
+  type Receiver,
+  type TelegramActionSpec,
+} from "../channels/telegram/index.ts";
 import type { App, AppApi } from "./capabilities.ts";
 import type { Host } from "./bridge.ts";
 import { transaction } from "./db.ts";
+import { heartbeat, state as heartbeatState } from "./heartbeat.ts";
 import { agentName } from "../core/config.ts";
+import {
+  decodeRichMessage,
+  encodeRichMessage,
+  TelegramActionRegistry,
+} from "./telegram-actions.ts";
+import { createTelegramRouter, type IntentClassifier } from "./telegram-router.ts";
+
+export type { IntentClassification, IntentClassifier } from "./telegram-router.ts";
 
 const reserved = new Set([
   "core",
   "start",
   "help",
+  "status",
+  "identity",
+  "goals",
   "apps",
   "inbox",
+  "outbox",
   "approvals",
+  "timers",
+  "confirm",
+  "cancel",
+  "approve",
+  "deny",
+  "grant",
+  "revoke",
   "news",
   "interest",
   "timer",
   "reports",
-  "status",
   "words",
   "quiz",
 ]);
 
+function escapeRegex(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function addonNlRule(appId: string, subcommand?: string, keywords?: readonly string[]): NLRule {
+  const escapedId = escapeRegex(appId);
+  const escapedSub = subcommand ? escapeRegex(subcommand) : "";
+  const addressed = subcommand
+    ? new RegExp(
+        `^(?:帮我|请)?(?:用|运行|执行|调用|让)\\s*${escapedId}(?:\\s+${escapedSub})(?:\\s+(.*))?$`,
+        "i",
+      )
+    : new RegExp(
+        `^(?:帮我|请)?(?:用|运行|执行|调用|让)\\s*${escapedId}(?:处理|执行|运行)?(?:\\s+(.*))?$`,
+        "i",
+      );
+  const keywordRegex = keywords?.length
+    ? new RegExp(`^(?:帮我|请)?(?:${keywords.map(escapeRegex).join("|")})(?:[：:\\s]+(.*))?$`, "i")
+    : undefined;
+  return {
+    match(text) {
+      const m1 = addressed.exec(text);
+      if (m1) return { args: (m1[1] ?? "").trim(), confidence: 0.92 };
+      const m2 = keywordRegex?.exec(text);
+      if (m2) return { args: (m2[1] ?? "").trim(), confidence: 0.9 };
+    },
+  };
+}
+
 export function addonReceiver(db: DatabaseSync, app: App, api: AppApi): Receiver | undefined {
   const handler = app.telegram;
+  const declared = app.telegramActions?.length ? app.telegramActions : undefined;
   if (
-    !handler ||
+    (!handler && !declared) ||
     reserved.has(app.id) ||
     !app.channels.includes("telegram") ||
     !app.capabilities.includes("telegram")
   )
     return;
   const name = "/" + app.id;
+  const actions: TelegramActionSpec[] = declared
+    ? declared.map((act, index) => ({
+        id: `${app.id}.${act.id}`,
+        app: app.id,
+        slash: act.subcommand ? `${name} ${act.subcommand}` : name,
+        menuCommand: index === 0 ? { command: app.id, description: act.description } : undefined,
+        scope: "manager",
+        risk: act.risk ?? "write",
+        confirmOnNL: Boolean(act.confirm),
+        description: act.description,
+        examples: act.examples,
+        nlRules: [addonNlRule(app.id, act.subcommand, act.keywords)],
+      }))
+    : [
+        {
+          id: `${app.id}.run`,
+          app: app.id,
+          slash: name,
+          menuCommand: { command: app.id, description: `运行 ${app.id}` },
+          scope: "manager",
+          risk: "write",
+          description: `应用 ${app.id}`,
+          examples: [`用 ${app.id} 执行任务`],
+          nlRules: [addonNlRule(app.id)],
+        },
+      ];
+
+  const sortedDeclared = declared
+    ? [...declared].sort((a, b) => (b.subcommand?.length ?? 0) - (a.subcommand?.length ?? 0))
+    : undefined;
+
   return {
     app: app.id,
-    help: name,
+    help: declared ? `${app.id} · ${actions.map((a) => a.slash).join(" · ")}` : name,
+    actions,
     accept({ manager, text }) {
       if (!manager || (text !== name && !text.startsWith(name + " "))) return;
+      const rest = text.slice(name.length).trim();
+      let runFn: ((args: string, api: AppApi) => string) | undefined;
+      let args = rest;
+      if (sortedDeclared) {
+        for (const act of sortedDeclared) {
+          if (act.subcommand) {
+            if (rest === act.subcommand) {
+              runFn = act.run;
+              args = "";
+              break;
+            }
+            if (rest.startsWith(act.subcommand + " ")) {
+              runFn = act.run;
+              args = rest.slice(act.subcommand.length + 1).trim();
+              break;
+            }
+          } else {
+            runFn = act.run;
+            args = rest;
+            break;
+          }
+        }
+      }
+      if (!runFn) runFn = handler;
+      if (!runFn) return;
       try {
         return transaction(db, () => {
-          const body = handler(text.slice(name.length).trim(), api);
+          const body = runFn!(args, api);
           if (typeof body !== "string" || !body.trim()) throw new Error("应用未提供 Telegram 文本回执。");
           return { managed: true, kind: "receipt", job: null, body };
         });
@@ -54,63 +166,458 @@ export function addonReceiver(db: DatabaseSync, app: App, api: AppApi): Receiver
   };
 }
 
-function hostReceiver(
-  db: DatabaseSync,
-  apps: string[],
-  receivers: Receiver[],
-  chat?: Host["remote"],
-): Receiver {
-  function respond(body: string, job: number | null = null) {
-    return { managed: true, kind: "reply", body, job };
-  }
-  return {
+function buildCoreActions(): readonly TelegramActionSpec[] {
+  const escapedAgent = escapeRegex(agentName);
+  const statusRegex = new RegExp(
+    `^(?:(?:看看|查一下|查看|查询)?(?:${escapedAgent}|系统|宿主|当前|运行)?(?:状态|心跳)(?:怎么样|正常吗)?|${escapedAgent}(?:在线吗|还在吗|正常吗)|心跳正常吗|status)[?？!！。]*$`,
+    "i",
+  );
+  const identityRegex = new RegExp(
+    `^(?:你是谁|查看身份|自我介绍|(?:看看|查一下)?(?:${escapedAgent}的?)?身份(?:信息)?|identity)[?？!！。]*$`,
+    "i",
+  );
+  return [
+  {
+    id: "core.help",
     app: "core",
-    accept({ manager, text, binding, key }) {
-      if (!manager) return;
-      if (text === "/start" || text === "/help") {
-        return respond(
-          [
-            agentName + " · /apps · /inbox · /approvals",
-            ...receivers.map((r) => r.help),
-            chat && "直接发文字与我聊天。",
-          ]
-            .filter(Boolean)
-            .join("\n"),
-        );
+    slash: "/help",
+    aliases: ["/start"],
+    menuCommand: { command: "help", description: `查看${agentName}与已启用应用的命令及自然语言示例` },
+    scope: "manager",
+    risk: "read",
+    description: "查看帮助与可用能力",
+    examples: ["你能做什么", "帮助"],
+    nlRules: [
+      {
+        match(text) {
+          if (
+            /^(?:帮助|使用说明|怎么用|有哪些(?:命令|功能|指令)|你能做什么|你会什么|菜单|help)[?？!！。]*$/i.test(
+              text,
+            )
+          )
+            return { args: "", confidence: 0.96 };
+        },
+      },
+    ],
+  },
+  {
+    id: "core.status",
+    app: "core",
+    slash: "/status",
+    menuCommand: { command: "status", description: `查看${agentName}心跳、任务与应用总览` },
+    scope: "manager",
+    risk: "read",
+    description: `${agentName}系统状态与心跳`,
+    examples: ["状态怎么样", `${agentName}在线吗`],
+    nlRules: [
+      {
+        match(text) {
+          if (statusRegex.test(text)) return { args: "", confidence: 0.95 };
+        },
+      },
+    ],
+  },
+  {
+    id: "core.identity",
+    app: "core",
+    slash: "/identity",
+    menuCommand: { command: "identity", description: `查看${agentName}身份与使命摘要` },
+    scope: "manager",
+    risk: "read",
+    description: `${agentName}身份信息`,
+    examples: ["你是谁", "查看身份"],
+    nlRules: [
+      {
+        match(text) {
+          if (identityRegex.test(text)) return { args: "", confidence: 0.95 };
+        },
+      },
+    ],
+  },
+  {
+    id: "core.goals",
+    app: "core",
+    slash: "/goals",
+    menuCommand: { command: "goals", description: "查看当前长期目标（只读）" },
+    scope: "manager",
+    risk: "read",
+    description: "查看长期目标",
+    examples: ["我的目标是什么", "看看长期目标"],
+    nlRules: [
+      {
+        match(text) {
+          if (
+            /^(?:(?:看看|查一下|查看|列出)?(?:我的?)?(?:长期)?目标(?:进度|列表|状态)?|我的目标是什么|goals)[?？!！。]*$/i.test(
+              text,
+            )
+          )
+            return { args: "", confidence: 0.95 };
+        },
+      },
+    ],
+  },
+  {
+    id: "core.apps",
+    app: "core",
+    slash: "/apps",
+    menuCommand: { command: "apps", description: "查看已启用的应用与摘要" },
+    scope: "manager",
+    risk: "read",
+    description: "查看已启用应用",
+    examples: ["有哪些应用", "已启用什么应用"],
+    nlRules: [
+      {
+        match(text) {
+          if (
+            /^(?:(?:看看|查一下|查看|列出)?(?:已启用|当前|安装了)?(?:什么|哪些)?应用(?:列表)?|有哪些应用|apps)[?？!！。]*$/i.test(
+              text,
+            )
+          )
+            return { args: "", confidence: 0.95 };
+        },
+      },
+    ],
+  },
+  {
+    id: "core.inbox",
+    app: "core",
+    slash: "/inbox",
+    menuCommand: { command: "inbox", description: "查看最近 8 条任务记录" },
+    scope: "manager",
+    risk: "read",
+    description: "任务列表 (Inbox)",
+    examples: ["最近有什么任务", "看看任务列表"],
+    nlRules: [
+      {
+        match(text) {
+          if (
+            /^(?:(?:看看|查一下|查看|列出)?(?:最近(?:有什么)?|当前)?(?:任务|inbox)(?:列表|进度|状态)?|最近有什么任务|inbox)[?？!！。]*$/i.test(
+              text,
+            )
+          )
+            return { args: "", confidence: 0.94 };
+        },
+      },
+    ],
+  },
+  {
+    id: "core.outbox",
+    app: "core",
+    slash: "/outbox",
+    menuCommand: { command: "outbox", description: "只读查看未读输出清单" },
+    scope: "manager",
+    risk: "read",
+    description: "未读输出清单 (Outbox 只读)",
+    examples: ["有未读输出吗", "看看 outbox"],
+    nlRules: [
+      {
+        match(text) {
+          if (
+            /^(?:(?:看看|查一下|查看|列出)?(?:未读(?:输出|结果)?|outbox)|有(?:什么|没有)?(?:未读|新)(?:输出|结果)吗?|outbox)[?？!！。]*$/i.test(
+              text,
+            )
+          )
+            return { args: "", confidence: 0.94 };
+        },
+      },
+    ],
+  },
+  {
+    id: "core.approvals",
+    app: "core",
+    slash: "/approvals",
+    menuCommand: { command: "approvals", description: "查看待审批任务编号（只读）" },
+    scope: "manager",
+    risk: "read",
+    description: "查看待审批任务",
+    examples: ["有什么待审批", "需要我批准什么吗"],
+    nlRules: [
+      {
+        match(text) {
+          if (
+            /^(?:(?:看看|查一下|查看|列出)?(?:待审批|审批)(?:列表|任务)?|有(?:什么|没有)?待审批(?:任务)?吗?|需要我(?:批准|审批)(?:什么)?吗?|approvals)[?？!！。]*$/i.test(
+              text,
+            )
+          )
+            return { args: "", confidence: 0.95 };
+        },
+      },
+    ],
+  },
+  {
+    id: "core.timers",
+    app: "core",
+    slash: "/timers",
+    menuCommand: { command: "timers", description: "查看已启用应用的定时计划总览" },
+    scope: "manager",
+    risk: "read",
+    description: "定时计划总览",
+    examples: ["看看定时任务", "有哪些定时计划"],
+    nlRules: [
+      {
+        match(text) {
+          if (
+            /^(?:(?:看看|查一下|查看|列出)?(?:所有|全部)?(?:定时任务|定时计划|定时器)(?:状态|列表)?|有哪些定时(?:任务|计划)|timers)[?？!！。]*$/i.test(
+              text,
+            )
+          )
+            return { args: "", confidence: 0.93 };
+        },
+      },
+    ],
+  },
+];
+}
+
+export type ConnectTelegramOptions = {
+  apps: string[];
+  receivers: Receiver[];
+  remote?: Host["remote"];
+  warn(message: string): void;
+  startSite?(domain: string): void;
+  identity?: {
+    agentId: string;
+    name: string;
+    version: string;
+    registeredAt: number;
+    origin: string;
+    document: string;
+  };
+  summaries?: () => Array<{ id: string; text: string }>;
+  timers?: () => Array<{ label: string; text: string }>;
+  model?: () => string;
+  classifier?: IntentClassifier;
+  confirmMode?: "smart" | "always";
+  now?: () => number;
+};
+
+function tableExists(db: DatabaseSync, name: string) {
+  return !!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(name);
+}
+
+function goalStateLabel(state: string) {
+  switch (state) {
+    case "active":
+      return "进行中";
+    case "paused":
+      return "已暂停";
+    case "proposed":
+      return "待采纳";
+    case "completed":
+      return "已结束";
+    case "cancelled":
+      return "已取消";
+    case "rejected":
+      return "已拒绝";
+    default:
+      return state;
+  }
+}
+
+function buildCoreHostReceiver(
+  db: DatabaseSync,
+  options: ConnectTelegramOptions,
+  appReceivers: Receiver[],
+  chat?: Host["remote"],
+): { receiver: Receiver; registry: TelegramActionRegistry } {
+  const registry = new TelegramActionRegistry();
+  registry.registerMany(buildCoreActions());
+  const byApp = new Map<string, Receiver>();
+  const extraHelpLines: string[] = [];
+  for (const r of appReceivers) {
+    byApp.set(r.app, r);
+    if (r.actions?.length) registry.registerMany(r.actions);
+    else if (r.help) extraHelpLines.push(r.help);
+  }
+
+  function respond(body: string, job: number | null = null): AcceptReply {
+    return { app: "core", managed: true, kind: "reply", body, job };
+  }
+
+  function formatStatus() {
+    const lines: string[] = [`🕊️ ${agentName} · 系统状态`];
+    if (tableExists(db, "heartbeat")) {
+      const h = heartbeat(db);
+      if (h) {
+        const now = (options.now ?? Date.now)();
+        const st = heartbeatState(h, now);
+        const mins = h.pid ? Math.max(0, Math.floor((now - h.started) / 60_000)) : 0;
+        lines.push(`心跳：${st}${h.pid ? ` · 累计 ${h.beats} 次 · 已运行 ${mins} 分钟` : ""}`);
       }
-      if (text === "/apps") return respond(apps.length ? "已启用 · " + apps.join(" · ") : "暂无启用的应用。");
-      if (text === "/inbox") {
-        const rows = db.prepare("SELECT id,app,kind,status FROM inbox ORDER BY id DESC LIMIT 8").all();
-        return respond(
-          ["Inbox · 最近任务", ...rows.map((r) => `#${r.id} · ${r.app} · ${r.kind} · ${r.status}`)].join(
-            "\n",
+    }
+    if (options.model) lines.push(`主模型：${options.model()}`);
+    if (tableExists(db, "inbox")) {
+      const counts = db
+        .prepare(
+          `SELECT
+            count(*) FILTER (WHERE status='pending') AS pending,
+            count(*) FILTER (WHERE status='running') AS running,
+            count(*) FILTER (WHERE status='waiting') AS waiting
+           FROM inbox`,
+        )
+        .get() as { pending: number; running: number; waiting: number };
+      lines.push(`Inbox：执行中 ${counts.running} · 排队 ${counts.pending} · 待审批 ${counts.waiting}`);
+    }
+    if (tableExists(db, "outbox")) {
+      const unread = Number(
+        db.prepare("SELECT count(*) AS n FROM outbox WHERE status='unread'").get()?.n ?? 0,
+      );
+      lines.push(`Outbox：${unread} 项未读（Telegram 仅只读预览）`);
+    }
+    const summaries = options.summaries?.() ?? [];
+    if (summaries.length) {
+      for (const item of summaries) {
+        lines.push(`${item.id[0].toUpperCase() + item.id.slice(1)}：${item.text}`);
+      }
+    } else if (options.apps.length) {
+      lines.push(`已启用应用：${options.apps.join(" · ")}`);
+    } else {
+      lines.push("已启用应用：无");
+    }
+    return lines.join("\n");
+  }
+
+  function formatIdentity() {
+    const id = options.identity;
+    if (!id) {
+      return `🕊️ ${agentName} · 常驻智能体\n身份详情请在本机终端使用 /aoa:identity 查看。`;
+    }
+    const missionMatch = /##[ \t]+使命\s+([\s\S]*?)(?:\n##[ \t]+|$)/.exec(id.document);
+    const mission = missionMatch?.[1]?.trim().split("\n")[0];
+    return [
+      `🕊️ ${id.name}`,
+      `身份标识：${id.agentId.slice(0, 8)}… · 版本 ${id.version}`,
+      `登记方式：${id.origin === "created" ? "新建" : "V1 首次登记"} · ${new Date(id.registeredAt).toLocaleString("zh-CN")}`,
+      mission && `使命：${mission}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  function formatGoals() {
+    if (!tableExists(db, "goals")) return "暂无长期目标。请在本机用 /aoa:goals new 创建。";
+    const rows = db
+      .prepare(
+        "SELECT id, parent, objective, state FROM goals WHERE state IN ('active','paused','proposed') ORDER BY id LIMIT 10",
+      )
+      .all() as Array<{ id: number; parent: number | null; objective: string; state: string }>;
+    if (!rows.length) return "当前没有进行中或暂停的目标。请在本机用 /aoa:goals new 创建。";
+    return [
+      "🎯 长期目标（只读）",
+      ...rows.map(
+        (g) => `${g.parent ? "  ↳ " : ""}G${g.id} · ${goalStateLabel(g.state)} · ${g.objective}`,
+      ),
+      "🔒 创建、授权或撤权请回本机使用 /aoa:goals。",
+    ].join("\n");
+  }
+
+  function formatApps() {
+    if (!options.apps.length) return "暂无启用的应用。";
+    const summaries = new Map((options.summaries?.() ?? []).map((s) => [s.id, s.text]));
+    const lines = ["已启用 · " + options.apps.join(" · ")];
+    for (const id of options.apps) {
+      const text = summaries.get(id);
+      if (text) lines.push(`• ${id[0].toUpperCase() + id.slice(1)}：${text}`);
+    }
+    return lines.join("\n");
+  }
+
+  function formatInbox() {
+    if (!tableExists(db, "inbox")) return "Inbox 暂无记录。";
+    const rows = db.prepare("SELECT id,app,kind,status FROM inbox ORDER BY id DESC LIMIT 8").all();
+    return [
+      "Inbox · 最近任务",
+      ...(rows.length
+        ? rows.map((r) => `#${r.id} · ${r.app} · ${r.kind} · ${r.status}`)
+        : ["暂无任务记录。"]),
+    ].join("\n");
+  }
+
+  function formatOutbox() {
+    if (!tableExists(db, "outbox")) return "Outbox 暂无未读输出。";
+    const rows = db
+      .prepare("SELECT id,app,kind,job_id FROM outbox WHERE status='unread' ORDER BY id LIMIT 10")
+      .all();
+    if (!rows.length) return "Outbox 暂无未读输出。";
+    return [
+      `Outbox · ${rows.length} 项未读（只读预览，不改变本机未读状态）`,
+      ...rows.map((r) => `#${r.id} · ${r.app} · ${r.kind}${r.job_id ? ` · 任务 #${r.job_id}` : ""}`),
+      "请在本机终端使用 /aoa:outbox 打开查看。",
+    ].join("\n");
+  }
+
+  function formatApprovals() {
+    if (!tableExists(db, "inbox")) return "没有待审批任务。";
+    const rows = db
+      .prepare("SELECT id,app,kind FROM inbox WHERE status='waiting' ORDER BY id LIMIT 10")
+      .all();
+    return rows.length
+      ? [
+          "请在本机用 /aoa:approvals 核对并审批",
+          ...rows.map((r) => `#${r.id} · ${r.app} · ${r.kind}`),
+        ].join("\n")
+      : "没有待审批任务。";
+  }
+
+  function formatTimers() {
+    const items = options.timers?.() ?? [];
+    if (!items.length) return "暂无启用的定时计划。";
+    return ["⏱️ 定时计划总览（只读）", ...items.map((item) => `• ${item.label}：${item.text}`)].join("\n");
+  }
+
+  function coreExecute(actionId: string): AcceptReply | undefined {
+    switch (actionId) {
+      case "core.help":
+        return {
+          app: "core",
+          managed: true,
+          kind: "rich",
+          job: null,
+          body: encodeRichMessage(
+            registry.buildHelpPayload({ hasChat: Boolean(chat), extraHelpLines }),
           ),
-        );
-      }
-      if (text === "/approvals") {
-        const rows = db
-          .prepare("SELECT id,app,kind FROM inbox WHERE status='waiting' ORDER BY id LIMIT 10")
-          .all();
-        return respond(
-          rows.length
-            ? [
-                "请在本机用 /aoa:approvals 核对并审批",
-                ...rows.map((r) => `#${r.id} · ${r.app} · ${r.kind}`),
-              ].join("\n")
-            : "没有待审批任务。",
-        );
-      }
-      if (!chat || !text || text.startsWith("/")) return;
-      try {
-        const event = chat.submit(binding, key, text);
-        return respond("已收到，正在处理。", event);
-      } catch {
-        return respond("无法接收对话，请在本机检查远程私聊。");
-      }
-    },
+        };
+      case "core.status":
+        return respond(formatStatus());
+      case "core.identity":
+        return respond(formatIdentity());
+      case "core.goals":
+        return respond(formatGoals());
+      case "core.apps":
+        return respond(formatApps());
+      case "core.inbox":
+        return respond(formatInbox());
+      case "core.outbox":
+        return respond(formatOutbox());
+      case "core.approvals":
+        return respond(formatApprovals());
+      case "core.timers":
+        return respond(formatTimers());
+      default:
+        return undefined;
+    }
+  }
+
+  const router = createTelegramRouter({
+    db,
+    registry,
+    appReceivers: byApp,
+    coreExecute,
+    chat,
+    classifier: options.classifier,
+    confirmMode: options.confirmMode,
+    now: options.now,
+  });
+
+  const receiver: Receiver = {
+    app: "core",
+    accept: router.accept,
+    acceptCallback: router.acceptCallback,
+    processAsync: router.processAsync,
     finished: (event) => !!chat?.finished(event),
     scheduled: () => [],
     message({ kind, body, job }) {
+      if (kind === "rich") return decodeRichMessage(body);
       if (kind === "reply") return job !== null && !chat ? false : { text: body };
       if (!chat || kind !== "done" || job === null) return false;
       const text = chat.result(job);
@@ -121,17 +628,13 @@ function hostReceiver(
       };
     },
   };
+
+  return { receiver, registry };
 }
 
 export function connectTelegram(
   db: DatabaseSync,
-  options: {
-    apps: string[];
-    receivers: Receiver[];
-    remote?: Host["remote"];
-    warn(message: string): void;
-    startSite?(domain: string): void;
-  },
+  options: ConnectTelegramOptions,
   env: NodeJS.ProcessEnv = process.env,
 ) {
   const { receivers, remote, warn } = options;
@@ -140,6 +643,9 @@ export function connectTelegram(
   const disabled = (message: string) => ({
     status: () => message,
     poll() {},
+    async syncMenu() {
+      return false;
+    },
     async close() {},
     async idle() {},
   });
@@ -148,11 +654,16 @@ export function connectTelegram(
     const path = env.AOA_CHANNELS || env.AOA_NEWS_CHANNELS || "context/channels.json";
     const config = parseTelegram(JSON.parse(readFileSync(path, "utf8")).telegram);
     const chat = env.AOA_TELEGRAM_CHAT === "on" && !legacy ? remote : undefined;
-    const channel = openTelegram(
-      db,
-      config,
-      legacy ? routes : [hostReceiver(db, options.apps, routes, chat), ...routes],
-    );
+    let channel: ReturnType<typeof openTelegram>;
+    if (legacy) {
+      channel = openTelegram(db, config, routes);
+    } else {
+      const { receiver, registry } = buildCoreHostReceiver(db, options, routes, chat);
+      channel = openTelegram(db, config, [receiver, ...routes], {
+        syncMenu: env.AOA_TELEGRAM_MENU !== "off",
+        menuCommands: registry.menuCommands(),
+      });
+    }
     if (routes.some((r) => r.app === "news") && config.notify && config.tailscaleReports)
       options.startSite?.(config.tailscaleReports);
     const scope = legacy

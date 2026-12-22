@@ -1,10 +1,11 @@
-import type { Receiver } from "../../../channels/telegram/index.ts";
+import type { Receiver, TelegramActionSpec } from "../../../channels/telegram/index.ts";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { Attempt } from "../../../runtime/sessions/index.ts";
 import type { HostOptions, SessionMail, SessionBridge } from "../../../runtime/session-host.ts";
 import { agentName } from "../../../core/config.ts";
 import { enqueue, transaction } from "../../../runtime/db.ts";
+import { scopedDatabase } from "../../../runtime/storage.ts";
 import { back, record, skip } from "../ui/answer-sheet.ts";
 import { restoreUnreadHints } from "./words-goals.ts";
 import { openRounds } from "./words-rounds.ts";
@@ -16,6 +17,7 @@ import type { Task } from "../prompts.ts";
 import { replyCard, replyMessage } from "../replies.ts";
 import { createWordsWeb } from "./words-web.ts";
 import { chatBlocker } from "../smalltalk.ts";
+import { timerState } from "../timers.ts";
 
 export function install(db: DatabaseSync) {
   transaction(db, () => {
@@ -269,21 +271,154 @@ export function attach(opts: HostOptions, bridge: SessionBridge) {
       consume(id);
     });
   }
+  const wordsActions: readonly TelegramActionSpec[] = [
+    {
+      id: "words.stats",
+      app: "words",
+      slash: "/words",
+      aliases: ["/words status"],
+      menuCommand: { command: "words", description: "查看 Words 学习进度与统计" },
+      scope: "manager",
+      risk: "read",
+      description: "Words 学习进度与统计",
+      examples: ["看看背单词进度", "今天学了多少词"],
+      nlRules: [
+        {
+          match(text) {
+            if (
+              /^(?:(?:看看|查一下|查看|查询)?(?:我的?)?(?:背单词|单词|词汇|words)(?:学习)?(?:进度|统计|情况|状态)|今天学了多少(?:单词|词)|words\s*(?:stats|status|progress))[?？!！。]*$/i.test(
+                text,
+              )
+            )
+              return { args: "", confidence: 0.95 };
+          },
+        },
+      ],
+    },
+    {
+      id: "words.quiz",
+      app: "words",
+      slash: "/words quiz",
+      aliases: ["/quiz"],
+      menuCommand: { command: "quiz", description: "发起一次单词出题练习" },
+      scope: "manager",
+      risk: "write",
+      description: "Words 生成一组测验题",
+      examples: ["给我出一套单词题", "来一组背单词测验"],
+      nlRules: [
+        {
+          match(text) {
+            if (
+              /^(?:(?:帮我|给我|请)?(?:出|生成|来)(?:一套|一组|一份|次|个)?(?:单词|英语|词汇|背单词)?(?:题|题目|测验|测试|练习)|(?:开始|我要)?(?:背单词|单词)(?:出题|测验|练习)|(?:generate|start|new)\s+(?:a\s+)?quiz)[。！!？?]*$/i.test(
+                text,
+              )
+            )
+              return { args: "", confidence: 0.94 };
+          },
+        },
+      ],
+    },
+    {
+      id: "words.review",
+      app: "words",
+      slash: "/words review",
+      scope: "manager",
+      risk: "read",
+      description: "Words 复习状态与定时计划",
+      examples: ["查看复习状态", "还有多少单词要复习"],
+      nlRules: [
+        {
+          match(text) {
+            if (
+              /^(?:(?:看看|查一下|查看)?(?:单词)?(?:复习(?:状态|情况|计划|进度)|待复习(?:单词|情况)?)|还有多少(?:单词|词)(?:要|需要|待)?复习|words\s+review)[?？!！。]*$/i.test(
+                text,
+              )
+            )
+              return { args: "", confidence: 0.94 };
+          },
+        },
+      ],
+    },
+    {
+      id: "words.open",
+      app: "words",
+      slash: "/words open",
+      scope: "manager",
+      risk: "read",
+      description: "Words 本机网页入口说明",
+      examples: ["打开单词网页", "单词练习链接"],
+      nlRules: [
+        {
+          match(text) {
+            if (
+              /^(?:(?:打开|进入|怎么(?:打开|去))?(?:单词|words)(?:练习)?(?:网页|链接|页面|入口)|open\s+words)[?？!！。]*$/i.test(
+                text,
+              )
+            )
+              return { args: "", confidence: 0.94 };
+          },
+        },
+      ],
+    },
+  ];
   const telegram: Receiver = {
     app: "words",
-    help: "Words · /words · /quiz",
+    help: "Words · /words · /words quiz (/quiz) · /words review · /words open",
+    actions: wordsActions,
     accept({ manager, key, text }) {
       if (!manager) return;
-      if (text === "/words") {
-        const { due, available } = studyPlan(db);
+      if (text === "/words" || text === "/words status") {
+        const { bookTitle, due, available, used, limit } = studyPlan(db);
+        const current = active();
+        const roundLine = current
+          ? current.gradeId
+            ? `当前练习：已交卷，等待批改（任务 #${current.gradeId}）`
+            : `当前练习：第 ${current.sheet.index + 1}/${current.sheet.total} 题（会话 ${current.session}）`
+          : "当前练习：空闲";
         return {
           managed: true,
           kind: "reply",
           job: null,
-          body: `Words · 待复习 ${due} 词 · 可学新词 ${available} 个`,
+          body: [
+            `📚 Words · ${bookTitle}`,
+            `待复习 ${due} 词 · 可学新词 ${available} 个 · 今日新词 ${used}/${limit}`,
+            roundLine,
+          ].join("\n"),
         };
       }
-      if (text !== "/quiz") return;
+      if (text === "/words review") {
+        const { bookTitle, due, available } = studyPlan(db);
+        const store = scopedDatabase(db, "words");
+        const reviewTimer = timerState(store, "review").text;
+        const chatTimer = timerState(store, "smalltalk").text;
+        const current = active();
+        const roundLine = current
+          ? current.gradeId
+            ? `进行中：已交卷待批改（#${current.gradeId}）`
+            : `进行中：第 ${current.sheet.index + 1}/${current.sheet.total} 题`
+          : "当前无未完成题单";
+        return {
+          managed: true,
+          kind: "reply",
+          job: null,
+          body: [
+            `🔁 Words 复习状态 · ${bookTitle}`,
+            `待复习 ${due} 词 · 今日可学新词 ${available} 个`,
+            roundLine,
+            `复习定时：${reviewTimer}`,
+            `主动闲聊：${chatTimer}`,
+          ].join("\n"),
+        };
+      }
+      if (text === "/words open") {
+        return {
+          managed: true,
+          kind: "reply",
+          job: null,
+          body: `🌐 Words 网页仅在本机回环地址运行，无法从 Telegram 远程直连。\n${webPractice}`,
+        };
+      }
+      if (text !== "/quiz" && text !== "/words quiz") return;
       const body = process.env.AOA_WEB === "off" ? webPractice : newQuiz(key, undefined, false);
       const job = db.prepare("SELECT job_id FROM coach_dispatches WHERE source_key=?").get(key)?.job_id;
       return { managed: true, kind: "reply", job: job ? Number(job) : null, body };
