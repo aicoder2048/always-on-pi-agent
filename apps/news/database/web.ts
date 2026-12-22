@@ -10,7 +10,11 @@ import { panel } from "./panel.ts";
 import { showReport } from "./reports.ts";
 import { parseRule } from "../recurrence.ts";
 import { now } from "../clock.ts";
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { readReports } from "./publication.ts";
+import { parseReport } from "../web/report-page.ts";
+import { audioFor } from "../web/tts.ts";
 
 type Engine = ReturnType<typeof createNews>;
 type Grant = {
@@ -48,7 +52,83 @@ function grantState(db: DB, grant: Grant, adapter: Engine["adapter"]) {
   return "有效";
 }
 
-function snapshot(db: DB, adapter: Engine["adapter"]) {
+function safeUrl(raw: string): string | null {
+  const url = URL.parse(raw);
+  if (!url || !["https:", "http:"].includes(url.protocol) || url.username || url.password) return null;
+  return url.href;
+}
+
+function hasReportAudio(archive: PrivateSite, id: number): boolean {
+  if (!archive.published(`/audio/${id}.mp3`)) return false;
+  const base = join(archive.directory, "audio", String(id));
+  try {
+    const media = lstatSync(base + ".mp3", { throwIfNoEntry: false });
+    const srt = lstatSync(base + ".srt", { throwIfNoEntry: false });
+    return !!media?.isFile() && media.size >= 1000 && !!srt?.isFile();
+  } catch {
+    return false;
+  }
+}
+
+function reportTitle(body: string, question: string | null, topic: string): string {
+  const parts = body.split(/\r?\n\r?\n/);
+  return parts[1]?.match(/^标题 · (.+)$/)?.[1] || question || topic;
+}
+
+function readReportDetail(db: DB, archive: PrivateSite, id: number) {
+  const report = readReports(db).find((r) => r.id === id);
+  if (!report) return { error: "没有这份简报。" };
+  const parsed = parseReport(report);
+  const audio = archive.published(`/audio/${id}.mp3`)
+    ? audioFor(archive.directory, id, parsed.blocks)
+    : undefined;
+  let voice: string | null = null;
+  if (
+    audio &&
+    db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='news_audio'").get()
+  ) {
+    const row = db.prepare("SELECT voice,ready FROM news_audio WHERE report=?").get(id) as
+      | { voice: string; ready: number }
+      | undefined;
+    if (row?.ready === 0) voice = row.voice;
+  }
+  return {
+    id: report.id,
+    job: report.job,
+    topic: report.topic,
+    question: report.question,
+    previous: report.previous,
+    source: report.source,
+    at: report.at,
+    summary: report.summary,
+    title: parsed.title,
+    headline: parsed.headline,
+    sinceLast: parsed.sinceLast,
+    readingMinutes: parsed.readingMinutes,
+    lang: parsed.lang,
+    links: parsed.links,
+    sections: parsed.sections,
+    findings: parsed.findings,
+    blocks: parsed.blocks,
+    citations: report.citations.map((c) => ({
+      id: c.id,
+      title: c.title,
+      url: safeUrl(c.url),
+      origin: safeUrl(c.origin),
+      published: c.published,
+      excerpt: c.excerpt,
+    })),
+    audio: audio
+      ? {
+          src: `archive/audio/${id}.mp3`,
+          cues: audio.cues.map((c) => [c.start, c.end, c.k]),
+          voice,
+        }
+      : null,
+  };
+}
+
+function snapshot(db: DB, adapter: Engine["adapter"], archive: PrivateSite) {
   const { active, unread } = panel(db);
   const interests = db
     .prepare("SELECT id,name,state FROM news_interests WHERE state!='removed' ORDER BY id")
@@ -97,13 +177,30 @@ function snapshot(db: DB, adapter: Engine["adapter"]) {
     WHERE q.state IN ('suggested','waiting') AND (q.interest IS NULL OR i.state='active') ORDER BY q.id DESC`,
     )
     .all();
-  const reports = db
-    .prepare(
-      `SELECT p.id,p.job_id,p.summary,p.previous,r.topic,r.source,b.updated,
+  const reports = (
+    db
+      .prepare(
+        `SELECT p.id,p.job_id,p.summary,p.previous,p.body,q.question,r.topic,r.source,b.updated,
     json_array_length(p.sources) citations FROM news_reports p JOIN news_runs r USING(job_id)
-    JOIN inbox b ON b.id=p.job_id ORDER BY p.id DESC`,
-    )
-    .all();
+    JOIN inbox b ON b.id=p.job_id LEFT JOIN news_questions q ON q.id=p.question_id ORDER BY p.id DESC`,
+      )
+      .all() as {
+      id: number;
+      job_id: number;
+      summary: string;
+      previous: number | null;
+      body: string;
+      question: string | null;
+      topic: string;
+      source: string;
+      updated: number;
+      citations: number;
+    }[]
+  ).map(({ body, question, ...row }) => ({
+    ...row,
+    title: reportTitle(body, question, row.topic),
+    hasAudio: hasReportAudio(archive, row.id),
+  }));
   return {
     adapter, active, unread, interests, nextInterest: nextManualInterest(db) ?? null,
     grants, schedules, runs, suggestions, reports,
@@ -121,10 +218,20 @@ function topicArg(value: unknown) {
   return value.trim();
 }
 
+function normalizeWebNotice(text: string): string {
+  if (/\/timer\s+(?:help|list|\[G1\])/i.test(text)) {
+    return "定时时段格式或授权状态有误，请在「定时计划」页核对所属 flex 授权和时段表达式。";
+  }
+  if (/\/interest\s+(?:add|list|pause)/i.test(text)) {
+    return "请先在「兴趣」页添加或恢复活跃兴趣后再操作。";
+  }
+  return text;
+}
+
 function act(db: DB, news: Engine, input: WebAction): string {
   const { action, objectId, args, requestId } = input;
   const command = (name: "news" | "interest" | "timer", text: string) =>
-    news.command(name, text, "web:" + requestId);
+    normalizeWebNotice(news.command(name, text, "web:" + requestId));
   const sourceCheck = () => {
     if (news.adapter.blocked) throw new Error(news.adapter.blocked);
     if (args.source !== news.adapter.source) throw new Error("数据源已变更，请刷新后核对委托。");
@@ -246,9 +353,13 @@ export function newsWeb(
       return readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
     },
     archive,
-    snapshot: () => ({ ...snapshot(db, news.adapter), settings: readSettings(), delivery: status?.() }),
+    snapshot: () => ({ ...snapshot(db, news.adapter, archive), settings: readSettings(), delivery: status?.() }),
     act: (input) => act(db, news, input),
     read: (kind, objectId) =>
-      kind === "research" ? showReport(db, positiveId(objectId), false) : undefined,
+      kind === "research"
+        ? showReport(db, positiveId(objectId), false)
+        : kind === "report"
+          ? readReportDetail(db, archive, positiveId(objectId))
+          : undefined,
   };
 }

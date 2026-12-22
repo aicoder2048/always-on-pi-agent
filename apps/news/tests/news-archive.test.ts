@@ -228,6 +228,9 @@ test("文章和卡片共用有出处的要点，目录、摘要和朗读不把�
   );
   assert.equal(parsed.headline, "观察 1");
   assert.match(html, /要点速览/);
+  assert.match(html, /id="read-progress"/);
+  assert.match(html, /id="pl-sub"/);
+  assert.match(read("index.html"), /id="mini-player"/);
   assert.match(html, /class="sub" href="#f-4">观察 4/);
   assert.match(html, /class="num">01/);
   assert.match(html, /href="https:\/\/example.org\/news\?a=1&amp;b=2"/);

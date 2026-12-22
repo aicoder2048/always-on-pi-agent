@@ -6,188 +6,431 @@
     <meta name="referrer" content="no-referrer" />
     <title>News · 青鸟调研</title>
     <style>
-      :root {
+      :root,
+      [data-theme="light"] {
         color-scheme: light;
-        --ink: #153c39;
+        --bg: #f6f3ea;
+        --surface: #fffdf9;
+        --surface-subtle: #eff3ec;
+        --ink: #143633;
+        --muted: #5a6c66;
+        --line: #dce0d6;
         --accent: #13695d;
-        --muted: #536762;
-        --paper: #f7f4eb;
-        --card: #fffdf8;
-        --line: #d9ded5;
-        --gold: #946022;
-        --red: #943f32;
-        font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-        font-size: 15px;
-        line-height: 1.55;
-        color: var(--ink);
-        background: var(--paper);
+        --accent-hover: #0e5248;
+        --accent-fg: #ffffff;
+        --accent-soft: #e3efe9;
+        --gold: #9a6523;
+        --gold-soft: #f6ead2;
+        --danger: #9e3f32;
+        --danger-soft: #faeae5;
+        --mark: rgba(19, 105, 93, 0.14);
+        --shadow-sm: 0 2px 8px rgba(20, 54, 51, 0.05);
+        --shadow-md: 0 10px 28px rgba(20, 54, 51, 0.09);
+        --header-bg: rgba(246, 243, 234, 0.88);
+        --backdrop: rgba(16, 30, 28, 0.45);
+      }
+      [data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #101514;
+        --surface: #171e1c;
+        --surface-subtle: #1e2724;
+        --ink: #edf2ef;
+        --muted: #93a49d;
+        --line: #283430;
+        --accent: #3fb8a4;
+        --accent-hover: #56cbb8;
+        --accent-fg: #0d1614;
+        --accent-soft: #17332e;
+        --gold: #e0a958;
+        --gold-soft: #312718;
+        --danger: #e4786a;
+        --danger-soft: #331c1a;
+        --mark: rgba(63, 184, 164, 0.2);
+        --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
+        --shadow-md: 0 14px 34px rgba(0, 0, 0, 0.48);
+        --header-bg: rgba(16, 21, 20, 0.86);
+        --backdrop: rgba(0, 0, 0, 0.65);
       }
       * {
         box-sizing: border-box;
       }
+      html {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+        font-size: 15px;
+        line-height: 1.58;
+        -webkit-font-smoothing: antialiased;
+      }
       body {
         margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        min-height: 100vh;
       }
       button,
-      input,
-      select {
-        font: inherit;
-      }
-      button,
-      a,
       input,
       select,
-      summary {
-        outline-offset: 4px;
+      textarea {
+        font: inherit;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      summary:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
       }
       button {
         cursor: pointer;
       }
       button:disabled {
         cursor: default;
-        opacity: 0.5;
+        opacity: 0.48;
       }
       a {
         color: var(--accent);
+        text-decoration: none;
+      }
+      a:hover {
         text-decoration: underline;
         text-underline-offset: 3px;
       }
       h1,
       h2,
       h3,
+      h4,
       p {
         margin: 0;
       }
-      h1 {
-        font-family: Georgia, "Songti SC", serif;
-        font-size: clamp(30px, 4vw, 46px);
-        line-height: 1.1;
-        font-weight: 600;
-        letter-spacing: -0.025em;
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.88em;
+        background: var(--surface-subtle);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 1px 6px;
       }
-      h2 {
-        font-size: 22px;
-        line-height: 1.25;
-      }
-      h3 {
-        font-size: 17px;
-        line-height: 1.45;
-      }
-      main {
-        max-width: 1120px;
-        margin: auto;
-        padding: 32px 28px 72px;
-      }
-      header {
+
+      /* Top Sticky Suite Shell */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: var(--header-bg);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
         border-bottom: 1px solid var(--line);
+      }
+      .topbar-inner {
+        max-width: 1200px;
+        margin: 0 auto;
+        min-height: 64px;
+        padding: 10px 24px;
         display: flex;
-        gap: 20px;
-        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        padding-bottom: 24px;
-      }
-      .sub {
-        font-size: 13px;
-        color: var(--muted);
-        margin-top: 8px;
+        gap: 16px;
+        flex-wrap: wrap;
       }
       .brand {
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        gap: 12px;
+        gap: 10px;
+        flex-shrink: 0;
       }
-      .brand-mark {
-        width: 38px;
-        height: 38px;
-        border-radius: 50%;
-        background: var(--ink);
-        color: #fff;
+      .brand-crest {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: var(--accent);
+        color: var(--accent-fg);
         display: grid;
         place-items: center;
-        font-family: Georgia, serif;
-        font-size: 25px;
+        box-shadow: var(--shadow-sm);
       }
-      .eyebrow {
-        font-size: 12px;
-        letter-spacing: 0.08em;
+      .brand-text {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.15;
+      }
+      .brand-name {
+        font-family: Georgia, "Songti SC", serif;
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .brand-sub {
+        font-size: 11px;
         color: var(--muted);
-        font-weight: 600;
+        letter-spacing: 0.04em;
       }
-      .heading {
-        display: flex;
-        gap: 16px;
-        align-items: baseline;
-        flex-wrap: wrap;
-        margin: 28px 0 14px;
-      }
-      .stats {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        margin: 22px 0;
-      }
-      .stat {
-        padding: 11px 18px;
-        border: 1px solid var(--line);
-        background: var(--card);
-        flex: 1;
-        min-width: 100px;
-        border-radius: 8px;
-      }
-      .stat strong {
-        font-size: 29px;
-        font-weight: 600;
-        display: block;
-        font-variant-numeric: tabular-nums;
-        line-height: 1.3;
-      }
-      .stat span {
-        font-size: 12px;
-        color: var(--muted);
-      }
-      nav {
-        display: flex;
+      nav.tabs {
+        display: inline-flex;
+        align-items: center;
         gap: 4px;
-        border-bottom: 1px solid var(--line);
-        overflow: auto;
+        padding: 4px;
+        background: var(--surface-subtle);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        overflow-x: auto;
+        max-width: 100%;
       }
-      nav button {
+      nav.tabs button {
         border: 0;
         background: transparent;
         color: var(--muted);
-        padding: 12px 24px;
+        padding: 7px 14px;
+        border-radius: 999px;
+        font-size: 13.5px;
+        font-weight: 600;
         white-space: nowrap;
-        border-bottom: 3px solid transparent;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+      }
+      nav.tabs button:hover {
+        color: var(--ink);
+      }
+      nav.tabs button[aria-selected="true"] {
+        background: var(--surface);
+        color: var(--ink);
+        box-shadow: var(--shadow-sm);
+      }
+      .tab-badge {
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-weight: 700;
+      }
+      .tab-badge.pulse-dot {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: var(--gold-soft);
+        color: var(--gold);
+      }
+      .tab-badge.warn-dot {
+        width: 8px;
+        height: 8px;
+        padding: 0;
+        background: var(--danger);
+      }
+      .topbar-right {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .conn-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 5px 11px;
+        white-space: nowrap;
+      }
+      .conn-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--gold);
+      }
+      .conn-pill[data-state="ok"] .conn-dot {
+        background: var(--accent);
+      }
+      .conn-pill[data-state="offline"] {
+        color: var(--danger);
+        border-color: var(--danger);
+        background: var(--danger-soft);
+      }
+      .conn-pill[data-state="offline"] .conn-dot {
+        background: var(--danger);
+      }
+      .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        text-decoration: none;
+        transition: border-color 0.15s, background-color 0.15s;
+      }
+      .icon-btn:hover {
+        border-color: var(--accent);
+        background: var(--surface-subtle);
+        text-decoration: none;
+      }
+
+      /* Main Container & Editorial Masthead */
+      main {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 26px 24px 80px;
+      }
+      .kpi-strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 26px;
+      }
+      .kpi {
+        text-align: left;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 14px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        color: var(--ink);
+        box-shadow: var(--shadow-sm);
+        transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+      }
+      .kpi:hover {
+        border-color: var(--accent);
+        transform: translateY(-1px);
+        box-shadow: var(--shadow-md);
+      }
+      .kpi-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        color: var(--muted);
         font-weight: 600;
       }
-      nav button[aria-selected="true"] {
-        border-color: var(--accent);
-        color: var(--ink);
-        background: #ebf0e7;
-        border-radius: 6px 6px 0 0;
+      .kpi strong {
+        font-family: Georgia, "Songti SC", serif;
+        font-size: 28px;
+        font-weight: 600;
+        line-height: 1.15;
+        font-variant-numeric: tabular-nums;
       }
-      .card,
-      .formbox,
-      .sourcebox {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 20px;
+      .kpi-note {
+        font-size: 11.5px;
+        color: var(--muted);
       }
-      .sourcebox {
-        padding: 14px 18px;
-        background: #e7eee4;
+      .pulse {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--accent);
+        animation: pulse 1.8s infinite;
+      }
+      .pulse.amber {
+        background: var(--gold);
+      }
+      @keyframes pulse {
+        0% {
+          box-shadow: 0 0 0 0 rgba(19, 105, 93, 0.55);
+        }
+        70% {
+          box-shadow: 0 0 0 8px rgba(19, 105, 93, 0);
+        }
+        100% {
+          box-shadow: 0 0 0 0 rgba(19, 105, 93, 0);
+        }
+      }
+
+      /* Section Headers & Grid */
+      .section-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      .section-head h1,
+      .section-head h2 {
+        font-family: Georgia, "Songti SC", serif;
+        font-size: 26px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+      }
+      .section-sub {
+        font-size: 13.5px;
+        color: var(--muted);
+        margin-top: 4px;
       }
       .layout {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-        gap: 16px;
+        grid-template-columns: minmax(300px, 370px) minmax(0, 1fr);
+        gap: 20px;
         align-items: start;
+      }
+      .layout-wide {
+        display: grid;
+        grid-template-columns: minmax(0, 1.3fr) minmax(280px, 0.75fr);
+        gap: 20px;
+        align-items: start;
+      }
+      .stack {
+        display: grid;
+        gap: 14px;
       }
       .list {
         display: grid;
-        gap: 10px;
+        gap: 12px;
+      }
+
+      /* Cards, Forms & Controls */
+      .card,
+      .panel-box {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 20px;
+        box-shadow: var(--shadow-sm);
+        overflow-wrap: anywhere;
+      }
+      .panel-tint {
+        background: var(--accent-soft);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 16px 18px;
+        overflow-wrap: anywhere;
+      }
+      .callout-box {
+        background: var(--surface-subtle);
+        border: 1px solid var(--line);
+        border-left: 4px solid var(--accent);
+        border-radius: 12px;
+        padding: 14px 18px;
+        font-size: 13.5px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .callout-box.warn {
+        border-left-color: var(--gold);
+        background: var(--gold-soft);
+      }
+      .callout-box.fail {
+        border-left-color: var(--danger);
+        background: var(--danger-soft);
+        color: var(--danger);
       }
       .row {
         display: flex;
@@ -199,470 +442,1118 @@
       }
       .actions {
         display: flex;
-        gap: 8px;
         flex-wrap: wrap;
+        gap: 8px;
         align-items: center;
       }
-      label {
-        display: block;
+      label.field-label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 13.5px;
         font-weight: 600;
-        margin-bottom: 7px;
+        margin-bottom: 6px;
+        color: var(--ink);
       }
-      input,
+      input[type="text"],
+      input[type="search"],
+      input[type="time"],
+      input[type="number"],
+      input:not([type]),
       select {
         width: 100%;
         min-width: 0;
-        border: 1px solid #b6c5ba;
-        border-radius: 6px;
-        background: #fffefa;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface);
+        color: var(--ink);
         padding: 10px 12px;
-        color: var(--ink);
+        transition: border-color 0.15s, box-shadow 0.15s;
       }
-      select {
-        margin-bottom: 12px;
+      input:focus,
+      select:focus {
+        border-color: var(--accent);
+        outline: none;
+        box-shadow: 0 0 0 3px var(--accent-soft);
       }
-      button,
-      .button {
-        border: 1px solid #9fb3a3;
-        border-radius: 6px;
+      .btn,
+      button.btn,
+      a.btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface);
         color: var(--ink);
-        background: var(--card);
-        padding: 8px 12px;
+        padding: 8px 14px;
+        font-size: 13.5px;
         font-weight: 600;
         white-space: nowrap;
         text-decoration: none;
-        display: inline-block;
+        transition: border-color 0.15s, background-color 0.15s, color 0.15s;
       }
-      button:hover:not(:disabled),
-      .button:hover {
+      .btn:hover:not(:disabled) {
         border-color: var(--accent);
-        background: #ebf0e7;
+        background: var(--surface-subtle);
+        text-decoration: none;
       }
-      button.primary,
-      .button.primary {
-        background: var(--ink);
-        color: white;
-        border-color: var(--ink);
-      }
-      button.primary:hover:not(:disabled),
-      .button.primary:hover {
+      .btn.primary {
         background: var(--accent);
+        color: var(--accent-fg);
+        border-color: var(--accent);
       }
-      button.danger {
-        color: var(--red);
-        border-color: #d8b7ac;
+      .btn.primary:hover:not(:disabled) {
+        background: var(--accent-hover);
+        border-color: var(--accent-hover);
       }
-      small,
-      .muted {
-        font-size: 13px;
+      .btn.soft {
+        background: var(--accent-soft);
+        color: var(--accent);
+        border-color: transparent;
+      }
+      .btn.soft:hover:not(:disabled) {
+        border-color: var(--accent);
+      }
+      .btn.danger {
+        color: var(--danger);
+        border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
+      }
+      .btn.danger:hover:not(:disabled) {
+        background: var(--danger-soft);
+        border-color: var(--danger);
+      }
+      .btn.sm {
+        padding: 5px 10px;
+        font-size: 12.5px;
+        border-radius: 8px;
+      }
+
+      /* Chips & Pills */
+      .chip-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+      .chip {
+        border: 1px solid var(--line);
+        background: var(--surface);
         color: var(--muted);
+        border-radius: 999px;
+        padding: 5px 12px;
+        font-size: 12.5px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        transition: border-color 0.15s, background-color 0.15s, color 0.15s;
       }
-      .meta {
-        font-size: 12px;
-        color: var(--muted);
-        margin: 6px 0;
-        font-variant-numeric: tabular-nums;
+      .chip:hover {
+        border-color: var(--accent);
+        color: var(--ink);
+      }
+      .chip[aria-pressed="true"],
+      .chip.active {
+        background: var(--accent);
+        color: var(--accent-fg);
+        border-color: var(--accent);
       }
       .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
         font-size: 12px;
         font-weight: 600;
-        border-radius: 20px;
-        padding: 4px 10px;
-        background: #e7eee4;
+        border-radius: 999px;
+        padding: 3px 10px;
+        background: var(--accent-soft);
         color: var(--accent);
         white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      .pill.neutral {
+        background: var(--surface-subtle);
+        color: var(--muted);
       }
       .pill.warn {
-        background: #f4e8ca;
+        background: var(--gold-soft);
         color: var(--gold);
       }
       .pill.fail {
-        background: #f7e8df;
-        color: var(--red);
+        background: var(--danger-soft);
+        color: var(--danger);
       }
-      .empty {
-        border: 1px dashed #b6c5ba;
-        border-radius: 8px;
-        padding: 22px;
+      .muted {
         color: var(--muted);
-        background: transparent;
+        font-size: 13px;
+      }
+      .meta {
+        font-size: 12.5px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.9em;
       }
       .spaced {
         margin-top: 12px;
       }
-      .block {
-        margin-top: 24px;
-      }
-      .card {
-        overflow-wrap: anywhere;
-      }
-      .card p {
+      .spaced-sm {
         margin-top: 8px;
       }
-      .schedule {
-        border-top: 1px solid var(--line);
-        margin-top: 12px;
-        padding-top: 12px;
+      .spaced-lg {
+        margin-top: 18px;
       }
-      .grant {
+      .divider {
+        border-top: 1px solid var(--line);
+        padding-top: 16px;
+        margin-top: 16px;
+      }
+      .empty {
+        border: 1.5px dashed var(--line);
+        border-radius: 14px;
+        padding: 28px 20px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      /* Interest Cards */
+      .interest-card {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        transition: border-color 0.15s;
+      }
+      .interest-card.next-up {
         border-left: 4px solid var(--accent);
       }
-      .grant.inactive {
-        border-left-color: #b9bcb2;
+      .interest-card.paused {
+        opacity: 0.84;
       }
-      .details {
+      .interest-title {
+        font-family: Georgia, "Songti SC", serif;
+        font-size: 18px;
+        font-weight: 600;
+      }
+
+      /* Research Pipeline Stepper */
+      .stepper {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+        margin: 12px 0 4px;
+      }
+      .stage-node {
+        border: 1px solid var(--line);
+        background: var(--surface-subtle);
+        border-radius: 10px;
+        padding: 7px 9px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 12px;
+      }
+      .stage-node .st-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-weight: 600;
+      }
+      .stage-node .st-sub {
+        font-size: 11px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .stage-node.done {
+        background: var(--accent-soft);
+        border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+        color: var(--accent);
+      }
+      .stage-node.running {
+        background: var(--gold-soft);
+        border-color: var(--gold);
+        color: var(--gold);
+      }
+      .stage-node.failed {
+        background: var(--danger-soft);
+        border-color: var(--danger);
+        color: var(--danger);
+      }
+      .stage-node.idle {
+        opacity: 0.6;
+      }
+      .trace-details {
+        border-top: 1px solid var(--line);
+        margin-top: 12px;
+        padding-top: 10px;
+      }
+      .trace-details summary {
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--accent);
+        list-style: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .trace-details summary::before {
+        content: "▸";
+        display: inline-block;
+        transition: transform 0.15s;
+      }
+      .trace-details[open] summary::before {
+        transform: rotate(90deg);
+      }
+      .trace-list {
+        margin: 10px 0 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 6px;
+        font-size: 12.5px;
+      }
+      .trace-list li {
+        background: var(--surface-subtle);
+        border-radius: 8px;
+        padding: 7px 10px;
+      }
+
+      /* Schedules & Quota Bar */
+      .grant-card {
+        border-left: 4px solid var(--accent);
+      }
+      .grant-card.inactive {
+        border-left-color: var(--line);
+        opacity: 0.85;
+      }
+      .quota-bar {
+        height: 8px;
+        border-radius: 999px;
+        background: var(--surface-subtle);
+        overflow: hidden;
+        margin: 8px 0 4px;
+      }
+      .quota-fill {
+        height: 100%;
+        background: var(--accent);
+        border-radius: 999px;
+        transition: width 0.25s ease;
+      }
+      .quota-fill.warn {
+        background: var(--gold);
+      }
+      .quota-fill.full {
+        background: var(--danger);
+      }
+      .sched-row {
         border-top: 1px solid var(--line);
         margin-top: 12px;
         padding-top: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
       }
-      summary {
-        cursor: pointer;
-        font-size: 13px;
+      .builder-box {
+        background: var(--surface-subtle);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px;
+        display: grid;
+        gap: 8px;
+      }
+      .builder-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .rule-preview {
+        font-size: 12.5px;
+        padding: 6px 10px;
+        border-radius: 8px;
+        background: var(--accent-soft);
         color: var(--accent);
-        font-weight: 600;
       }
-      .steps {
+      .rule-preview.invalid {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+
+      /* Reports Cards */
+      .filter-bar {
         display: flex;
         flex-wrap: wrap;
-        gap: 6px;
-        margin: 12px 0;
-      }
-      .step {
-        font-size: 12px;
-        border: 1px solid var(--line);
-        padding: 4px 8px;
-        border-radius: 4px;
-      }
-      .step.done {
-        background: #e7eee4;
-      }
-      .step.running {
-        background: #f4e8ca;
-      }
-      .details ul {
-        padding-left: 20px;
-        margin: 8px 0;
-      }
-      .filter {
-        display: flex;
         gap: 10px;
         align-items: center;
-        flex-wrap: wrap;
+        margin-bottom: 14px;
       }
-      .filter input {
-        flex: 1;
-        min-width: 180px;
+      .filter-bar input[type="search"] {
+        flex: 1 1 240px;
       }
-      .filter select {
+      .filter-bar select {
         width: auto;
-        max-width: 100%;
-        margin: 0;
+        min-width: 160px;
       }
-      .settings-fields,
-      .source-options {
+      .report-card {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        border-left: 4px solid var(--accent);
+        transition: transform 0.15s, box-shadow 0.15s;
+      }
+      .report-card:hover {
+        transform: translateY(-1px);
+        box-shadow: var(--shadow-md);
+      }
+      .report-card h3 {
+        font-family: Georgia, "Songti SC", serif;
+        font-size: 19px;
+        line-height: 1.38;
+        font-weight: 600;
+      }
+      .report-summary {
+        font-size: 14px;
+        color: var(--ink);
+        line-height: 1.65;
+      }
+
+      /* Settings Cards */
+      .settings-fieldset {
         border: 0;
         padding: 0;
         margin: 0;
         min-width: 0;
       }
-      .source-options legend {
-        font-weight: 600;
-        margin-bottom: 7px;
-      }
-      .check-grid {
+      .option-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-        gap: 8px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
       }
-      .check {
+      .check-card {
         display: flex;
-        align-items: center;
-        gap: 8px;
-        margin: 0;
+        align-items: flex-start;
+        gap: 10px;
         border: 1px solid var(--line);
-        border-radius: 6px;
-        padding: 9px 12px;
+        border-radius: 12px;
+        padding: 12px 14px;
         cursor: pointer;
+        background: var(--surface);
+        transition: border-color 0.15s, background-color 0.15s;
       }
-      .check input {
-        width: 16px;
-        height: 16px;
-        flex: 0 0 16px;
+      .check-card:hover {
+        border-color: var(--accent);
+      }
+      .check-card:has(input:checked) {
+        background: var(--accent-soft);
+        border-color: var(--accent);
+      }
+      .check-card input {
+        width: 17px;
+        height: 17px;
+        margin: 2px 0 0;
+        flex-shrink: 0;
         accent-color: var(--accent);
-        margin: 0;
       }
-      .check:has(input:checked) {
-        background: #ebf0e7;
-        border-color: #9fb3a3;
+      .check-card strong {
+        display: block;
+        font-size: 14px;
       }
-      .settings-divider {
-        border-top: 1px solid var(--line);
-        padding-top: 16px;
-        margin-top: 16px;
-      }
-      #settings-status {
-        min-height: 1.55em;
-        overflow-wrap: anywhere;
+      .check-card span {
+        display: block;
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 2px;
       }
       #settings-status[data-warning] {
-        color: var(--red);
+        color: var(--danger);
+        font-weight: 600;
       }
       #delivery-status {
         white-space: pre-wrap;
+        font-size: 13px;
+        line-height: 1.65;
       }
+
+      /* Dialogs (Confirm, Full Record, Editorial Reader) */
       dialog {
-        width: min(760px, calc(100% - 32px));
-        max-height: 85vh;
         border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 22px;
-        background: var(--card);
+        border-radius: 18px;
+        background: var(--surface);
         color: var(--ink);
+        padding: 0;
+        box-shadow: var(--shadow-md);
+        max-height: 90vh;
+        width: min(520px, calc(100% - 28px));
       }
       dialog::backdrop {
-        background: #153c3966;
+        background: var(--backdrop);
+        backdrop-filter: blur(4px);
+      }
+      dialog.wide-dialog {
+        width: min(820px, calc(100% - 28px));
+      }
+      dialog.reader-dialog {
+        width: min(980px, calc(100% - 24px));
+        height: min(90vh, 880px);
+      }
+      .dialog-inner {
+        display: flex;
+        flex-direction: column;
+        max-height: 90vh;
+      }
+      .reader-dialog .dialog-inner {
+        height: 100%;
+      }
+      .dialog-head {
+        padding: 16px 22px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        background: var(--surface);
+        flex-shrink: 0;
+      }
+      .dialog-head h2 {
+        font-family: Georgia, "Songti SC", serif;
+        font-size: 20px;
+        line-height: 1.3;
+      }
+      .dialog-body {
+        padding: 20px 24px;
+        overflow-y: auto;
+        flex: 1;
+      }
+      .dialog-foot {
+        padding: 14px 22px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        background: var(--surface);
+        flex-shrink: 0;
+      }
+      .confirm-kv {
+        display: grid;
+        gap: 8px;
+        background: var(--surface-subtle);
+        border-radius: 12px;
+        padding: 14px 16px;
+        font-size: 13.5px;
+      }
+      .confirm-kv div {
+        display: grid;
+        grid-template-columns: 78px minmax(0, 1fr);
+        gap: 8px;
+      }
+      .confirm-kv dt {
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .confirm-kv dd {
+        margin: 0;
+        overflow-wrap: anywhere;
       }
       #record-content {
         white-space: pre-wrap;
         overflow-wrap: anywhere;
-        margin-top: 16px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 13px;
+        line-height: 1.65;
+        background: var(--surface-subtle);
+        border-radius: 12px;
+        padding: 16px;
       }
-      #record-job {
-        flex: 1;
-        width: auto;
+
+      /* Built-in Editorial Reader Styles */
+      .reader-hero {
+        border-left: 4px solid var(--accent);
+        background: linear-gradient(135deg, var(--accent-soft), var(--surface) 60%);
+        border-radius: 14px;
+        padding: 20px 24px;
+        margin-bottom: 22px;
+        border-top: 1px solid var(--line);
+        border-right: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
       }
-      #rotation {
-        overflow-wrap: anywhere;
+      .reader-hero h1 {
+        font-family: Georgia, "Songti SC", serif;
+        font-size: clamp(22px, 3vw, 30px);
+        line-height: 1.25;
+        margin: 8px 0 12px;
       }
-      #notice {
-        pointer-events: none;
-        position: sticky;
-        bottom: 12px;
-        background: var(--ink);
-        color: white;
-        border-radius: 8px;
+      .reader-body {
+        max-width: 760px;
+        margin: 0 auto;
+        font-size: 15.5px;
+        line-height: 1.78;
+      }
+      .reader-body .tldr {
+        background: var(--surface-subtle);
+        border: 1px solid var(--line);
+        border-top: 3px solid var(--accent);
+        border-radius: 14px;
+        padding: 16px 20px;
+        margin-bottom: 24px;
+      }
+      .reader-body .tldr h4 {
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        text-transform: uppercase;
+        margin-bottom: 8px;
+      }
+      .reader-body .tldr ol {
+        margin: 0;
+        padding-left: 20px;
+        display: grid;
+        gap: 6px;
+      }
+      .reader-body h2 {
+        font-family: Georgia, "Songti SC", serif;
+        font-size: 21px;
+        margin: 28px 0 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .reader-body h2::before {
+        content: "";
+        width: 4px;
+        height: 18px;
+        border-radius: 2px;
+        background: var(--accent);
+      }
+      .reader-body .sec-overview {
+        background: var(--surface-subtle);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 4px 20px 14px;
+        margin-bottom: 10px;
+      }
+      .reader-body .sec-overview h2 {
+        margin-top: 14px;
+      }
+      .reader-body .callout {
+        background: var(--accent-soft);
+        border-left: 4px solid var(--accent);
+        border-radius: 10px;
         padding: 12px 16px;
-        box-shadow: 0 4px 20px #153c3922;
-        overflow-wrap: anywhere;
-        white-space: pre-wrap;
-        z-index: 4;
+        margin-top: 12px;
       }
-      #notice:empty {
+      .reader-body .callout b {
+        display: block;
+        color: var(--accent);
+        font-size: 13px;
+        margin-bottom: 4px;
+      }
+      .reader-body .finding {
+        position: relative;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-left: 4px solid var(--accent);
+        border-radius: 12px;
+        padding: 16px 20px 16px 60px;
+        margin-bottom: 14px;
+      }
+      .reader-body .finding .num {
+        position: absolute;
+        left: 16px;
+        top: 18px;
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        display: grid;
+        place-items: center;
+        background: var(--accent);
+        color: var(--accent-fg);
+        font-size: 12px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .reader-body .finding h3 {
+        font-family: Georgia, "Songti SC", serif;
+        font-size: 17px;
+        margin: 0 0 6px;
+      }
+      .reader-body .finding p {
+        color: var(--muted);
+      }
+      .reader-body details {
+        margin: 8px 0;
+        font-size: 13.5px;
+        color: var(--muted);
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 8px;
+      }
+      .reader-body summary {
+        cursor: pointer;
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .reader-body .say {
+        cursor: pointer;
+        border-radius: 6px;
+        transition: background-color 0.2s;
+      }
+      .reader-body .say:hover {
+        background: color-mix(in srgb, var(--mark) 50%, transparent);
+      }
+      .reader-body .say.speaking {
+        background: var(--mark) !important;
+        box-shadow: 0 0 0 3px var(--mark);
+      }
+      .reader-body[data-view="article"] .tldr {
         display: none;
       }
-      #notice[data-connected] {
-        position: static;
+      .reader-body[data-view="article"] .sec-overview {
         background: none;
-        color: var(--muted);
-        box-shadow: none;
+        border: 0;
         padding: 0;
+      }
+      .reader-body[data-view="article"] .finding {
+        background: none;
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+        margin-bottom: 14px;
+      }
+      .reader-body[data-view="article"] .finding .num {
+        display: none;
+      }
+      .reader-body[data-view="article"] .finding h3,
+      .reader-body[data-view="article"] .finding p {
+        display: inline;
+        font-size: inherit;
+        color: var(--ink);
+      }
+      .reader-body[data-view="article"] .finding h3 {
+        font-family: inherit;
+        font-weight: 700;
+      }
+      .reader-body[data-view="article"] .finding h3::after {
+        content: " — ";
+        font-weight: 400;
+        color: var(--muted);
+      }
+      .reader-player {
+        border-top: 1px solid var(--line);
+        background: var(--surface-subtle);
+        padding: 10px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+      .reader-sub {
         font-size: 13px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 7px 12px;
+        color: var(--ink);
+        line-height: 1.5;
+      }
+      .reader-sub:empty {
+        display: none;
+      }
+      .reader-controls {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .reader-controls input[type="range"] {
+        flex: 1 1 160px;
+        accent-color: var(--accent);
+        padding: 0;
+        border: 0;
+        background: transparent;
+      }
+
+      /* Live Notice Toast (required by channels/web/client.ts) */
+      #notice {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        max-width: min(460px, calc(100% - 32px));
+        background: var(--ink);
+        color: var(--surface);
+        border-radius: 12px;
+        padding: 12px 16px;
+        font-size: 13.5px;
+        font-weight: 500;
+        box-shadow: var(--shadow-md);
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+        z-index: 50;
+      }
+      #notice:empty,
+      #notice[data-connected] {
+        display: none;
+      }
+
+      footer {
+        font-size: 12.5px;
+        color: var(--muted);
+        margin-top: 40px;
+        border-top: 1px solid var(--line);
+        padding-top: 18px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 10px;
       }
       [hidden] {
         display: none !important;
       }
-      footer {
-        font-size: 12px;
-        color: var(--muted);
-        margin-top: 32px;
-        border-top: 1px solid var(--line);
-        padding-top: 16px;
-      }
-      @media (max-width: 720px) {
-        main {
-          padding: 22px 16px 48px;
+      @media (max-width: 900px) {
+        .kpi-strip {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
         }
-        .layout {
+        .layout,
+        .layout-wide {
           grid-template-columns: 1fr;
         }
-        .stat {
-          padding: 9px 13px;
-        }
-        nav button {
+      }
+      @media (max-width: 640px) {
+        .topbar-inner {
           padding: 10px 14px;
         }
-        .card,
-        .formbox {
-          padding: 15px;
+        main {
+          padding: 18px 14px 72px;
         }
-        .heading {
-          margin-top: 22px;
+        .option-grid,
+        .builder-grid {
+          grid-template-columns: 1fr;
         }
-        header {
-          gap: 10px;
-        }
-        .filter select {
-          width: 100%;
+        .stepper {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
         }
       }
     </style>
   </head>
   <body>
-    <main>
-      <header>
-        <div>
-          <div class="brand">
-            <span class="brand-mark" aria-hidden="true">N</span><span class="eyebrow">青鸟 · News</span>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-crest" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 7h.01" />
+              <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20" />
+              <path d="m20 7 2 .5-2 .5" />
+              <path d="M10 18v3" />
+              <path d="M14 17.75V21" />
+              <path d="M7 18a6 6 0 0 0 3.84-10.61" />
+            </svg>
+          </span>
+          <div class="brand-text">
+            <span class="brand-name">青鸟 · News</span>
+            <span class="brand-sub">调研与简报工作台</span>
           </div>
-          <h1 class="spaced">调研与简报</h1>
-          <p class="sub">管理兴趣、委托调研，持续追踪证据。</p>
         </div>
-        <a class="button" href="archive/index.html" target="_blank" rel="noopener">打开简报归档 ↗</a>
-      </header>
-      <div class="stats">
-        <div class="stat"><strong id="interest-count">—</strong><span>活跃兴趣</span></div>
-        <div class="stat"><strong id="active-count">—</strong><span>调研中</span></div>
-        <div class="stat"><strong id="unread-count">—</strong><span>终端未读简报</span></div>
-        <div class="stat"><strong id="report-count">—</strong><span>累计简报</span></div>
+        <nav class="tabs" aria-label="News 页面">
+          <button type="button" data-tab="interests" aria-selected="true">兴趣</button>
+          <button type="button" data-tab="research" aria-selected="false">
+            调研 <span id="tab-active-badge" class="tab-badge pulse-dot" hidden></span>
+          </button>
+          <button type="button" data-tab="schedules" aria-selected="false">定时计划</button>
+          <button type="button" data-tab="reports" aria-selected="false">
+            简报 <span id="tab-report-badge" class="tab-badge" hidden></span>
+          </button>
+          <button type="button" data-tab="settings" aria-selected="false">
+            设置 <span id="tab-settings-dot" class="tab-badge warn-dot" hidden></span>
+          </button>
+        </nav>
+        <div class="topbar-right">
+          <span id="conn-pill" class="conn-pill" data-state="connecting"
+            ><span class="conn-dot" aria-hidden="true"></span><span id="conn-text">正在连接…</span></span
+          >
+          <button id="theme-toggle" class="icon-btn" type="button" title="切换浅色 / 深色模式">☀️ 浅色</button>
+          <a class="icon-btn" href="archive/index.html" target="_blank" rel="noopener">归档站 ↗</a>
+        </div>
       </div>
-      <nav aria-label="News 页面">
-        <button data-tab="interests" aria-selected="true">兴趣</button
-        ><button data-tab="research" aria-selected="false">调研</button
-        ><button data-tab="schedules" aria-selected="false">定时计划</button
-        ><button data-tab="reports" aria-selected="false">简报</button
-        ><button data-tab="settings" aria-selected="false">设置</button>
-      </nav>
+    </header>
+
+    <main>
+      <div class="kpi-strip" aria-label="调研概览">
+        <button type="button" class="kpi" data-tab="interests">
+          <span class="kpi-head"><span>活跃兴趣</span><span>管理 →</span></span>
+          <strong id="interest-count">—</strong>
+          <span class="kpi-note">保存不触发检索</span>
+        </button>
+        <button type="button" class="kpi" data-tab="research">
+          <span class="kpi-head"><span>调研中</span><span id="kpi-active-dot" class="pulse amber" hidden></span></span>
+          <strong id="active-count">—</strong>
+          <span class="kpi-note">独立任务追踪</span>
+        </button>
+        <button type="button" class="kpi" data-tab="reports">
+          <span class="kpi-head"><span>终端未读简报</span><span>只读保护</span></span>
+          <strong id="unread-count">—</strong>
+          <span class="kpi-note">网页阅读保留终端未读</span>
+        </button>
+        <button type="button" class="kpi" data-tab="reports">
+          <span class="kpi-head"><span>累计简报</span><span>阅读与朗读 →</span></span>
+          <strong id="report-count">—</strong>
+          <span class="kpi-note">支持文章/卡片与语音</span>
+        </button>
+      </div>
+
+      <!-- 1. Interests -->
       <section id="interests">
-        <div class="heading">
-          <h2>我的兴趣</h2>
-          <span class="muted">保存兴趣后，可在需要时委托一次调研。</span>
+        <div class="section-head">
+          <div>
+            <h1>我的兴趣</h1>
+            <p class="section-sub">维护你持续关注的主题。保存兴趣本身不会发起检索，需要时可随时委托一轮调研。</p>
+          </div>
+          <div class="chip-bar" id="interest-filter" role="group" aria-label="筛选兴趣状态">
+            <button type="button" class="chip active" data-ifilter="all" aria-pressed="true">全部</button>
+            <button type="button" class="chip" data-ifilter="active" aria-pressed="false">活跃</button>
+            <button type="button" class="chip" data-ifilter="paused" aria-pressed="false">已暂停</button>
+          </div>
         </div>
         <div class="layout">
-          <div>
-            <form id="interest-form" class="formbox">
-              <label for="interest-topic">添加兴趣</label
-              ><input id="interest-topic" maxlength="256" required placeholder="例如：人形机器人" /><button
-                class="primary spaced"
-                type="submit"
+          <div class="stack">
+            <form id="interest-form" class="card">
+              <label class="field-label" for="interest-topic"
+                ><span>添加新兴趣</span><span id="interest-chars" class="muted mono">0/256</span></label
               >
-                保存兴趣
-              </button>
-              <p class="muted spaced">保存兴趣不会触发检索。</p>
+              <input id="interest-topic" maxlength="256" required placeholder="例如：人形机器人、固态电池、端侧小模型" />
+              <div class="actions spaced">
+                <button class="btn primary" type="submit">保存兴趣</button>
+                <span class="muted">仅登记，不联网</span>
+              </div>
             </form>
-            <div class="sourcebox spaced" id="sources">正在连接青鸟…</div>
+            <div class="panel-tint" id="sources">正在连接青鸟…</div>
           </div>
           <div class="list" id="interest-list"></div>
         </div>
       </section>
+
+      <!-- 2. Research -->
       <section id="research" hidden>
-        <div class="heading">
-          <h2>委托调研</h2>
-          <span class="muted">每次委托生成独立任务号。</span>
+        <div class="section-head">
+          <div>
+            <h2>委托调研与执行追踪</h2>
+            <p class="section-sub">每次委托生成独立任务号，公开来源与四阶段执行过程全程可核对。</p>
+          </div>
+          <div class="chip-bar" id="run-filter" role="group" aria-label="按结果筛选任务">
+            <button type="button" class="chip active" data-rfilter="all" aria-pressed="true">全部</button>
+            <button type="button" class="chip" data-rfilter="active" aria-pressed="false">进行中</button>
+            <button type="button" class="chip" data-rfilter="report" aria-pressed="false">有报告</button>
+            <button type="button" class="chip" data-rfilter="quiet" aria-pressed="false">无新证据</button>
+            <button type="button" class="chip" data-rfilter="issue" aria-pressed="false">异常 / 停止</button>
+          </div>
         </div>
         <div class="layout">
-          <div>
-            <form id="research-form" class="formbox">
-              <label for="research-topic">想了解的主题</label
-              ><input id="research-topic" maxlength="256" required placeholder="例如：新一代电池的实验证据" />
-              <p id="research-source" class="muted spaced"></p>
-              <button class="primary spaced" id="research-submit" type="submit">核对并委托</button>
+          <div class="stack">
+            <form id="research-form" class="card">
+              <h3>指定主题调研</h3>
+              <label class="field-label spaced" for="research-topic"><span>想核实或了解的主题</span></label>
+              <input id="research-topic" maxlength="256" required placeholder="例如：新一代电池的实测数据与争议" />
+              <div id="research-source" class="callout-box spaced"></div>
+              <div class="actions spaced">
+                <button class="btn primary" id="research-submit" type="submit">核对并委托</button>
+              </div>
             </form>
-            <div class="formbox spaced" id="rotation">正在读取兴趣…</div>
-            <div class="block">
-              <h3>跟进建议</h3>
+            <div class="card" id="rotation">正在读取兴趣…</div>
+            <div class="card">
+              <div class="row">
+                <h3>跟进建议</h3>
+                <span id="suggestion-count" class="pill neutral">0</span>
+              </div>
               <div id="suggestions" class="list spaced"></div>
             </div>
           </div>
-          <div>
-            <h3>最近任务</h3>
-            <form id="record-form" class="spaced">
-              <label for="record-job">按任务号查看完整调研记录</label>
-              <div class="actions">
-                <input
-                  id="record-job"
-                  inputmode="numeric"
-                  pattern="[1-9][0-9]{0,14}"
-                  maxlength="15"
-                  required
-                  placeholder="任务号"
-                />
-                <button type="submit">查看</button>
-              </div>
-            </form>
-            <div id="runs" class="list spaced"></div>
+          <div class="stack">
+            <div class="card">
+              <form id="record-form" class="row">
+                <label class="field-label" style="margin: 0" for="record-job">按任务号回查完整调研记录</label>
+                <div class="actions" style="flex: 1; justify-content: flex-end">
+                  <input
+                    id="record-job"
+                    style="max-width: 180px"
+                    inputmode="numeric"
+                    pattern="[1-9][0-9]{0,14}"
+                    maxlength="15"
+                    required
+                    placeholder="输入任务号，如 12"
+                  />
+                  <button class="btn" type="submit">查看记录</button>
+                </div>
+              </form>
+            </div>
+            <div id="runs" class="list"></div>
           </div>
         </div>
       </section>
+
+      <!-- 3. Schedules -->
       <section id="schedules" hidden>
-        <div class="heading">
-          <h2>定时计划</h2>
-          <span class="muted">所有时段共享所属授权的剩余轮数。</span>
+        <div class="section-head">
+          <div>
+            <h2>定时计划与授权额度</h2>
+            <p class="section-sub">在已获准的 flex 授权范围内灵活调整时段；所有时段共享该授权剩余轮数。</p>
+          </div>
         </div>
-        <div class="sourcebox">
-          新增授权、扩大兴趣范围或增加轮数请回到青鸟 TUI，使用 <code>/aoa:goals grant G1 news 7 3 1 flex</code>（目标 G1，7 天内最多 3 轮，兴趣 1）。自定义时段需已有 flex
-          授权。
-          撤回授权请使用 <code>/aoa:goals revoke G1 news</code>。
+        <div class="callout-box">
+          <div>
+            <strong>授权边界：</strong>新增授权、扩大兴趣范围或增加轮数请回到青鸟 TUI 执行
+            <code>/aoa:goals grant G1 news 7 3 1 flex</code>，撤回请执行 <code>/aoa:goals revoke G1 news</code>。
+          </div>
+          <div class="actions">
+            <button type="button" class="btn sm" data-copy="/aoa:goals grant G1 news 7 3 1 flex">复制授权命令</button>
+            <button type="button" class="btn sm" data-copy="/aoa:goals revoke G1 news">复制撤权命令</button>
+          </div>
         </div>
-        <div class="layout spaced">
-          <form id="schedule-form" class="formbox">
-            <h3 id="schedule-heading">新增时段</h3>
-            <label class="spaced" for="grant-select">所属授权</label
-            ><select id="grant-select" required></select
-            ><label for="schedule-rule">运行时段</label
-            ><input id="schedule-rule" maxlength="256" required placeholder="daily 09:00,17:00" />
-            <p class="muted spaced">
-              每天 daily 09:00,17:00<br />工作日 weekdays 08:00-17:00 30m<br />每两小时 every 2h
-            </p>
+        <div class="layout spaced-lg">
+          <form id="schedule-form" class="card">
+            <div class="row">
+              <h3 id="schedule-heading">新增时段</h3>
+              <button id="cancel-edit" class="btn sm" type="button" hidden>取消调整</button>
+            </div>
+            <label class="field-label spaced" for="grant-select"><span>所属 flex 授权</span></label>
+            <select id="grant-select" required></select>
+
+            <div class="builder-box spaced">
+              <span class="meta">常用时段快捷填入</span>
+              <div class="chip-bar">
+                <button type="button" class="chip" data-preset="daily 09:00,17:00">每天早晚</button>
+                <button type="button" class="chip" data-preset="weekdays 08:00-17:00 30m">工作日每30分</button>
+                <button type="button" class="chip" data-preset="every 2h">每 2 小时</button>
+                <button type="button" class="chip" data-preset="weekends 10:00">周末上午</button>
+              </div>
+              <div class="builder-grid">
+                <div>
+                  <label class="meta" for="builder-mode">周期模式</label>
+                  <select id="builder-mode">
+                    <option value="daily">每天 (daily)</option>
+                    <option value="weekdays">工作日 (weekdays)</option>
+                    <option value="weekends">周末 (weekends)</option>
+                    <option value="every">固定间隔 (every)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="meta" for="builder-val">时间点或间隔</label>
+                  <input id="builder-val" type="text" value="09:00" placeholder="09:00,17:00 或 2h" />
+                </div>
+              </div>
+              <button type="button" id="builder-apply" class="btn sm soft">生成并填入时段表达式</button>
+            </div>
+
+            <label class="field-label spaced" for="schedule-rule"><span>运行时段表达式</span></label>
+            <input id="schedule-rule" maxlength="256" required placeholder="daily 09:00,17:00" />
+            <div id="rule-preview" class="rule-preview spaced-sm" hidden></div>
             <div class="actions spaced">
-              <button id="schedule-submit" class="primary" type="submit">保存时段</button
-              ><button id="cancel-edit" type="button" hidden>取消调整</button>
+              <button id="schedule-submit" class="btn primary" type="submit">保存时段</button>
             </div>
           </form>
           <div class="list" id="grants"></div>
         </div>
       </section>
+
+      <!-- 4. Reports -->
       <section id="reports" hidden>
-        <div class="heading">
-          <h2>简报档案</h2>
-          <span class="muted">查看引用、历史简报和朗读。终端未读状态保持不变。</span>
+        <div class="section-head">
+          <div>
+            <h2>简报档案</h2>
+            <p class="section-sub">支持站内编辑级阅读（文章 / 卡片视图）、来源核对、Edge TTS 语音同步字幕与 Markdown 导出。</p>
+          </div>
+          <a class="btn soft" href="archive/index.html" target="_blank" rel="noopener">独立归档与连播 ↗</a>
         </div>
-        <div class="filter">
+        <div class="filter-bar">
           <input
             type="search"
             id="report-query"
             aria-label="搜索简报"
-            placeholder="按主题、摘要、报告号搜索"
-          /><select id="report-topic" aria-label="按主题筛选">
-            <option value="">所有主题</option></select
-          ><a class="button primary" href="archive/index.html" target="_blank" rel="noopener"
-            >全文搜索与连播 ↗</a
-          >
+            placeholder="搜索标题、主题、摘要、报告号（按 / 聚焦）"
+          />
+          <select id="report-topic" aria-label="按主题筛选">
+            <option value="">所有主题</option>
+          </select>
+          <div class="chip-bar" id="report-audio-filter" role="group" aria-label="按语音筛选">
+            <button type="button" class="chip active" data-afilter="all" aria-pressed="true">全部</button>
+            <button type="button" class="chip" data-afilter="audio" aria-pressed="false">🎧 有语音</button>
+          </div>
         </div>
-        <div id="report-list" class="list spaced"></div>
+        <div id="report-topic-chips" class="chip-bar" style="margin-bottom: 14px"></div>
+        <div id="report-list" class="list"></div>
       </section>
+
+      <!-- 5. Settings -->
       <section id="settings" hidden>
-        <div class="heading">
-          <h2>News 设置</h2>
-          <span class="muted">保存本机配置，重启青鸟后生效。</span>
+        <div class="section-head">
+          <div>
+            <h2>News 设置与交付状态</h2>
+            <p class="section-sub">配置保存至本机 <code>context/apps/news/config.json</code>，重启青鸟后生效。</p>
+          </div>
         </div>
-        <div class="layout">
-          <form id="settings-form" class="formbox">
-            <fieldset id="settings-fields" class="settings-fields" disabled>
-              <h3>检索方式</h3>
-              <label class="spaced" for="settings-engine">检索引擎</label>
-              <select id="settings-engine">
-                <option value="last30days">last30days · 最近 30 天</option>
-                <option value="native">native · 内置检索</option>
+        <div class="layout-wide">
+          <form id="settings-form" class="card">
+            <fieldset id="settings-fields" class="settings-fieldset" disabled>
+              <h3>检索引擎</h3>
+              <p class="muted spaced-sm">选择公开讨论的检索与解析管线。</p>
+              <select id="settings-engine" class="spaced-sm" aria-label="检索引擎">
+                <option value="last30days">last30days · 最近 30 天多源解析（推荐）</option>
+                <option value="native">native · 内置 TypeScript 直连检索</option>
               </select>
-              <fieldset class="source-options">
-                <legend>公开数据源</legend>
-                <div class="check-grid">
-                  <label class="check"><input type="checkbox" name="news-source" value="hn" /> Hacker News</label>
-                  <label class="check"><input type="checkbox" name="news-source" value="devto" /> DEV</label>
-                  <label class="check"><input type="checkbox" name="news-source" value="v2ex" /> V2EX</label>
-                  <label class="check"><input type="checkbox" name="news-source" value="juejin" /> 掘金</label>
+
+              <div class="divider">
+                <h3>公开数据源</h3>
+                <p class="muted spaced-sm">至少选择 1 个来源；调研会向所选平台发送主题与补查标题词。</p>
+                <div class="option-grid spaced">
+                  <label class="check-card"
+                    ><input type="checkbox" name="news-source" value="hn" />
+                    <div><strong>Hacker News</strong><span>英文科技、工程与前沿讨论</span></div></label
+                  >
+                  <label class="check-card"
+                    ><input type="checkbox" name="news-source" value="devto" />
+                    <div><strong>DEV Community</strong><span>开发者实践与工程文章</span></div></label
+                  >
+                  <label class="check-card"
+                    ><input type="checkbox" name="news-source" value="v2ex" />
+                    <div><strong>V2EX</strong><span>中文技术社区与话题讨论</span></div></label
+                  >
+                  <label class="check-card"
+                    ><input type="checkbox" name="news-source" value="juejin" />
+                    <div><strong>掘金</strong><span>中文技术专栏与实战分享</span></div></label
+                  >
                 </div>
-              </fieldset>
-              <div class="spaced">
-                <label class="check"><input type="checkbox" id="settings-agent" /> 使用 Agent Reach</label>
               </div>
-              <p class="muted spaced">调研会向所选公开数据源发送检索词。Agent Reach 启用时，会通过本机工具把检索词发送至 Exa 公开搜索。</p>
-              <div class="settings-divider">
-                <h3>简报语音</h3>
-                <div class="spaced">
-                  <label class="check"><input type="checkbox" id="settings-tts" /> 启用 Microsoft Edge TTS</label>
+
+              <div class="divider">
+                <h3>扩展检索</h3>
+                <label class="check-card spaced-sm"
+                  ><input type="checkbox" id="settings-agent" />
+                  <div>
+                    <strong>启用 Agent Reach（Exa 公开搜索）</strong>
+                    <span>需要本机 PATH 中可用 <code>agent-reach</code>；开启后检索词也会发往 Exa 公开搜索。</span>
+                  </div></label
+                >
+              </div>
+
+              <div class="divider">
+                <h3>简报语音（Microsoft Edge TTS）</h3>
+                <label class="check-card spaced-sm"
+                  ><input type="checkbox" id="settings-tts" />
+                  <div>
+                    <strong>自动为简报合成语音与字幕</strong>
+                    <span>启用后，简报朗读文本会发往 Microsoft 在线语音服务生成本机 MP3 与 SRT。</span>
+                  </div></label
+                >
+                <label class="field-label spaced" for="settings-voice"><span>朗读音色（Neural Voice）</span></label>
+                <div class="chip-bar" style="margin-bottom: 8px">
+                  <button type="button" class="chip" data-voice="zh-CN-XiaoxiaoNeural">晓晓 · 女声</button>
+                  <button type="button" class="chip" data-voice="zh-CN-YunxiNeural">云希 · 男声</button>
+                  <button type="button" class="chip" data-voice="zh-CN-YunyangNeural">云扬 · 新闻</button>
+                  <button type="button" class="chip" data-voice="zh-CN-XiaoyiNeural">晓伊 · 温和</button>
+                  <button type="button" class="chip" data-voice="en-US-AriaNeural">Aria · EN</button>
                 </div>
-                <label class="spaced" for="settings-voice">朗读音色</label>
                 <input
                   id="settings-voice"
                   required
@@ -670,61 +1561,149 @@
                   placeholder="zh-CN-XiaoxiaoNeural"
                   pattern="[a-z]{2,3}-[A-Z]{2}-(?:[a-z]+-)?[A-Z][A-Za-z0-9]*Neural"
                 />
-                <p class="muted spaced">启用后，简报朗读文本会发送到 Microsoft 在线语音服务合成。</p>
               </div>
             </fieldset>
-            <div class="settings-divider">
-              <div class="actions">
-                <button id="settings-save" type="submit" class="primary" disabled>保存配置</button>
-                <button id="settings-reset" type="button" disabled>重新载入</button>
+            <div class="divider">
+              <div class="row">
+                <p id="settings-status" class="muted" role="status">正在读取配置…</p>
+                <div class="actions">
+                  <button id="settings-reset" class="btn" type="button" disabled>重新载入</button>
+                  <button id="settings-save" class="btn primary" type="submit" disabled>保存配置</button>
+                </div>
               </div>
-              <p id="settings-status" class="muted spaced" role="status">正在读取配置…</p>
             </div>
           </form>
-          <div class="list">
+
+          <div class="stack">
             <article class="card">
               <h3>当前运行状态</h3>
-              <p class="meta">数据源</p>
-              <p id="settings-source">—</p>
-              <p class="meta">主模型</p>
-              <p id="settings-model">—</p>
-              <p id="settings-blocked" class="muted" hidden></p>
-              <div class="settings-divider">
-                <h3>简报交付</h3>
-                <p id="delivery-status">—</p>
+              <div class="spaced">
+                <div class="meta">生效数据源</div>
+                <div id="settings-source" style="font-weight: 600; margin-top: 2px">—</div>
+              </div>
+              <div class="spaced">
+                <div class="meta">主模型</div>
+                <div id="settings-model" style="font-weight: 600; margin-top: 2px">—</div>
+              </div>
+              <div id="settings-blocked" class="callout-box fail spaced" hidden></div>
+              <div class="divider">
+                <h3>简报交付与语音队列</h3>
+                <p id="delivery-status" class="muted spaced-sm">—</p>
               </div>
             </article>
             <article class="card">
-              <h3>配置说明</h3>
-              <p id="settings-new-only" class="muted">—</p>
-              <p id="settings-overrides" class="muted"></p>
-              <p class="muted">数据源变更会影响现有调研授权，请在青鸟 TUI 核对授权。</p>
+              <h3>配置优先级与边界</h3>
+              <p id="settings-new-only" class="muted spaced-sm">—</p>
+              <div id="settings-overrides-wrap" class="spaced" hidden>
+                <div class="meta">环境变量优先覆盖（仅展示变量名）</div>
+                <div id="settings-overrides" class="chip-bar spaced-sm"></div>
+              </div>
+              <p class="muted spaced">切换数据源或开启 Agent Reach 不会自动扩大既有定时授权，请在青鸟 TUI 核对并重新授权。</p>
             </article>
           </div>
         </div>
       </section>
-      <footer>本机 News 管理 · 在青鸟 TUI 使用 <code>/aoa:inbox 任务号</code> 回查来源和模型调用。</footer>
-      <dialog id="run-record" aria-labelledby="record-heading">
-        <div class="row">
-          <h2 id="record-heading">完整调研记录</h2>
-          <button id="record-close" type="button">关闭</button>
-        </div>
-        <div id="record-content" aria-live="polite"></div>
-      </dialog>
-      <div id="notice" role="status"></div>
+
+      <footer>
+        <span>青鸟 · News 本机管理工作台</span>
+        <span>可在青鸟 TUI 使用 <code>/aoa:inbox 任务号</code> 核对来源与模型实际调用</span>
+      </footer>
     </main>
+
+    <!-- Styled Confirmation / Research Dispatch Sheet -->
+    <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+      <div class="dialog-inner">
+        <div class="dialog-head">
+          <h2 id="confirm-title">确认操作</h2>
+          <button id="confirm-x" class="btn sm" type="button">关闭</button>
+        </div>
+        <div class="dialog-body" id="confirm-body"></div>
+        <div class="dialog-foot">
+          <button id="confirm-cancel" class="btn" type="button">取消</button>
+          <button id="confirm-ok" class="btn primary" type="button">确认</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Full Execution Record Dialog -->
+    <dialog id="run-record" class="wide-dialog" aria-labelledby="record-heading">
+      <div class="dialog-inner">
+        <div class="dialog-head">
+          <h2 id="record-heading">完整调研记录</h2>
+          <div class="actions">
+            <button id="record-copy" class="btn sm" type="button">复制文本</button>
+            <button id="record-close" class="btn sm" type="button">关闭</button>
+          </div>
+        </div>
+        <div class="dialog-body">
+          <div id="record-content" aria-live="polite"></div>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Built-in Editorial Report Reader + Audio Player -->
+    <dialog id="report-reader" class="reader-dialog" aria-labelledby="reader-title">
+      <div class="dialog-inner">
+        <div class="dialog-head">
+          <div style="min-width: 0; flex: 1">
+            <h2 id="reader-title">正在载入简报…</h2>
+            <div id="reader-submeta" class="meta"></div>
+          </div>
+          <div class="actions">
+            <button id="rd-view-toggle" class="btn sm" type="button" title="切换文章 / 卡片视图">📄 文章</button>
+            <button id="rd-say-btn" class="btn sm primary" type="button">🔊 朗读</button>
+            <button id="rd-export" class="btn sm" type="button">导出 MD</button>
+            <a id="rd-archive-link" class="btn sm" href="archive/index.html" target="_blank" rel="noopener">独立页 ↗</a>
+            <button id="reader-close" class="btn sm" type="button">关闭</button>
+          </div>
+        </div>
+        <div class="dialog-body" id="reader-scroll">
+          <div id="reader-body" class="reader-body" data-view="card"></div>
+        </div>
+        <div id="reader-player" class="reader-player" hidden>
+          <div id="rd-sub" class="reader-sub" aria-live="polite"></div>
+          <div class="reader-controls">
+            <button id="rd-play" class="btn sm primary" type="button" title="播放或暂停">▶</button>
+            <input id="rd-seek" type="range" min="0" max="1000" value="0" aria-label="播放进度" />
+            <span id="rd-time" class="meta mono" style="min-width: 82px; text-align: center">0:00</span>
+            <button id="rd-speed" class="btn sm" type="button" title="倍速">1×</button>
+            <button id="rd-follow" class="btn sm" type="button" title="跟随朗读滚动">📍 跟随</button>
+            <span id="rd-src" class="meta"></span>
+            <button id="rd-stop" class="btn sm" type="button" title="停止并收起">✕</button>
+          </div>
+          <audio id="rd-audio" preload="none"></audio>
+        </div>
+      </div>
+    </dialog>
+
+    <div id="notice" role="status"></div>
+
     <script>
       const $ = (id) => document.getElementById(id);
-      const esc = (value) =>
-        String(value ?? "").replace(
+      const esc = (v) =>
+        String(v ?? "").replace(
           /[&<>"']/g,
           (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
         );
-      const date = (value) =>
-        value ? new Date(value).toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short" }) : "—";
+      const fmtDate = (v) =>
+        v ? new Date(v).toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short" }) : "—";
+      const fmtDur = (a, b) => {
+        if (!a || !b || b < a) return "";
+        const s = Math.round((b - a) / 1000);
+        return s < 60 ? s + "s" : Math.floor(s / 60) + "m" + (s % 60) + "s";
+      };
+      const safeHref = (raw) => {
+        try {
+          const u = new URL(raw);
+          return u.protocol === "https:" || u.protocol === "http:" ? u.href : null;
+        } catch {
+          return null;
+        }
+      };
       const empty = (text) => '<p class="empty">' + esc(text) + "</p>";
-      const button = (action, id, text, css = "", disabled = false) =>
-        '<button class="' +
+      const pill = (text, css = "") => '<span class="pill ' + css + '">' + esc(text) + "</span>";
+      const btn = (action, id, text, css = "", disabled = false) =>
+        '<button type="button" class="btn ' +
         css +
         '" data-action="' +
         action +
@@ -735,16 +1714,16 @@
         ">" +
         esc(text) +
         "</button>";
-      const pill = (text, css = "") => '<span class="pill ' + css + '">' + esc(text) + "</span>";
-      const archive = (id) =>
-        '<a class="button" target="_blank" rel="noopener" href="archive/' +
-        id +
-        '.html">阅读 R' +
-        id +
-        " ↗</a>";
-      const stage = { search: "检索", pick: "选题", check: "补充核对", write: "撰写" };
-      const states = {
-        pending: "等待执行",
+
+      const STAGES = [
+        { key: "search", label: "检索" },
+        { key: "pick", label: "选题" },
+        { key: "check", label: "补充核对" },
+        { key: "write", label: "撰写" },
+      ];
+      const STAGE_NAME = { search: "检索", pick: "选题", check: "补充核对", write: "撰写" };
+      const STATE_NAME = {
+        pending: "等待中",
         running: "调研中",
         done: "已完成",
         failed: "失败",
@@ -754,20 +1733,142 @@
         report: "有报告",
         quiet: "没有新证据",
       };
+
+      /* Theme sync (shared key "news-theme" with standalone archive pages) */
+      function initTheme() {
+        let t = "";
+        try {
+          t = localStorage.getItem("news-theme") || "";
+        } catch {}
+        if (t !== "dark" && t !== "light") {
+          t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        applyTheme(t, false);
+      }
+      function applyTheme(t, persist = true) {
+        document.documentElement.setAttribute("data-theme", t);
+        $("theme-toggle").textContent = t === "dark" ? "🌙 深色" : "☀️ 浅色";
+        if (persist) {
+          try {
+            localStorage.setItem("news-theme", t);
+          } catch {}
+        }
+      }
+      initTheme();
+      $("theme-toggle").onclick = () => {
+        const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+        applyTheme(cur === "dark" ? "light" : "dark");
+      };
+
+      /* Mirror #notice state into header connection indicator */
+      function syncConn() {
+        const area = $("notice");
+        const pillEl = $("conn-pill");
+        const txt = $("conn-text");
+        const msg = area.textContent || "";
+        if (area.hasAttribute("data-connected")) {
+          pillEl.dataset.state = "ok";
+          txt.textContent = "已连接青鸟";
+        } else if (msg.includes("断开")) {
+          pillEl.dataset.state = "offline";
+          txt.textContent = "连接已断开";
+        } else if (state) {
+          pillEl.dataset.state = "ok";
+          txt.textContent = "已连接青鸟";
+        }
+      }
+      new MutationObserver(syncConn).observe($("notice"), {
+        childList: true,
+        characterData: true,
+        subtree: true,
+        attributes: true,
+      });
+
+      /* Styled Confirm Dialog */
+      let confirmResolve = null;
+      function openConfirm({ title, bodyHtml, okText = "确认", okClass = "primary" }) {
+        return new Promise((resolve) => {
+          confirmResolve = resolve;
+          $("confirm-title").textContent = title;
+          $("confirm-body").innerHTML = bodyHtml;
+          const ok = $("confirm-ok");
+          ok.textContent = okText;
+          ok.className = "btn " + okClass;
+          $("confirm-dialog").showModal();
+          ok.focus();
+        });
+      }
+      function closeConfirm(result) {
+        if ($("confirm-dialog").open) $("confirm-dialog").close();
+        if (confirmResolve) {
+          const r = confirmResolve;
+          confirmResolve = null;
+          r(result);
+        }
+      }
+      $("confirm-ok").onclick = () => closeConfirm(true);
+      $("confirm-cancel").onclick = () => closeConfirm(false);
+      $("confirm-x").onclick = () => closeConfirm(false);
+      $("confirm-dialog").addEventListener("cancel", (e) => {
+        e.preventDefault();
+        closeConfirm(false);
+      });
+
+      function confirmResearch(topic, interest) {
+        return openConfirm({
+          title: "核对并委托一次调研",
+          okText: "确认委托",
+          okClass: "primary",
+          bodyHtml:
+            '<dl class="confirm-kv">' +
+            "<div><dt>调研主题</dt><dd><strong>" +
+            esc(topic) +
+            "</strong></dd></div>" +
+            "<div><dt>公开来源</dt><dd>" +
+            esc(state.adapter.source) +
+            "</dd></div>" +
+            "<div><dt>主模型</dt><dd>" +
+            esc(state.adapter.model || "已配置主模型") +
+            "</dd></div>" +
+            "<div><dt>预算边界</dt><dd>" +
+            (interest
+              ? "每源最多检索 2 次，选题与撰写各最多 1 次。"
+              : "每源最多检索 1 次，撰写最多 1 次。") +
+            "</dd></div>" +
+            "</dl>" +
+            '<p class="muted spaced">确认后将生成独立任务号，可在「调研」页或青鸟 TUI <code>/aoa:inbox</code> 全程核对。</p>',
+        });
+      }
+      function confirmDanger(title, detail, okText) {
+        return openConfirm({
+          title,
+          okText,
+          okClass: "danger",
+          bodyHtml: "<p>" + esc(detail) + "</p>",
+        });
+      }
+
+      /* App State */
       let state, edit, settingsBase;
       let settingsSaving = false;
       let recordRequest = 0;
+      let interestFilter = "all";
+      let runFilter = "all";
+      let audioFilter = "all";
       const htmlCache = new Map();
+
       function patch(id, html) {
         if (htmlCache.get(id) === html) return;
         htmlCache.set(id, html);
-        const el = $(id),
-          active = document.activeElement;
+        const el = $(id);
+        const active = document.activeElement;
         const focus =
           el.contains(active) && active.dataset.action ? [active.dataset.action, active.dataset.id] : null;
         const opened = new Set([...el.querySelectorAll("details[open]")].map((d) => d.dataset.job));
         el.innerHTML = html;
-        for (const d of el.querySelectorAll("details")) d.open = opened.has(d.dataset.job);
+        for (const d of el.querySelectorAll("details")) {
+          if (d.dataset.job) d.open = opened.has(d.dataset.job);
+        }
         if (focus) {
           const next = [...el.querySelectorAll("[data-action]")].find(
             (b) => b.dataset.action === focus[0] && b.dataset.id === focus[1],
@@ -775,203 +1876,340 @@
           if (next && !next.disabled) next.focus({ preventScroll: true });
         }
       }
-      function show(tab) {
+
+      function showTab(tab) {
         sessionStorage.setItem(location.pathname, tab);
-        for (const b of document.querySelectorAll("nav button")) {
+        for (const b of document.querySelectorAll("nav.tabs button[data-tab]")) {
           const selected = b.dataset.tab === tab;
           b.setAttribute("aria-selected", String(selected));
           $(b.dataset.tab).hidden = !selected;
         }
       }
-      function researchConfirm(topic, interest) {
-        return confirm(
-          "主题：" +
-            topic +
-            "\n数据源：" +
-            state.adapter.source +
-            "\n主模型：" +
-            (state.adapter.model || "已配置主模型") +
-            "\n" +
-            (interest ? "每源最多检索 2 次，选题和撰写各 1 次。" : "每源最多检索 1 次，撰写 1 次。") +
-            "\n确认一次委托？",
-        );
-      }
+
+      /* 1. Interests Render */
       function renderInterests() {
         const blocked = !!state.adapter.blocked;
         patch(
           "sources",
-          "<strong>当前数据源</strong><p>" +
+          '<div class="row"><strong>当前公开数据源</strong><button type="button" class="btn sm" data-tab="settings">调整设置 →</button></div>' +
+            '<p class="spaced-sm" style="font-weight:600">' +
             esc(state.adapter.source || "未配置") +
-            '</p><p class="muted">' +
-            esc(state.adapter.blocked || "主模型 " + (state.adapter.model || "已配置")) +
+            '</p><p class="muted spaced-sm">' +
+            esc(state.adapter.blocked || "主模型 · " + (state.adapter.model || "已配置")) +
             "</p>",
+        );
+        const list = state.interests.filter(
+          (i) => interestFilter === "all" || i.state === interestFilter,
         );
         patch(
           "interest-list",
-          state.interests
-            .map(
-              (i) =>
-                '<article class="card"><div class="row"><h3>' +
+          list
+            .map((i) => {
+              const isNext = state.nextInterest?.id === i.id;
+              const linkedGrants = state.grants.filter(
+                (g) => g.state === "有效" && g.interests.some((x) => x.id === i.id),
+              ).length;
+              const reportCount = state.reports.filter((r) => r.topic === i.name).length;
+              return (
+                '<article class="card interest-card ' +
+                (isNext ? "next-up" : "") +
+                (i.state === "paused" ? " paused" : "") +
+                '"><div class="row"><div class="actions"><span class="interest-title">' +
                 esc(i.name) +
-                "</h3>" +
-                pill(i.state === "paused" ? "暂停" : "活跃", i.state === "paused" ? "warn" : "") +
-                '</div><p class="meta">兴趣 ' +
+                "</span>" +
+                (isNext ? pill("下一轮轮换") : "") +
+                "</div>" +
+                pill(i.state === "paused" ? "已暂停" : "活跃", i.state === "paused" ? "warn" : "") +
+                '</div><div class="meta">兴趣 #' +
                 i.id +
-                '</p><div class="actions spaced">' +
-                button("research-interest", i.id, "委托一次", "primary", blocked || i.state !== "active") +
-                button(
+                " · 有效授权 " +
+                linkedGrants +
+                " 项 · 相关简报 " +
+                reportCount +
+                ' 份</div><div class="actions">' +
+                btn("research-interest", i.id, "委托一次", "primary sm", blocked || i.state !== "active") +
+                (reportCount
+                  ? '<button type="button" class="btn sm soft" data-filter-topic="' +
+                    esc(i.name) +
+                    '">查看简报 (' +
+                    reportCount +
+                    ")</button>"
+                  : "") +
+                btn(
                   i.state === "paused" ? "interest-resume" : "interest-pause",
                   i.id,
                   i.state === "paused" ? "恢复" : "暂停",
+                  "sm",
                 ) +
-                button("interest-remove", i.id, "移除", "danger") +
-                "</div></article>",
-            )
-            .join("") || empty("还没有兴趣。添加一个主题开始。"),
+                btn("interest-remove", i.id, "移除", "danger sm") +
+                "</div></article>"
+              );
+            })
+            .join("") ||
+            empty(
+              state.interests.length
+                ? "当前筛选条件下没有兴趣。"
+                : "还没有保存兴趣。在左侧添加一个你关心的主题吧。",
+            ),
         );
       }
+
+      /* 2. Research Render */
+      function renderStepper(r) {
+        const byStage = new Map(r.steps.map((s) => [s.stage, s]));
+        return (
+          '<div class="stepper">' +
+          STAGES.map(({ key, label }) => {
+            const step = byStage.get(key);
+            const active = !r.outcome && (r.stage === key || (!r.stage && r.next === key));
+            const cls = step
+              ? step.state === "done"
+                ? "done"
+                : step.state === "running"
+                  ? "running"
+                  : step.state === "failed"
+                    ? "failed"
+                    : "idle"
+              : active
+                ? "running"
+                : "idle";
+            const icon =
+              cls === "done" ? "✓" : cls === "running" ? "●" : cls === "failed" ? "✕" : "○";
+            const dur = step ? fmtDur(step.started, step.ended) : "";
+            const sub = step
+              ? (STATE_NAME[step.state] || step.state) + (dur ? " · " + dur : "")
+              : active
+                ? "即将执行"
+                : "未触发";
+            return (
+              '<div class="stage-node ' +
+              cls +
+              '"><div class="st-head"><span>' +
+              label +
+              "</span><span>" +
+              icon +
+              '</span></div><div class="st-sub">' +
+              esc(sub) +
+              "</div></div>"
+            );
+          }).join("") +
+          "</div>"
+        );
+      }
+
       function renderResearch() {
-        $("research-source").textContent =
+        const srcEl = $("research-source");
+        srcEl.className = "callout-box spaced" + (state.adapter.blocked ? " fail" : "");
+        srcEl.textContent =
           state.adapter.blocked ||
-          "发送主题及公开标题词至 " +
+          "透明披露：检索词将发送至 " +
             state.adapter.source +
-            "，材料与主题交给 " +
+            "，材料与主题由 " +
             (state.adapter.model || "主模型") +
-            "。";
+            " 分析撰写。";
         $("research-submit").disabled = !!state.adapter.blocked;
+
         const next = state.nextInterest;
         patch(
           "rotation",
-          "<h3>轮换兴趣调研</h3>" +
+          '<div class="row"><h3>轮换兴趣调研</h3>' +
+            (next ? pill("兴趣 #" + next.id) : pill("无活跃兴趣", "neutral")) +
+            "</div>" +
             (next
-              ? '<p class="spaced">下一项兴趣 · ' +
+              ? '<p class="spaced-sm">下一项轮换：<strong>' +
                 esc(next.name) +
-                '（' +
-                next.id +
-                '）</p><div class="actions spaced">' +
-                button("research-rotate", next.id, "核对并委托下一项", "primary", !!state.adapter.blocked) +
+                '</strong></p><div class="actions spaced">' +
+                btn("research-rotate", next.id, "核对并委托下一项", "primary sm", !!state.adapter.blocked) +
                 "</div>"
-              : '<p class="muted spaced">暂无活跃兴趣。请先添加或恢复兴趣。</p>'),
+              : '<p class="muted spaced-sm">暂无活跃兴趣。请先在「兴趣」页添加或恢复兴趣。</p>'),
         );
+
+        $("suggestion-count").textContent = String(state.suggestions.length);
         patch(
           "suggestions",
           state.suggestions
             .map(
               (q) =>
-                '<article class="card"><div class="row"><h3>' +
+                '<article class="panel-box" style="padding:14px"><div class="row"><strong>' +
                 esc(q.question) +
-                "</h3>" +
-                pill(q.state === "waiting" ? "授权跟踪" : "建议") +
-                "</div><p>等待 " +
+                "</strong>" +
+                pill(q.state === "waiting" ? "授权跟踪" : "建议", q.state === "waiting" ? "" : "neutral") +
+                '</div><p class="muted spaced-sm">等待条件：' +
                 esc(q.needed) +
-                '</p><p class="meta">Q' +
+                '</p><p class="meta spaced-sm">Q' +
                 q.id +
                 " · 来自 #" +
                 q.job_id +
                 " · 最早 " +
-                date(q.earliest) +
+                fmtDate(q.earliest) +
                 "</p>" +
                 (q.state === "suggested"
-                  ? button("research-follow", q.id, "跟进一次", "primary", !!state.adapter.blocked)
+                  ? '<div class="actions spaced-sm">' +
+                    btn("research-follow", q.id, "跟进一次", "primary sm", !!state.adapter.blocked) +
+                    "</div>"
                   : "") +
                 "</article>",
             )
-            .join("") || empty("暂无跟进建议。"),
+            .join("") || empty("暂无跟进建议。生成简报后，待核实问题会自动出现在这里。"),
         );
+
+        const runs = state.runs.filter((r) => {
+          if (runFilter === "all") return true;
+          if (runFilter === "active") return !r.outcome;
+          if (runFilter === "report") return r.outcome === "report";
+          if (runFilter === "quiet") return r.outcome === "quiet";
+          return ["failed", "cancelled", "unknown"].includes(r.outcome);
+        });
         patch(
           "runs",
-          state.runs
+          runs
             .map((r) => {
               const outcome = r.outcome || r.status;
               const active = !r.outcome;
-              const css =
+              const pillCss =
                 outcome === "failed"
                   ? "fail"
-                  : ["unknown", "cancelled", "quiet", "running"].includes(outcome)
+                  : ["unknown", "cancelled", "quiet", "running", "pending"].includes(outcome)
                     ? "warn"
                     : "";
-              const steps = r.steps
-                .map(
-                  (s) =>
-                    '<span class="step ' +
-                    esc(s.state) +
-                    '">' +
-                    esc(stage[s.stage] || s.stage) +
-                    " · " +
-                    esc(states[s.state] || s.state) +
-                    "</span>",
-                )
-                .join("");
               const fetches = r.fetches
                 .map(
                   (f) =>
-                    "<li>" +
-                    esc(stage[f.stage] || f.stage) +
-                    " · " +
+                    "<li><strong>" +
+                    esc(STAGE_NAME[f.stage] || f.stage) +
+                    "</strong> · " +
                     esc(f.source) +
                     " · " +
-                    esc(states[f.state] || f.state) +
-                    " " +
-                    esc(f.detail || "") +
+                    esc(STATE_NAME[f.state] || f.state) +
+                    (f.detail ? " — " + esc(f.detail) : "") +
                     "</li>",
                 )
                 .join("");
               const materials = r.sources
-                .map(
-                  (s) =>
-                    "<li>" +
+                .map((s) => {
+                  const href = safeHref(s.url);
+                  const linkHtml = href
+                    ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(s.title) + " ↗</a>"
+                    : esc(s.title);
+                  return (
+                    "<li><code>" +
                     esc(s.id) +
-                    " · " +
-                    esc(s.title) +
-                    " · " +
+                    "</code> " +
+                    linkHtml +
+                    ' <span class="muted">· ' +
                     esc(s.published || "日期未知") +
-                    "<br><small>" +
-                    esc(s.url) +
-                    "</small></li>",
-                )
+                    "</span></li>"
+                  );
+                })
                 .join("");
-              const next = active ? r.stage || r.next : null;
+              const reasonBanner =
+                r.reason && outcome !== "report"
+                  ? '<div class="callout-box ' +
+                    (outcome === "failed" ? "fail" : "warn") +
+                    ' spaced-sm"><div><strong>' +
+                    (outcome === "quiet" ? "静默原因：" : "状态说明：") +
+                    "</strong>" +
+                    esc(r.reason) +
+                    "</div>" +
+                    (outcome === "unknown"
+                      ? '<button type="button" class="btn sm" data-copy="/aoa:inbox resolve ' +
+                        r.job_id +
+                        ' confirm">复制核对命令</button>'
+                      : "") +
+                    "</div>"
+                  : "";
               return (
-                '<article class="card"><div class="row"><h3>' +
-                esc(r.topic) +
-                "</h3>" +
-                pill(states[outcome] || outcome, css) +
-                '</div><p class="meta">#' +
+                '<article class="card"><div class="row"><div class="actions"><span class="mono muted">#' +
                 r.job_id +
-                " · " +
+                "</span><h3>" +
+                esc(r.topic) +
+                "</h3></div>" +
+                pill((active ? "● " : "") + (STATE_NAME[outcome] || outcome), pillCss) +
+                '</div><div class="meta spaced-sm">' +
                 esc(r.source) +
                 " · " +
-                date(r.created) +
-                (r.grant_id ? " · 授权 N" + r.grant_id : " · 一次委托") +
-                "</p>" +
-                (next ? "<p>当前阶段 " + esc(stage[next] || next) + "</p>" : "") +
-                (r.reason ? "<p>" + esc(r.reason) + "</p>" : "") +
+                fmtDate(r.created) +
+                (r.grant_id ? " · 定时授权 N" + r.grant_id : " · 手动一次委托") +
+                "</div>" +
+                renderStepper(r) +
+                reasonBanner +
                 '<div class="actions spaced">' +
-                (active ? button("research-stop", r.job_id, "停止任务", "danger") : "") +
-                (r.report ? archive(r.report) : "") +
+                (active ? btn("research-stop", r.job_id, "停止任务", "danger sm") : "") +
+                (r.report ? btn("report-open", r.report, "站内阅读 R" + r.report, "primary sm") : "") +
+                (r.report
+                  ? '<a class="btn sm" target="_blank" rel="noopener" href="archive/' +
+                    r.report +
+                    '.html">独立页 ↗</a>'
+                  : "") +
+                btn("research-record", r.job_id, "完整记录", "sm") +
                 '</div><details data-job="' +
                 r.job_id +
-                '" class="details"><summary>检索与执行记录</summary><div class="steps">' +
-                (steps || "<small>尚未执行</small>") +
-                "</div>" +
-                (fetches ? "<ul>" + fetches + "</ul>" : "") +
-                (materials ? "<ul>" + materials + "</ul>" : "") +
-                button("research-record", r.job_id, "查看完整记录") +
-                '<p class="muted">TUI /aoa:inbox ' +
+                '" class="trace-details"><summary>检索来源与材料透明记录（' +
+                r.fetches.length +
+                " 次检索 · " +
+                r.sources.length +
+                " 条材料）</summary>" +
+                (fetches ? '<ul class="trace-list">' + fetches + "</ul>" : '<p class="muted spaced-sm">暂无检索记录。</p>') +
+                (materials ? '<ul class="trace-list">' + materials + "</ul>" : "") +
+                '<p class="muted spaced-sm">TUI 审计命令：<code>/aoa:inbox ' +
                 r.job_id +
-                (outcome === "unknown" ? " · 核对完成后 /aoa:inbox resolve " + r.job_id + " confirm" : "") +
-                "</p></details></article>"
+                "</code></p></details></article>"
               );
             })
-            .join("") || empty("暂无调研任务。"),
+            .join("") || empty("当前筛选条件下暂无调研任务。"),
         );
       }
+
+      /* 3. Schedules Render & Visual Builder */
+      function previewRule(raw) {
+        const text = raw.trim().toLowerCase().replace(/\s*,\s*/g, ",");
+        const el = $("rule-preview");
+        if (!text) {
+          el.hidden = true;
+          return;
+        }
+        const parts = text.split(/\s+/);
+        let ok = false;
+        let desc = "";
+        if (parts.length === 2 && parts[0] === "every" && /^[1-9]\d*[mh]$/.test(parts[1])) {
+          ok = true;
+          const unit = parts[1].endsWith("h") ? "小时" : "分钟";
+          desc = "格式有效：每隔 " + parts[1].slice(0, -1) + " " + unit + "执行一次";
+        } else if (
+          (parts.length === 2 || parts.length === 3) &&
+          /^(daily|weekdays|weekends|(?:mon|tue|wed|thu|fri|sat|sun)(?:,(?:mon|tue|wed|thu|fri|sat|sun))*)$/.test(
+            parts[0],
+          )
+        ) {
+          const dayLabel =
+            { daily: "每天", weekdays: "工作日", weekends: "周末" }[parts[0]] || parts[0];
+          if (parts.length === 2 && /^([01]\d|2[0-3]):[0-5]\d(,([01]\d|2[0-3]):[0-5]\d)*$/.test(parts[1])) {
+            ok = true;
+            desc = "格式有效：" + dayLabel + " " + parts[1].replaceAll(",", "、");
+          } else if (
+            parts.length === 3 &&
+            /^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/.test(parts[1]) &&
+            /^[1-9]\d*[mh]$/.test(parts[2])
+          ) {
+            ok = true;
+            desc = "格式有效：" + dayLabel + " " + parts[1] + " 每隔 " + parts[2];
+          }
+        }
+        el.hidden = false;
+        el.className = "rule-preview spaced-sm" + (ok ? "" : " invalid");
+        el.textContent = ok
+          ? desc
+          : "格式待核对：示例 daily 09:00,17:00 · weekdays 08:00-17:00 30m · every 2h";
+      }
+
       function renderSchedules() {
         const available = state.grants.filter((g) => g.state === "有效" && g.flex);
-        const select = $("grant-select"),
-          old = select.value;
+        const select = $("grant-select");
+        const old = select.value;
         const options =
-          '<option value="">选择授权</option>' +
+          '<option value="">' +
+          (available.length ? "选择有效的 flex 授权" : "暂无可用的 flex 授权") +
+          "</option>" +
           available
             .map(
               (g) =>
@@ -983,51 +2221,60 @@
                 g.goal +
                 " " +
                 esc(g.objective) +
-                "</option>",
+                "（剩 " +
+                (g.rounds - g.used) +
+                "/" +
+                g.rounds +
+                " 轮）</option>",
             )
             .join("");
         patch("grant-select", options);
-        select.value = edit ? String(edit.grant_id) : old;
+        select.value = edit ? String(edit.grant_id) : old || (available.length === 1 ? String(available[0].id) : "");
         if (!select.value) select.value = "";
         select.disabled = !!edit;
         $("schedule-submit").disabled =
           !available.length || (edit && !available.some((g) => g.id === edit.grant_id));
+
         patch(
           "grants",
           state.grants
             .map((g) => {
               const valid = g.state === "有效";
+              const left = Math.max(0, g.rounds - g.used);
+              const pct = g.rounds > 0 ? Math.min(100, Math.round((g.used / g.rounds) * 100)) : 100;
+              const fillCls = left === 0 ? "full" : pct >= 70 ? "warn" : "";
               const schedules = state.schedules
                 .filter((s) => s.grant_id === g.id)
                 .map(
                   (s) =>
-                    '<div class="schedule"><div class="row"><strong>' +
+                    '<div class="sched-row"><div class="row"><div class="actions"><code>' +
                     esc(s.rule) +
-                    "</strong>" +
-                    pill(s.state === "paused" ? "已暂停" : "启用", s.state === "paused" ? "warn" : "") +
-                    '</div><p class="meta">时段 ' +
+                    "</code>" +
+                    (s.telegram ? pill("Telegram", "neutral") : "") +
+                    "</div>" +
+                    pill(s.state === "paused" ? "已暂停" : "运行中", s.state === "paused" ? "warn" : "") +
+                    '</div><div class="row"><span class="meta">时段 #' +
                     s.id +
-                    (s.telegram ? " · Telegram" : "") +
                     " · " +
                     (valid && s.state === "active" && s.due < g.expires
-                      ? "下次 " + date(s.due)
+                      ? "下次 " + fmtDate(s.due)
                       : "无可执行时段") +
-                    '</p><div class="actions">' +
-                    button("schedule-edit", s.id, "调整", "", !valid) +
-                    button(
+                    '</span><div class="actions">' +
+                    btn("schedule-edit", s.id, "调整", "sm", !valid) +
+                    btn(
                       s.state === "paused" ? "schedule-resume" : "schedule-pause",
                       s.id,
                       s.state === "paused" ? "恢复" : "暂停",
-                      "",
+                      "sm",
                       s.state === "paused" && !valid,
                     ) +
-                    button("schedule-remove", s.id, "移除", "danger") +
-                    "</div></div>",
+                    btn("schedule-remove", s.id, "移除", "danger sm") +
+                    "</div></div></div>",
                 )
                 .join("");
-              const due = valid && g.due < g.expires ? "下次 " + date(g.due) : "无可执行时段";
+              const due = valid && g.due < g.expires ? "下次执行 " + fmtDate(g.due) : "无可执行时段";
               return (
-                '<article class="card grant ' +
+                '<article class="card grant-card ' +
                 (valid ? "" : "inactive") +
                 '"><div class="row"><h3>G' +
                 g.goal +
@@ -1035,89 +2282,132 @@
                 esc(g.objective) +
                 "</h3>" +
                 pill(g.state, valid ? "" : "warn") +
-                '</div><p class="meta">授权 N' +
+                '</div><div class="meta spaced-sm">授权 N' +
                 g.id +
                 " · " +
                 esc(g.source) +
-                "</p><p><strong>剩余 " +
-                (g.rounds - g.used) +
+                " · " +
+                (g.flex ? "自定义时段 (flex)" : "固定每日 09:00") +
+                '</div><div class="quota-bar" aria-label="已用轮数"><div class="quota-fill ' +
+                fillCls +
+                '" style="width:' +
+                pct +
+                '%"></div></div><div class="row meta"><strong>剩余 ' +
+                left +
                 " / " +
                 g.rounds +
-                " 轮</strong> · " +
-                (g.flex ? "自定义时段" : "每日 09:00") +
-                '</p><p class="muted">到期 ' +
-                date(g.expires) +
+                " 轮</strong><span>到期 " +
+                fmtDate(g.expires) +
                 " · " +
                 due +
-                "</p><p>兴趣 " +
+                '</span></div><div class="chip-bar spaced-sm">' +
                 g.interests
-                  .map(
-                    (i) =>
-                      esc(i.name) +
-                      (i.state === "active" ? "" : "（" + (i.state === "paused" ? "暂停" : "移除") + "）"),
+                  .map((i) =>
+                    pill(
+                      i.name + (i.state === "active" ? "" : i.state === "paused" ? " (暂停)" : " (已移除)"),
+                      i.state === "active" ? "neutral" : "warn",
+                    ),
                   )
-                  .join("、") +
-                "</p>" +
-                (g.skip ? '<p class="muted">上次跳过 ' + esc(g.skip) + "</p>" : "") +
+                  .join("") +
+                "</div>" +
+                (g.skip ? '<p class="muted spaced-sm">上次跳过：' + esc(g.skip) + "</p>" : "") +
                 schedules +
                 "</article>"
               );
             })
-            .join("") || empty("暂无 News 授权。请在青鸟 TUI 设置长期目标并授权。"),
+            .join("") || empty("暂无 News 长期授权。请在青鸟 TUI 建立目标并授权。"),
         );
       }
+
+      /* 4. Reports Render */
       function renderReports() {
-        const select = $("report-topic"),
-          old = select.value;
-        const topics = [...new Set(state.reports.map((r) => r.topic))];
+        const select = $("report-topic");
+        const old = select.value;
+        const topicCounts = new Map();
+        for (const r of state.reports) topicCounts.set(r.topic, (topicCounts.get(r.topic) || 0) + 1);
+        const topics = [...topicCounts.keys()];
         patch(
           "report-topic",
           '<option value="">所有主题</option>' +
-            topics.map((t) => '<option value="' + esc(t) + '">' + esc(t) + "</option>").join(""),
+            topics
+              .map((t) => '<option value="' + esc(t) + '">' + esc(t) + " (" + topicCounts.get(t) + ")</option>")
+              .join(""),
         );
         select.value = topics.includes(old) ? old : "";
+        const selectedTopic = select.value;
+        patch(
+          "report-topic-chips",
+          topics.length > 1
+            ? '<button type="button" class="chip' +
+                (!selectedTopic ? " active" : "") +
+                '" data-topic-chip="">全部主题 (' +
+                state.reports.length +
+                ")</button>" +
+                topics
+                  .slice(0, 8)
+                  .map(
+                    (t) =>
+                      '<button type="button" class="chip' +
+                      (selectedTopic === t ? " active" : "") +
+                      '" data-topic-chip="' +
+                      esc(t) +
+                      '">' +
+                      esc(t) +
+                      " (" +
+                      topicCounts.get(t) +
+                      ")</button>",
+                  )
+                  .join("")
+            : "",
+        );
         const query = $("report-query").value.trim().toLowerCase();
         const matching = state.reports.filter(
           (r) =>
-            (!select.value || r.topic === select.value) &&
-            [r.topic, r.summary, r.source, "R" + r.id, "#" + r.job_id].some((s) =>
-              String(s).toLowerCase().includes(query),
+            (!selectedTopic || r.topic === selectedTopic) &&
+            (audioFilter !== "audio" || r.hasAudio) &&
+            [r.title, r.topic, r.summary, r.source, "R" + r.id, "#" + r.job_id].some((s) =>
+              String(s ?? "")
+                .toLowerCase()
+                .includes(query),
             ),
         );
         patch(
           "report-list",
           matching
-            .map(
-              (r) =>
-                '<article class="card"><div class="row"><h3>' +
-                esc(r.topic) +
-                "</h3>" +
+            .map((r) => {
+              const title = r.title || r.topic;
+              return (
+                '<article class="card report-card"><div class="row"><div class="actions">' +
                 pill("R" + r.id) +
-                '</div><p class="meta">' +
-                date(r.updated) +
-                " · #" +
+                (title !== r.topic ? pill(r.topic, "neutral") : "") +
+                (r.hasAudio ? pill("🎧 语音", "") : "") +
+                '</div><span class="meta">' +
+                fmtDate(r.updated) +
+                "</span></div><h3>" +
+                esc(title) +
+                '</h3><p class="report-summary">' +
+                esc(r.summary) +
+                '</p><div class="meta">任务 #' +
                 r.job_id +
                 " · " +
                 esc(r.source) +
                 " · " +
                 r.citations +
-                " 份引用</p><p>" +
-                esc(r.summary) +
-                '</p><div class="actions spaced">' +
-                archive(r.id) +
-                button("report-export", r.id, "导出 Markdown") +
-                (r.previous
-                  ? '<a href="archive/' +
-                    r.previous +
-                    '.html" target="_blank" rel="noopener">上份 R' +
-                    r.previous +
-                    " ↗</a>"
-                  : "") +
-                "</div></article>",
-            )
-            .join("") || empty("没有匹配的简报。"),
+                ' 份引用</div><div class="actions spaced-sm">' +
+                btn("report-open", r.id, "站内阅读", "primary sm") +
+                '<a class="btn sm" target="_blank" rel="noopener" href="archive/' +
+                r.id +
+                '.html">独立页 ↗</a>' +
+                btn("report-export", r.id, "导出 Markdown", "sm") +
+                (r.previous ? btn("report-open", r.previous, "对比上份 R" + r.previous, "soft sm") : "") +
+                "</div></article>"
+              );
+            })
+            .join("") || empty(state.reports.length ? "没有匹配的简报。" : "暂无已生成的简报。"),
         );
       }
+
+      /* 5. Settings Render */
       function settingsDraft() {
         return {
           engine: $("settings-engine").value,
@@ -1129,24 +2419,31 @@
       }
       function settingsDirty() {
         if (!settingsBase) return false;
-        const draft = settingsDraft();
+        const d = settingsDraft();
         return (
-          draft.engine !== settingsBase.engine ||
-          draft.sources.length !== settingsBase.sources.length ||
-          draft.sources.some((source) => !settingsBase.sources.includes(source)) ||
-          draft.agentReach !== settingsBase.agentReach ||
-          draft.enabled !== settingsBase.enabled ||
-          draft.voice !== settingsBase.voice
+          d.engine !== settingsBase.engine ||
+          d.sources.length !== settingsBase.sources.length ||
+          d.sources.some((s) => !settingsBase.sources.includes(s)) ||
+          d.agentReach !== settingsBase.agentReach ||
+          d.enabled !== settingsBase.enabled ||
+          d.voice !== settingsBase.voice
         );
       }
       function loadSettings(saved) {
         settingsBase = saved;
         $("settings-engine").value = saved.engine;
-        for (const source of $("settings-form").querySelectorAll('[name="news-source"]'))
-          source.checked = saved.sources.includes(source.value);
+        for (const s of $("settings-form").querySelectorAll('[name="news-source"]')) {
+          s.checked = saved.sources.includes(s.value);
+        }
         $("settings-agent").checked = saved.agentReach;
         $("settings-tts").checked = saved.enabled;
         $("settings-voice").value = saved.voice;
+      }
+      function syncVoiceChips() {
+        const v = $("settings-voice").value.trim();
+        for (const chip of document.querySelectorAll("[data-voice]")) {
+          chip.classList.toggle("active", chip.dataset.voice === v);
+        }
       }
       function renderSettings() {
         const saved = state.settings;
@@ -1160,6 +2457,8 @@
         $("settings-save").disabled = !valid || !dirty || stale || noSources || settingsSaving;
         $("settings-reset").disabled = !valid || !dirty || settingsSaving;
         $("settings-reset").textContent = stale ? "载入最新配置" : "放弃修改";
+        syncVoiceChips();
+
         const status = $("settings-status");
         status.toggleAttribute("data-warning", !!error || stale || (valid && noSources));
         status.textContent =
@@ -1167,12 +2466,13 @@
           (settingsSaving
             ? "正在保存配置…"
             : stale
-              ? "配置已在其他位置修改。当前编辑已保留，请载入最新配置后重新修改。"
+              ? "配置已在其他位置修改，请载入最新配置后再修改。"
               : noSources
-                ? "至少选择一个公开数据源。"
+                ? "请至少选择一个公开数据源。"
                 : dirty
-                  ? "有未保存的修改。"
-                  : "配置已载入。保存后需重启青鸟。");
+                  ? "有未保存修改（保存后重启青鸟生效）。"
+                  : "配置已同步，保存后需重启青鸟生效。");
+
         $("settings-source").textContent = state.adapter.source || "未配置";
         $("settings-model").textContent = state.adapter.model || "已配置主模型";
         $("settings-blocked").textContent = state.adapter.blocked || "";
@@ -1180,13 +2480,379 @@
         $("delivery-status").textContent = state.delivery || "暂无交付状态";
         $("settings-new-only").textContent = valid
           ? saved.newOnly
-            ? "当前配置仅为新生成的简报合成音频。"
-            : "当前配置包含历史简报的音频补全。"
+            ? "音频范围：仅自动为新生成的简报合成 Edge 语音（网页端不可开启历史补录）。"
+            : "音频范围：当前本机配置包含历史简报语音补全。"
           : "无法读取音频范围设置。";
+
         const overrides = valid ? saved.overrides : [];
-        $("settings-overrides").textContent = "环境变量优先生效：" + overrides.join("、");
-        $("settings-overrides").hidden = !overrides.length;
+        $("settings-overrides-wrap").hidden = !overrides.length;
+        patch(
+          "settings-overrides",
+          overrides.map((k) => pill(k, "warn")).join(""),
+        );
+        $("tab-settings-dot").hidden = !state.adapter.blocked && !error && !dirty;
       }
+
+      /* Built-in Editorial Reader + Synced Audio Player */
+      let readerData = null;
+      let readerReq = 0;
+      const RATES = [1, 1.25, 1.5, 0.8];
+      let rdRateIdx = 0;
+      let rdFollow = true;
+      let rdCurK = -1;
+      let rdSpeechIdx = 0;
+      let rdSpeaking = false;
+
+      function getReaderView() {
+        try {
+          return localStorage.getItem("news-view") === "article" ? "article" : "card";
+        } catch {
+          return "card";
+        }
+      }
+      function setReaderView(v) {
+        $("reader-body").setAttribute("data-view", v);
+        $("rd-view-toggle").textContent = v === "article" ? "🗂 卡片" : "📄 文章";
+        try {
+          localStorage.setItem("news-view", v);
+        } catch {}
+      }
+      setReaderView(getReaderView());
+
+      function fmtClock(s) {
+        s = Math.max(0, Math.floor(s || 0));
+        return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+      }
+      function rdMark(k) {
+        if (k === rdCurK) return;
+        const body = $("reader-body");
+        const prev = body.querySelector('[data-say="' + rdCurK + '"]');
+        if (prev) prev.classList.remove("speaking");
+        rdCurK = k;
+        const next = body.querySelector('[data-say="' + k + '"]');
+        const block = readerData?.blocks?.find((b) => b.k === k);
+        $("rd-sub").textContent = block ? block.text : "";
+        if (next) {
+          const det = next.closest("details");
+          if (det) det.open = true;
+          next.classList.add("speaking");
+          if (rdFollow) next.scrollIntoView({ block: "center", behavior: "smooth" });
+        }
+      }
+      function stopReaderAudio(hidePlayer = true) {
+        const au = $("rd-audio");
+        au.pause();
+        window.speechSynthesis?.cancel();
+        rdSpeaking = false;
+        $("rd-play").textContent = "▶";
+        rdMark(-1);
+        if (hidePlayer) $("reader-player").hidden = true;
+      }
+      function rdSpeakFrom(i) {
+        const blocks = readerData?.blocks || [];
+        window.speechSynthesis.cancel();
+        rdSpeechIdx = i;
+        if (i >= blocks.length) {
+          rdSpeaking = false;
+          $("rd-play").textContent = "▶";
+          rdMark(-1);
+          return;
+        }
+        const u = new SpeechSynthesisUtterance(blocks[i].text);
+        u.lang = readerData.lang === "zh" ? "zh-CN" : "en";
+        u.rate = RATES[rdRateIdx];
+        u.onerror = (e) => {
+          if (e.error !== "interrupted" && e.error !== "canceled") {
+            rdSpeaking = false;
+            $("rd-play").textContent = "▶";
+            rdMark(-1);
+            $("rd-src").textContent = "语音暂不可用";
+          }
+        };
+        u.onend = () => {
+          if (rdSpeaking && rdSpeechIdx === i) rdSpeakFrom(i + 1);
+        };
+        rdMark(blocks[i].k);
+        $("rd-seek").value = String(Math.round((i / Math.max(1, blocks.length)) * 1000));
+        $("rd-time").textContent = i + 1 + " / " + blocks.length;
+        window.speechSynthesis.speak(u);
+      }
+      function toggleReaderPlayback() {
+        if (!readerData) return;
+        $("reader-player").hidden = false;
+        const au = $("rd-audio");
+        if (readerData.audio) {
+          if (au.paused) {
+            au.play().catch(() => {
+              $("rd-src").textContent = "录音加载失败，可稍后重试";
+              $("rd-play").textContent = "▶";
+            });
+          } else {
+            au.pause();
+          }
+          return;
+        }
+        if (!("speechSynthesis" in window)) {
+          $("rd-src").textContent = "浏览器不支持朗读";
+          return;
+        }
+        if (rdSpeaking && window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+          window.speechSynthesis.pause();
+          $("rd-play").textContent = "▶";
+          return;
+        }
+        if (rdSpeaking && window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+          $("rd-play").textContent = "⏸";
+          return;
+        }
+        rdSpeaking = true;
+        $("rd-play").textContent = "⏸";
+        const startIdx = Math.max(
+          0,
+          readerData.blocks.findIndex((b) => b.k === rdCurK),
+        );
+        rdSpeakFrom(rdCurK >= 0 ? startIdx : 0);
+      }
+
+      $("rd-audio").addEventListener("play", () => ($("rd-play").textContent = "⏸"));
+      $("rd-audio").addEventListener("pause", () => ($("rd-play").textContent = "▶"));
+      $("rd-audio").addEventListener("ended", () => {
+        $("rd-play").textContent = "▶";
+        rdMark(-1);
+      });
+      $("rd-audio").addEventListener("timeupdate", () => {
+        const au = $("rd-audio");
+        const t = au.currentTime;
+        $("rd-time").textContent = fmtClock(t) + (au.duration ? " / " + fmtClock(au.duration) : "");
+        if (au.duration) $("rd-seek").value = String(Math.round((t / au.duration) * 1000));
+        const cues = readerData?.audio?.cues || [];
+        for (let i = 0; i < cues.length; i++) {
+          if (t >= cues[i][0] && t < cues[i][1]) {
+            rdMark(cues[i][2]);
+            break;
+          }
+        }
+      });
+      $("rd-seek").addEventListener("input", () => {
+        const au = $("rd-audio");
+        if (readerData?.audio && au.duration) au.currentTime = (Number($("rd-seek").value) / 1000) * au.duration;
+      });
+      $("rd-seek").addEventListener("change", () => {
+        if (!readerData?.audio && rdSpeaking) {
+          rdSpeakFrom(Math.floor((Number($("rd-seek").value) / 1000) * (readerData?.blocks?.length || 1)));
+        }
+      });
+      $("rd-say-btn").onclick = toggleReaderPlayback;
+      $("rd-play").onclick = toggleReaderPlayback;
+      $("rd-stop").onclick = () => stopReaderAudio(true);
+      $("rd-speed").onclick = () => {
+        rdRateIdx = (rdRateIdx + 1) % RATES.length;
+        $("rd-speed").textContent = RATES[rdRateIdx] + "×";
+        $("rd-audio").playbackRate = RATES[rdRateIdx];
+        if (!readerData?.audio && rdSpeaking) rdSpeakFrom(rdSpeechIdx);
+      };
+      $("rd-follow").onclick = () => {
+        rdFollow = !rdFollow;
+        $("rd-follow").style.opacity = rdFollow ? "1" : "0.45";
+      };
+      $("rd-view-toggle").onclick = () => setReaderView(getReaderView() === "article" ? "card" : "article");
+      $("rd-export").onclick = async () => {
+        if (readerData) await aoa.act("report-export", String(readerData.id));
+      };
+      $("reader-close").onclick = () => {
+        stopReaderAudio(true);
+        $("report-reader").close();
+      };
+      $("report-reader").addEventListener("close", () => stopReaderAudio(true));
+
+      $("reader-body").addEventListener("click", (e) => {
+        const a = e.target.closest("a[href]");
+        if (a) {
+          const href = a.getAttribute("href") || "";
+          const rel = /^(\d+)\.html$/.exec(href);
+          if (rel) {
+            e.preventDefault();
+            openReportReader(Number(rel[1]));
+            return;
+          }
+          if (href.startsWith("#")) {
+            const target = $("reader-body").querySelector(href);
+            if (target) {
+              e.preventDefault();
+              target.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+            return;
+          }
+          if (/^https?:\/\//i.test(href)) {
+            a.setAttribute("target", "_blank");
+            a.setAttribute("rel", "noopener noreferrer");
+          }
+          return;
+        }
+        if (e.target.closest("summary,button")) return;
+        const sayEl = e.target.closest("[data-say]");
+        if (!sayEl || !readerData) return;
+        const k = Number(sayEl.getAttribute("data-say"));
+        if (Number.isNaN(k)) return;
+        $("reader-player").hidden = false;
+        if (readerData.audio) {
+          const cue = (readerData.audio.cues || []).find((c) => c[2] === k);
+          if (cue) {
+            const au = $("rd-audio");
+            au.currentTime = cue[0];
+            if (au.paused) au.play().catch(() => {});
+            rdMark(k);
+          }
+        } else if ("speechSynthesis" in window) {
+          const idx = readerData.blocks.findIndex((b) => b.k === k);
+          if (idx >= 0) {
+            rdSpeaking = true;
+            $("rd-play").textContent = "⏸";
+            rdSpeakFrom(idx);
+          }
+        }
+      });
+
+      async function openReportReader(id) {
+        const dialog = $("report-reader");
+        const req = ++readerReq;
+        stopReaderAudio(true);
+        readerData = null;
+        $("reader-title").textContent = "正在载入简报 R" + id + "…";
+        $("reader-submeta").textContent = "";
+        $("reader-body").innerHTML = '<p class="empty">正在读取简报内容…</p>';
+        $("rd-archive-link").href = "archive/" + id + ".html";
+        if (!dialog.open) dialog.showModal();
+        try {
+          const data = await aoa.read("report", String(id));
+          if (!dialog.open || req !== readerReq) return;
+          if (!data || data.error) {
+            $("reader-title").textContent = "简报不可用";
+            $("reader-body").innerHTML = empty(data?.error || "未找到该简报。");
+            return;
+          }
+          readerData = data;
+          $("reader-title").textContent = data.title;
+          $("reader-submeta").textContent =
+            "简报 R" +
+            data.id +
+            " · 任务 #" +
+            data.job +
+            " · " +
+            data.source +
+            " · " +
+            fmtDate(data.at) +
+            " · 约 " +
+            data.readingMinutes +
+            " 分钟阅读";
+          const voiceName =
+            data.audio?.voice === "zh-CN-XiaoxiaoNeural" ? "晓晓" : data.audio?.voice || "";
+          const audioLabel = data.audio
+            ? voiceName
+              ? "Edge · " + voiceName
+              : "Edge 语音"
+            : "浏览器朗读";
+          $("rd-say-btn").textContent = "🔊 " + audioLabel;
+          $("rd-src").textContent = audioLabel;
+          const au = $("rd-audio");
+          if (data.audio) {
+            au.src = data.audio.src;
+            au.playbackRate = RATES[rdRateIdx];
+          } else {
+            au.removeAttribute("src");
+          }
+          const tldr = data.findings?.length
+            ? '<nav class="tldr"><h4>要点速览</h4><ol>' +
+              data.findings
+                .map((f) => '<li><a href="#' + esc(f.id) + '">' + esc(f.lead) + "</a></li>")
+                .join("") +
+              "</ol></nav>"
+            : "";
+          const sectionsHtml = (data.sections || [])
+            .map((s) => "<section" + (s.kind ? ' class="sec-' + esc(s.kind) + '"' : "") + ">" + s.html + "</section>")
+            .join("\n");
+          const titleSay = data.blocks?.length && !sectionsHtml.includes('data-say="0"') ? ' class="say" data-say="0"' : "";
+          const hero =
+            '<div class="reader-hero"><div class="actions">' +
+            pill("R" + data.id) +
+            pill(data.topic, "neutral") +
+            pill(data.readingMinutes + " 分钟阅读", "neutral") +
+            (data.links ? pill(data.links + " 个出处链接", "neutral") : "") +
+            "</div><h1" +
+            titleSay +
+            ">" +
+            esc(data.title) +
+            "</h1>" +
+            '<p class="muted">提示：点击任意正文段落可直接从该处开始朗读；网页阅读不会清除青鸟终端的未读提醒。</p></div>';
+          $("reader-body").innerHTML = hero + tldr + sectionsHtml;
+          $("reader-scroll").scrollTop = 0;
+        } catch (err) {
+          if (dialog.open && req === readerReq) {
+            $("reader-title").textContent = "载入失败";
+            $("reader-body").innerHTML = empty(err?.message || "读取失败，请检查与青鸟的连接。");
+          }
+        }
+      }
+
+      /* Form & Interaction Handlers */
+      $("interest-topic").oninput = () => {
+        $("interest-chars").textContent = $("interest-topic").value.length + "/256";
+      };
+      $("interest-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const field = $("interest-topic");
+        const topic = field.value.trim();
+        if ((await aoa.act("interest-add", "new", { topic })) && field.value.trim() === topic) {
+          field.value = "";
+          $("interest-chars").textContent = "0/256";
+        }
+      };
+
+      $("research-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const field = $("research-topic");
+        const topic = field.value.trim();
+        if (
+          state &&
+          (await confirmResearch(topic, false)) &&
+          (await aoa.act("research-topic", "new", { topic, source: state.adapter.source })) &&
+          field.value.trim() === topic
+        ) {
+          field.value = "";
+        }
+      };
+
+      function resetEdit() {
+        edit = undefined;
+        $("schedule-form").reset();
+        $("schedule-heading").textContent = "新增时段";
+        $("cancel-edit").hidden = true;
+        $("rule-preview").hidden = true;
+        if (state) renderSchedules();
+      }
+      $("cancel-edit").onclick = resetEdit;
+      $("schedule-rule").oninput = () => previewRule($("schedule-rule").value);
+      $("builder-mode").onchange = () => {
+        const mode = $("builder-mode").value;
+        $("builder-val").value = mode === "every" ? "2h" : "09:00";
+      };
+      $("builder-apply").onclick = () => {
+        const mode = $("builder-mode").value;
+        const val = $("builder-val").value.trim() || (mode === "every" ? "2h" : "09:00");
+        $("schedule-rule").value = mode + " " + val;
+        previewRule($("schedule-rule").value);
+        $("schedule-rule").focus();
+      };
+      $("schedule-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const rule = $("schedule-rule").value;
+        const ok = edit
+          ? await aoa.act("schedule-edit", String(edit.id), { rule, previousRule: edit.rule })
+          : await aoa.act("schedule-add", $("grant-select").value, { rule });
+        if (ok && $("schedule-rule").value === rule) resetEdit();
+      };
+
       $("settings-form").oninput = () => state && renderSettings();
       $("settings-reset").onclick = () => {
         if (state?.settings && !state.settings.error) {
@@ -1205,77 +2871,140 @@
         if (ok && state?.settings && !state.settings.error) loadSettings(state.settings);
         renderSettings();
       };
-      function resetEdit() {
-        edit = undefined;
-        $("schedule-form").reset();
-        $("schedule-heading").textContent = "新增时段";
-        $("cancel-edit").hidden = true;
-        if (state) renderSchedules();
-      }
-      $("cancel-edit").onclick = resetEdit;
-      $("interest-form").onsubmit = async (e) => {
-        e.preventDefault();
-        const field = $("interest-topic"),
-          topic = field.value.trim();
-        if ((await aoa.act("interest-add", "new", { topic })) && field.value.trim() === topic)
-          field.value = "";
-      };
-      $("research-form").onsubmit = async (e) => {
-        e.preventDefault();
-        const field = $("research-topic"),
-          topic = field.value.trim();
-        if (
-          state &&
-          researchConfirm(topic, false) &&
-          (await aoa.act("research-topic", "new", { topic, source: state.adapter.source })) &&
-          field.value.trim() === topic
-        )
-          field.value = "";
-      };
-      $("schedule-form").onsubmit = async (e) => {
-        e.preventDefault();
-        const rule = $("schedule-rule").value;
-        const ok = edit
-          ? await aoa.act("schedule-edit", String(edit.id), { rule, previousRule: edit.rule })
-          : await aoa.act("schedule-add", $("grant-select").value, { rule });
-        if (ok && $("schedule-rule").value === rule) resetEdit();
-      };
+
       async function openRecord(id) {
         const dialog = $("run-record");
-        const request = ++recordRequest;
+        const req = ++recordRequest;
         $("record-heading").textContent = "完整调研记录 #" + id;
         $("record-content").textContent = "正在读取…";
         dialog.showModal();
         let text;
         try {
           text = await aoa.read("research", id);
-        } catch (error) {
-          text = error.message || "读取失败，请检查连接后重新查看。";
+        } catch (err) {
+          text = err.message || "读取失败，请检查连接后重新查看。";
         }
-        if (dialog.open && request === recordRequest) $("record-content").textContent = text;
+        if (dialog.open && req === recordRequest) $("record-content").textContent = text;
       }
       $("record-close").onclick = () => $("run-record").close();
+      $("record-copy").onclick = async () => {
+        try {
+          await navigator.clipboard.writeText($("record-content").textContent || "");
+          $("record-copy").textContent = "已复制 ✓";
+          setTimeout(() => ($("record-copy").textContent = "复制文本"), 1500);
+        } catch {}
+      };
       $("record-form").onsubmit = (e) => {
         e.preventDefault();
         openRecord($("record-job").value);
       };
+
       $("report-query").oninput = () => state && renderReports();
       $("report-topic").onchange = () => state && renderReports();
+
+      /* Keyboard "/" search shortcut in Briefings */
+      addEventListener("keydown", (e) => {
+        if (
+          e.key === "/" &&
+          !$("reports").hidden &&
+          !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)
+        ) {
+          e.preventDefault();
+          $("report-query").focus();
+        }
+      });
+
+      /* Delegated Clicks */
       document.addEventListener("click", async (e) => {
+        const copyBtn = e.target.closest("[data-copy]");
+        if (copyBtn) {
+          const orig = copyBtn.textContent;
+          try {
+            await navigator.clipboard.writeText(copyBtn.dataset.copy);
+            copyBtn.textContent = "已复制 ✓";
+            setTimeout(() => (copyBtn.textContent = orig), 1500);
+          } catch {}
+          return;
+        }
+        const preset = e.target.closest("[data-preset]");
+        if (preset) {
+          $("schedule-rule").value = preset.dataset.preset;
+          previewRule(preset.dataset.preset);
+          $("schedule-rule").focus();
+          return;
+        }
+        const voiceBtn = e.target.closest("[data-voice]");
+        if (voiceBtn && !$("settings-fields").disabled) {
+          $("settings-voice").value = voiceBtn.dataset.voice;
+          renderSettings();
+          return;
+        }
+        const iflt = e.target.closest("[data-ifilter]");
+        if (iflt) {
+          interestFilter = iflt.dataset.ifilter;
+          for (const c of document.querySelectorAll("[data-ifilter]")) {
+            const on = c.dataset.ifilter === interestFilter;
+            c.classList.toggle("active", on);
+            c.setAttribute("aria-pressed", String(on));
+          }
+          if (state) renderInterests();
+          return;
+        }
+        const rflt = e.target.closest("[data-rfilter]");
+        if (rflt) {
+          runFilter = rflt.dataset.rfilter;
+          for (const c of document.querySelectorAll("[data-rfilter]")) {
+            const on = c.dataset.rfilter === runFilter;
+            c.classList.toggle("active", on);
+            c.setAttribute("aria-pressed", String(on));
+          }
+          if (state) renderResearch();
+          return;
+        }
+        const aflt = e.target.closest("[data-afilter]");
+        if (aflt) {
+          audioFilter = aflt.dataset.afilter;
+          for (const c of document.querySelectorAll("[data-afilter]")) {
+            const on = c.dataset.afilter === audioFilter;
+            c.classList.toggle("active", on);
+            c.setAttribute("aria-pressed", String(on));
+          }
+          if (state) renderReports();
+          return;
+        }
+        const tchip = e.target.closest("[data-topic-chip]");
+        if (tchip) {
+          $("report-topic").value = tchip.dataset.topicChip;
+          if (state) renderReports();
+          return;
+        }
+        const jumpTopic = e.target.closest("[data-filter-topic]");
+        if (jumpTopic) {
+          showTab("reports");
+          $("report-topic").value = jumpTopic.dataset.filterTopic;
+          if (state) renderReports();
+          return;
+        }
         const tab = e.target.closest("[data-tab]");
         if (tab) {
-          show(tab.dataset.tab);
+          showTab(tab.dataset.tab);
           return;
         }
         const b = e.target.closest("[data-action]");
         if (!b || !state) return;
-        const action = b.dataset.action,
-          id = Number(b.dataset.id);
+        const action = b.dataset.action;
+        const id = Number(b.dataset.id);
+
+        if (action === "report-open") {
+          await openReportReader(id);
+          return;
+        }
         if (action === "schedule-edit") {
           edit = state.schedules.find((s) => s.id === id);
           if (!edit) return;
-          $("schedule-heading").textContent = "调整时段 " + id;
+          $("schedule-heading").textContent = "调整时段 #" + id;
           $("schedule-rule").value = edit.rule;
+          previewRule(edit.rule);
           $("cancel-edit").hidden = false;
           renderSchedules();
           $("schedule-rule").focus();
@@ -1294,26 +3023,63 @@
                 : state.suggestions.find((q) => q.id === id)?.question;
           if (
             topic &&
-            researchConfirm(topic, action !== "research-follow") &&
+            (await confirmResearch(topic, action !== "research-follow")) &&
             (await aoa.act(action, String(id), { topic, source: state.adapter.source }))
-          )
-            show("research");
+          ) {
+            showTab("research");
+          }
           return;
         }
-        if (
-          (action === "interest-remove" || action === "schedule-remove" || action === "research-stop") &&
-          !confirm("确认" + b.textContent + "？")
-        )
-          return;
+        if (action === "interest-remove") {
+          const item = state.interests.find((i) => i.id === id);
+          if (
+            !(await confirmDanger(
+              "移除兴趣",
+              "确认移除「" + (item?.name || id) + "」？已生成的历史简报会保留，不会被删除。",
+              "确认移除",
+            ))
+          )
+            return;
+        } else if (action === "schedule-remove") {
+          if (
+            !(await confirmDanger(
+              "移除定时时段",
+              "确认移除时段 #" + id + "？所属授权的其他时段和剩余轮数不受影响。",
+              "确认移除",
+            ))
+          )
+            return;
+        } else if (action === "research-stop") {
+          if (
+            !(await confirmDanger(
+              "停止调研任务",
+              "确认停止正在进行的任务 #" + id + "？已完成的检索步骤将保留在记录中。",
+              "确认停止",
+            ))
+          )
+            return;
+        }
         await aoa.act(action, String(id));
       });
+
       aoa.watch((next) => {
-        if (!state) show(sessionStorage.getItem(location.pathname) || "interests");
+        if (!state) showTab(sessionStorage.getItem(location.pathname) || "interests");
         state = next;
-        $("interest-count").textContent = state.interests.filter((i) => i.state === "active").length;
+        syncConn();
+        const activeInterests = state.interests.filter((i) => i.state === "active").length;
+        $("interest-count").textContent = activeInterests;
         $("active-count").textContent = state.active;
         $("unread-count").textContent = state.unread;
         $("report-count").textContent = state.reports.length;
+        $("kpi-active-dot").hidden = !state.active;
+
+        const ab = $("tab-active-badge");
+        ab.hidden = !state.active;
+        ab.textContent = state.active ? "● " + state.active : "";
+        const rb = $("tab-report-badge");
+        rb.hidden = !state.reports.length;
+        rb.textContent = String(state.reports.length);
+
         renderInterests();
         renderResearch();
         renderSchedules();

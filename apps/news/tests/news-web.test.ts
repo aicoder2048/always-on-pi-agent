@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -83,7 +83,7 @@ test("网页管理兴趣、一次委托、进度、报告和受限时段使用�
       interests: { id: number; state: string }[];
       nextInterest: { id: number; name: string } | null;
       runs: { job_id: number; topic: string; outcome: string | null; stage: string | null; reason: string }[];
-      reports: { id: number }[];
+      reports: { id: number; title: string; hasAudio: boolean }[];
       grants: { id: number; state: string; due: number }[];
       schedules: { id: number; rule: string; due: number }[];
       suggestions: { id: number; question: string; state: string }[];
@@ -96,9 +96,14 @@ test("网页管理兴趣、一次委托、进度、报告和受限时段使用�
     await delivery.idle();
   };
   assert.match(app.page, /aoa\.watch/);
+  assert.match(app.page, /<\/head>/);
+  assert.match(app.page, /<script>/);
+  assert.match(app.page, /id="notice"/);
+  assert.doesNotMatch(app.page, /\son[a-z]+=/i);
   assert.equal(snapshot().nextInterest, null);
   assert.equal(timerSummary(db), "运行 0 · 暂停 0");
   assert.match(action("interest-add", "new", { topic: "机器人" }), /兴趣 1/);
+  assert.doesNotMatch(action("interest-add", "new", { topic: "机器人" }), /\/(?:interest|timer)\b/);
   assert.equal(searches, 0);
   assert.equal(snapshot().interests[0].state, "active");
   assert.throws(() => action("grant", "1", { rule: "G1 7 3 1 flex" }), /TUI/);
@@ -119,6 +124,37 @@ test("网页管理兴趣、一次委托、进度、报告和受限时段使用�
   assert.equal(app.read("export", "1"), undefined);
   assert.throws(() => app.read("research", "invalid"), /编号无效/);
   assert.equal(snapshot().reports[0].id, 1);
+  assert.equal(snapshot().reports[0].title, "成功率？");
+  assert.equal(snapshot().reports[0].hasAudio, false);
+  const detail = app.read("report", "1") as {
+    id: number;
+    title: string;
+    summary: string;
+    citations: { id: string; url: string | null }[];
+    blocks: { k: number; text: string }[];
+    audio: { src: string; cues: number[][]; voice: string | null } | null;
+  };
+  assert.equal(detail.id, 1);
+  assert.equal(detail.title, "成功率？");
+  assert.equal(detail.summary, "十次成功九次。");
+  assert.equal(detail.citations.length, 1);
+  assert.equal(detail.citations[0].url, "https://example.org/experiment");
+  assert.equal(detail.audio, null);
+  assert.ok(detail.blocks.length > 0);
+  assert.deepEqual(app.read("report", "999"), { error: "没有这份简报。" });
+  assert.throws(() => app.read("report", "invalid"), /编号无效/);
+  mkdirSync(join(app.archive!.directory, "audio"), { recursive: true });
+  writeFileSync(join(app.archive!.directory, "audio", "1.mp3"), "0".repeat(1024));
+  writeFileSync(
+    join(app.archive!.directory, "audio", "1.srt"),
+    "1\n00:00:00,000 --> 00:00:01,500\n成功率\n",
+  );
+  assert.equal(snapshot().reports[0].hasAudio, true);
+  const withAudio = app.read("report", "1") as {
+    audio: { src: string; cues: number[][]; voice: string | null } | null;
+  };
+  assert.equal(withAudio.audio?.src, "archive/audio/1.mp3");
+  assert.deepEqual(withAudio.audio?.cues, [[0, 1.5, 0]]);
   assert.equal(snapshot().unread, 1);
   assert.ok(app.archive?.published("/1.html"));
   assert.match(readFileSync(join(app.archive!.directory, "1.html"), "utf8"), /十次成功九次/);
