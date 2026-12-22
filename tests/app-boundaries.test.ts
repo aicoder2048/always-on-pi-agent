@@ -245,6 +245,11 @@ test("只加目录与登记，第三个应用通过宿主命令、任务和 Outb
   addApp();
   const h = await boot(t, "tui");
   assert.match(h.render(80).dashboard.join("\n"), /hello.*问候服务准备就绪/);
+  const bento = h.render(140, 36).dashboard;
+  assert.equal(bento.length, 15);
+  assert.match(bento[11], /● hello.*◆ 渠道 · Telegram/);
+  assert.match(bento[12], /问候服务准备就绪/);
+  assert.match(bento[13], /\/aoa:hello/);
   const listing = await h.run("app");
   assert.match(listing, /问候服务准备就绪.*\/aoa:hello/);
   assert.match(await h.run("hello"), /任务 #1/);
@@ -525,12 +530,26 @@ test("答题时到达简报，控制台输入去向不变，回查任务不消�
     assert.match(panel, /\/aoa:words open/);
     assert.match(panel, /\/aoa:news/);
     assert.match(panel, /\/aoa:outbox list/);
-    assert.ok(dashboard.length <= (height < 24 ? 7 : width >= 100 && height >= 28 ? 12 : 10), panel);
+    assert.ok(dashboard.length <= (height < 24 ? 7 : width >= 116 && height >= 30 ? 15 : 10), panel);
     assert.ok(
       [...dashboard, ...footer].every((line) => visibleWidth(line) <= width),
       panel,
     );
-    if (width >= 110) {
+    if (width >= 116 && height >= 30) {
+      assert.equal(dashboard.length, 15, panel);
+      assert.match(panel, /青鸟 · 本体/);
+      assert.match(panel, /主 Agent · 四大基石/);
+      assert.match(panel, /子 Agents · 角色/);
+      for (const title of ["Timer · 唤醒", "Inbox · 队列", "Outbox · 送达", "Memory · 记忆", "Permissions"]) {
+        assert.ok(panel.includes(title), `missing ${title}`);
+      }
+      assert.match(panel, new RegExp(`words .*#${quiz} .*已完成`));
+      assert.match(panel, new RegExp(`news .*#${job} .*已完成`));
+      assert.match(panel, /渠道 · Telegram/);
+      assert.match(panel, /\/aoa:news open/);
+      assert.doesNotMatch(panel, /\/reports|\/interest|\/app open news/);
+    } else if (width >= 100 && height >= 24) {
+      assert.equal(dashboard.length, 10, panel);
       assert.match(panel, /青鸟 · 本体/);
       assert.match(panel, /智能体 · 四大基石/);
       assert.match(panel, /Always-On · 五大机制/);

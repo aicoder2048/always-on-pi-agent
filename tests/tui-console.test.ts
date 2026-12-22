@@ -66,7 +66,7 @@ const baseCommands = new Set([
   "app",
 ]);
 
-test("控制台 2×2 Bento 面板清晰呈现本体身份、四大基石、五大机制与应用入口（明暗主题与全宽屏）", (t) => {
+test("控制台 3+5+(N+1) 异构 Bento 与 2×2/紧凑响应式分层清晰呈现本体、智能体、五大机制与应用渠道（明暗主题与全宽屏）", (t) => {
   const db = openDb(":memory:");
   t.after(() => db.close());
   installGoals(db, "00000000-0000-4000-8000-000000000001");
@@ -102,7 +102,7 @@ test("控制台 2×2 Bento 面板清晰呈现本体身份、四大基石、五�
   assert.equal(snapshot.activeGrants, 1);
 
   for (const theme of [darkTheme, lightTheme]) {
-    for (const width of [36, 64, 80, 100, 110, 140, 160, 180]) {
+    for (const width of [36, 64, 80, 100, 110, 120, 140, 160, 180]) {
       const header = renderConsoleHeader(snapshot, theme, width);
       const dashboard = renderConsoleDashboard(snapshot, theme, width, 32);
       const standardDash = renderConsoleDashboard(snapshot, theme, width, 26);
@@ -110,9 +110,10 @@ test("控制台 2×2 Bento 面板清晰呈现本体身份、四大基石、五�
       const footer = renderConsoleFooter(snapshot, theme, width);
       const all = [...header, ...dashboard, ...standardDash, ...compactDash, ...footer];
       assert.ok(all.every((line) => visibleWidth(line) <= width), `width ${width} overflow`);
+      const maxTall = width >= 116 ? 15 : 10;
       assert.ok(
-        dashboard.length <= (width >= 100 ? 12 : 10),
-        `width ${width} tall dashboard too tall (${dashboard.length})`,
+        dashboard.length <= maxTall,
+        `width ${width} tall dashboard too tall (${dashboard.length} > ${maxTall})`,
       );
       assert.ok(standardDash.length <= 10, `width ${width} standard dashboard too tall (${standardDash.length})`);
       assert.ok(compactDash.length <= 7, `width ${width} compact too tall (${compactDash.length})`);
@@ -121,13 +122,7 @@ test("控制台 2×2 Bento 面板清晰呈现本体身份、四大基石、五�
       assert.match(footer.join(" "), /输入 → 聊天.*会话 1 · 日常对话/);
       assert.doesNotMatch(footer.join(" "), /♥|♡|主模型|\/aoa:goals|\/aoa:agent|\/aoa:app/);
       if (width >= 100) {
-        // Tall (rows >= 28): 6-line framed cards × 2 rows = 12 lines (no blank row between rows)
-        assert.equal(dashboard.length, 12, `width ${width} expected 12-line framed 2x2 grid`);
-        assert.match(dashboard[0], /^┌─+┐ ┌─+┐$/, `width ${width} row 1 top border`);
-        assert.match(dashboard[5], /^└─+┘ └─+┘$/, `width ${width} row 1 bottom border`);
-        assert.match(dashboard[6], /^┌─+┐ ┌─+┐$/, `width ${width} row 2 top border`);
-        assert.match(dashboard[11], /^└─+┘ └─+┘$/, `width ${width} row 2 bottom border`);
-        // Standard (24 <= rows < 28): 5-line framed cards × 2 rows = 10 lines
+        // Standard (24 <= rows < 30): 5-line framed cards × 2 rows = 10 lines
         assert.equal(standardDash.length, 10, `width ${width} expected 10-line standard framed 2x2 grid`);
         assert.match(standardDash[0], /^┌─+┐ ┌─+┐$/, `width ${width} standard row 1 top border`);
         assert.match(standardDash[4], /^└─+┘ └─+┘$/, `width ${width} standard row 1 bottom border`);
@@ -139,13 +134,39 @@ test("控制台 2×2 Bento 面板清晰呈现本体身份、四大基石、五�
         assert.doesNotMatch(compactDash.join("\n"), /[┌┐└┘]/);
 
         const panel = dashboard.join("\n");
-        // Panel 1 (Top-Left) & Panel 2 (Top-Right) on row 1
-        assert.match(dashboard[1], /^│ ◆ 青鸟 · 本体.*│ │ ◆ 智能体 · 四大基石.*│$/);
-        // Panel 3 (Bottom-Left) & Panel 4 (Bottom-Right) on row 7
-        assert.match(dashboard[7], /^│ ◆ Always-On · 五大机制.*│ │ ◆ 启动应用 · 渠道.*│$/);
-        assert.match(dashboard[4], /\/aoa:identity.*\/aoa:goals.*\/aoa:heartbeat.*\/aoa:agent.*\/aoa:agent last.*F2/);
-        assert.match(dashboard[10], /\/aoa:outbox list.*\/aoa:inbox.*\/aoa:app/);
-        assert.match(panel, /Timer 空闲.*─▶.*Inbox 空闲.*─▶.*Outbox 0 项未读|Timer 空闲.*→.*Inbox 空闲.*→.*Outbox 0 项未读/);
+        if (width >= 116) {
+          // Wide Tall (width >= 116, rows >= 30): 3 + 5 + (N+1) Framed Bento Grid = 15 lines
+          assert.equal(dashboard.length, 15, `width ${width} expected 15-line 3+5+2 framed bento grid`);
+          assert.match(dashboard[0], /^┌─+┐ ┌─+┐ ┌─+┐$/, `width ${width} row 1 top border`);
+          assert.match(dashboard[4], /^└─+┘ └─+┘ └─+┘$/, `width ${width} row 1 bottom border`);
+          assert.match(dashboard[5], /^┌─+┐ ┌─+┐ ┌─+┐ ┌─+┐ ┌─+┐$/, `width ${width} row 2 top border`);
+          assert.match(dashboard[9], /^└─+┘ └─+┘ └─+┘ └─+┘ └─+┘$/, `width ${width} row 2 bottom border`);
+          assert.match(dashboard[10], /^┌─+┐ ┌─+┐$/, `width ${width} row 3 pure-mode top border`);
+          assert.match(dashboard[14], /^└─+┘ └─+┘$/, `width ${width} row 3 pure-mode bottom border`);
+          assert.match(
+            dashboard[1],
+            /^│ ◆ 青鸟 · 本体.*│ │ ◆ 主 Agent · 四大基石.*│ │ ◆ 子 Agents · 角色.*纯本体.*│$/,
+          );
+          assert.match(dashboard[3], /\/aoa:identity.*\/aoa:goals.*\/aoa:agent main.*\/aoa:agent last/);
+          assert.match(
+            dashboard[6],
+            /^│ ◆ Timer · 唤醒.*│ │ ◆ Inbox · 队列.*│ │ ◆ Outbox · 送达.*│ │ ◆ Memory · 记忆.*│ │ ◆ Permissions.*│$/,
+          );
+          assert.match(dashboard[7], /0 运行 · 0 暂停.*空闲.*0 项未读.*0 条笔记.*0 待审批/);
+          assert.match(
+            dashboard[8],
+            /\/aoa:timer.*\/aoa:inbox.*\/aoa:outbox list.*\/aoa:memory.*\/aoa:permissions/,
+          );
+          assert.match(dashboard[11], /^│ ◆ 应用 · 纯本体模式.*│ │ ◆ 渠道 · Telegram.*│$/);
+          assert.match(dashboard[12], /已停用或未安装应用.*● Telegram (收件与回执)?已开启/);
+          assert.match(dashboard[13], /\/aoa:app.*\/aoa:app.*F2 总览/);
+        } else {
+          // 100 <= width < 116 at rows >= 30 stays on 10-line 2×2 Framed Bento Grid
+          assert.equal(dashboard.length, 10, `width ${width} expected 10-line 2x2 framed grid`);
+          assert.match(dashboard[0], /^┌─+┐ ┌─+┐$/);
+          assert.match(dashboard[1], /^│ ◆ 青鸟 · 本体.*│ │ ◆ 智能体 · 四大基石.*│$/);
+          assert.match(dashboard[6], /^│ ◆ Always-On · 五大机制.*│ │ ◆ 启动应用 · 渠道.*│$/);
+        }
         for (const mech of ["Inbox", "Timer", "Memory", "Permissions", "Outbox"]) {
           assert.ok(panel.includes(mech), `missing ${mech}`);
         }
@@ -155,15 +176,15 @@ test("控制台 2×2 Bento 面板清晰呈现本体身份、四大基石、五�
       }
       if (width >= 140) {
         const panel = dashboard.join("\n");
-        assert.match(panel, /Context 1 · 日常对话/);
-        assert.match(panel, /Model deepseek-flash:high\s+·\s+Prompt 身份 vabcdef12\s+·\s+Tools 无工具/);
-        assert.match(dashboard[10], /\/aoa:outbox list.*\/aoa:inbox.*\/aoa:timer.*\/aoa:memory.*\/aoa:approvals/);
+        assert.match(panel, /Prompt vabcdef12/);
+        assert.match(panel, /Model .*Ctx .*Tools 无工具/);
+        assert.match(panel, /无活跃子角色/);
       }
     }
   }
 });
 
-test("控制台 2×2 Bento 应用行垂直列对齐、命令提示条与动静层级", (t) => {
+test("控制台 3+5+3 异构 Bento 呈现独立五大机制卡片、动态应用卡片与实时高亮（140×36）", (t) => {
   const db = openDb(":memory:");
   t.after(() => db.close());
   installGoals(db, "33333333-3333-4333-8333-333333333333");
@@ -230,33 +251,26 @@ test("控制台 2×2 Bento 应用行垂直列对齐、命令提示条与动静�
   );
 
   const lines = renderConsoleDashboard(snapshot, darkTheme, 140, 36);
-  assert.equal(lines.length, 12);
-  assert.match(lines[0], /^┌─+┐ ┌─+┐$/);
-  assert.match(lines[5], /^└─+┘ └─+┘$/);
-  assert.match(lines[6], /^┌─+┐ ┌─+┐$/);
-  assert.match(lines[11], /^└─+┘ └─+┘$/);
-  assert.ok(lines.every((l) => visibleWidth(l) <= 140));
-  // Top-Left Panel 1: Identity pinned in live dashboard
-  assert.match(lines[1], /│ ◆ 青鸟 · 本体.*待命.*♥ 3.*│/);
-  assert.match(lines[2], /33333333 · 爸爸的孩子 · v84e3d06.*运行 3 分 12 秒/);
-  assert.match(lines[3], /陪伴爸爸和家人学习与探索/);
-  assert.match(lines[4], /\/aoa:identity\s+\/aoa:goals\s+\/aoa:heartbeat/);
-  // Top-Right Panel 2: Four Pillars + Sub-agents + recorded Prompt
-  assert.match(lines[1], /│ ◆ 智能体 · 四大基石.*Context 1 · 日常对话.*│$/);
-  assert.match(lines[2], /Model deepseek-flash:high · Prompt v84e3d06 · Tools enqueue_task/);
-  assert.match(lines[3], /子 worker · researcher.*已记录 Prompt: main · worker/);
-  assert.match(lines[4], /\/aoa:agent\s+\/aoa:agent last\s+F2/);
-  // Bottom-Left Panel 3: Always-On flow + Memory/Permissions/recent + command hint strip
-  assert.match(lines[7], /│ ◆ Always-On · 五大机制.*● 5 未读.*│/);
-  assert.match(lines[8], /Timer 2 运行\s+─▶\s+Inbox 空闲\s+─▶\s+Outbox ● 5 项未读/);
-  assert.match(lines[9], /Memory 2 条笔记 · Permissions 0 待审批 · 最近 #329 news 已完成/);
-  assert.match(lines[10], /\/aoa:outbox list \/aoa:inbox \/aoa:timer \/aoa:memory \/aoa:approvals/);
-  // Bottom-Right Panel 4: Apps vertically aligned + bottom launcher strip
-  const wordsLine = lines.find((l) => l.includes("● words"))!;
-  const newsLine = lines.find((l) => l.includes("● news"))!;
-  const colOf = (line: string, token: string) => visibleWidth(line.slice(0, line.indexOf(token)));
-  assert.equal(colOf(wordsLine, "#328 已完成"), colOf(newsLine, "#329 已完成"));
-  assert.match(lines[10], /\/aoa:app\s+\/aoa:words open\s+\/aoa:news open/);
+  assert.equal(lines.length, 15);
+  assert.match(lines[0], /^┌─+┐ ┌─+┐ ┌─+┐$/);
+  assert.match(lines[4], /^└─+┘ └─+┘ └─+┘$/);
+  assert.match(lines[5], /^┌─+┐ ┌─+┐ ┌─+┐ ┌─+┐ ┌─+┐$/);
+  assert.match(lines[9], /^└─+┘ └─+┘ └─+┘ └─+┘ └─+┘$/);
+  assert.match(lines[10], /^┌─+┐ ┌─+┐ ┌─+┐$/);
+  assert.match(lines[14], /^└─+┘ └─+┘ └─+┘$/);
+  assert.ok(lines.every((l) => visibleWidth(l) === 140));
+  // Row 1: Identity + Main Agent (Four Pillars) + Sub-Agents
+  assert.match(lines[1], /^│ ◆ 青鸟 · 本体 · 33333333.*待命.*♥ 3.*│ │ ◆ 主 Agent · 四大基石.*Prompt v84e3d06.*│ │ ◆ 子 Agents · 角色.*2 个活跃.*│$/);
+  assert.match(lines[2], /爸爸的孩子.*运行 3.*目标 0.*Model .*Ctx .*Tools .*worker · researcher/);
+  assert.match(lines[3], /\/aoa:identity\s+\/aoa:goals\s+\/aoa:heartbeat.*\/aoa:agent main\s+\/aoa:agent last.*\/aoa:agent\s+\/aoa:agent last\s+F2/);
+  // Row 2: 5 independent Always-On mechanism cards
+  assert.match(lines[6], /◆ Timer · 唤醒.*◆ Inbox · 队列.*◆ Outbox · 送达.*◆ Memory · 记忆.*◆ Permissions/);
+  assert.match(lines[7], /2 运行 · 0 暂停.*空闲.*#329.*● 5 项未读.*2 条笔记.*0 待审批/);
+  assert.match(lines[8], /\/aoa:timer.*\/aoa:inbox.*\/aoa:outbox list.*\/aoa:memory.*\/aoa:permissions/);
+  // Row 3: Dynamic apps (words, news) + Telegram channel card
+  assert.match(lines[11], /^│ ● words.*#328 已完成.*│ │ ● news.*#329 已完成.*│ │ ◆ 渠道 · Telegram.*│$/);
+  assert.match(lines[12], /504 词 · 484 到期.*0 项调研中 · 1 份未读.*● Telegram 收件与回执已开启/);
+  assert.match(lines[13], /\/aoa:words open.*\/aoa:news open.*\/aoa:app\s+·\s+F2 总览/);
 });
 
 test("paintPanelLine 在嵌套 ANSI 重置与截断下保持面板背景色与精确宽度（明暗真彩色主题）", () => {
@@ -293,7 +307,7 @@ test("paintPanelLine 在嵌套 ANSI 重置与截断下保持面板背景色与�
   assert.ok(overflowed.endsWith("\x1b[0m"));
   assert.ok(overflowed.includes("\x1b[0m" + bg), "bg must be re-injected after truncateToWidth reset");
 
-  // Truecolor ANSI theme produces all 4 distinct dark & light rich surface fills, crisp borders, and clean 1-space gutter
+  // Truecolor ANSI theme produces all 10 distinct dark & light rich surface fills, crisp borders, and clean 1-space gutters
   const makeAnsiTheme = (appearance: "dark" | "light"): Palette => ({
     appearance,
     bold: (text) => `\x1b[1m${text}\x1b[22m`,
@@ -309,12 +323,24 @@ test("paintPanelLine 在嵌套 ANSI 重置与截断下保持面板背景色与�
   const ansiLight = makeAnsiTheme("light");
   assert.equal(panelBg(ansiDark, "panelIdentityBg"), "\x1b[48;2;20;62;68m");
   assert.equal(panelBg(ansiDark, "panelAgentsBg"), "\x1b[48;2;25;34;72m");
+  assert.equal(panelBg(ansiDark, "panelSubAgentsBg"), "\x1b[48;2;44;28;70m");
+  assert.equal(panelBg(ansiDark, "panelTimerBg"), "\x1b[48;2;44;54;20m");
+  assert.equal(panelBg(ansiDark, "panelInboxBg"), "\x1b[48;2;22;41;66m");
   assert.equal(panelBg(ansiDark, "panelRuntimeBg"), "\x1b[48;2;62;46;18m");
+  assert.equal(panelBg(ansiDark, "panelMemoryBg"), "\x1b[48;2;62;24;48m");
+  assert.equal(panelBg(ansiDark, "panelPermissionsBg"), "\x1b[48;2;63;24;26m");
   assert.equal(panelBg(ansiDark, "panelAppsBg"), "\x1b[48;2;22;58;30m");
+  assert.equal(panelBg(ansiDark, "panelChannelBg"), "\x1b[48;2;22;45;56m");
   assert.equal(panelBg(ansiLight, "panelIdentityBg"), "\x1b[48;2;228;244;245m");
   assert.equal(panelBg(ansiLight, "panelAgentsBg"), "\x1b[48;2;233;238;250m");
+  assert.equal(panelBg(ansiLight, "panelSubAgentsBg"), "\x1b[48;2;241;234;251m");
+  assert.equal(panelBg(ansiLight, "panelTimerBg"), "\x1b[48;2;241;246;226m");
+  assert.equal(panelBg(ansiLight, "panelInboxBg"), "\x1b[48;2;230;241;250m");
   assert.equal(panelBg(ansiLight, "panelRuntimeBg"), "\x1b[48;2;250;243;226m");
+  assert.equal(panelBg(ansiLight, "panelMemoryBg"), "\x1b[48;2;250;232;243m");
+  assert.equal(panelBg(ansiLight, "panelPermissionsBg"), "\x1b[48;2;251;233;234m");
   assert.equal(panelBg(ansiLight, "panelAppsBg"), "\x1b[48;2;230;245;233m");
+  assert.equal(panelBg(ansiLight, "panelChannelBg"), "\x1b[48;2;229;243;248m");
 
   const db = openDb(":memory:");
   try {
@@ -329,39 +355,79 @@ test("paintPanelLine 在嵌套 ANSI 重置与截断下保持面板背景色与�
       apps: [],
       commands: baseCommands,
     });
-    for (const [theme, bgs, borders] of [
+    for (const [theme, r1, r2, r3] of [
       [
         ansiDark,
-        ["\x1b[48;2;20;62;68m", "\x1b[48;2;25;34;72m", "\x1b[48;2;62;46;18m", "\x1b[48;2;22;58;30m"],
-        ["\x1b[38;2;68;178;186m", "\x1b[38;2;88;116;214m", "\x1b[38;2;194;146;56m", "\x1b[38;2;78;174;94m"],
+        [
+          "\x1b[48;2;20;62;68m\x1b[38;2;68;178;186m",
+          "\x1b[48;2;25;34;72m\x1b[38;2;88;116;214m",
+          "\x1b[48;2;44;28;70m\x1b[38;2;154;110;226m",
+        ],
+        [
+          "\x1b[48;2;44;54;20m\x1b[38;2;154;184;56m",
+          "\x1b[48;2;22;41;66m\x1b[38;2;74;144;217m",
+          "\x1b[48;2;62;46;18m\x1b[38;2;194;146;56m",
+          "\x1b[48;2;62;24;48m\x1b[38;2;196;84;152m",
+          "\x1b[48;2;63;24;26m\x1b[38;2;200;82;88m",
+        ],
+        [
+          "\x1b[48;2;22;58;30m\x1b[38;2;78;174;94m",
+          "\x1b[48;2;22;45;56m\x1b[38;2;74;154;184m",
+        ],
       ],
       [
         ansiLight,
-        ["\x1b[48;2;228;244;245m", "\x1b[48;2;233;238;250m", "\x1b[48;2;250;243;226m", "\x1b[48;2;230;245;233m"],
-        ["\x1b[38;2;42;138;146m", "\x1b[38;2;68;94;186m", "\x1b[38;2;176;124;34m", "\x1b[38;2;52;142;72m"],
+        [
+          "\x1b[48;2;228;244;245m\x1b[38;2;42;138;146m",
+          "\x1b[48;2;233;238;250m\x1b[38;2;68;94;186m",
+          "\x1b[48;2;241;234;251m\x1b[38;2;118;75;194m",
+        ],
+        [
+          "\x1b[48;2;241;246;226m\x1b[38;2;110;138;28m",
+          "\x1b[48;2;230;241;250m\x1b[38;2;46;114;184m",
+          "\x1b[48;2;250;243;226m\x1b[38;2;176;124;34m",
+          "\x1b[48;2;250;232;243m\x1b[38;2;166;58;124m",
+          "\x1b[48;2;251;233;234m\x1b[38;2;173;58;64m",
+        ],
+        [
+          "\x1b[48;2;230;245;233m\x1b[38;2;52;142;72m",
+          "\x1b[48;2;229;243;248m\x1b[38;2;46;124;154m",
+        ],
       ],
     ] as const) {
       const rendered = renderConsoleDashboard(snap, theme, 140, 36);
-      assert.equal(rendered.length, 12);
-      // Top row (lines 0..5): Panel 1 framed box + clean "\x1b[0m " 1-space gutter + Panel 2 framed box
-      for (let i = 0; i < 6; i++) {
+      assert.equal(rendered.length, 15);
+      // Row 1 (lines 0..4): 3 framed cards separated by "\x1b[0m "
+      for (let i = 0; i < 5; i++) {
         assert.equal(visibleWidth(rendered[i]), 140);
-        assert.ok(rendered[i].startsWith(bgs[0] + borders[0]), `top row ${i} missing identity bg+border`);
-        assert.ok(rendered[i].includes("\x1b[0m " + bgs[1] + borders[1]), `top row ${i} missing 1-space gutter reset into agents bg+border`);
-        assert.ok(rendered[i].endsWith("\x1b[0m"), `top row ${i} missing trailing reset`);
+        assert.ok(rendered[i].startsWith(r1[0]), `row 1 line ${i} missing identity bg+border`);
+        assert.ok(rendered[i].includes("\x1b[0m " + r1[1]), `row 1 line ${i} missing main-agent gutter`);
+        assert.ok(rendered[i].includes("\x1b[0m " + r1[2]), `row 1 line ${i} missing sub-agents gutter`);
+        assert.ok(rendered[i].endsWith("\x1b[0m"), `row 1 line ${i} missing trailing reset`);
       }
-      // Bottom row (lines 6..11): Panel 3 framed box + clean "\x1b[0m " 1-space gutter + Panel 4 framed box
-      for (let i = 6; i < 12; i++) {
+      // Row 2 (lines 5..9): 5 independent Always-On cards separated by "\x1b[0m "
+      for (let i = 5; i < 10; i++) {
         assert.equal(visibleWidth(rendered[i]), 140);
-        assert.ok(rendered[i].startsWith(bgs[2] + borders[2]), `bottom row ${i} missing runtime bg+border`);
-        assert.ok(rendered[i].includes("\x1b[0m " + bgs[3] + borders[3]), `bottom row ${i} missing 1-space gutter reset into apps bg+border`);
-        assert.ok(rendered[i].endsWith("\x1b[0m"), `bottom row ${i} missing trailing reset`);
+        assert.ok(rendered[i].startsWith(r2[0]), `row 2 line ${i} missing timer bg+border`);
+        for (let k = 1; k < 5; k++) {
+          assert.ok(rendered[i].includes("\x1b[0m " + r2[k]), `row 2 line ${i} missing card ${k} gutter`);
+        }
+        assert.ok(rendered[i].endsWith("\x1b[0m"), `row 2 line ${i} missing trailing reset`);
+      }
+      // Row 3 (lines 10..14): Pure mode 2 cards (Apps + Telegram channel) separated by "\x1b[0m "
+      for (let i = 10; i < 15; i++) {
+        assert.equal(visibleWidth(rendered[i]), 140);
+        assert.ok(rendered[i].startsWith(r3[0]), `row 3 line ${i} missing apps bg+border`);
+        assert.ok(rendered[i].includes("\x1b[0m " + r3[1]), `row 3 line ${i} missing channel gutter`);
+        assert.ok(rendered[i].endsWith("\x1b[0m"), `row 3 line ${i} missing trailing reset`);
       }
       const plain = rendered.map((l) => stripTerminalSequences(l));
-      assert.match(plain[0], /^┌─+┐ ┌─+┐$/);
-      assert.match(plain[5], /^└─+┘ └─+┘$/);
-      assert.match(plain[6], /^┌─+┐ ┌─+┐$/);
-      assert.match(plain[11], /^└─+┘ └─+┘$/);
+      assert.match(plain[0], /^┌─+┐ ┌─+┐ ┌─+┐$/);
+      assert.match(plain[4], /^└─+┘ └─+┘ └─+┘$/);
+      assert.match(plain[5], /^┌─+┐ ┌─+┐ ┌─+┐ ┌─+┐ ┌─+┐$/);
+      assert.match(plain[9], /^└─+┘ └─+┘ └─+┘ └─+┘ └─+┘$/);
+      assert.match(plain[10], /^┌─+┐ ┌─+┐$/);
+      assert.match(plain[14], /^└─+┘ └─+┘$/);
       assert.doesNotMatch(plain.join("\n"), /Words|单词|教练/);
     }
   } finally {
@@ -369,7 +435,7 @@ test("paintPanelLine 在嵌套 ANSI 重置与截断下保持面板背景色与�
   }
 });
 
-test("4 种应用组合在宽/中/窄/紧凑屏下均正确呈现底部命令条并严守纯本体隔离", (t) => {
+test("4 种应用组合、第三方应用与 >3 应用折叠在全尺寸响应式分层下严守纯本体隔离", (t) => {
   const db = openDb(":memory:");
   t.after(() => db.close());
   installGoals(db, "55555555-5555-4555-8555-555555555555");
@@ -392,6 +458,10 @@ test("4 种应用组合在宽/中/窄/紧凑屏下均正确呈现底部命令条
         { id: "words", summary: "100 词 · 10 到期", actions: ["/aoa:words"], web: "/aoa:words open" },
         { id: "news", summary: "0 项调研中 · 1 份未读", actions: ["/aoa:news"], web: "/aoa:news open" },
       ],
+    },
+    {
+      name: "third-party-hello",
+      apps: [{ id: "hello", summary: "问候服务准备就绪", actions: ["/aoa:hello"] }],
     },
   ];
 
@@ -422,6 +492,8 @@ test("4 种应用组合在宽/中/窄/紧凑屏下均正确呈现底部命令条
 
     for (const [w, h] of [
       [140, 36],
+      [120, 30],
+      [110, 32],
       [100, 26],
       [110, 18],
       [80, 26],
@@ -430,18 +502,26 @@ test("4 种应用组合在宽/中/窄/紧凑屏下均正确呈现底部命令条
     ]) {
       const lines = renderConsoleDashboard(snap, darkTheme, w, h);
       assert.ok(lines.every((l) => visibleWidth(l) <= w), `${combo.name} ${w}x${h} overflow`);
-      const maxH = h < 24 ? 7 : w >= 100 && h >= 28 ? 12 : 10;
+      const maxH = h < 24 ? 7 : w >= 116 && h >= 30 ? 15 : 10;
       assert.ok(lines.length <= maxH, `${combo.name} ${w}x${h} too tall (${lines.length} > ${maxH})`);
       const text = lines.join("\n");
       assert.ok(text.includes("青鸟"), `${combo.name} ${w}x${h} missing identity`);
       assert.equal(text.includes("/aoa:words open"), hasWords, `${combo.name} ${w}x${h} words launcher`);
       assert.equal(text.includes("/aoa:news open"), hasNews, `${combo.name} ${w}x${h} news launcher`);
+      if (combo.name === "third-party-hello") {
+        assert.ok(text.includes("hello"), `hello ${w}x${h} missing app id`);
+        assert.ok(text.includes("/aoa:hello"), `hello ${w}x${h} missing /aoa:hello`);
+      }
       if (!hasWords) assert.doesNotMatch(text, /Words|words|单词|教练|复习|enqueue_task/);
       if (!hasNews) assert.doesNotMatch(text, /News|news|简报|调研/);
-      if (w >= 100 && h >= 28) {
-        assert.equal(lines.length, 12);
-        assert.match(lines[4], /\/aoa:identity.*\/aoa:goals.*\/aoa:agent.*F2/);
-        assert.match(lines[10], /\/aoa:outbox list.*\/aoa:app/);
+      if (w >= 116 && h >= 30) {
+        assert.equal(lines.length, 15);
+        assert.match(lines[0], /^┌─+┐ ┌─+┐ ┌─+┐$/);
+        assert.match(lines[5], /^┌─+┐ ┌─+┐ ┌─+┐ ┌─+┐ ┌─+┐$/);
+        const expectedRow3Cards = combo.apps.length === 0 ? 2 : combo.apps.length + 1;
+        const row3Pattern = new RegExp(`^${Array(expectedRow3Cards).fill("┌─+┐").join(" ")}$`);
+        assert.match(lines[10], row3Pattern, `${combo.name} ${w}x${h} row 3 card count`);
+        assert.match(lines[12], /○ Telegram 已关闭/);
       } else if (w >= 100 && h >= 24) {
         assert.equal(lines.length, 10);
         assert.match(lines[0], /^┌─+┐ ┌─+┐$/);
@@ -451,6 +531,35 @@ test("4 种应用组合在宽/中/窄/紧凑屏下均正确呈现底部命令条
       }
     }
   }
+
+  // >3 apps folds remaining into a +K 应用 card so Row 3 stays readable (5 cards max)
+  const manySnap = consoleSnapshot(
+    db,
+    {
+      identity: "青鸟",
+      agentId: "55555555-5555-4555-8555-555555555555",
+      identityVersion: "abcdef123456",
+      session: "1 · 日常对话",
+      input: "聊天",
+      model: "local/test:off",
+      apps: [
+        { id: "alpha", summary: "应用 A", actions: ["/aoa:alpha"] },
+        { id: "beta", summary: "应用 B", actions: ["/aoa:beta"] },
+        { id: "gamma", summary: "应用 C", actions: ["/aoa:gamma"] },
+        { id: "delta", summary: "应用 D", actions: ["/aoa:delta"] },
+        { id: "epsilon", summary: "应用 E", actions: ["/aoa:epsilon"] },
+      ],
+      telegram: "Telegram 未配置",
+      commands: baseCommands,
+    },
+    now,
+  );
+  const manyLines = renderConsoleDashboard(manySnap, darkTheme, 140, 36);
+  assert.equal(manyLines.length, 15);
+  assert.ok(manyLines.every((l) => visibleWidth(l) === 140));
+  assert.match(manyLines[10], /^┌─+┐ ┌─+┐ ┌─+┐ ┌─+┐ ┌─+┐$/);
+  assert.match(manyLines[11], /● alpha.*● beta.*● gamma.*◆ \+2 应用.*◆ 渠道 · Telegram/);
+  assert.match(manyLines[12], /delta · epsilon.*○ Telegram 未配置/);
 });
 
 test("结构化视图卡片渲染：身份、目标、调用回查、应用总览、权限与记忆", () => {
@@ -640,13 +749,12 @@ test("交互式控制台总览覆盖 4 个架构页签并遵守无应用隔离",
   assert.match(wideHeader, /青鸟 · 本体.*持续个体 · 监护边界/);
   const wideLines = renderConsoleDashboard(withSub, darkTheme, 130, 32);
   const widePanel = wideLines.join("\n");
-  assert.equal(wideLines.length, 12);
-  assert.match(wideLines[1], /│ ◆ 青鸟 · 本体.*│ │ ◆ 智能体 · 四大基石.*│$/);
-  assert.match(wideLines[7], /│ ◆ Always-On · 五大机制.*│ │ ◆ 启动应用 · 渠道.*│$/);
-  assert.match(widePanel, /greeter \(Greeter\).*已记录 Prompt: main · greeter/);
-  assert.match(widePanel, /Timer.*Inbox.*Outbox/);
-  assert.match(widePanel, /Memory.*Permissions/);
-  assert.match(widePanel, /\/aoa:app\s+\/aoa:hello open/);
+  assert.equal(wideLines.length, 15);
+  assert.match(wideLines[1], /│ ◆ 青鸟 · 本体.*│ │ ◆ 主 Agent · 四大基石.*│ │ ◆ 子 Agents · 角色.*1 个活跃.*│$/);
+  assert.match(wideLines[6], /│ ◆ Timer · 唤醒.*│ │ ◆ Inbox · 队列.*│ │ ◆ Outbox · 送达.*│ │ ◆ Memory · 记忆.*│ │ ◆ Permissions.*│$/);
+  assert.match(wideLines[11], /│ ● hello.*│ │ ◆ 渠道 · Telegram.*│$/);
+  assert.match(widePanel, /greeter \(Greeter\)/);
+  assert.match(widePanel, /\/aoa:hello open/);
   const subAgentTab = buildInspectorTab({ ...data, snapshot: withSub }, 1);
   assert.ok(subAgentTab.items.some((item) => item.detail === "/aoa:agent greeter last"));
 

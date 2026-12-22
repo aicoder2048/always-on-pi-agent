@@ -264,7 +264,7 @@ type CmdHint = {
 export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width: number, rows: number) {
   const paint = brush(theme);
   const compact = rows < 24;
-  const tall = rows >= 28;
+  const bento35N = width >= 116 && rows >= 30;
   const subAgents = d.agents.filter((a) => a.kind === "sub");
   const beatTone: Tone = d.overdue ? "red" : "mint";
   const recentJob = d.recent[0];
@@ -524,52 +524,6 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
       .join(sep);
   }
 
-  function renderSubAgentsLine(size: number) {
-    const captured = d.agents.filter((a) => a.hasLastPrompt).map((a) => a.id);
-    const rightCandidates = captured.length
-      ? [
-          paint(`已记录 Prompt: ${captured.join(" · ")}`, "panelAgentsDim"),
-          paint(`已录 Prompt: ${captured.join("·")}`, "panelAgentsDim"),
-          paint(`已录: ${captured.join("·")}`, "panelAgentsDim"),
-        ]
-      : [paint("就绪", "panelAgentsDim")];
-    const prefix = paint("子 ", "panelAgentsTitle", true);
-    const sep = paint(" · ", "panelAgentsDim");
-    const leftCandidates = subAgents.length
-      ? [
-          prefix +
-            subAgents
-              .map(
-                (a) =>
-                  paint(a.id, "panelAgentsBody", true) +
-                  paint(` (${singleLine(a.role)})`, "panelAgentsDim"),
-              )
-              .join(sep),
-          prefix +
-            subAgents
-              .map(
-                (a) =>
-                  paint(a.id, "panelAgentsBody", true) +
-                  paint(` (${singleLine(a.title)})`, "panelAgentsDim"),
-              )
-              .join(sep),
-          prefix + subAgents.map((a) => paint(a.id, "panelAgentsBody", true)).join(sep),
-        ]
-      : [
-          prefix + paint("无活跃子智能体 · 纯本体模式", "panelAgentsDim"),
-          prefix + paint("纯本体模式", "panelAgentsDim"),
-        ];
-
-    for (const right of rightCandidates) {
-      for (const left of leftCandidates) {
-        if (visibleWidth(left) + visibleWidth(right) + 2 <= size) {
-          return joinColumns(left, right, size);
-        }
-      }
-    }
-    return joinColumns(leftCandidates[leftCandidates.length - 1], rightCandidates[rightCandidates.length - 1], size);
-  }
-
   function runtimeCommandHints(): CmdHint[] {
     const hints: CmdHint[] = [];
     if (d.commands.has("outbox")) {
@@ -726,7 +680,458 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
     return hints;
   }
 
-  // ── Wide Mode (width >= 100): 2×2 Framed Bento Panel Grid ──
+  function splitEqual(total: number, count: number): number[] {
+    const avail = Math.max(count, total - (count - 1));
+    const base = Math.floor(avail / count);
+    const rem = avail - base * count;
+    return Array.from({ length: count }, (_, i) => base + (i < rem ? 1 : 0));
+  }
+
+  function splitWeighted(total: number, weights: readonly number[]): number[] {
+    const avail = Math.max(weights.length, total - (weights.length - 1));
+    const widths: number[] = [];
+    let used = 0;
+    for (let i = 0; i < weights.length - 1; i++) {
+      const w = Math.max(1, Math.round(avail * weights[i]));
+      widths.push(w);
+      used += w;
+    }
+    widths.push(Math.max(1, avail - used));
+    return widths;
+  }
+
+  function joinBentoRow(boxes: string[][]): string[] {
+    const height = boxes[0]?.length ?? 0;
+    const rowsOut: string[] = [];
+    for (let i = 0; i < height; i++) {
+      rowsOut.push(boxes.map((box) => box[i]).join(" "));
+    }
+    return rowsOut;
+  }
+
+  function goalCountLabel() {
+    const match = /长期目标\s+(\d+)/.exec(d.goals);
+    return match ? `目标 ${match[1]}` : compactGoals(d.goals);
+  }
+
+  function renderMainAgentPillarsLine(size: number) {
+    const modelVal = shortModel(d.pillars.model);
+    const ctxFull = singleLine(d.pillars.context);
+    const ctxNumMatch = /^(\d+)\s*·\s*(.+)$/.exec(ctxFull);
+    const ctxShort = ctxNumMatch ? `#${ctxNumMatch[1]}` : ctxFull;
+    const ctxTiny = ctxNumMatch ? ctxNumMatch[1] : ctxFull;
+    const toolsVal = singleLine(d.pillars.tools);
+    const toolsTone: Tone = toolsVal === "无工具" ? "panelAgentsDim" : "panelAgentsBody";
+    const mk = (k: string, v: string, t: Tone) => paint(k, "panelAgentsDim") + " " + paint(v, t);
+    const dot = paint(" · ", "panelAgentsDim");
+    const tightDot = paint("·", "panelAgentsDim");
+
+    const fullSpaced = [
+      mk("Model", modelVal, "mint"),
+      mk("Ctx", ctxFull, "panelAgentsBody"),
+      mk("Tools", toolsVal, toolsTone),
+    ].join(dot);
+    if (visibleWidth(fullSpaced) <= size) return fullSpaced;
+
+    const shortCtxSpaced = [
+      mk("Model", modelVal, "mint"),
+      mk("Ctx", ctxShort, "panelAgentsBody"),
+      mk("Tools", toolsVal, toolsTone),
+    ].join(dot);
+    if (visibleWidth(shortCtxSpaced) <= size) return shortCtxSpaced;
+
+    const tinyCtxTight = [
+      mk("Model", modelVal, "mint"),
+      mk("Ctx", ctxTiny, "panelAgentsBody"),
+      mk("Tools", toolsVal, toolsTone),
+    ].join(tightDot);
+    if (visibleWidth(tinyCtxTight) <= size) return tinyCtxTight;
+
+    const items = [
+      { k: "Model", v: modelVal, tone: "mint" as Tone },
+      { k: "Ctx", v: ctxTiny, tone: "panelAgentsBody" as Tone },
+      { k: "Tools", v: toolsVal, tone: toolsTone },
+    ];
+    const sep = tightDot;
+    const avail = Math.max(15, size - visibleWidth(sep) * (items.length - 1));
+    const naturals = items.map((item) => visibleWidth(item.k) + 1 + visibleWidth(item.v));
+    const caps = new Array(items.length).fill(0);
+    let remaining = avail;
+    const pending = new Set(items.map((_, i) => i));
+    while (pending.size > 0) {
+      const share = Math.max(5, Math.floor(remaining / pending.size));
+      let froze = false;
+      for (const i of [...pending]) {
+        if (naturals[i] <= share) {
+          caps[i] = naturals[i];
+          remaining -= naturals[i];
+          pending.delete(i);
+          froze = true;
+        }
+      }
+      if (!froze) {
+        const arr = [...pending];
+        const base = Math.floor(remaining / arr.length);
+        let extra = remaining - base * arr.length;
+        for (const i of arr) {
+          caps[i] = base + (extra > 0 ? 1 : 0);
+          if (extra > 0) extra--;
+        }
+        break;
+      }
+    }
+    return items
+      .map((item, i) => {
+        const raw = mk(item.k, item.v, item.tone);
+        return naturals[i] <= caps[i] ? raw : truncateToWidth(raw, caps[i], "…");
+      })
+      .join(sep);
+  }
+
+  function renderSubAgentsCardLine(size: number) {
+    const captured = d.agents.filter((a) => a.hasLastPrompt).map((a) => a.id);
+    const promptCandidates = captured.length
+      ? [
+          paint(`已录: ${captured.join("·")}`, "panelSubAgentsDim"),
+          paint(`录:${captured.join("·")}`, "panelSubAgentsDim"),
+          paint(`已录 ${captured.length}`, "panelSubAgentsDim"),
+        ]
+      : [];
+    const sep = paint(" · ", "panelSubAgentsDim");
+
+    if (subAgents.length === 0) {
+      const idle = paint("无活跃子角色", "panelSubAgentsDim");
+      for (const hint of promptCandidates) {
+        if (visibleWidth(idle) + visibleWidth(hint) + 2 <= size) {
+          return joinColumns(idle, hint, size);
+        }
+      }
+      return idle;
+    }
+
+    const leftCandidates = [
+      subAgents
+        .map(
+          (a) =>
+            paint(a.id, "panelSubAgentsBody", true) +
+            paint(` (${singleLine(a.role)})`, "panelSubAgentsDim"),
+        )
+        .join(sep),
+      subAgents
+        .map(
+          (a) =>
+            paint(a.id, "panelSubAgentsBody", true) +
+            paint(` (${singleLine(a.title)})`, "panelSubAgentsDim"),
+        )
+        .join(sep),
+      subAgents.map((a) => paint(a.id, "panelSubAgentsBody", true)).join(sep),
+    ];
+
+    for (const left of leftCandidates) {
+      for (const hint of promptCandidates) {
+        if (visibleWidth(left) + visibleWidth(hint) + 2 <= size) {
+          return joinColumns(left, hint, size);
+        }
+      }
+      if (visibleWidth(left) <= size) return left;
+    }
+    return truncateToWidth(leftCandidates[leftCandidates.length - 1], size, "…");
+  }
+
+  function renderChannelStatusLine(maxW: number) {
+    if (!d.telegram) return paint("○ 仅本机 TUI", "panelChannelDim");
+    const raw = singleLine(d.telegram.split(" · ")[0]);
+    const isOff = raw === "Telegram 已关闭" || raw === "Telegram 未配置";
+    const isWarn = /失败|错误|断开|重试/.test(raw);
+    const bullet = isOff ? "○ " : "● ";
+    const shortLabel = raw.includes("已开启") ? "Telegram 已开启" : raw;
+    const text = visibleWidth(bullet + raw) <= maxW ? bullet + raw : bullet + shortLabel;
+    const tone: Tone = isWarn ? "amber" : isOff ? "panelChannelDim" : "mint";
+    return paint(text, tone, !isOff);
+  }
+
+  // ── Wide Tall Mode (width >= 116 && rows >= 30): Three-Tier 3 + 5 + (N+1) Framed Bento Grid (15 lines) ──
+  if (bento35N) {
+    const appsData = appRowsData();
+
+    // Row 1 — 身份与智能体层 (3 cards: ~40% / 32% / 28%, 5 lines each)
+    const [r1w1, r1w2, r1w3] = splitWeighted(width, [0.4, 0.32, 0.28]);
+    const [r1c1, r1c2, r1c3] = [r1w1 - 4, r1w2 - 4, r1w3 - 4];
+
+    // Card 1: ◆ <name> · 本体 (Teal)
+    const c1TitleBase = paint("◆ " + singleLine(d.identity) + " · 本体", "panelIdentityTitle", true);
+    const c1TitleFull = c1TitleBase + paint(" · " + d.agentId.slice(0, 8), "panelIdentityDim");
+    const c1Status = statusPill(d, theme) + " " + paint(d.pulse, beatTone, d.overdue);
+    const c1Line1 =
+      visibleWidth(c1TitleFull) + visibleWidth(c1Status) + 2 <= r1c1
+        ? joinColumns(c1TitleFull, c1Status, r1c1)
+        : joinColumns(c1TitleBase, c1Status, r1c1);
+
+    const idDot = paint(" · ", "panelIdentityDim");
+    const relPart = paint(singleLine(d.relationship), "panelIdentityBody");
+    const verFullPart = d.identityVersion
+      ? paint("v" + d.identityVersion.slice(0, 8), "panelIdentityDim")
+      : "";
+    const verShortPart = d.identityVersion
+      ? paint("v" + d.identityVersion.slice(0, 6), "panelIdentityDim")
+      : "";
+    const uptimeFullPart = paint("运行 " + d.uptime, d.overdue ? "red" : "panelIdentityDim");
+    const uptimeCompactPart = paint(
+      "运行 " + d.uptime.replace(/\s+/g, ""),
+      d.overdue ? "red" : "panelIdentityDim",
+    );
+    const goalsPart = paint(goalCountLabel(), "panelIdentityBody");
+    const grantsFullPart = paint(
+      `授权 ${d.activeGrants}`,
+      d.activeGrants > 0 ? "panelIdentityTitle" : "panelIdentityDim",
+      d.activeGrants > 0,
+    );
+    const grantsActiveOnly = d.activeGrants > 0 ? grantsFullPart : "";
+
+    const c1Line2Candidates = [
+      [relPart, verFullPart, uptimeFullPart, goalsPart, grantsFullPart].filter(Boolean).join(idDot),
+      [relPart, verFullPart, uptimeCompactPart, goalsPart, grantsFullPart].filter(Boolean).join(idDot),
+      [relPart, verFullPart, uptimeCompactPart, goalsPart, grantsActiveOnly].filter(Boolean).join(idDot),
+      [relPart, verShortPart, uptimeCompactPart, goalsPart, grantsActiveOnly].filter(Boolean).join(idDot),
+      [relPart, uptimeCompactPart, goalsPart, grantsActiveOnly].filter(Boolean).join(idDot),
+    ];
+    const c1Line2 =
+      c1Line2Candidates.find((line) => visibleWidth(line) <= r1c1) ??
+      truncateToWidth(c1Line2Candidates[c1Line2Candidates.length - 1], r1c1, "…");
+    const c1Line3 = packCommands(identityCommandHints(), r1c1);
+
+    // Card 2: ◆ 主 Agent · 四大基石 (Royal Indigo)
+    const c2Title = paint("◆ 主 Agent · 四大基石", "panelAgentsTitle", true);
+    const promptClean = singleLine(d.pillars.prompt).replace(/^身份\s+/, "");
+    const c2RightCandidates = [
+      paint(`Prompt ${promptClean}`, "panelAgentsDim"),
+      paint(promptClean, "panelAgentsDim"),
+      paint("F2", "panelAgentsDim"),
+    ];
+    const c2Right =
+      c2RightCandidates.find((r) => visibleWidth(c2Title) + visibleWidth(r) + 2 <= r1c2) ??
+      paint("F2", "panelAgentsDim");
+    const c2Line1 = joinColumns(c2Title, c2Right, r1c2);
+    const c2Line2 = renderMainAgentPillarsLine(r1c2);
+    const c2Cmds: CmdHint[] = d.commands.has("agent")
+      ? [
+          { text: "/aoa:agent main", tone: "panelAgentsDim", priority: 6 },
+          { text: "/aoa:agent last", tone: "panelAgentsDim", priority: 5 },
+        ]
+      : [{ text: "F2", tone: "panelAgentsDim", priority: 4 }];
+    const c2Line3 = packCommands(c2Cmds, r1c2);
+
+    // Card 3: ◆ 子 Agents · 角色 (Deep Violet)
+    const c3Title = paint("◆ 子 Agents · 角色", "panelSubAgentsTitle", true);
+    const c3Right =
+      subAgents.length > 0
+        ? paint(`${subAgents.length} 个活跃`, "mint", true)
+        : paint("纯本体", "panelSubAgentsDim");
+    const c3Line1 = joinColumns(c3Title, c3Right, r1c3);
+    const c3Line2 = renderSubAgentsCardLine(r1c3);
+    const c3Cmds: CmdHint[] = [];
+    if (d.commands.has("agent")) {
+      c3Cmds.push({ text: "/aoa:agent", tone: "panelSubAgentsDim", priority: 6 });
+      c3Cmds.push({ text: "/aoa:agent last", tone: "panelSubAgentsDim", priority: 5 });
+    }
+    c3Cmds.push({ text: "F2", tone: "panelSubAgentsDim", priority: 4 });
+    const c3Line3 = packCommands(c3Cmds, r1c3);
+
+    const row1 = joinBentoRow([
+      panelBox("identity", [c1Line1, c1Line2, c1Line3], r1w1, true),
+      panelBox("agents", [c2Line1, c2Line2, c2Line3], r1w2, true),
+      panelBox("subAgents", [c3Line1, c3Line2, c3Line3], r1w3, true),
+    ]);
+
+    // Row 2 — Always-On 五大核心机制 (5 equal-width colored cards, 5 lines each)
+    const r2Widths = splitEqual(width, 5);
+    const [r2wTimer, r2wInbox, r2wOutbox, r2wMemory, r2wPerms] = r2Widths;
+    const r2cInbox = r2wInbox - 4;
+
+    // Card 4: Timer (Olive/Chartreuse)
+    const timerLine1 = paint("◆ Timer · 唤醒", "panelTimerTitle", true);
+    const timerLine2 =
+      d.timers.active > 0
+        ? paint(`${d.timers.active} 运行`, "mint", true) +
+          paint(` · ${d.timers.paused} 暂停`, "panelTimerDim")
+        : paint(`0 运行 · ${d.timers.paused} 暂停`, "panelTimerDim");
+    const timerLine3 = d.commands.has("timer") ? paint("/aoa:timer", "panelTimerDim") : "";
+
+    // Card 5: Inbox (Sky/Slate Blue)
+    const inboxLine1 = paint("◆ Inbox · 队列", "panelInboxTitle", true);
+    const { pending, running, unknown } = d.inbox;
+    let inboxLine2: string;
+    if (unknown > 0) {
+      const base = paint(`● ${unknown} 待核对`, "amber", true);
+      const withRun =
+        running > 0 ? base + paint(` · ${running} 执行`, "panelInboxBody") : base;
+      inboxLine2 = visibleWidth(withRun) <= r2cInbox ? withRun : base;
+    } else if (running > 0 || pending > 0) {
+      const base =
+        paint(`${running} 执行`, running > 0 ? "mint" : "panelInboxBody", running > 0) +
+        paint(` · ${pending} 排队`, pending > 0 ? "panelInboxBody" : "panelInboxDim");
+      const withId = recentJob ? base + paint(` #${recentJob.id}`, "panelInboxDim") : base;
+      inboxLine2 = visibleWidth(withId) <= r2cInbox ? withId : base;
+    } else if (recentJob) {
+      const statusLabel = states[recentJob.status] ?? recentJob.status;
+      const statusTone: Tone =
+        recentJob.status === "failed"
+          ? "red"
+          : recentJob.status === "waiting" || recentJob.status === "unknown"
+            ? "amber"
+            : "panelInboxDim";
+      const idleFull =
+        paint("空闲 · ", "panelInboxDim") +
+        paint(`#${recentJob.id} ${statusLabel}`, statusTone, statusTone === "red" || statusTone === "amber");
+      const idleShort = paint(`空闲 · #${recentJob.id}`, "panelInboxDim");
+      inboxLine2 =
+        visibleWidth(idleFull) <= r2cInbox
+          ? idleFull
+          : visibleWidth(idleShort) <= r2cInbox
+            ? idleShort
+            : paint("空闲", "panelInboxDim");
+    } else {
+      inboxLine2 = paint("空闲", "panelInboxDim");
+    }
+    const inboxAlert = !!(recentJob && jobNeedsAttention(recentJob.status));
+    const inboxLine3 = d.commands.has("inbox")
+      ? inboxAlert && recentJob
+        ? paint(
+            `/aoa:inbox ${recentJob.id}`,
+            recentJob.status === "failed"
+              ? "red"
+              : recentJob.status === "running"
+                ? "mint"
+                : "amber",
+            recentJob.status !== "running",
+          )
+        : paint("/aoa:inbox", "panelInboxDim")
+      : "";
+
+    // Card 6: Outbox (Warm Amber/Gold)
+    const outboxLine1 = paint("◆ Outbox · 送达", "panelRuntimeTitle", true);
+    const outboxLine2 =
+      d.unread > 0
+        ? paint(`● ${d.unread} 项未读`, "amber", true)
+        : paint("0 项未读", "panelRuntimeDim");
+    const outboxLine3 = d.commands.has("outbox")
+      ? paint("/aoa:outbox list", d.unread > 0 ? "amber" : "panelRuntimeDim", d.unread > 0)
+      : "";
+
+    // Card 7: Memory (Deep Magenta/Rose)
+    const memoryLine1 = paint("◆ Memory · 记忆", "panelMemoryTitle", true);
+    const memoryLine2 =
+      d.memory > 0
+        ? paint(`${d.memory} 条笔记`, "panelMemoryBody", true)
+        : paint("0 条笔记", "panelMemoryDim");
+    const memoryLine3 = d.commands.has("memory") ? paint("/aoa:memory", "panelMemoryDim") : "";
+
+    // Card 8: Permissions (Crimson/Wine)
+    const permsLine1 = paint("◆ Permissions", "panelPermissionsTitle", true);
+    const permsLine2 =
+      d.inbox.waiting > 0
+        ? paint(`● ${d.inbox.waiting} 待审批`, "amber", true)
+        : paint("0 待审批", "panelPermissionsDim");
+    const permsCmd =
+      d.inbox.waiting > 0
+        ? d.commands.has("approvals")
+          ? "/aoa:approvals"
+          : d.commands.has("permissions")
+            ? "/aoa:permissions"
+            : ""
+        : d.commands.has("permissions")
+          ? "/aoa:permissions"
+          : d.commands.has("approvals")
+            ? "/aoa:approvals"
+            : "";
+    const permsLine3 = permsCmd
+      ? paint(permsCmd, d.inbox.waiting > 0 ? "amber" : "panelPermissionsDim", d.inbox.waiting > 0)
+      : "";
+
+    const row2 = joinBentoRow([
+      panelBox("timer", [timerLine1, timerLine2, timerLine3], r2wTimer, true),
+      panelBox("inbox", [inboxLine1, inboxLine2, inboxLine3], r2wInbox, true),
+      panelBox("outbox", [outboxLine1, outboxLine2, outboxLine3], r2wOutbox, true),
+      panelBox("memory", [memoryLine1, memoryLine2, memoryLine3], r2wMemory, true),
+      panelBox("permissions", [permsLine1, permsLine2, permsLine3], r2wPerms, true),
+    ]);
+
+    // Row 3 — 可插拔应用 & 渠道 (Dynamic N + 1 equal-width cards, 5 lines each)
+    const row3Boxes: string[][] = [];
+    if (appsData.length === 0) {
+      const [wApp, wCh] = splitEqual(width, 2);
+      const cCh = wCh - 4;
+      const appEmptyLines = [
+        paint("◆ 应用 · 纯本体模式", "panelAppsTitle", true),
+        paint("已停用或未安装应用 · 本体可独立对话", "panelAppsBody"),
+        d.commands.has("app") ? paint("/aoa:app", "panelAppsDim") : "",
+      ];
+      const chCmdParts = [d.commands.has("app") ? "/aoa:app" : "", "F2 总览"].filter(Boolean);
+      const chLine3 = paint(
+        visibleWidth(chCmdParts.join("  ·  ")) <= cCh
+          ? chCmdParts.join("  ·  ")
+          : chCmdParts.join(" · "),
+        "panelChannelDim",
+      );
+      const chLines = [
+        paint("◆ 渠道 · Telegram", "panelChannelTitle", true),
+        renderChannelStatusLine(cCh),
+        chLine3,
+      ];
+      row3Boxes.push(panelBox("apps", appEmptyLines, wApp, true));
+      row3Boxes.push(panelBox("channel", chLines, wCh, true));
+    } else {
+      const overflowApps = appsData.length > 3 ? appsData.slice(3) : [];
+      const shownApps = overflowApps.length > 0 ? appsData.slice(0, 3) : appsData;
+      const cardCount = shownApps.length + (overflowApps.length > 0 ? 1 : 0) + 1;
+      const r3Widths = splitEqual(width, cardCount);
+
+      shownApps.forEach((appRow, idx) => {
+        const cardW = r3Widths[idx];
+        const cardC = cardW - 4;
+        const appHeadLeft =
+          paint("● ", "panelAppsBorder") + paint(appRow.id, "panelAppsTitle", true);
+        const appHeadRight = appRow.badgeText
+          ? paint(appRow.badgeText, appRow.badgeTone, appRow.badgeBold)
+          : "";
+        const appLine1 = joinColumns(appHeadLeft, appHeadRight, cardC);
+        const appLine2 = paint(appRow.summaryText, "panelAppsBody");
+        const appLine3 = appRow.launcher ? paint(appRow.launcher, "panelAppsDim") : "";
+        row3Boxes.push(panelBox("apps", [appLine1, appLine2, appLine3], cardW, true));
+      });
+
+      if (overflowApps.length > 0) {
+        const foldW = r3Widths[shownApps.length];
+        const foldLines = [
+          paint(`◆ +${overflowApps.length} 应用`, "panelAppsTitle", true),
+          paint(overflowApps.map((r) => r.id).join(" · "), "panelAppsBody"),
+          d.commands.has("app") ? paint("/aoa:app", "panelAppsDim") : "",
+        ];
+        row3Boxes.push(panelBox("apps", foldLines, foldW, true));
+      }
+
+      const chW = r3Widths[r3Widths.length - 1];
+      const cCh = chW - 4;
+      const chCmdParts = [d.commands.has("app") ? "/aoa:app" : "", "F2 总览"].filter(Boolean);
+      const chLine3 = paint(
+        visibleWidth(chCmdParts.join("  ·  ")) <= cCh
+          ? chCmdParts.join("  ·  ")
+          : chCmdParts.join(" · "),
+        "panelChannelDim",
+      );
+      const chLines = [
+        paint("◆ 渠道 · Telegram", "panelChannelTitle", true),
+        renderChannelStatusLine(cCh),
+        chLine3,
+      ];
+      row3Boxes.push(panelBox("channel", chLines, chW, true));
+    }
+
+    const row3 = joinBentoRow(row3Boxes);
+    return [...row1, ...row2, ...row3];
+  }
+
+  // ── Wide Standard & Compact Mode (width >= 100): 2×2 Framed (10 lines) or Compact Borderless (7 lines) Bento Grid ──
   if (width >= 100) {
     const framed = !compact;
     const inner = Math.max(1, width);
@@ -744,55 +1149,23 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
 
     const idShort = paint(d.agentId.slice(0, 8), "panelIdentityDim");
     const rel = paint(singleLine(d.relationship), "panelIdentityBody");
-    const ver = d.identityVersion ? paint(" · v" + d.identityVersion.slice(0, 8), "panelIdentityDim") : "";
     const uptimeRight = paint("运行 " + d.uptime, d.overdue ? "red" : "panelIdentityDim");
     const idSep = paint(" · ", "panelIdentityDim");
-    const idWithVer = idShort + idSep + rel + ver;
     const idBase = idShort + idSep + rel;
-    const p1MetaLeft = visibleWidth(idWithVer) + visibleWidth(uptimeRight) + 2 <= leftC ? idWithVer : idBase;
-    const p1Line2 = joinColumns(p1MetaLeft, uptimeRight, leftC);
 
     const grantsText = d.activeGrants > 0 ? paint(` · 授权 ${d.activeGrants}`, "panelIdentityTitle") : "";
-    const missionSnippet = d.mission ? singleLine(d.mission) : "";
-    let p1Line3: string;
-    if (!missionSnippet) {
-      const fullGoals = paint(d.goals, "panelIdentityBody") + grantsText;
-      p1Line3 =
-        visibleWidth(fullGoals) <= leftC
-          ? fullGoals
-          : truncateToWidth(paint(compactGoals(d.goals), "panelIdentityBody") + grantsText, leftC, "…");
-    } else {
-      const fullWithMission =
-        paint(d.goals, "panelIdentityBody") + grantsText + paint(" · " + missionSnippet, "panelIdentityDim");
-      const compactWithMission =
-        paint(compactGoals(d.goals), "panelIdentityBody") +
-        grantsText +
-        paint(" · " + missionSnippet, "panelIdentityDim");
-      p1Line3 =
-        visibleWidth(fullWithMission) <= leftC
-          ? fullWithMission
-          : truncateToWidth(compactWithMission, leftC, "…");
-    }
     const p1Line4 = packCommands(identityCommandHints(), leftC);
 
-    const panel1Content = tall
-      ? [p1Line1, p1Line2, p1Line3, p1Line4]
-      : [
-          p1Line1,
-          (() => {
-            const goalsStr = paint(compactGoals(d.goals), "panelIdentityBody") + grantsText;
-            const withId = idBase + idSep + goalsStr;
-            const withRel = rel + idSep + goalsStr;
-            const leftPart =
-              visibleWidth(withId) + visibleWidth(uptimeRight) + 2 <= leftC
-                ? withId
-                : visibleWidth(withRel) + visibleWidth(uptimeRight) + 2 <= leftC
-                  ? withRel
-                  : goalsStr;
-            return joinColumns(leftPart, uptimeRight, leftC);
-          })(),
-          p1Line4,
-        ];
+    const goalsStr = paint(compactGoals(d.goals), "panelIdentityBody") + grantsText;
+    const withId = idBase + idSep + goalsStr;
+    const withRel = rel + idSep + goalsStr;
+    const p1MidLeft =
+      visibleWidth(withId) + visibleWidth(uptimeRight) + 2 <= leftC
+        ? withId
+        : visibleWidth(withRel) + visibleWidth(uptimeRight) + 2 <= leftC
+          ? withRel
+          : goalsStr;
+    const panel1Content = [p1Line1, joinColumns(p1MidLeft, uptimeRight, leftC), p1Line4];
 
     // Panel 2 (Top-Right): 智能体 · 四大基石 — Royal Indigo
     const p2Title = paint("◆ 智能体 · 四大基石", "panelAgentsTitle", true);
@@ -814,7 +1187,6 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
             : paint("F2 详查", "panelAgentsDim");
     const p2Line1 = joinColumns(p2Title, p2Right, rightC);
     const p2Line2 = renderPillarsLine(rightC);
-    const p2Line3 = renderSubAgentsLine(rightC);
     const p2Line4 = packCommands(agentCommandHints(), rightC);
 
     const capturedIds = d.agents.filter((a) => a.hasLastPrompt).map((a) => a.id);
@@ -823,15 +1195,13 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
       : subAgents.length
         ? paint(`子: ${subAgents.map((a) => a.id).join("·")}`, "panelAgentsDim")
         : "";
-    const panel2Content = tall
-      ? [p2Line1, p2Line2, p2Line3, p2Line4]
-      : [
-          p2Line1,
-          p2Line2,
-          compactP2Right && visibleWidth(p2Line4) + visibleWidth(compactP2Right) + 2 <= rightC
-            ? joinColumns(p2Line4, compactP2Right, rightC)
-            : p2Line4,
-        ];
+    const panel2Content = [
+      p2Line1,
+      p2Line2,
+      compactP2Right && visibleWidth(p2Line4) + visibleWidth(compactP2Right) + 2 <= rightC
+        ? joinColumns(p2Line4, compactP2Right, rightC)
+        : p2Line4,
+    ];
 
     // Panel 3 (Bottom-Left): Always-On · 五大机制 — Warm Amber / Ochre
     const p3Title = paint("◆ Always-On · 五大机制", "panelRuntimeTitle", true);
@@ -845,41 +1215,36 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
             : d.inbox.running > 0
               ? paint(`● ${d.inbox.running} 执行中`, "mint", true)
               : paint("唤醒→受理→送达", "panelRuntimeDim");
-    const p3Line1 = joinColumns(p3Title, p3LiveRight, leftC);
     const p3Line2 = renderLoopStrip(leftC);
-    const p3Line3 = renderGuardrailStrip(leftC);
     const p3Cmds = runtimeCommandHints();
-    const p3Line4 = packCommands(p3Cmds, leftC);
 
-    let panel3Content: string[];
-    if (tall) {
-      panel3Content = [p3Line1, p3Line2, p3Line3, p3Line4];
-    } else {
-      const memAndRecent = [memorySegment("short"), recentSegment("short")].join(
-        paint(" · ", "panelRuntimeDim"),
-      );
-      const memOnly = [memorySegment("bare"), recentSegment("short")].join(
-        paint(" · ", "panelRuntimeDim"),
-      );
-      const c1Right =
-        visibleWidth(p3Title) + visibleWidth(memAndRecent) + 2 <= leftC
-          ? memAndRecent
-          : visibleWidth(p3Title) + visibleWidth(memOnly) + 2 <= leftC
-            ? memOnly
+    const memAndRecent = [memorySegment("short"), recentSegment("short")].join(
+      paint(" · ", "panelRuntimeDim"),
+    );
+    const memOnly = [memorySegment("bare"), recentSegment("short")].join(
+      paint(" · ", "panelRuntimeDim"),
+    );
+    const memShort = memorySegment("short");
+    const c1Right =
+      visibleWidth(p3Title) + visibleWidth(memAndRecent) + 2 <= leftC
+        ? memAndRecent
+        : visibleWidth(p3Title) + visibleWidth(memOnly) + 2 <= leftC
+          ? memOnly
+          : visibleWidth(p3Title) + visibleWidth(memShort) + 2 <= leftC
+            ? memShort
             : p3LiveRight;
-      const actionable = p3Cmds.filter((c) => c.priority >= 8);
-      const permFull = permissionsSegment(true);
-      const permPlain = permissionsSegment(false);
-      const actionStr = packCommands(
-        actionable.length ? actionable : p3Cmds.slice(0, 3),
-        Math.max(12, leftC - visibleWidth(permPlain) - 1),
-      );
-      const c3Line =
-        visibleWidth(permFull) + visibleWidth(actionStr) + 2 <= leftC
-          ? joinColumns(permFull, actionStr, leftC)
-          : joinColumns(permPlain, actionStr, leftC, 1);
-      panel3Content = [joinColumns(p3Title, c1Right, leftC), p3Line2, c3Line];
-    }
+    const actionable = p3Cmds.filter((c) => c.priority >= 8);
+    const permFull = permissionsSegment(true);
+    const permPlain = permissionsSegment(false);
+    const actionStr = packCommands(
+      actionable.length ? actionable : p3Cmds.slice(0, 3),
+      Math.max(12, leftC - visibleWidth(permPlain) - 1),
+    );
+    const c3Line =
+      visibleWidth(permFull) + visibleWidth(actionStr) + 2 <= leftC
+        ? joinColumns(permFull, actionStr, leftC)
+        : joinColumns(permPlain, actionStr, leftC, 1);
+    const panel3Content = [joinColumns(p3Title, c1Right, leftC), p3Line2, c3Line];
 
     // Panel 4 (Bottom-Right): 启动应用 · 渠道 — Forest Emerald Green
     const p4Title = paint("◆ 启动应用 · 渠道", "panelAppsTitle", true);
@@ -888,48 +1253,22 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
     const p4Line4 = packCommands(appCommandHints(appsData), rightC);
 
     let panel4Content: string[];
-    if (tall) {
-      if (appsData.length === 0) {
-        panel4Content = [
-          p4Line1,
-          paint("纯本体模式 · 对话、身份、目标与会话正常运行", "panelAppsBody"),
-          paint("暂无已启用应用（通过 /aoa:app 查看与启用）", "panelAppsDim"),
-          p4Line4,
-        ];
-      } else {
-        const shown = appsData.slice(0, 2);
-        const rendered = renderAlignedAppRows(shown, rightC, false);
-        const extra = appsData.length > 2 ? paint(` +${appsData.length - 2}`, "panelAppsDim") : "";
-        const line2 = rendered[0];
-        const line3 =
-          rendered[1] ??
-          paint("已启用 1 个应用 · 其余能力保持纯本体隔离", "panelAppsDim");
-        panel4Content = [p4Line1, line2, extra ? joinColumns(line3, extra, rightC) : line3, p4Line4];
-      }
+    if (appsData.length === 0) {
+      panel4Content = [
+        p4Line1,
+        paint("纯本体模式 · 对话、身份、目标与会话正常运行", "panelAppsBody"),
+        p4Line4,
+      ];
+    } else if (appsData.length === 1) {
+      const rendered = renderAlignedAppRows(appsData, rightC, false);
+      panel4Content = [p4Line1, rendered[0], p4Line4];
     } else {
-      if (appsData.length === 0) {
-        panel4Content = [
-          p4Line1,
-          paint("纯本体模式 · 对话、身份、目标与会话正常运行", "panelAppsBody"),
-          p4Line4,
-        ];
-      } else if (appsData.length === 1) {
-        const rendered = renderAlignedAppRows(appsData, rightC, false);
-        panel4Content = [p4Line1, rendered[0], p4Line4];
-      } else {
-        const appCmd = d.commands.has("app") ? paint("/aoa:app", "panelAppsDim") : "";
-        const tg = telegramBadge(Math.max(10, rightC - visibleWidth(p4Title) - visibleWidth(appCmd) - 4));
-        const compactHeadRight = appCmd
-          ? tg + paint(" · ", "panelAppsDim") + appCmd
-          : tg;
-        const shown = appsData.slice(0, 2);
-        const rendered = renderAlignedAppRows(shown, rightC, true);
-        panel4Content = [
-          joinColumns(p4Title, compactHeadRight, rightC),
-          rendered[0],
-          rendered[1],
-        ];
-      }
+      const appCmd = d.commands.has("app") ? paint("/aoa:app", "panelAppsDim") : "";
+      const tg = telegramBadge(Math.max(10, rightC - visibleWidth(p4Title) - visibleWidth(appCmd) - 4));
+      const compactHeadRight = appCmd ? tg + paint(" · ", "panelAppsDim") + appCmd : tg;
+      const shown = appsData.slice(0, 2);
+      const rendered = renderAlignedAppRows(shown, rightC, true);
+      panel4Content = [joinColumns(p4Title, compactHeadRight, rightC), rendered[0], rendered[1]];
     }
 
     const p1 = panelBox("identity", panel1Content, leftW, framed);
