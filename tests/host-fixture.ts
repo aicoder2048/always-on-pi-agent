@@ -1,0 +1,246 @@
+import assert from "node:assert/strict";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import type { TestContext } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { mountHost } from "../extensions/main.ts";
+
+/** 主模型的一次回复。`tool` 为工具名和参数。 */
+export type Reply = string | { tool: string; args: object; id?: string } | { hang: true };
+type ModelRequest = { messages: { role: string; content: unknown }[]; tools?: { function: { name: string } }[] };
+
+const model = {
+  id: "stub",
+  name: "stub",
+  provider: "stub",
+  api: "openai-completions",
+  baseUrl: "http://model.invalid/v1",
+  reasoning: false,
+  input: ["text"],
+  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  contextWindow: 100000,
+  maxTokens: 1000,
+};
+
+function stream(reply: Exclude<Reply, { hang: true }>) {
+  const chunk = (delta: object, finish: string | null) =>
+    `data: ${JSON.stringify({ id: "r", object: "chat.completion.chunk", created: 1, model: "stub", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
+  const body =
+    typeof reply === "string"
+      ? chunk({ role: "assistant", content: reply }, null) + chunk({}, "stop")
+      : chunk(
+          {
+            role: "assistant",
+            tool_calls: [
+              {
+                index: 0,
+                id: reply.id ?? "call",
+                type: "function",
+                function: { name: reply.tool, arguments: JSON.stringify(reply.args) },
+              },
+            ],
+          },
+          null,
+        ) + chunk({}, "tool_calls");
+  return new Response(body + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
+}
+
+/**
+ * 从扩展入口启动完整宿主。终端命令、本机网页、Telegram 和子智能体进程都走真实路径，
+ * 只替换网络另一端：主模型与 Telegram 由内存应答，`pi` 命令换成 fixtures/pi.mjs。
+ */
+export function workspace(t: TestContext, env: NodeJS.ProcessEnv = {}) {
+  const cwd = process.cwd();
+  const previous = process.env;
+  const dir = mkdtempSync(join(tmpdir(), "aoa-host-entry-"));
+  const script = resolve("apps/words/tests/fixtures/pi.mjs");
+  for (const name of ["core/models", "core/prompts", "apps/words/models", "apps/words/prompts", "apps/words/skills", "apps/words/tools"])
+    cpSync(name, join(dir, name), { recursive: true });
+  writeFileSync(join(dir, "pi"), `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o700 });
+  process.chdir(dir);
+  mkdirSync("agent");
+  const { baseUrl, api, provider, ...spec } = model;
+  writeFileSync(
+    "agent/models.json",
+    JSON.stringify({ providers: { [provider]: { baseUrl, api, apiKey: "stub", models: [spec] } } }),
+  );
+  mkdirSync("context/apps/words", { recursive: true });
+  writeFileSync("context/apps/words/words.txt", "apple: 苹果\nwalk: 步行");
+  process.env = {
+    ...previous,
+    AOA_WEB: "on",
+    AOA_IDENTITY: "create",
+    AOA_UNIT: "day",
+    AOA_WORDS: "on",
+    AOA_NEWS: "off",
+    AOA_NEWS_TTS: "off",
+    AOA_TELEGRAM: "off",
+    AOA_DAILY_NEW: "2",
+    PI_CODING_AGENT_DIR: resolve("agent"),
+    PI_OFFLINE: "1",
+    PATH: dir,
+    ...env,
+  };
+  for (const name of ["AOA_CHANNELS", "AOA_NEWS_CHANNELS", "AOA_NEWS_TELEGRAM", "AOA_TELEGRAM_CHAT"])
+    if (!(name in env)) delete process.env[name];
+
+  const requests: ModelRequest[] = [];
+  const replies: Reply[] = [];
+  const updates: { update_id: number }[] = [];
+  const sent: string[] = [];
+  const real = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.startsWith(model.baseUrl)) {
+      requests.push(JSON.parse(String(init!.body)));
+      const reply = replies.shift();
+      assert.ok(reply, "主模型收到计划外的请求");
+      if (typeof reply === "object" && "hang" in reply)
+        return new Promise<Response>((_, reject) => {
+          init!.signal!.addEventListener("abort", () => reject(new DOMException("已取消", "AbortError")));
+        });
+      return stream(reply);
+    }
+    if (url.startsWith("https://api.telegram.org/")) {
+      const body = JSON.parse(String(init!.body));
+      if (url.endsWith("/getUpdates"))
+        return Response.json({ ok: true, result: updates.filter((u) => u.update_id >= body.offset) });
+      if (url.endsWith("/sendMessage")) sent.push(body.text);
+      return Response.json({ ok: true, result: true });
+    }
+    if (!/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])[:/]/.test(url)) assert.fail("不应联网 " + url);
+    return real(input, init);
+  });
+  t.mock.timers.enable({ apis: ["setInterval"] });
+
+  const log: string[] = [];
+  const notices: string[] = [];
+  const editor = { text: "" };
+  let stop: (() => Promise<void>) | undefined;
+  let reader: DatabaseSync | undefined;
+  t.after(async () => {
+    await stop?.();
+    reader?.close();
+    process.chdir(cwd);
+    process.env = previous;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const tick = (ms = 1000) => t.mock.timers.tick(ms);
+
+  async function boot() {
+    const hooks = new Map<string, (event: unknown, ctx?: unknown) => unknown>();
+    const commands = new Map<string, { handler(args: string): Promise<void> }>();
+    let opened: URL | undefined;
+    const pi = {
+      on: (name: string, run: (event: unknown) => unknown) => hooks.set(name, run),
+      registerCommand: (name: string, spec: { handler(args: string): Promise<void> }) => commands.set(name, spec),
+      registerEntryRenderer() {},
+      registerMessageRenderer() {},
+      appendEntry: (_: string, entry: unknown) => log.push(JSON.stringify(entry)),
+      getThinkingLevel: () => "off",
+      getSessionName: () => "test",
+      setSessionName() {},
+    };
+    mountHost(pi as unknown as ExtensionAPI, undefined, async (url: string) => {
+      opened = new URL(url);
+    });
+    let closing: Promise<void> | undefined;
+    const close = () => (closing ??= Promise.resolve(hooks.get("session_shutdown")!({ reason: "quit" })) as Promise<void>);
+    stop = close;
+    let down = false;
+    await hooks.get("session_start")!(
+      {},
+      {
+        mode: "tui",
+        isIdle: () => true,
+        model,
+        shutdown() {
+          down = true;
+        },
+        ui: {
+          setWidget() {},
+          setHeader() {},
+          setFooter() {},
+          setEditorComponent() {},
+          setEditorText() {},
+          onTerminalInput() {},
+          getEditorText: () => editor.text,
+          notify: (text: string) => notices.push(text),
+        },
+      },
+    );
+    reader ??= new DatabaseSync("context/memory.db");
+    return {
+      down,
+      close,
+      commands,
+      input: (text: string) => hooks.get("input")!({ text }),
+      /** 运行命令，返回它新显示的内容。 */
+      async command(name: string, args = "") {
+        const from = log.length;
+        const command = commands.get("aoa:" + name);
+        assert.ok(command, "没有命令 " + name);
+        await command.handler(args);
+        return log.slice(from).join("\n");
+      },
+      async browser(app: string) {
+        opened = undefined;
+        await commands.get("aoa:" + app)!.handler("open");
+        assert.ok(opened, log.at(-1));
+        const url: URL = opened;
+        const headers = { origin: url.origin, "content-type": "application/json", cookie: "" };
+        const post = (path: string, body: unknown) =>
+          fetch(new URL(path, url), { method: "POST", headers, body: JSON.stringify(body) });
+        const session = await post("session", { ticket: url.hash.slice(1) });
+        headers.cookie = session.headers.get("set-cookie")!.split(";")[0];
+        return {
+          state: async () => (await (await fetch(new URL("state", url), { headers })).json()).state,
+          async act(action: string, objectId: string | number, args: object, requestId: string, status = 200) {
+            const response = await post("action", { app, action, objectId: String(objectId), args, requestId });
+            const result = await response.json();
+            assert.equal(response.status, status, JSON.stringify(result));
+            return String(result.message);
+          },
+        };
+      },
+    };
+  }
+  return {
+    boot,
+    log,
+    notices,
+    editor,
+    requests,
+    replies,
+    sent,
+    tick,
+    get db() {
+      return reader!;
+    },
+    count: (from: string) => Number(reader!.prepare("SELECT count(*) n FROM " + from).get()!.n),
+    /** 管理私聊发来一条消息。相同编号就是重放。 */
+    telegram(update_id: number, text: string) {
+      updates.push({
+        update_id,
+        message: { message_id: update_id, text, chat: { id: 7, type: "private" }, from: { id: 7, is_bot: false } },
+      } as { update_id: number });
+    },
+    updates,
+    /** 反复推进轮询，直到条件成立。 */
+    async until(check: () => void, limit = 400) {
+      for (let i = 0; ; i++) {
+        tick();
+        await delay(15);
+        try {
+          check();
+          return;
+        } catch (error) {
+          if (i >= limit) throw error;
+        }
+      }
+    },
+  };
+}
