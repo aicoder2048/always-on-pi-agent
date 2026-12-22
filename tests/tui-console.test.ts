@@ -95,28 +95,123 @@ test("控制台三段布局清晰呈现本体身份、四大基石、五大机�
   assert.equal(snapshot.activeGrants, 1);
 
   for (const theme of [darkTheme, lightTheme]) {
-    for (const width of [36, 64, 80, 110, 160]) {
+    for (const width of [36, 64, 80, 110, 140, 160, 180]) {
       const header = renderConsoleHeader(snapshot, theme, width);
       const dashboard = renderConsoleDashboard(snapshot, theme, width, 32);
+      const compactDash = renderConsoleDashboard(snapshot, theme, width, 18);
       const footer = renderConsoleFooter(snapshot, theme, width);
-      const all = [...header, ...dashboard, ...footer];
+      const all = [...header, ...dashboard, ...compactDash, ...footer];
       assert.ok(all.every((line) => visibleWidth(line) <= width), `width ${width} overflow`);
+      assert.ok(dashboard.length <= 10, `width ${width} dashboard too tall (${dashboard.length})`);
+      assert.ok(compactDash.length <= 7, `width ${width} compact too tall (${compactDash.length})`);
       assert.match(header.join(" "), /青鸟.*心跳.*运行.*长期目标/);
+      // Slim footer: no redundant heartbeat/model/app command clutter
+      assert.match(footer.join(" "), /输入 → 聊天.*会话 1 · 日常对话/);
+      assert.doesNotMatch(footer.join(" "), /♥|♡|主模型|\/aoa:goals|\/aoa:agent|\/aoa:app/);
       if (width >= 110) {
         const panel = dashboard.join("\n");
-        assert.match(panel, /四大基石.*\/aoa:agent/);
+        assert.match(panel, /智能体层 · 四大基石.*\/aoa:agent · last/);
         assert.match(panel, /Model deepseek-flash:high.*Prompt 身份 vabcdef12.*Context 1 · 日常对话.*Tools 无工具/);
-        assert.match(panel, /五大机制 · 常驻运行/);
+        assert.match(panel, /Always-On 闭环 · 五大机制.*F2 详查/);
+        assert.match(panel, /Timer 空闲\s+─▶\s+Inbox 空闲\s+─▶\s+Outbox 0 项未读/);
         for (const mech of ["Inbox", "Timer", "Memory", "Permissions", "Outbox"]) {
           assert.ok(panel.includes(mech), `missing ${mech}`);
         }
-        assert.match(panel, /\/aoa:permissions/);
+        // Quiet-idle: no inline command spam when idle
+        assert.doesNotMatch(panel, /\/aoa:timer|\/aoa:memory|\/aoa:permissions|\/aoa:outbox list|\/aoa:approvals/);
         assert.match(panel, /应用与渠道 · Telegram 收件与回执已开启/);
         assert.match(panel, /纯本体模式/);
         assert.doesNotMatch(panel, /Words|单词|教练|复习|enqueue_task/);
       }
     }
   }
+});
+
+test("控制台应用行垂直列对齐与动静层级（未读/待审批按需亮起）", (t) => {
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  installGoals(db, "33333333-3333-4333-8333-333333333333");
+  const now = Date.now();
+  db.prepare("INSERT INTO heartbeat VALUES ('main', 123, '待命', '', ?, 3, ?)").run(now, now - 192_000);
+  db.prepare("INSERT INTO notes(app,key,value,updated) VALUES ('core','name','爸爸',?),('core','likes','AI',?)").run(
+    now,
+    now,
+  );
+  db.prepare("INSERT INTO inbox(id,app,kind,payload,status,created,updated) VALUES (328,'words','quiz','{}','done',?,?)").run(
+    now - 5000,
+    now - 4000,
+  );
+  db.prepare("INSERT INTO inbox(id,app,kind,payload,status,created,updated) VALUES (329,'news','news','{}','done',?,?)").run(
+    now - 3000,
+    now - 2000,
+  );
+  for (let i = 0; i < 5; i++) {
+    db.prepare("INSERT INTO outbox(app,job_id,kind,body,status,created) VALUES ('news',329,'news','简报','unread',?)").run(
+      now - i,
+    );
+  }
+
+  const snapshot = consoleSnapshot(
+    db,
+    {
+      identity: "青鸟",
+      agentId: "33333333-3333-4333-8333-333333333333",
+      identityVersion: "84e3d0671234",
+      relationship: "爸爸的孩子",
+      mission: "陪伴爸爸和家人学习与探索",
+      session: "1 · 日常对话",
+      input: "聊天",
+      model: "deepseek/deepseek-flash:high",
+      pillars: {
+        model: "deepseek/deepseek-flash:high",
+        prompt: "身份 v84e3d06",
+        context: "1 · 日常对话",
+        tools: "enqueue_task",
+      },
+      agents: [
+        { id: "main", kind: "main", role: "Main Agent", title: "主智能体 · 青鸟", model: "deepseek/deepseek-flash:high", tools: "enqueue_task", hasLastPrompt: true },
+        { id: "worker", kind: "sub", app: "words", role: "Quizzer / Grader / Smalltalker", title: "单词教练", model: "deepseek/deepseek-flash:low", tools: "mark_word", hasLastPrompt: true },
+        { id: "researcher", kind: "sub", app: "news", role: "Researcher / Writer", title: "调研与撰写助手", model: "deepseek/deepseek-flash:high", tools: "无（受限 JSON）", hasLastPrompt: false },
+      ],
+      apps: [
+        {
+          id: "words",
+          summary: { text: "504 词 · 484 到期 · 500 已掌握", timers: { active: 1, paused: 0 } },
+          actions: ["/aoa:words"],
+          web: "/aoa:words open",
+        },
+        {
+          id: "news",
+          summary: { text: "0 项调研中 · 1 份未读 · 6 个兴趣 · 1 时段运行", timers: { active: 1, paused: 0 } },
+          actions: ["/aoa:news"],
+          web: "/aoa:news open",
+        },
+      ],
+      telegram: "Telegram 收件与回执已开启",
+      commands: baseCommands,
+    },
+    now,
+  );
+
+  const lines = renderConsoleDashboard(snapshot, darkTheme, 140, 36);
+  assert.ok(lines.length <= 10, `expected <= 10 lines, got ${lines.length}`);
+  assert.ok(lines.every((l) => visibleWidth(l) <= 140));
+  const panel = lines.join("\n");
+  // Flow arrows & actionable unread hint without idle command spam
+  assert.match(panel, /Timer 2 运行\s+─▶\s+Inbox 空闲\s+─▶\s+Outbox ● 5 项未读.*\/aoa:outbox list/);
+  assert.match(panel, /Memory 2 条笔记\s+·\s+Permissions 0 待审批\s+·\s+最近 #329 news 已完成/);
+  assert.doesNotMatch(panel, /\/aoa:timer|\/aoa:memory|\/aoa:permissions|\/aoa:approvals|\/aoa:inbox 329/);
+  // No duplicate /aoa:agent last on 子 line
+  const subLine = lines.find((l) => l.includes("worker"))!;
+  assert.doesNotMatch(subLine, /\/aoa:agent last/);
+  assert.match(subLine, /已记录 Prompt: main · worker/);
+
+  // Exact vertical column alignment of #328/#329 badges and /aoa:<app> open actions
+  const wordsLine = lines.find((l) => l.includes("● words"))!;
+  const newsLine = lines.find((l) => l.includes("● news"))!;
+  const colOf = (line: string, token: string) => visibleWidth(line.slice(0, line.indexOf(token)));
+  assert.equal(colOf(wordsLine, "#328 已完成"), colOf(newsLine, "#329 已完成"));
+  assert.equal(colOf(wordsLine, "/aoa:words open"), colOf(newsLine, "/aoa:news open"));
 });
 
 test("结构化视图卡片渲染：身份、目标、调用回查、应用总览、权限与记忆", () => {
@@ -306,10 +401,10 @@ test("交互式控制台总览覆盖 4 个架构页签并遵守无应用隔离",
   assert.match(wideHeader, /青鸟 · 本体.*持续个体 · 监护边界/);
   const widePanel = renderConsoleDashboard(withSub, darkTheme, 130, 32).join("\n");
   const idxAgents = widePanel.indexOf("智能体层 · 四大基石");
-  const idxLoop = widePanel.indexOf("Always-On 闭环 · 五大机制 · 常驻运行");
+  const idxLoop = widePanel.indexOf("Always-On 闭环 · 五大机制");
   const idxApps = widePanel.indexOf("启动应用 · 应用与渠道");
   assert.ok(idxAgents >= 0 && idxLoop > idxAgents && idxApps > idxLoop, "4-layer top-to-bottom order");
-  assert.match(widePanel, /greeter\(Greeter\).*最近 Prompt: main · greeter.*\/aoa:agent last/);
+  assert.match(widePanel, /greeter \(Greeter\).*已记录 Prompt: main · greeter/);
   assert.match(widePanel, /Timer.*Inbox.*Outbox/);
   assert.match(widePanel, /Memory.*Permissions/);
   const subAgentTab = buildInspectorTab({ ...data, snapshot: withSub }, 1);

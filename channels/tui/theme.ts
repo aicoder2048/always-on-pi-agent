@@ -6,6 +6,7 @@ export type Palette = Pick<Theme, "bold" | "appearance" | "style">;
 const dark = {
   text: "#eef5ff",
   muted: "#91a8c0",
+  dim: "#6b8299",
   brand: "#5bd3ff",
   mint: "#5ce1be",
   amber: "#ffc66d",
@@ -23,6 +24,7 @@ const dark = {
 const light: typeof dark = {
   text: "#143038",
   muted: "#52686e",
+  dim: "#74898f",
   brand: "#0c6282",
   mint: "#0d6c58",
   amber: "#965812",

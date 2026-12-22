@@ -470,7 +470,8 @@ for (const words of [false, true])
         assert.match(header.join(""), /青鸟.*心跳.*运行.*长期目标/);
         for (const label of ["Permissions", "待审批", "Outbox", "未读", "Inbox", "Timer", "Memory"])
           assert.ok(dashboard.join("").includes(label));
-        assert.match(footer.join(""), /输入 → 聊天.*会话.*主模型 local\/test:off/);
+        assert.match(footer.join(""), /输入 → 聊天.*会话/);
+        if (width >= 64) assert.match(dashboard.join(""), /test:off/);
         assert.equal(dashboard.join("").includes("words"), words);
         assert.equal(dashboard.join("").includes("news"), news);
         if (!words)
@@ -502,7 +503,7 @@ test("答题时到达简报，控制台输入去向不变，回查任务不消�
   mail(db, quiz, "quiz", "1 | 中译英 | 苹果 | 水果\n2 | 中译英 | 走 | 动词");
   await h.run("outbox");
   const before = h.render(80).footer;
-  assert.ok(h.render(80).dashboard.join("").includes(`/aoa:inbox ${quiz}`));
+  assert.match(h.render(80).dashboard.join(""), new RegExp(`#${quiz}.*已完成`));
   assert.match(before.join(""), /输入 → 聊天/);
   const job = enqueue(db, { kind: "news" }, Date.now(), "news");
   db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(job);
@@ -519,7 +520,7 @@ test("答题时到达简报，控制台输入去向不变，回查任务不消�
   ]) {
     const { dashboard, footer } = h.render(width, height);
     const panel = dashboard.join("\n");
-    assert.ok(panel.includes(`/aoa:inbox ${job}`), panel);
+    assert.match(panel, new RegExp(`#${job}.*已完成`), panel);
     assert.match(panel, /已完成/);
     assert.match(panel, /\/aoa:words open/);
     assert.match(panel, /\/aoa:news/);
@@ -531,7 +532,7 @@ test("答题时到达简报，控制台输入去向不变，回查任务不消�
     );
     if (width >= 110) {
       assert.match(panel, /四大基石/);
-      assert.match(panel, /五大机制 · 常驻运行/);
+      assert.match(panel, /Always-On 闭环 · 五大机制/);
       assert.match(panel, /应用与渠道/);
       assert.match(panel, new RegExp(`words .*#${quiz} .*已完成`));
       assert.match(panel, new RegExp(`news .*#${job} .*已完成`));

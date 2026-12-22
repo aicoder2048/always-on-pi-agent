@@ -117,6 +117,8 @@ test("动态发现 News 子智能体并支持查看主/子智能体与规划器�
     researcher.rows.map((row) => row.label),
     ["model", "prompt", "context", "tools"],
   );
+  const researcherPromptRow = researcher.rows.find((row) => row.label === "prompt")!;
+  assert.equal(researcherPromptRow.text.includes("\n"), false);
   assert.match(researcher.subtitle ?? "", /Researcher \/ Writer/);
   assert.match(
     agentCard(db, "example/live:high", "researcher tools").rows.map((r) => r.text).join("\n"),

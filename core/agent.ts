@@ -309,7 +309,7 @@ export function agentCard(db: DatabaseSync, mainModel: string, args: string): Ca
       badge,
       rows: [
         { label: "model", text: sub.model, tone: "accent" },
-        { label: "prompt", text: sub.promptParagraphs[0] ?? sub.summary },
+        { label: "prompt", text: sub.promptParagraphs[0]?.split(/\r?\n/)[0] ?? sub.summary },
         { label: "context", text: sub.contextSummary },
         { label: "tools", text: sub.toolsSummary },
       ],
