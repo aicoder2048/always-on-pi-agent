@@ -1,0 +1,304 @@
+# 应用解耦：让青鸟不认识任何一个应用
+
+**状态**　设计已确认，Stage 1 待开始　｜　**日期**　2026-12-22　｜　**代码基线**　`ec96cb4` 加工作区未提交改动
+
+**目标**　宿主只认一份应用契约。装上、停用、移走或换成第三方应用，都不改宿主代码。Words 和 News 与示例应用走同一条路。
+
+相关文档：[应用边界 V2.1.2](../architecture/v2.1.2-app-boundaries.md) · [接入应用](../../apps/README.md) · [路线图](../architecture/roadmap-handoff.md)
+
+## 1. 现状
+
+裸启动已经干净，宿主源码还没有。以下结果来自临时副本实测。
+
+| 检查 | 结果 |
+|---|---|
+| 两个应用都停用时加载的应用文件 | 0 个（仅 Words 24 个，仅 News 38 个） |
+| 两个应用都停用时的应用数据表 | 0 张 |
+| 删除两个应用目录后启动 | 正常 |
+| 删除两个应用目录后做类型检查 | 失败。`bridge.ts`、`host.ts`、`registry.ts`、`session-host.ts` 引用了应用类型，`just/` 下两个验收脚本也会失败 |
+| 裸启动时主模型的提示词 | 残留「Words 已停用……收到单词练习或改词请求时……」 |
+
+根因是有两套接入方式。第三方应用走 [capabilities.ts](../../runtime/capabilities.ts) 的通用契约，Words 和 News 由 [host.ts](../../runtime/host.ts) 按名字单独接线。通用契约又太窄：清单可以写 `model`、`tools`、`tts`、`web`，`AppApi` 却没有对应接口。
+
+## 2. 范围
+
+**要做**
+
+- 所有应用使用同一份契约，宿主删除按应用名写的分支。
+- 目标、授权和反馈归青鸟，具体动作归应用。
+- 退役单会话模式（已确认）。
+- News 一起改造，先收尾并提交工作区里的网页改动。
+
+**不做**
+
+- 热插拔。增减应用仍在下次启动生效。
+- 沙箱、插件市场、远程安装。只装可信代码，应用与宿主同进程。
+- 分库。继续共用 `context/memory.db`，保留跨表事务。
+- 改动用户可见功能。除第 5 节的目标命令和第 7 节列出的项目外，命令、网页和数据保持原样。
+
+## 3. 分工
+
+| 归属 | 青鸟（core、runtime、channels、services） | 应用（`apps/<id>/`） |
+|---|---|---|
+| 对话 | 会话、历史、主模型调用 | 提示词片段、给主模型的工具 |
+| 任务 | Inbox、Outbox、审批、去重、重试状态 | 任务种类、执行方法、结果展示 |
+| 目标 | 目标树、授权、撤权、反馈原话与编号 | 可申请的动作、规划、试验、判断结果 |
+| 界面 | 控制台布局、网页会话、Telegram 收发 | 摘要、页面、命令、动作 |
+| 数据 | 公共表 | 自己的表与 `context/apps/<id>/` |
+
+### 三种决定分开保存
+
+| 问题 | 谁决定 | 存在哪里 |
+|---|---|---|
+| 应用想用什么能力 | 应用作者 | `apps/<id>/app.json` 的 `capabilities`（新增） |
+| 宿主准许什么能力 | 安装者 | [installed.json](../../apps/installed.json) 的 `allow` |
+| 这台机器要不要启动 | 使用者 | `context/apps.json`，由 `just apps` 管理 |
+
+应用不能给自己授权。`apps/` 下没有登记的目录不会自动加载。宿主先比对清单和准许范围，再执行应用代码。
+
+## 4. 应用契约
+
+`app.json` 只放静态信息，应用停用时也能读取，不必执行应用代码。
+
+```json
+{ "id": "words", "name": "Words", "version": 1,
+  "capabilities": ["jobs", "mail", "tools", "web"], "channels": ["tui", "web"] }
+```
+
+入口 `index.ts` 导出一个模块。下面是接口草案，除 `start` 外都可以省略。
+
+```ts
+export type AppModule = {
+  commands?: Record<string, { description: string }>; // 静态登记，处理函数在启动后接上
+  jobLabels?: Record<string, string>;                 // 任务种类 → 来源说明
+  preflight?(): void;                                 // 启动前检查，如词表是否可读
+  start(host: AppHost): AppRuntime;                   // 取得宿主锁后调用，建表与恢复在同一事务
+};
+
+export type AppRuntime = {
+  // 生命周期
+  poll?(): void;
+  close?(): Promise<void> | void;
+  // 界面
+  summary?(): AppSummary;
+  stats?(): Display;                               // /aoa:<id>
+  status?(): string | undefined;                   // 如「网页练习中」
+  run?(command: string, args: string): Display | void | Promise<Display | void>;
+  timers?(): { label: string; text: string }[];
+  permissions?(): Row[];
+  web?: WebApp;                                    // /aoa:<id> open
+  // 对话
+  prompt?(): string;
+  tools?(attempt: Attempt): ToolDefinition[];
+  agents?(): SubAgentSpec[];
+  // 任务与输出
+  mail?: AppMail;                                  // 清单说明、打开、归属会话、自动展示
+  decided?(job: number, approve: boolean): string; // 审批后的业务收尾
+  resolve?(job: number): string;                   // 结果未知的任务由人核对
+  // 记忆、目标、渠道
+  notes?: { list(): Record<string, string>; set(key: string, value: string): void };
+  goals?: GoalApp;
+  telegram?: Receiver;
+  channelReady?(config: PublicChannelConfig): void; // 取代 startSite
+};
+```
+
+`AppHost` 向应用提供：限定范围的数据库句柄、任务与输出接口、会话接口（接收输入、绑定任务、把下一次输入导向某个会话）、模型调用与调用记录、语音、刷新与通知、身份版本、中止信号。未获准的能力在调用时报错。
+
+规则：
+
+1. **简单应用保持简单。** 现有 `commands`、`tasks`、`summary` 写法继续可用，由适配层转成上述结构。[接入文档](../../apps/README.md)里的 hello 应用不改也能跑。
+2. **宿主只遍历，不点名。** 需要应用参与时，遍历已启动的 `AppRuntime`。
+3. **命令先登记，后启用。** Pi 命令在挂载扩展时登记，那时应用还没启动，所以命令名和说明必须是静态的。宿主为每个应用自动登记 `/aoa:<id>` 和 `open`。
+4. **坏应用不拖垮青鸟。** 单个应用启动失败时回滚它的事务，青鸟继续启动，`/aoa:app` 和该应用的命令都说明失败原因。与宿主或其他应用重名的命令、未获准的能力，也只停用这个应用，不覆盖已有命令。运行中 `poll` 报错只提示。现在这些情况会让青鸟整体退出，见决定 4。
+5. **应用只从一处引用宿主。** 新增 `runtime/app-api.ts` 汇总公开接口，宿主内部重构不再牵动应用。
+
+## 5. 目标系统
+
+### 现在的问题
+
+- [goals.ts](../../core/goals.ts) 的授权默认值是 `words` + `reduceHint` + `due-review`。`grant G1 7 3` 只能授权给 Words，未启用 Words 也能成功。
+- `feedback`、`history`、`E1` 和规划直接找 Words。News 的授权另走 `news_grants` 再同步。
+- `goals.evidence` 指向 Words 的反馈表。旧库（含当前真实库和 [v211 样本](../../tests/fixtures/v211.sql)）带外键 `REFERENCES goal_feedback`，新库没有。News 若写入自己的反馈编号，旧库会被外键拒绝，新库会与 Words 撞号。这直接挡着 V2.2。
+
+### 数据迁移：只增不改
+
+新增公共反馈表，由青鸟统一发放 `E` 编号。
+
+```sql
+CREATE TABLE goal_evidence(
+  id INTEGER PRIMARY KEY, app TEXT NOT NULL, goal INTEGER NOT NULL REFERENCES goals,
+  body TEXT, revision INTEGER UNIQUE REFERENCES goal_evidence, created INTEGER NOT NULL
+);
+INSERT INTO goal_evidence SELECT id,'words',goal,body,revision,created FROM goal_feedback ORDER BY id;
+ALTER TABLE goals ADD COLUMN source INTEGER REFERENCES goal_evidence;
+UPDATE goals SET source=evidence WHERE evidence IS NOT NULL;
+CREATE UNIQUE INDEX goal_source ON goals(source);
+```
+
+- **编号不变。** `E7` 还是 `E7`，历史记录和模型调用里的引用仍然有效。
+- **不重建 `goals`。** 旧列 `evidence` 保留但不再写入。新旧两种表结构走同一段迁移。
+- **没有 `goal_feedback` 的新库**跳过回填。
+- `goal_feedback` 继续由 Words 保存批改号、单词和试验阶段，编号取自 `goal_evidence`。反馈原话以公共表为准，撤回时两处一起清空。
+- Words 的 `trial_rights` 视图改用 `goals.source`。Words 停用时不碰它，下次启用时重建。
+- `goal_grants` 的旧列默认值无法直接去掉，也不重建。代码写入授权时必须写明应用、动作和范围，由测试守住。
+- `goal_schema` 从 1 升到 2。旧代码会拒绝打开新库，回退要连同备份一起恢复。
+
+已在 v211 样本的内存副本上演练：补入一条 `E7` 后迁移，新写入的 News 反馈得到 `E8`，目标写入成功，外键检查为空。
+
+### 命令
+
+| 命令 | 改动 |
+|---|---|
+| `/aoa:goals grant G1 words 7 3` | 必须写应用名，参数由应用解析。旧写法 `grant G1 7 3` 报错并给出新写法 |
+| `/aoa:goals grant G1 news 7 3 1 flex` | 不变 |
+| `/aoa:goals revoke G1 <应用>` | 必须写应用名。应用停用或移走后仍可撤权 |
+| `/aoa:goals feedback <应用> …` | 新增应用名，后续参数由应用解析 |
+| `plan E1`、`correct E1`、`retract E1`、`resolve E1`、`history E1` | 写法不变，按编号找到所属应用 |
+
+未启用的应用不能获得新授权。News 继续保存自己的轮数、来源和时段，公共表记录授权是否有效。V2.2 的 News 反馈功能不在本次范围内，本次只保证它有地方可写。
+
+## 6. 耦合清单
+
+改造时逐项划掉。「阶段」对应第 8 节。
+
+| 位置 | 现在写死的内容 | 改成 | 阶段 |
+|---|---|---|---|
+| `justfile`、`core/config.ts`、`runtime/registry.ts` | `AOA_SESSIONS`、`requiresSessions` | 删除 | 1 |
+| `runtime/host.ts`、`apps/words/index.ts` | `coach.legacy`、单会话事件与工具 | 删除 | 1 |
+| `runtime/session-host.ts` | `assertCanDisable`、`checkLegacyWorkspace` | 删除 | 1 |
+| `runtime/telegram.ts` | `AOA_NEWS_TELEGRAM` 仅 News 模式、`AOA_NEWS_CHANNELS` | 删除（决定 2、3），旧变量给出提示 | 1 |
+| `core/goals.ts` | 默认 Words、`history`、`evidence`、`wordsEnabled`、撤权时特判 News | `GoalApp` 与 `goal_evidence` | 2 |
+| `runtime/host.ts` 目标命令 | 直接调用 Words 规划器和 News 授权 | `GoalApp.grant`，规划由应用自行调用模型 | 2 |
+| `core/config.ts` | `newsEnabled`、`wordsEnabled`、豆芽名字、Words 提示词、教练模型路径 | `prompt()`，其余移到 Words | 3 |
+| `core/prompts/main-agent.system.md` | `<!-- Words -->` | `<!-- Apps -->` | 3 |
+| `core/agent.ts` | `worker`、`researcher` 特判，工具与交卷文案 | `agents()`、`tools()` | 3 |
+| `core/notes.ts`、`/aoa:memory` | `words`、`news` 前缀 | 已登记的应用标识、`notes` | 3 |
+| `core/identity.ts` | 用两个应用的旧文件判断残留历史 | 检查 `context/apps/` 是否有内容，兼容旧布局 | 3 |
+| `runtime/db.ts` | `enqueue`、`claim`、`mail` 默认 `"words"` | 应用名必填 | 3 |
+| `runtime/db.ts` | `takeMail`、`expireSmalltalk`、`decide` | 移到 Words | 3 |
+| `runtime/heartbeat.ts` | 闲聊计时、任务来源文案 | `timers()`、`jobLabels` | 3 |
+| `/aoa:timer`、`/aoa:permissions`、Telegram 定时概览 | 两个应用各写一段 | `timers()`、`permissions()` | 3 |
+| `just/preflight.ts`、`just/model.ts` | 检查词表、教练模型 | `preflight()`、应用自己的配置路径 | 3 |
+| `runtime/session-host.ts` | 工具、未读、会话归属、网页、停用提示都调用 Words | `tools()`、`mail`、`web`、`status()` | 4 |
+| `runtime/host.ts` | 启动、轮询、关闭、审批、摘要、网页的专用分支 | 遍历 `AppRuntime` | 4 |
+| `/aoa:inbox resolve` | News 与 Words 各写一段核对逻辑 | `resolve()` | 4 |
+| `runtime/bridge.ts` | `statsSnapshot`、`round`、`quiz`、`skip` | 通用 `Display`，其余删除 | 4 |
+| `runtime/host.ts` 渲染器 | `renderStats` 识别词表统计 | 应用返回通用卡片或自带渲染函数 | 4 |
+| `mountHost(pi, provider)` | News 的测试替身作为宿主参数 | 按应用标识注入测试替身 | 4 |
+| `channels/tui/views.ts` | `newsOutboxCard`、`readBrief` | News 的 `mail.open` | 4 |
+| `channels/tui/command-editor.ts` | 命令正则里的应用名 | 由已登记命令生成 | 4 |
+| `runtime/telegram.ts`、`telegram-router.ts` | 保留词、`progressIds`、`startSite` | 应用声明、`channelReady()` | 4 |
+| `apps/news/database/schema.ts` | 在公共 `outbox` 上建 `one_news_delivery` 索引 | 加上 `app='news'` 条件，由 News 保留 | 4 |
+| `runtime/registry.ts` | `loadApp` 的 Words、News 类型重载 | 统一返回 `AppModule` | 5 |
+| `just/verify-autonomy.ts`、`verify-v21.ts`、`justfile` | 应用专用脚本 | 移到 `apps/<id>/just/`，原命令名保留 | 5 |
+
+**允许保留应用名的地方**：旧库迁移（`runtime/db.ts` 的归属回填、`runtime/migrate.ts`、`channels/telegram/index.ts` 的旧表搬迁、第 5 节的反馈回填）、测试、文档、`justfile` 中转发到应用目录的命令。
+
+## 7. 已确认的决定
+
+2026-12-22 用户确认全部按建议执行。
+
+| # | 问题 | 决定 | 理由 |
+|---|---|---|---|
+| 1 | 终端逐题作答要不要一起删除 | 删除 | `host.ts` 固定 `webOnly: true`，正式启动已经只能在网页作答，这条路径只有测试会走到。代价是改写一批测试，见 Stage 1。删除后契约不需要「应用接管终端输入」 |
+| 2 | 旧开关 `AOA_NEWS_TELEGRAM=on`（仅 News 使用 Telegram） | 退役，启动时提示改用 `context/channels.json` | 它要求宿主认识 News |
+| 3 | 旧变量 `AOA_NEWS_CHANNELS` | 退役，改用 `AOA_CHANNELS` | 同上 |
+| 4 | 单个应用启动失败时 | 停用该应用，青鸟继续启动 | 青鸟不应因应用而倒下。现有两项测试要求整体拒绝启动，需要改写 |
+| 5 | 目标命令必须写应用名，旧写法 `grant G1 7 3`、`revoke G1`、`feedback …` 失效 | 接受，报错时给出新写法 | 默认指向 Words 正是耦合所在 |
+| 6 | News 网页还有哪些没做完 | 用户未另列遗留项，按 Stage 1 的通用核对项收尾 | 从差异里看不出原计划 |
+| 7 | 工作区里其他未提交改动（`just apps list`、Words 提示词、`context/words.txt`、路线图） | 开工前分别提交。`context/words.txt` 是用户用 `just words tech` 选的词库，属有意改动 | 避免与改造混在一起 |
+
+闲聊到达后「把下一次输入导向该会话」是正在使用的功能，保留为通用会话接口。
+
+## 8. 实施计划
+
+共五个阶段，依次进行。每个阶段分成若干小提交，每次提交前 `just check` 和 `just test` 必须通过。阶段结束时再跑全部 `verify-*` 离线验收。
+
+**开始前**　退出 Pi，备份整个 `context/` 与模型配置。迁移只在临时副本演练，全部验收通过后才用于真实工作区。
+
+### Stage 1: 收尾与瘦身
+
+**Goal**: 提交 News 网页改动，退役单会话，先减代码再设计接口。
+
+1. News 收尾。核对工作台、归档首页、简报页的三种配色和手机宽度，以及筛选、朗读、导出、设置、断线恢复。修完发现的问题后单独提交。
+2. 删除单会话。`AOA_SESSIONS=off` 启动时报错，说明已退役；设为 `on` 或不设都正常启动。
+3. 按决定 1 删除终端作答路径。
+4. 按决定 2、3 删除 News 专用的 Telegram 开关。
+5. 更新 README 和相关 quickstart。
+
+**Success Criteria**: 工作区没有未提交的 News 改动；`runtime/` 与 `apps/words/` 中不再有单会话、`webOnly` 和仅 News 使用 Telegram 的分支。
+**Tests**: 在副本中同时停掉单会话、终端作答和停用检查后，330 项测试有 26 项失败：`session-host` 19 项、`cli` 3 项、`session-entry` 2 项、`news-host` 与 `v2` 各 1 项。其中单会话入口本身只影响 2 项，其余多数借用旧路径验证恢复、去重和审批，要改从网页入口验证，不能直接删除。只验证单会话的用例才删除。`news-skills` 中切换 `AOA_SESSIONS` 的用例和 `telegram-host` 的仅 News 用例不在这 26 项里，也要改。保留「旧单会话留下的任务由多会话接管」用例。
+**Status**: Not Started
+
+### Stage 2: 目标系统通用化
+
+**Goal**: 授权和反馈不再默认属于 Words，解除 V2.2 的阻塞。
+
+1. 先为第 5 节的迁移写失败测试，再加 `goal_evidence` 与 `goals.source`。
+2. 扩展 `GoalApp`，授权、反馈、历史和规划都经过它。Words 与 News 分别适配。
+3. 修改命令与补全，旧写法给出提示。同步更新 `tests/v2.test.ts`、`tests/goals-boundary.test.ts`、Words 目标测试、自主性测试夹具、`docs/v2-quickstart.md` 中的旧写法。
+
+**Success Criteria**: `core/goals.ts` 除反馈回填外不含应用名；示例应用能申请授权、保存反馈、提出子目标。
+**Tests**: v211 样本与新库都能迁移，重复执行无变化，中途失败整体回滚；两个应用都停用时也能迁移；`E` 编号不变；两个应用的反馈不撞号；停用期间撤权，恢复后仍然有效；未启用的应用不能获得授权。`just verify-v2` 与 `autonomy-offline` 通过。
+**Status**: Not Started
+
+### Stage 3: 契约与只读贡献
+
+**Goal**: 定下 `AppModule`、`AppRuntime`、`AppHost`，先迁移不影响会话的部分。
+
+1. 新增 `runtime/app-api.ts`，把现有简单应用写法接到适配层。
+2. 迁移提示词、子智能体、定时概览、权限、记忆、任务文案和启动检查。
+3. 去掉数据库函数的默认应用名，把 Words 专用函数移走。
+
+**Success Criteria**: 裸启动的提示词不含任何应用名；两个应用的定时、权限和子智能体信息都由应用自己提供。
+**Tests**: 四种启用组合下的提示词、`/aoa:agent`、`/aoa:timer`、`/aoa:permissions`、`/aoa:memory` 输出；原有 hello 应用用例不改即通过。
+**Status**: Not Started
+
+### Stage 4: 取消特权通道
+
+**Goal**: Words 与 News 改走 `AppRuntime`，宿主删除专用分支。
+
+1. 先迁移 News，它不占用会话，用来检验生命周期、网页、输出和 Telegram 接口。
+2. 再迁移 Words 的工具、任务归属、未读展示、网页和审批收尾。
+3. 加入应用启动失败时的隔离。
+
+**Success Criteria**: `host.ts` 与 `session-host.ts` 不含应用名；两个应用由同一段循环启动、轮询和关闭。
+**Tests**: 调研等待时完成批改；交卷去重、删词审批、重启恢复原题；简报只增加未读；Telegram 重放不重复投递；某个应用启动失败时，青鸟和另一个应用照常工作，失败应用的数据不变。
+**Status**: Not Started
+
+### Stage 5: 清单、守门与验收
+
+**Goal**: 让解耦由测试守住，不再靠自觉。
+
+1. 加入 `app.json`，启动前核对能力；去掉 `loadApp` 的类型重载；迁移应用专用脚本。
+2. 新增 `just verify-plugins`，收纳下节的守门测试。
+3. 更新 `apps/README.md`、项目 README、应用边界文档和路线图。
+4. 在真实工作区的副本上演练升级与回退，再用真实 Pi 验证四种组合。
+
+**Success Criteria**: 第 9 节全部通过。
+**Tests**: 见第 9 节。
+**Status**: Not Started
+
+## 9. 完成标准
+
+下列检查都写成自动测试。
+
+- [ ] **删得掉。** 副本中删除 `apps/words` 与 `apps/news` 后，对 `core`、`runtime`、`channels`、`services`、`extensions`、`just` 做类型检查并通过，青鸟正常启动和聊天。顶层 `tests/` 中的跨应用测试不在检查范围内。
+- [ ] **不加载。** 裸启动加载的应用文件为 0，不建应用数据表，提示词不含应用名。
+- [ ] **不点名。** 扫描 `core`、`runtime`、`channels`、`services`、`extensions`，除第 6 节允许的迁移代码外没有应用标识。这项从 Stage 2 起使用逐阶段缩短的例外名单，不允许新增。
+- [ ] **不偷引。** [依赖测试](../../tests/dependencies.test.ts) 目前放行仅类型引用，改为宿主对应用的任何引用都算违规。反向也检查：应用引用宿主只能经过 `runtime/app-api.ts`。
+- [ ] **接得上。** 一个测试用应用用到契约中的每个接口，包括工具、网页、定时概览、未读展示、Telegram 和目标授权，宿主代码零改动。
+- [ ] **越不了权。** 应用声明了未获准的能力时，在执行其代码前拒绝；未登记的目录不会加载。
+- [ ] **不丢数据。** 旧库升级后，身份、目标、授权、未读、练习进度和简报编号保持不变；停用再启用后仍可继续。
+
+## 10. 风险与回退
+
+| 风险 | 应对 |
+|---|---|
+| Words 与会话交织最深，迁移时可能串话或重复计分 | 放在 News 之后；先把相关行为固定成网页入口的测试再动代码 |
+| 目标迁移损坏授权关系 | 迁移在一个事务内完成；用 v211 样本、新库、含反馈和子目标的样本分别演练 |
+| 契约按两个应用量身定做，第三方仍用不上 | 测试用应用与契约同步编写，不等到最后 |
+| 改动面大，和其他会话冲突 | 实施期间只在一个会话里改 `core/`、`runtime/` 与两个应用 |
+
+代码按提交回退。Stage 2 之后的数据库不能给旧代码使用，回退时须把代码与 `context/` 备份一起恢复。
