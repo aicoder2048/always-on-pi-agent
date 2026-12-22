@@ -1,0 +1,7 @@
+{
+  "id": "news",
+  "name": "News",
+  "version": 2,
+  "capabilities": ["database", "goals", "jobs", "mail", "files", "tts", "model", "telegram", "web"],
+  "channels": ["tui", "telegram", "web"]
+}

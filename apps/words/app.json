@@ -1,0 +1,7 @@
+{
+  "id": "words",
+  "name": "Words",
+  "version": 1,
+  "capabilities": ["database", "goals", "sessions", "jobs", "mail", "files", "tts", "model", "tools", "telegram", "web"],
+  "channels": ["tui", "web", "telegram"]
+}

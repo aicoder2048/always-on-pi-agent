@@ -13,6 +13,7 @@ import type { Host } from "./bridge.ts";
 import { transaction } from "./db.ts";
 import { heartbeat, state as heartbeatState } from "./heartbeat.ts";
 import { agentName } from "../core/config.ts";
+import { appName } from "./registry.ts";
 import {
   decodeRichMessage,
   encodeRichMessage,
@@ -475,7 +476,7 @@ function buildCoreHostReceiver(
     const summaries = options.summaries?.() ?? [];
     if (summaries.length) {
       for (const item of summaries) {
-        lines.push(`${item.id[0].toUpperCase() + item.id.slice(1)}：${item.text}`);
+        lines.push(`${appName(item.id)}：${item.text}`);
       }
     } else if (options.apps.length) {
       lines.push(`已启用应用：${options.apps.join(" · ")}`);
@@ -525,7 +526,7 @@ function buildCoreHostReceiver(
     const lines = ["已启用 · " + options.apps.join(" · ")];
     for (const id of options.apps) {
       const text = summaries.get(id);
-      if (text) lines.push(`• ${id[0].toUpperCase() + id.slice(1)}：${text}`);
+      if (text) lines.push(`• ${appName(id)}：${text}`);
     }
     return lines.join("\n");
   }

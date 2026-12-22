@@ -7,10 +7,6 @@ import { agentName, fillTemplate, readModel, readText } from "../../core/config.
 import type { AppHost, AppRuntime, SubAgentSpec } from "../../runtime/app-api.ts";
 
 export const id = "news";
-export const version = 2;
-export const capabilities = ["database", "goals", "jobs", "mail", "files", "tts", "model", "telegram", "web"];
-export const channels = ["tui", "telegram", "web"];
-export const jobKinds = ["news"];
 
 export const jobLabels = { news: "News · 调研" };
 

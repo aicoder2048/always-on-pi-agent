@@ -44,7 +44,7 @@ Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动�
 
 ## 第三方应用接入
 
-在应用的 `channels`、`capabilities` 和 `apps/installed.json` 的 `allow` 中加入 `"telegram"`：
+在应用 `app.json` 的 `channels`、`capabilities` 和 `apps/installed.json` 的 `allow` 中加入 `"telegram"`：
 
 - **最简方式**：导出 `telegram(args, api): string`，自动注册 `/<id>`、Bot 菜单项以及「用 `<id>` …」自然语言触发。
 - **声明式多动作方式**：导出 `telegramActions: AppTelegramAction[]`，声明子命令、描述、自然语言关键词/示例与是否需要二次确认，无需修改宿主或渠道代码。

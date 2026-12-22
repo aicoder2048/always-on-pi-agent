@@ -16,14 +16,20 @@ export type { Row } from "../channels/tui/cards.ts";
 export type { AppApi } from "./capabilities.ts";
 export type { Display } from "./bridge.ts";
 
-/**
- * 应用与宿主之间的契约，写法见 apps/README.md。
- */
-export type AppModule = {
+/** `apps/<id>/app.json`。宿主先读它并核对能力，再执行应用代码。 */
+export type AppManifest = {
   id: string;
+  /** 显示名称。 */
+  name: string;
   version: number;
   capabilities: readonly string[];
   channels: readonly string[];
+};
+
+/**
+ * 应用与宿主之间的契约，写法见 apps/README.md。清单各项来自 app.json，其余由 index.ts 导出。
+ */
+export type AppModule = Omit<AppManifest, "name"> & {
   /** 命令在挂载扩展时登记，那时应用还没启动。值为函数时直接执行，为说明时交给 `run`。 */
   commands?: Record<string, AppCommand | { description: string }>;
   tasks?: Record<string, AppTask>;

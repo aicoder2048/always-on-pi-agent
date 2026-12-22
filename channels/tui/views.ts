@@ -2,6 +2,7 @@ import type { Identity } from "../../core/identity.ts";
 import type { LastPromptRecord } from "../../runtime/calls.ts";
 import type { Card, CardTone, Row } from "./cards.ts";
 import type { ConsoleApp } from "./console.ts";
+import { appName } from "../../runtime/registry.ts";
 
 export function parseIdentitySections(document: string): { heading: string; body: string }[] {
   const parts = document.trim().split(/^##[ \t]+/m).slice(1);
@@ -412,7 +413,7 @@ export function appHubCard(params: {
     { divider: true, label: "已登记应用", text: "" },
     ...entries.map(({ id, available, active, failure }): Row => {
       const app = views.get(id);
-      const label = id[0].toUpperCase() + id.slice(1);
+      const label = appName(id);
       if (failure) return { label, text: "✕ 启动失败 · 数据未动", tone: "error", detail: failure };
       const text = !available
         ? "✕ 不可用 · 未安装"
@@ -502,8 +503,6 @@ export function hostPermissionsCard(params: {
     hint: "/aoa:approvals 核对待审批动作    /aoa:goals 查看长期授权",
   };
 }
-
-export const appName = (id: string) => id[0].toUpperCase() + id.slice(1);
 
 export function appStatsCard(id: string, raw: string, hasWeb: boolean): Card {
   const name = appName(id);

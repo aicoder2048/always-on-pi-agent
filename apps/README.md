@@ -4,15 +4,17 @@
 
 ## 固定回执示例
 
-新建 `apps/hello/index.ts`。
+新建 `apps/hello/app.json`，写明标识、显示名称、数据版本、要用的能力和渠道。宿主先读它，应用停用时也能显示名称。
+
+```json
+{ "id": "hello", "name": "Hello", "version": 1, "capabilities": ["jobs", "mail"], "channels": ["tui"] }
+```
+
+再新建 `apps/hello/index.ts`。
 
 ```ts
 import type { AppApi } from "../../runtime/app-api.ts";
 
-export const id = "hello";
-export const version = 1;
-export const channels = ["tui"];
-export const capabilities = ["jobs", "mail"];
 export const summary = () => "问候服务准备就绪";
 export const commands = {
   hello: (_: string, api: AppApi) => "任务 #" + api.submit("greet", ""),
@@ -26,13 +28,15 @@ export const tasks = { greet: () => "固定回执" };
 { "id": "hello", "enabled": true, "allow": ["jobs", "mail"] }
 ```
 
+`allow` 是你准许的能力。`app.json` 要的超出 `allow`、缺项或标识对不上时，宿主不执行它的代码，只停用它。没有登记的目录不会加载。
+
 重启后在控制台或 `/aoa:app` 查看摘要，输入 `/aoa:hello`，稍等一秒用 `/aoa:outbox` 读取回执。[集成测试](../tests/app-boundaries.test.ts) 会在副本中自动完成这一步，另测重复命令和越权声明。应用启动失败时只停用它自己，用 `/aoa:app` 或 `/aoa:<标识>` 看原因，数据不变，修好后重启。
 
 控制台接受纯文本摘要，或返回 `{ text, shortcuts, timers }`。例如 `{ text: "问候服务准备就绪", shortcuts: ["/aoa:hello"] }`。快捷命令必须由该应用注册，省略时取前两条。应用自行管理定时器时，可通过 `timers: { active, paused }` 补充宿主未统计的数量。
 
 ## 数据和能力
 
-- `version` 为正整数。应用声明的能力须在安装清单允许范围内。普通应用通过 [AppApi](../runtime/capabilities.ts) 使用 `jobs` 的 `submit`、`mail` 的 `take`、`storage` 的 `get/put` 和 `files` 的 `read`。文件路径相对 `context/apps/<id>/`。
+- `version` 为正整数。普通应用通过 [AppApi](../runtime/capabilities.ts) 使用 `jobs` 的 `submit`、`mail` 的 `take`、`storage` 的 `get/put` 和 `files` 的 `read`。文件路径相对 `context/apps/<id>/`。
 - 可选的 `summary` 返回简短文字，可按已获能力调用 `get` 和 `read`。宿主会在刷新时调用它，避免写入或发起任务。
 - 任务只接收本次输入和取消信号。宿主在任务仍有效时提交结果。命令需声明 `tui`，由宿主统一登记为 `/aoa:` 加上命令名。没有与应用同名的命令时，宿主自动登记 `/aoa:<标识>` 查看统计，加 `open` 打开网页。Telegram 的私聊与管理权限需要专门接入，登记命令不会自动对外开放。
 - 能力 `database` 提供限定到本应用的数据库句柄，用来管理自己的表。[Words](words/README.md) 与 [News](news/README.md) 用它完成旧表迁移和事务。所有应用共用一个进程和 `context/memory.db`，只安装受信任的代码。依赖检查和应用接口提供逻辑隔离，无法沙箱化任意 Node.js 代码。
@@ -61,7 +65,7 @@ export function start({ api }: AppHost): AppRuntime {
 }
 ```
 
-这里的 `notes` 用到 `storage`，需同时加入 `capabilities` 和安装清单的 `allow`。
+这里的 `notes` 用到 `storage`，需同时加入 `app.json` 的 `capabilities` 和安装清单的 `allow`。
 
 | 成员 | 出现在哪里 |
 |---|---|
@@ -81,7 +85,7 @@ export function start({ api }: AppHost): AppRuntime {
 
 ## 需要单独准许的能力
 
-下表的能力同样要同时写进 `capabilities` 和安装清单的 `allow`。
+下表的能力同样要同时写进 `app.json` 的 `capabilities` 和安装清单的 `allow`。
 
 | 能力 | 用法 |
 |---|---|
@@ -109,7 +113,7 @@ export function start({ api }: AppHost): AppRuntime {
 
 ## 接入 Telegram
 
-在应用的 `channels`、`capabilities` 和安装清单的 `allow` 中都加入 `"telegram"`。例如让上面的 hello 应用响应管理员私聊的 `/hello 早上好`，再在入口导出以下函数。
+在 `app.json` 的 `channels`、`capabilities` 和安装清单的 `allow` 中都加入 `"telegram"`。例如让上面的 hello 应用响应管理员私聊的 `/hello 早上好`，再在入口导出以下函数。
 
 ```ts
 export function telegram(args: string, api: AppApi): string {

@@ -14,7 +14,7 @@ import {
 } from "../core/goals.ts";
 import { heartbeatMs, heartbeatCard, setHeartbeatState } from "./heartbeat.ts";
 import { notes, remember } from "../core/notes.ts";
-import { installed, loadApp } from "./registry.ts";
+import { appName, installed, loadApp } from "./registry.ts";
 import { transaction } from "./db.ts";
 import { complete, type Display, type Host } from "./bridge.ts";
 import { openSessionHost } from "./session-host.ts";
@@ -37,7 +37,6 @@ import {
 import { openInspector } from "../channels/tui/inspector.ts";
 import {
   appHubCard,
-  appName,
   appStatsCard,
   approvalsCard,
   callAuditCard,

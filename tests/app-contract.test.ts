@@ -6,10 +6,10 @@ import { workspace } from "./host-fixture.ts";
 // 一个测试用应用用到契约里的每个接口，宿主代码零改动。
 const garden = {
   allow: ["database", "jobs", "mail", "storage", "web", "telegram", "goals"],
+  manifest: { channels: ["tui", "web", "telegram"] },
   source: `
     import type { AppHost, AppRuntime } from "../../runtime/app-api.ts";
-    export const id = "garden", version = 1, channels = ["tui", "web", "telegram"];
-    export const capabilities = ["database", "jobs", "mail", "storage", "web", "telegram", "goals"];
+    const id = "garden";
     export const commands = { water: { description: "浇水" } };
     export const tasks = { water: (text: string) => "浇了 " + text };
     export function start(host: AppHost): AppRuntime {
@@ -120,8 +120,7 @@ const diary = {
     import { defineTool } from "@earendil-works/pi-coding-agent";
     import { Type } from "typebox";
     import type { AppHost, AppRuntime } from "../../runtime/app-api.ts";
-    export const id = "diary", version = 1, channels = ["tui"];
-    export const capabilities = ["database", "jobs", "mail", "sessions", "storage", "tools"];
+    const id = "diary";
     export const tools = { write_diary: "记一篇日记" };
     export const tasks = { page: (text: string) => "写好了 " + text };
     export const render = (view: { pages: number }, _theme: unknown, width: number) => ["共 " + view.pages + " 篇 · 宽 " + width];

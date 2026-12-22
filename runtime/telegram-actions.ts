@@ -7,6 +7,7 @@ import type {
   TelegramMessagePayload,
 } from "../channels/telegram/index.ts";
 import { agentName } from "../core/config.ts";
+import { appName } from "./registry.ts";
 
 export type IntentSource = "slash" | "nl-rule" | "nl-llm" | "callback" | "confirm" | "chat" | "blocked";
 
@@ -266,7 +267,7 @@ export class TelegramActionRegistry {
 
     for (const [app, actions] of byApp.entries()) {
       if (app === "core") continue;
-      const label = app[0].toUpperCase() + app.slice(1);
+      const label = appName(app);
       const commands = [...new Set(actions.map((a) => a.slash))].join(" · ");
       lines.push(`${label} · ${commands}`);
     }
@@ -296,7 +297,7 @@ export class TelegramActionRegistry {
       if (app === "core") continue;
       const primary = actions.find((a) => a.risk === "read") ?? actions[0];
       if (!primary) continue;
-      const label = app[0].toUpperCase() + app.slice(1);
+      const label = appName(app);
       const cb = `cb:run:${primary.id}`;
       if (cb.length <= 64) row2.push({ text: `🔹 ${label}`, callback_data: cb });
     }

@@ -95,7 +95,6 @@ const named: Record<string, number> = {
   "core/goals.ts": 2, // 旧库升级 · 授权列的历史默认值、反馈回填
   "runtime/db.ts": 7, // 旧库升级 · 归属回填
   "runtime/migrate.ts": 1, // 旧库升级 · 题单归属
-  "runtime/registry.ts": 4, // loadApp 的类型重载，第五阶段去掉
 };
 
 function hostFiles() {

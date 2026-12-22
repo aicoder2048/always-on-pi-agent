@@ -26,10 +26,6 @@ import { openPractice } from "./database/words-session.ts";
 export { renderStats as render } from "./ui/dashboard.ts";
 export { workerTools };
 export const id = "words";
-export const version = 1;
-export const capabilities = ["database", "goals", "sessions", "jobs", "mail", "files", "tts", "model", "tools", "telegram", "web"];
-export const channels = ["tui", "web", "telegram"];
-export { jobKinds } from "./database/access.ts";
 
 export const tools = { enqueue_task: "把请求交给 Inbox，等待子 Agent 执行。" };
 export const jobLabels = {

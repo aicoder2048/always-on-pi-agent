@@ -49,6 +49,21 @@ function stream(reply: Exclude<Reply, { hang: true }>) {
   return new Response(body + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
 }
 
+/** `manifest` 省略的项按 `allow`、版本 1 和终端渠道补齐，写成 null 则不放 app.json。 */
+export type FixtureApp = { allow: string[]; source: string; manifest?: Record<string, unknown> | null };
+
+/** 在当前目录装上一个应用。 */
+export function installApp(root: string, id: string, { allow, source, manifest = {} }: FixtureApp) {
+  const file = join(root, "apps/installed.json");
+  const list = JSON.parse(readFileSync(file, "utf8"));
+  writeFileSync(file, JSON.stringify([...list, { id, enabled: true, allow }]));
+  mkdirSync(join(root, "apps", id));
+  writeFileSync(join(root, "apps", id, "index.ts"), source);
+  if (!manifest) return;
+  const defaults = { id, name: id[0].toUpperCase() + id.slice(1), version: 1, capabilities: allow, channels: ["tui"] };
+  writeFileSync(join(root, "apps", id, "app.json"), JSON.stringify({ ...defaults, ...manifest }));
+}
+
 /**
  * 从扩展入口启动完整宿主。终端命令、本机网页、Telegram 和子智能体进程都走真实路径，
  * 只替换网络另一端：主模型与 Telegram 由内存应答，`pi` 命令换成 fixtures/pi.mjs。
@@ -57,25 +72,19 @@ function stream(reply: Exclude<Reply, { hang: true }>) {
 export function workspace(
   t: TestContext,
   env: NodeJS.ProcessEnv = {},
-  apps?: Record<string, { allow: string[]; source: string }>,
+  apps?: Record<string, FixtureApp>,
 ) {
   const cwd = process.cwd();
   const previous = process.env;
   const dir = mkdtempSync(join(tmpdir(), "aoa-host-entry-"));
   const script = resolve("apps/words/tests/fixtures/pi.mjs");
   if (apps) {
-    for (const name of ["runtime", "extensions", "core", "services", "channels", "apps", "package.json"])
+    for (const name of ["runtime", "extensions", "core", "services", "channels", "apps", "just", "package.json"])
       cpSync(name, join(dir, name), { recursive: true });
     mkdirSync(join(dir, "context"));
     cpSync("context/identity.example.md", join(dir, "context/identity.example.md"));
     symlinkSync(resolve("node_modules"), join(dir, "node_modules"));
-    const list = JSON.parse(readFileSync("apps/installed.json", "utf8"));
-    for (const [id, { allow, source }] of Object.entries(apps)) {
-      list.push({ id, enabled: true, allow });
-      mkdirSync(join(dir, "apps", id));
-      writeFileSync(join(dir, "apps", id, "index.ts"), source);
-    }
-    writeFileSync(join(dir, "apps/installed.json"), JSON.stringify(list));
+    for (const [id, app] of Object.entries(apps)) installApp(dir, id, app);
   } else for (const name of ["core/models", "core/prompts", "apps/words/models", "apps/words/prompts", "apps/words/skills", "apps/words/tools"])
     cpSync(name, join(dir, name), { recursive: true });
   writeFileSync(join(dir, "pi"), `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o700 });

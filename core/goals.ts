@@ -1,6 +1,6 @@
 import type { DatabaseSync as DB, SQLOutputValue } from "node:sqlite";
 import { transaction } from "../runtime/db.ts";
-import { installed } from "../runtime/registry.ts";
+import { appName, installed } from "../runtime/registry.ts";
 
 export type Goal = {
   id: number;
@@ -337,7 +337,7 @@ function details(db: DB, g: Goal) {
   for (const grant of db.prepare("SELECT * FROM goal_grants WHERE goal=? ORDER BY id DESC").all(g.id)) {
     const app = String(grant.app);
     if (registry?.has(app)) continue;
-    const name = app[0].toUpperCase() + app.slice(1);
+    const name = appName(app);
     const state =
       grant.revoked !== null ? "已撤回" : Number(grant.expires) <= Date.now() ? "已到期" : "等待启用";
     lines.push(`${name}.${grant.action} · ${state} · 截止 ${date(grant.expires)}`);

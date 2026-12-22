@@ -4,9 +4,7 @@ import { test, type TestContext } from "node:test";
 import { enqueue, mail } from "../runtime/db.ts";
 import { workspace } from "./host-fixture.ts";
 
-const source = (capabilities: string[]) => `
-  export const id = "pills", version = 1, channels = ["tui", "telegram"];
-  export const capabilities = ${JSON.stringify(capabilities)};
+const source = `
   export const start = () => ({
     mail: { card: ({ body }) => { if (body === "坏卡片") throw new Error("画不出来"); return { title: "吃药提醒", rows: [{ text: body }] }; } },
   });
@@ -17,7 +15,7 @@ function setup(t: TestContext, env: NodeJS.ProcessEnv = {}, capabilities = allow
   const c = workspace(
     t,
     { AOA_WORDS: "off", AOA_TELEGRAM_CHAT: "off", TELEGRAM_BOT_TOKEN: "123:stub", ...env },
-    { pills: { allow, source: source(capabilities) } },
+    { pills: { allow, manifest: { capabilities, channels: ["tui", "telegram"] }, source } },
   );
   writeFileSync("context/channels.json", JSON.stringify({ telegram: { chatIds: ["7"], notify: true } }));
   return {

@@ -14,7 +14,7 @@ import { systemPrompt } from "../core/agent.ts";
 import { agentName, readModel } from "../core/config.ts";
 import { transaction } from "./db.ts";
 import type { Display, LiveApp } from "./app-api.ts";
-import { appName } from "../channels/tui/views.ts";
+import { appName } from "./registry.ts";
 import {
   createPiRuntime,
   openSessionManager,

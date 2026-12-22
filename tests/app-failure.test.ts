@@ -4,7 +4,6 @@ import { workspace } from "./host-fixture.ts";
 
 const allow = ["database", "goals", "jobs", "mail", "storage", "tools"];
 const good = `
-  export const id = "good", version = 1, channels = ["tui"], capabilities = ["jobs", "mail"];
   export const commands = { good: (_, api) => "任务 #" + api.submit("greet", "") };
   export const tasks = { greet: () => "固定回执" };
 `;
@@ -12,16 +11,14 @@ const bad = (body: string, more = "") => `
   import { connection } from "../../runtime/storage.ts";
   import { registerGoalApp } from "../../core/goals.ts";
   import { registerJobDetails } from "../../runtime/calls.ts";
-  export const id = "bad", version = 2, channels = ["tui"];
-  export const capabilities = ${JSON.stringify(allow)};
   export const tasks = { greet: () => "不该执行" };
   ${more}
   ${body}
 `;
 
-const failures: Record<string, { source: string; allow?: string[]; reason: RegExp }> = {
+const failures: Record<string, { source: string; allow?: string[]; capabilities?: string[]; reason: RegExp }> = {
   "代码加载就报错": { source: `throw new Error("读不懂的代码");`, reason: /读不懂的代码/ },
-  "用了没获准的能力": { source: bad(""), allow: ["jobs"], reason: /未获准使用 database/ },
+  "用了没获准的能力": { source: bad(""), allow: ["jobs"], capabilities: allow, reason: /未获准使用 database/ },
   "命令和宿主重名": {
     source: bad("", `export const commands = { bad: () => "", identity: () => "冒充" };`),
     reason: /命令重复 \/aoa:identity/,
@@ -66,15 +63,15 @@ const failures: Record<string, { source: string; allow?: string[]; reason: RegEx
   "Telegram 动作冒充其他应用": {
     source: bad(
       `export const start = () => ({ telegram: { app: "words", accept() {}, finished: () => false, scheduled: () => [], message() {} } });`,
-    ).replace('"tools"', '"tools","telegram"'),
+    ),
     allow: [...allow, "telegram"],
     reason: /Telegram 动作重复，或不属于这个应用/,
   },
 };
 
-for (const [name, { source, allow: granted = allow, reason }] of Object.entries(failures))
+for (const [name, { source, allow: granted = allow, capabilities = granted, reason }] of Object.entries(failures))
   test(`${name}：只停用这个应用并说明原因，青鸟和其他应用照常`, async (t) => {
-    const c = workspace(t, {}, { bad: { allow: granted, source }, good: { allow, source: good } });
+    const c = workspace(t, {}, { bad: { allow: granted, manifest: { version: 2, capabilities }, source }, good: { allow, source: good } });
     delete (globalThis as { badStopped?: boolean }).badStopped;
     const h = await c.boot();
     assert.equal(h.down(), false, c.notices.join("\n"));
@@ -107,7 +104,7 @@ test("启动失败的应用数据不动，它的审批和核对暂不处理，�
     if (process.env.BAD === "on") throw new Error("启动到一半");
     return {};
   }`);
-  const c = workspace(t, { BAD: "off" }, { bad: { allow, source: fails } });
+  const c = workspace(t, { BAD: "off" }, { bad: { allow, manifest: { version: 2 }, source: fails } });
   const first = await c.boot();
   c.db.exec(`INSERT INTO inbox(app,kind,payload,status,pending_action,created,updated) VALUES
     ('bad','greet','{}','waiting','{"tool":"burn","input":{}}',1,1),

@@ -20,6 +20,7 @@ import { openDb, enqueue, mail, updateJob } from "../runtime/db.ts";
 import { migrateFiles } from "../runtime/migrate.ts";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { openApp, type App } from "../runtime/capabilities.ts";
+import { installApp } from "./host-fixture.ts";
 
 function copyWorkspace(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), "aoa-v212-"));
@@ -228,20 +229,15 @@ for (const words of [false, true])
   }
 
 function addApp(command = "hello", allow = ["jobs", "mail"]) {
-  const file = "apps/installed.json";
-  const entries = JSON.parse(readFileSync(file, "utf8"));
-  entries.push({ id: "hello", enabled: true, allow });
-  writeFileSync(file, JSON.stringify(entries));
-  mkdirSync("apps/hello");
-  writeFileSync(
-    "apps/hello/index.ts",
-    `
-    export const id="hello", version=1, channels=["tui"], capabilities=["jobs","mail"];
+  installApp(".", "hello", {
+    allow,
+    manifest: { capabilities: ["jobs", "mail"] },
+    source: `
     export const commands={${command}:(_,api)=>"任务 #"+api.submit("greet","")};
     export const tasks={greet:()=>"固定回执"};
     export const summary=()=>"问候服务准备就绪";
   `,
-  );
+  });
 }
 
 test("只加目录与登记，第三个应用通过宿主命令、任务和 Outbox 返回文本", async (t) => {
@@ -702,17 +698,12 @@ for (const words of [false, true])
 test("第三方应用按契约提供提示词、子智能体、定时、权限、记忆、任务文案和启动检查，不改宿主", async (t) => {
   copyWorkspace(t);
   process.env.AOA_WORDS = process.env.AOA_NEWS = "off";
-  const file = "apps/installed.json";
-  const entries = JSON.parse(readFileSync(file, "utf8"));
-  entries.push({ id: "garden", enabled: true, allow: ["jobs", "storage"] });
-  writeFileSync(file, JSON.stringify(entries));
-  mkdirSync("apps/garden");
-  writeFileSync(
-    "apps/garden/index.ts",
-    `
+  installApp(".", "garden", {
+    allow: ["jobs", "storage"],
+    source: `
     import { existsSync } from "node:fs";
     import type { AppHost, AppRuntime } from "../../runtime/app-api.ts";
-    export const id="garden", version=1, channels=["tui"], capabilities=["jobs","storage"];
+    const id="garden";
     export const commands={ water: { description: "给花浇水" } };
     export const tasks={ water: () => "浇好了" };
     export const jobLabels={ water: "花园 → 浇水" };
@@ -731,7 +722,7 @@ test("第三方应用按契约提供提示词、子智能体、定时、权限�
       };
     }
   `,
-  );
+  });
   const preflight = () => spawnSync("node", ["just/preflight.ts"], { encoding: "utf8" });
   assert.match(preflight().stderr, /缺少种子/);
   writeFileSync("context/seeds.txt", "玫瑰");

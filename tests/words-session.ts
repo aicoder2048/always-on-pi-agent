@@ -1,9 +1,12 @@
-import * as words from "../apps/words/index.ts";
+import * as code from "../apps/words/index.ts";
 import type { createWordsWeb } from "../apps/words/database/words-web.ts";
 import type { HostContext, LiveApp } from "../runtime/app-api.ts";
 import { openApp } from "../runtime/capabilities.ts";
 import { transaction } from "../runtime/db.ts";
+import { readManifest } from "../runtime/registry.ts";
 import { openSessionHost, type HostOptions } from "../runtime/session-host.ts";
+
+const words = { ...code, ...readManifest("words") };
 
 type Options = Omit<HostOptions, "open"> & {
   unit: HostContext["unit"];
