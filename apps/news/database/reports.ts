@@ -4,7 +4,7 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync as DB } from "node:sqlite";
 import { finish, nextMorning } from "./schema.ts";
-import { heatLabel, titleOnly } from "../heat.ts";
+import { heatLabel, hottest, titleOnly } from "../heat.ts";
 import { briefMarkdown } from "../web/markdown.ts";
 import { citationsOf } from "./publication.ts";
 import type { Brief, Finding, Pick, Research, Terms } from "../types.ts";
@@ -89,6 +89,9 @@ export function completeBrief(db: DB, input: Research, brief: Extract<Brief, { k
   const bare = new Set(input.sources.filter(titleOnly).map((s) => s.id));
   const isFlash = ({ sources }: { sources: string[] }) => sources.every((id) => bare.has(id));
   const flashes = brief.topics.filter(isFlash);
+  const top = hottest(input.sources);
+  if (top && !brief.topics.some(({ sources }) => sources.includes(top.id)))
+    flashes.push({ title: top.title, what: "本期互动最多的讨论，正文没有展开。", sources: [top.id] });
   const main = brief.topics.filter((topic) => !isFlash(topic));
   const cited = [...new Set([...main, ...flashes].flatMap((topic) => topic.sources))];
   const references = cited.map((id) => reference(input, id));

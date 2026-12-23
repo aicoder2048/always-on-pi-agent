@@ -298,6 +298,21 @@ test("说不出看点时可以不写为什么值得看", async (t) => {
   assert.equal(parseReport(report).findings.length, 1);
 });
 
+test("模型漏掉互动最多的一条时，程序把它补进快讯，写了就不重复补", async (t) => {
+  const { db, news, reply, run } = await setup(t);
+  reply.brief = { ...written, topics: [{ ...written.topics[0], sources: ["S2"] }] };
+  news.command("news", "1");
+  await run();
+  const [report] = readReports(db);
+  assert.match(report.body, /快讯 · Agent 1\n本期互动最多的讨论[^\n]*\n\[S1\]/);
+  assert.deepEqual(report.citations.map((s) => s.id), ["S2", "S1"]);
+  assert.match(parseReport(report).sections.find((s) => s.heading === "快讯")!.html, /item\?id=1"/);
+  reply.brief = { ...written, topics: [{ ...written.topics[0], title: "另一件事" }] };
+  news.command("news", "1");
+  await run(1);
+  assert.doesNotMatch(readReports(db)[0].body, /快讯/);
+});
+
 test("全部只有标题时仍出简报，只有快讯", async (t) => {
   const { db, news, reply, run } = await setup(t);
   reply.bare = [1, 2];

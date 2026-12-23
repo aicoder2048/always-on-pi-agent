@@ -343,6 +343,17 @@ test("写稿时只给模型相对热度和新旧，不给目标、链接和热�
   assert.doesNotMatch(JSON.stringify(seen), /绝密|https:|99|points/);
 });
 
+test("互动最多的一条告诉模型必须写，互动太少时不强求", () => {
+  const must = (...points: (number | null)[]) => {
+    const sources = points.map((n, i) => source(i + 1, { heat: n === null ? null : { points: n } }));
+    return JSON.parse(briefInput({ ...research, sources })).mustCover;
+  };
+  assert.equal(must(30, 116, 50), "S2");
+  assert.equal(must(20, null), "S1");
+  assert.equal(must(19, 3), undefined);
+  assert.equal(must(null), undefined);
+});
+
 test("评论交给模型，有评论的材料不算只有标题", () => {
   const bare = { excerpt: "仅标题 Agent" };
   const sources = [source(1, { ...bare, comments: ["太贵了"] }), source(2, bare), source(3)];

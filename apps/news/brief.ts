@@ -1,6 +1,6 @@
 import { Type } from "typebox";
 import { Value } from "typebox/value";
-import { heatLevels, heatTotal, titleOnly } from "./heat.ts";
+import { heatLevels, heatTotal, hottest, titleOnly } from "./heat.ts";
 import { normalize } from "./research.ts";
 import type { Brief, Research, Source, Terms } from "./types.ts";
 
@@ -123,6 +123,7 @@ export function briefInput({ now, topic, history, sources }: Research) {
     interest: topic,
     otherInterests: history?.interests ?? [],
     recentTopics: history?.topics ?? [],
+    mustCover: hottest(sources)?.id,
     sources: sources.map((s, i) => ({
       id: s.id,
       title: s.title,

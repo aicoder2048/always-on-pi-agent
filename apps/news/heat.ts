@@ -31,6 +31,13 @@ export function heatTotal(heat: Heat | null | undefined) {
   return heat ? Object.values(heat).reduce((sum, n) => sum + n, 0) : -1;
 }
 
+const HOT = 20;
+/** 本期互动最多的一条，简报必须提到。互动不到 20 次的算不上热点。 */
+export function hottest(sources: Source[]) {
+  const top = sources.toSorted((a, b) => heatTotal(b.heat) - heatTotal(a.heat))[0];
+  return top && heatTotal(top.heat) >= HOT ? top : undefined;
+}
+
 export function heatLabel(heat: Heat | null | undefined) {
   if (!heat) return "热度未知";
   return (Object.keys(units) as Unit[])
