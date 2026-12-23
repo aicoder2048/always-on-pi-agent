@@ -14,7 +14,7 @@ export function installNews(db: DB, grant?: (goal: number, args: string[]) => st
   transaction(db, () => {
     if (
       db.prepare("SELECT 1 FROM sqlite_schema WHERE name='news_schema'").get() &&
-      ![1, 2].includes(Number(db.prepare("SELECT max(version) v FROM news_schema").get()?.v))
+      ![1, 2, 3].includes(Number(db.prepare("SELECT max(version) v FROM news_schema").get()?.v))
     )
       throw new Error("不支持此 News 数据版本。");
     db.exec(`
@@ -86,6 +86,8 @@ export function installNews(db: DB, grant?: (goal: number, args: string[]) => st
         ALTER TABLE news_runs ADD COLUMN schedule_id INTEGER REFERENCES news_schedules;
         UPDATE news_schema SET version=2;
       `);
+    const outdated = db.prepare("SELECT version FROM news_schema").get()?.version === 2;
+    if (outdated) db.exec("ALTER TABLE news_sources ADD COLUMN heat TEXT; UPDATE news_schema SET version=3");
 
     for (const r of db
       .prepare(
@@ -111,6 +113,10 @@ export function installNews(db: DB, grant?: (goal: number, args: string[]) => st
           )
           .all(),
     });
+    // 简报会发出拓展的搜索词，每源次数也变多，旧授权不能自动沿用。
+    if (outdated)
+      for (const old of db.prepare("SELECT id FROM news_grants WHERE revoked IS NULL").all())
+        revoke(db, Number(old.id), "简报的检索范围已变大，请重新授权");
   });
 }
 
@@ -249,7 +255,7 @@ export function grantDetails(db: DB, goal: number) {
     ]
       .filter(Boolean)
       .join(" · "),
-    `${g.source} · ${g.flex ? "自定义时段" : "每日 09:00"} · 每轮最多选题 1 次、撰写 1 次、每源检索 2 次`,
+    `${g.source} · ${g.flex ? "自定义时段" : "每日 09:00"} · 每轮最多拓展 1 次、撰写 1 次、每源检索 4 次`,
     g.skip && `上次跳过 · ${g.skip}`,
   ]
     .filter(Boolean)

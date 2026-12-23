@@ -31,8 +31,9 @@ export function agents(store: NewsStore, mainModel: string): SubAgentSpec[] {
   }
   const paragraphs: string[] = [];
   for (const [stage, label] of [
-    ["pick", "选题 (Researcher · pick)"],
-    ["write", "撰写 (Writer · write)"],
+    ["expand", "拓展 (Researcher · expand)"],
+    ["brief", "简报 (Writer · brief)"],
+    ["write", "调研 (Writer · write)"],
   ] as const) {
     try {
       const path = `apps/news/prompts/${stage}.md`;
@@ -61,11 +62,11 @@ export function agents(store: NewsStore, mainModel: string): SubAgentSpec[] {
       app: id,
       role: "Researcher / Writer",
       title: "调研与撰写助手",
-      summary: "选题筛选（pick）与事实调研撰写（write）",
+      summary: "拓展搜索词（expand）、写简报（brief）与指定主题调研（write）",
       model,
       modelHint: "core/models/main-agent.md",
-      promptPath: "apps/news/prompts/pick.md · apps/news/prompts/write.md",
-      promptParagraphs: paragraphs.length ? paragraphs : ["News 选题与撰写系统提示词"],
+      promptPath: "apps/news/prompts/expand.md · apps/news/prompts/brief.md · apps/news/prompts/write.md",
+      promptParagraphs: paragraphs.length ? paragraphs : ["News 拓展、简报与调研系统提示词"],
       contextSummary: `活跃兴趣 ${stats.interests} · 简报 ${stats.reports} · ${sourceSummary}`,
       contextRows: [
         {
@@ -74,10 +75,11 @@ export function agents(store: NewsStore, mainModel: string): SubAgentSpec[] {
           tone: "accent",
         },
         { label: "检索来源", text: sourceSummary },
-        { label: "选题阶段", text: "输入当前兴趣、授权范围、本轮线索标题摘要与既往问题（pick）。" },
-        { label: "撰写阶段", text: "输入本轮核实材料 S1..Sn、去重标记与上一期简报变化（write）。" },
+        { label: "拓展阶段", text: "输入当前兴趣、写过的主题和近期用过的搜索词（expand）。" },
+        { label: "简报阶段", text: "输入最近 7 天的材料、相对热度与写过的主题（brief）。" },
+        { label: "调研阶段", text: "指定主题时，输入本轮核实材料 S1..Sn、去重标记与上一期简报变化（write）。" },
       ],
-      contextHint: "联网检索由宿主代码执行；模型仅基于传入材料做受限 JSON 选题与撰写。",
+      contextHint: "联网检索由宿主代码执行；模型仅基于传入材料做受限 JSON 拓展与撰写。",
       toolsSummary: "无（受限 JSON）",
       toolsRows: toolRows,
       toolsHint: "/aoa:goals 查看 News 授权额度    /aoa:news open 查看调研详情",

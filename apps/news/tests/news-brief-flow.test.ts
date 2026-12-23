@@ -1,0 +1,253 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { openDb } from "../../../runtime/db.ts";
+import { webActions } from "../../../runtime/web-actions.ts";
+import { goalsCommand, installGoals } from "../../../core/goals.ts";
+import { setNewsClock } from "../clock.ts";
+import { newsWeb } from "../database/web.ts";
+import { beginStage, claimNews, installNews, saveStage } from "../database/state.ts";
+import { createDelivery } from "../delivery.ts";
+import { createNews } from "../engine.ts";
+import { completion } from "../telegram/completion.ts";
+import { notices } from "../database/access.ts";
+import { readReports } from "../web/reports.ts";
+import { parseReport, renderReport } from "../web/report-page.ts";
+import type { Brief, Provider, Research, Source } from "../types.ts";
+
+const material = (n: number, now: number): Source => ({
+  id: "S" + n,
+  title: "Agent " + n,
+  url: "https://news.ycombinator.com/item?id=" + n,
+  origin: "https://example.com/" + n,
+  published: new Date(now - 3600000).toISOString(),
+  excerpt: "Excerpt " + n,
+  fingerprint: "f" + n,
+  fetched: now,
+  heat: n === 2 ? null : { points: 94, comments: 58 },
+});
+const written: Extract<Brief, { kind: "brief" }> = {
+  kind: "brief",
+  title: "架构还重要吗",
+  summary: "最近在聊架构与分工。",
+  topics: [
+    { title: "AI 写代码后的架构", what: "有人提问。", views: "看法不一。", why: "关系到分工。", sources: ["S1"] },
+    { title: "多智能体工作台", what: "新工具公开。", why: "可以少切窗口。", sources: ["S1", "S2"] },
+  ],
+  coverage: "只看了一个社区。",
+};
+
+async function setup(t: TestContext) {
+  const cwd = process.cwd();
+  const dir = mkdtempSync(join(tmpdir(), "news-brief-"));
+  process.chdir(dir);
+  const db = openDb(":memory:");
+  let now = new Date(2026, 11, 22, 8).getTime();
+  setNewsClock(db, () => now);
+  installGoals(db, "bird");
+  await goalsCommand(db, "new 了解智能体");
+  const seen: { stage: string; input: Research }[] = [];
+  const reply: { brief: Brief; items: number[] } = { brief: written, items: [1, 2] };
+  const provider: Provider = {
+    name: "mock",
+    model: "stub",
+    async expand(input) {
+      seen.push({ stage: "expand", input: structuredClone(input) });
+      return { kind: "terms", terms: ["agents", "software factory", "agent cost"], why: "三个角度" };
+    },
+    async search(input) {
+      seen.push({ stage: "search", input: structuredClone(input) });
+      return input.direct
+        ? [{ ...material(input.sources.length + 1, now), title: "更多", url: "https://dev.to/a/b", fingerprint: "new" }]
+        : reply.items.map((n) => material(n, now));
+    },
+    async brief(input) {
+      seen.push({ stage: "brief", input: structuredClone(input) });
+      return reply.brief;
+    },
+    async pick() {
+      throw new Error("简报不应走问题追踪");
+    },
+    async write(input) {
+      seen.push({ stage: "write", input: structuredClone(input) });
+      return { kind: "report", summary: "深入结果", changes: "补充", sources: ["S1"] };
+    },
+  };
+  const news = createNews(db, "v1", provider);
+  const delivery = createDelivery(db, news, { AOA_NEWS_TTS: "off" });
+  t.after(async () => {
+    await news.close();
+    await delivery.close();
+    db.close();
+    process.chdir(cwd);
+    rmSync(dir, { recursive: true, force: true });
+  });
+  news.command("interest", "add Software Factory");
+  news.command("interest", "add Robot");
+  const run = async (hours = 0) => {
+    now += hours * 3600000;
+    news.poll();
+    await news.idle();
+  };
+  const web = newsWeb(db, news, delivery.archive);
+  let n = 0;
+  const receipts = webActions(db);
+  const act = (action: string, objectId: string, args = {}) =>
+    receipts.apply("news", web, { action, objectId, args, requestId: String(++n) });
+  return { db, news, seen, reply, run, web, act };
+}
+
+test("兴趣走拓展、检索、写简报三步，每个主题入库，热度随材料保存", async (t) => {
+  const { db, news, seen, run } = await setup(t);
+  assert.match(news.command("news", "1"), /拓展 1 次、撰写 1 次、每源检索 4 次/);
+  await run();
+  assert.deepEqual(
+    seen.map((s) => s.stage),
+    ["expand", "search", "brief"],
+  );
+  assert.deepEqual(seen[0].input.history?.interests, ["Robot"]);
+  assert.deepEqual(seen[1].input.terms, ["agents", "software factory", "agent cost"]);
+  assert.deepEqual(seen[2].input.sources[0].heat, { points: 94, comments: 58 });
+  assert.equal(db.prepare("SELECT outcome FROM news_runs").get()!.outcome, "report");
+  assert.deepEqual(
+    db
+      .prepare("SELECT question,state FROM news_questions ORDER BY id")
+      .all()
+      .map((q) => [q.question, q.state]),
+    [
+      ["AI 写代码后的架构", "topic"],
+      ["多智能体工作台", "topic"],
+    ],
+  );
+  assert.equal(db.prepare("SELECT count(*) n FROM outbox WHERE app='news' AND status='unread'").get()!.n, 1);
+  assert.match(news.command("news", "show 1"), /搜索词 · agents、software factory、agent cost · 三个角度/);
+});
+
+test("第二期看得到写过的主题、用过的词和引用过的材料", async (t) => {
+  const { db, news, seen, reply, run } = await setup(t);
+  news.command("news", "1");
+  await run();
+  reply.items = [];
+  news.command("news", "1");
+  await run(1);
+  const { input } = seen.findLast((s) => s.stage === "search")!;
+  assert.deepEqual(input.history?.topics.toSorted(), ["AI 写代码后的架构", "多智能体工作台"].toSorted());
+  assert.deepEqual(input.history?.terms, ["agents", "software factory", "agent cost"]);
+  assert.deepEqual(input.previous.map((s) => s.title).toSorted(), ["Agent 1", "Agent 2"]);
+  const last = db.prepare("SELECT outcome,reason FROM news_runs ORDER BY job_id DESC").get()!;
+  assert.deepEqual({ ...last }, { outcome: "quiet", reason: "最近 7 天没有新的相关材料。" });
+  assert.equal(seen.filter((s) => s.stage === "brief").length, 1);
+});
+
+test("拓展后重启接着检索，不重新拓展，也不多扣一轮", async (t) => {
+  const { db, news } = await setup(t);
+  news.command("news", "1");
+  const first = claimNews(db, "mock", true)!;
+  assert.equal(first.next, "expand");
+  assert.ok(beginStage(db, first, "expand"));
+  saveStage(db, first, "expand", { kind: "terms", terms: ["a1", "b1", "c1"], why: "x" });
+  installNews(db);
+  db.exec("UPDATE inbox SET status='pending' WHERE status='running'");
+  const second = claimNews(db, "mock", true)!;
+  assert.equal(second.job, first.job);
+  assert.equal(second.next, "search");
+  assert.deepEqual(second.terms, ["a1", "b1", "c1"]);
+  assert.equal(second.pick, undefined);
+});
+
+test("定时授权按简报运行，不留下待跟踪问题，下一个兴趣照常轮换", async (t) => {
+  const { db, news, seen, run } = await setup(t);
+  news.command("news", "grant G1 7 3 1,2");
+  await run(1);
+  await run(24);
+  assert.deepEqual(
+    seen.filter((s) => s.stage === "expand").map((s) => s.input.topic),
+    ["Software Factory", "Robot"],
+  );
+  assert.equal(db.prepare("SELECT used FROM news_grants").get()!.used, 2);
+  assert.equal(db.prepare("SELECT count(*) n FROM news_questions WHERE state='waiting'").get()!.n, 0);
+});
+
+test("页面逐个展示主题，热度和日期来自材料，可朗读", async (t) => {
+  const { db, news, run } = await setup(t);
+  news.command("news", "1");
+  await run();
+  const [report] = readReports(db);
+  const parsed = parseReport(report);
+  assert.equal(parsed.title, "架构还重要吗");
+  assert.deepEqual(
+    parsed.findings.map((f) => f.lead),
+    ["AI 写代码后的架构", "多智能体工作台"],
+  );
+  const html = parsed.sections.map((s) => s.html).join("");
+  assert.match(html, /大家怎么看[^]*看法不一/);
+  assert.match(html, /为什么值得看[^]*关系到分工/);
+  assert.match(html, /Hacker News · 12月22日 · 94 分 · 58 评论/);
+  assert.match(html, /热度未知/);
+  const spoken = parsed.blocks.map((b) => b.text).join("\n");
+  assert.match(spoken, /有人提问/);
+  assert.doesNotMatch(spoken, /94|热度未知|S1/);
+  assert.match(renderReport(report, parsed, {}), /架构还重要吗/);
+});
+
+test("点主题才发起深入调研，带上简报引用的材料，能找回原简报", async (t) => {
+  const { db, news, seen, run, web, act } = await setup(t);
+  news.command("news", "1");
+  await run();
+  const detail = () => web.read("report", "1") as { topics: { id: number; question: string; state: string }[] };
+  assert.deepEqual(
+    detail().topics.map((x) => [x.question, x.state]),
+    [
+      ["AI 写代码后的架构", "topic"],
+      ["多智能体工作台", "topic"],
+    ],
+  );
+  assert.equal((web.snapshot() as { suggestions: unknown[] }).suggestions.length, 0);
+  const { id, question } = detail().topics[1];
+  assert.throws(() => act("research-follow", String(id), { topic: "别的", source: "mock" }), /已变更/);
+  act("research-follow", String(id), { topic: question, source: "mock" });
+  assert.equal(detail().topics[1].state, "followed");
+  await run();
+  const { input } = seen.findLast((s) => s.stage === "write")!;
+  assert.equal(input.direct, true);
+  assert.deepEqual(
+    input.sources.map((s) => [s.id, s.title]),
+    [
+      ["S1", "Agent 1"],
+      ["S2", "Agent 2"],
+      ["S3", "更多"],
+    ],
+  );
+  assert.equal(db.prepare("SELECT previous FROM news_reports WHERE job_id=2").get()!.previous, 1);
+});
+
+test("Telegram 完成通知列出本期主题", async (t) => {
+  const { db, news, run } = await setup(t);
+  news.command("news", "1");
+  await run();
+  const hooks = { command: () => "", canNotify: () => true, origin: () => undefined, audioPending: () => false };
+  const message = completion(notices(db), 1, hooks, undefined, true);
+  assert.ok(message);
+  assert.match(message.text, /Software Factory[^]*• AI 写代码后的架构\n• 多智能体工作台/);
+  assert.doesNotMatch(message.text, /有人提问/);
+});
+
+test("旧库升级后内容不变，旧授权因检索范围变大而停下，重复升级不再动它", async (t) => {
+  const { db, news, run } = await setup(t);
+  news.command("news", "topic 旧主题");
+  await run();
+  news.command("news", "grant G1 7 3 1");
+  const before = JSON.stringify(db.prepare("SELECT * FROM news_reports").all());
+  db.exec("ALTER TABLE news_sources DROP COLUMN heat; UPDATE news_schema SET version=2");
+  installNews(db);
+  assert.equal(db.prepare("SELECT version FROM news_schema").get()!.version, 3);
+  assert.equal(JSON.stringify(db.prepare("SELECT * FROM news_reports").all()), before);
+  assert.equal(db.prepare("SELECT heat FROM news_sources").get()!.heat, null);
+  assert.match(news.command("news", "status"), /已撤回[^]*检索范围/);
+  assert.match(news.command("news", "grant G1 7 3 1"), /授权 N2/);
+  installNews(db);
+  assert.equal(db.prepare("SELECT revoked FROM news_grants WHERE id=2").get()!.revoked, null);
+  assert.equal(readReports(db)[0].citations[0].heat ?? null, null);
+});

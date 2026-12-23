@@ -4,7 +4,8 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync as DB } from "node:sqlite";
 import { finish, nextMorning } from "./schema.ts";
-import type { Finding, Pick, Research } from "../types.ts";
+import { heatLabel } from "../heat.ts";
+import type { Brief, Finding, Pick, Research, Terms } from "../types.ts";
 
 export function normalized(text: string) {
   return text
@@ -80,6 +81,57 @@ export function savePick(db: DB, input: Research, pick: Exclude<Pick, { kind: "w
   );
 }
 
+/** 每个主题存成一行，状态为 topic，needed 记它引用的材料编号，点「深入调研」时用。 */
+export function completeBrief(db: DB, input: Research, brief: Extract<Brief, { kind: "brief" }>) {
+  const { job, interest = null, grant = null } = input;
+  const cited = [...new Set(brief.topics.flatMap((topic) => topic.sources))];
+  const references = cited.map((id) => reference(input, id));
+  const previous = db
+    .prepare("SELECT max(p.id) id FROM news_reports p JOIN news_runs r USING(job_id) WHERE r.interest=?")
+    .get(interest)!.id;
+  const body = [
+    `任务 #${job} · ${input.topic}`,
+    `标题 · ${brief.title}`,
+    previous && `上份报告 R${previous}`,
+    `简报 · ${brief.summary}`,
+    ...brief.topics.map((topic) =>
+      [
+        `主题 · ${topic.title}`,
+        `发生了什么 · ${topic.what}`,
+        topic.views && `大家怎么看 · ${topic.views}`,
+        `为什么值得看 · ${topic.why}`,
+        topic.sources.map((id) => `[${id}]`).join(" "),
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    ),
+    `讨论范围 · ${brief.coverage}`,
+    ...references,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const report = Number(
+    db
+      .prepare("INSERT INTO news_reports(job_id,previous,summary,body,sources) VALUES(?,?,?,?,?)")
+      .run(job, previous, brief.summary, body, JSON.stringify(cited)).lastInsertRowid,
+  );
+  const add = db.prepare(
+    `INSERT INTO news_questions(interest,grant_id,job_id,question,needed,earliest,state,origin_report)
+    VALUES(?,?,?,?,?,?,'topic',?)`,
+  );
+  for (const { title, sources } of brief.topics)
+    add.run(interest, grant, job, title, sources.join(), newsTime(db), report);
+  mail(db, job, "news", `简报 R${report} · ${brief.summary}\n/aoa:news open → 简报`, "news");
+  finish(db, job, "report", "本期主题 · " + brief.topics.map((topic) => topic.title).join("、"));
+}
+
+function reference(input: Research, id: string) {
+  const s = input.sources.find((s) => s.id === id);
+  if (!s) throw new Error("来源不在本轮材料中。");
+  const heat = s.heat ? " · " + heatLabel(s.heat) : "";
+  return `[${id}] ${s.title} · ${s.published || "日期未知"}${heat}\n${s.url} · 原始出处 ${s.origin}\n${s.excerpt}`;
+}
+
 export function completeFinding(db: DB, input: Research, finding: Finding) {
   const job = input.job;
   const q = db
@@ -93,11 +145,7 @@ export function completeFinding(db: DB, input: Research, finding: Finding) {
   }
   const { article, followUp, summary, changes, sources } = finding;
   if (!sources.length) throw new Error("报告缺少来源。");
-  const references = sources.map((id) => {
-    const s = input.sources.find((s) => s.id === id);
-    if (!s) throw new Error("来源不在本轮材料中。");
-    return `[${id}] ${s.title} · ${s.published || "日期未知"}\n${s.url} · 原始出处 ${s.origin}\n${s.excerpt}`;
-  });
+  const references = sources.map((id) => reference(input, id));
   const previous = !q
     ? db
         .prepare(
@@ -190,7 +238,7 @@ export function showReport(db: DB, job: number, exportFile: boolean) {
     }
     return path;
   }
-  const pick: Pick | undefined = r.pick ? JSON.parse(String(r.pick)) : undefined;
+  const pick: Pick | Terms | undefined = r.pick ? JSON.parse(String(r.pick)) : undefined;
   const sources = db
     .prepare(
       `SELECT s.id,s.title,s.url,s.origin,s.published,s.fingerprint,s.excerpt,
@@ -204,7 +252,8 @@ export function showReport(db: DB, job: number, exportFile: boolean) {
     `任务 #${job} · ${r.grant_id ? "授权 N" + r.grant_id : "一次委托"} · ${r.topic} · ${r.outcome || r.stage || r.status}`,
     r.question_id && `问题 Q${r.question_id}`,
     `来源 · ${r.source}`,
-    pick && pick.kind !== "wait" && `模型选题依据 · ${pick.why} · ${pick.leads.join("、")}`,
+    pick?.kind === "terms" && `搜索词 · ${pick.terms.join("、")} · ${pick.why}`,
+    pick && pick.kind !== "wait" && pick.kind !== "terms" && `模型选题依据 · ${pick.why} · ${pick.leads.join("、")}`,
     r.reason,
     r.outcome === "unknown" && `请核对 /aoa:inbox ${job} 后输入 /aoa:inbox resolve ${job} confirm`,
     r.report && `报告 R${r.report}\n${r.body}`,

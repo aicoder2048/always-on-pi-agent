@@ -11,6 +11,11 @@ export function parseHeat(value: unknown): Heat | null {
   return known.length ? Object.fromEntries(known) : null;
 }
 
+/** 库里存 JSON 文本，空值表示未知。 */
+export function withHeat<T extends { heat?: unknown }>(row: T) {
+  return { ...row, heat: typeof row.heat === "string" ? parseHeat(JSON.parse(row.heat)) : null };
+}
+
 export function heatTotal(heat: Heat | null | undefined) {
   return heat ? Object.values(heat).reduce((sum, n) => sum + n, 0) : -1;
 }
@@ -28,6 +33,7 @@ export function heatLevels(items: { url: string; heat?: Heat | null }[]) {
   return items.map((item) => {
     if (!item.heat) return "未知";
     const peers = items.filter((other) => other.heat && host(other) === host(item));
+    if (heatTotal(item.heat) === 0) return "低";
     const above = peers.filter((other) => heatTotal(other.heat) > heatTotal(item.heat)).length;
     if (above * 3 < peers.length) return "高";
     return above * 3 < peers.length * 2 && peers.length > 2 ? "中" : "低";

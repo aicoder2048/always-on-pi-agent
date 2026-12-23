@@ -1,6 +1,6 @@
 import { Type } from "typebox";
 import { Value } from "typebox/value";
-import { heatLevels } from "./heat.ts";
+import { heatLevels, heatTotal } from "./heat.ts";
 import { normalize } from "./research.ts";
 import type { Brief, Research, Source, Terms } from "./types.ts";
 
@@ -65,6 +65,22 @@ function inventsHeat(text: string, sources: Source[]) {
   return [...text.matchAll(reactions)].some(([, n]) => !known.includes(n.replaceAll(",", "")));
 }
 
+/** 主题按材料的热度排，不由模型决定。先比来源内的相对热度，再比互动总数，都一样时保持原顺序。 */
+function hottestFirst(input: Research, topics: Extract<Brief, { kind: "brief" }>["topics"]) {
+  const levels = heatLevels(input.sources);
+  const rank = ({ sources }: { sources: string[] }) => {
+    const cited = input.sources.flatMap((s, i) => (sources.includes(s.id) ? [{ s, level: levels[i] }] : []));
+    return [
+      Math.max(...cited.map(({ level }) => ["未知", "低", "中", "高"].indexOf(level))),
+      Math.max(...cited.map(({ s }) => heatTotal(s.heat))),
+    ];
+  };
+  return topics
+    .map((topic) => ({ topic, rank: rank(topic) }))
+    .sort((a, b) => b.rank[0] - a.rank[0] || b.rank[1] - a.rank[1])
+    .map(({ topic }) => topic);
+}
+
 export function validateBrief(input: Research, raw: unknown): Brief {
   if (Value.Check(quiet, raw))
     return {
@@ -95,7 +111,7 @@ export function validateBrief(input: Research, raw: unknown): Brief {
   }
   if (inventsHeat([raw.title, raw.summary, raw.coverage].join(" "), input.sources))
     throw new Error("正文写了材料里没有的热度数字。");
-  return raw;
+  return { ...raw, topics: hottestFirst(input, raw.topics) };
 }
 
 const compact = (text: string) => normalize(text).replaceAll(" ", "");

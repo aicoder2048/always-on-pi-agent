@@ -11,8 +11,11 @@ const usage =
   "用法 /aoa:news open 委托调研、查看记录与简报。授权用 /aoa:goals grant G1 news 7 3 1 flex，撤回用 /aoa:goals revoke G1 news。";
 export const validTopic = (text: string) =>
   text.length <= 256 && !!normalized(text) && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text);
+/** 主题来自已发布的简报，兴趣暂停后仍可深入。 */
+export const followable =
+  "(q.state='topic' OR (q.state='suggested' AND (q.interest IS NULL OR i.state='active')))";
 const idPattern = /^0*[1-9]\d{0,14}$/;
-const limits = "每轮最多选题 1 次、撰写 1 次、每源检索 2 次";
+const limits = "每轮最多拓展 1 次、撰写 1 次、每源检索 4 次";
 
 function interests(db: DB, args: string) {
   const list = /^(?:list(?:\s+([1-9]\d{0,5}))?)?$/.exec(args);
@@ -200,8 +203,9 @@ export function newsCommand(
         if (prior) return manual(db, "", requestId, source, blocked);
         const q = db
           .prepare(
-            `SELECT q.id,q.question FROM news_questions q LEFT JOIN news_interests i ON i.id=q.interest
-          WHERE q.id=? AND q.state='suggested' AND (q.interest IS NULL OR i.state='active')`,
+            `SELECT q.id,q.question,q.state,q.job_id,q.needed FROM news_questions q
+          LEFT JOIN news_interests i ON i.id=q.interest
+          WHERE q.id=? AND ${followable}`,
           )
           .get(ref);
         if (!q) return "没有可跟进的建议。";
@@ -211,6 +215,14 @@ export function newsCommand(
         if (job) {
           db.prepare("UPDATE news_questions SET state='followed' WHERE id=?").run(q.id);
           db.prepare("INSERT INTO news_follows(question_id,job_id) VALUES(?,?)").run(q.id, job.job_id);
+          // 主题名未必搜得到东西，先带上简报引用过的材料。
+          if (q.state === "topic")
+            for (const [n, id] of String(q.needed).split(",").entries())
+              db.prepare(
+                `INSERT INTO news_sources(job_id,id,title,url,origin,published,excerpt,fingerprint,fetched,heat)
+                SELECT ?,?,title,url,origin,published,excerpt,fingerprint,fetched,heat
+                FROM news_sources WHERE job_id=? AND id=?`,
+              ).run(job.job_id, "S" + (n + 1), q.job_id, id);
         }
         return text;
       });

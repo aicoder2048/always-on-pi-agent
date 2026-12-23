@@ -4,8 +4,9 @@ import type { DatabaseSync as DB } from "node:sqlite";
 import { advanceSchedules } from "./schedules.ts";
 import { claim, transaction } from "../../../runtime/app-api.ts";
 import { authorized, enqueueNews, finish, nextMorning, revoke, rotate } from "./schema.ts";
-import { completeFinding, savePick } from "./reports.ts";
-import type { Finding, Pick, Question, Research, Source, Stage } from "../types.ts";
+import { completeBrief, completeFinding, savePick } from "./reports.ts";
+import { withHeat } from "../heat.ts";
+import type { Brief, Finding, Pick, Question, Research, Source, Stage, Terms } from "../types.ts";
 export { installNews } from "./schema.ts";
 export { newsCommand } from "./commands.ts";
 
@@ -59,6 +60,27 @@ export function schedule(db: DB, source?: string) {
   });
 }
 
+/** 拓展和写稿时避开写过的内容。其他兴趣只用来判断含义。 */
+function history(db: DB, interest: number) {
+  return {
+    topics: db
+      .prepare("SELECT question FROM news_questions WHERE interest=? ORDER BY id DESC LIMIT 30")
+      .all(interest)
+      .map((row) => String(row.question)),
+    terms: db
+      .prepare(
+        `SELECT pick FROM news_runs WHERE interest=? AND json_extract(pick,'$.kind')='terms'
+        ORDER BY job_id DESC LIMIT 4`,
+      )
+      .all(interest)
+      .flatMap((row) => (JSON.parse(String(row.pick)) as Terms).terms),
+    interests: db
+      .prepare("SELECT name FROM news_interests WHERE state='active' AND id!=? ORDER BY id LIMIT 20")
+      .all(interest)
+      .map((row) => String(row.name)),
+  };
+}
+
 function owner(db: DB, job: number, attempt: number) {
   const row = db
     .prepare(
@@ -82,7 +104,7 @@ export function active(db: DB, input: Research) {
   return !!owner(db, input.job, input.attempt);
 }
 
-export function claimNews(db: DB, source?: string): Research | undefined {
+export function claimNews(db: DB, source?: string, briefing = false): Research | undefined {
   return transaction(db, () => {
     const b = claim(db, "news", "news");
     if (!b) return;
@@ -97,13 +119,17 @@ export function claimNews(db: DB, source?: string): Research | undefined {
     if (r.reserved === null) {
       if (grant) {
         db.prepare("UPDATE news_grants SET used=used+1,cursor=? WHERE id=?").run(r.interest, grant);
-        const q = db
+        const q = !briefing && db
           .prepare(
             `SELECT id FROM news_questions WHERE grant_id=? AND interest=?
           AND state='waiting' AND earliest<=? ORDER BY earliest,id LIMIT 1`,
           )
           .get(grant, r.interest, now);
-        r.question_id = q?.id ?? null;
+        r.question_id = q ? q.id : null;
+      }
+      if (briefing && interest && r.next === "search") {
+        r.next = "expand";
+        db.prepare("UPDATE news_runs SET next='expand' WHERE job_id=?").run(b.id);
       }
       db.prepare("UPDATE news_runs SET reserved=?,question_id=? WHERE job_id=?").run(
         now,
@@ -111,7 +137,10 @@ export function claimNews(db: DB, source?: string): Research | undefined {
         b.id,
       );
     }
-    const pick: Pick | undefined = r.pick ? JSON.parse(String(r.pick)) : undefined;
+    const chosen: Pick | Terms | undefined = r.pick ? JSON.parse(String(r.pick)) : undefined;
+    const terms = chosen?.kind === "terms" ? chosen.terms : undefined;
+    const pick = chosen?.kind === "terms" ? undefined : chosen;
+    const brief = !!interest && (!!terms || r.next === "expand");
     const question =
       pick?.kind === "new"
         ? undefined
@@ -124,17 +153,19 @@ export function claimNews(db: DB, source?: string): Research | undefined {
     const previous = interest
       ? (db
           .prepare(
-            `SELECT s.id,s.title,s.url,s.origin,s.published,s.excerpt,s.fingerprint,s.fetched FROM news_sources s JOIN news_reports p USING(job_id) JOIN news_runs n USING(job_id)
-      WHERE n.interest=? AND n.grant_id IS ? AND s.id IN (SELECT value FROM json_each(p.sources))
+            `SELECT s.id,s.title,s.url,s.origin,s.published,s.excerpt,s.fingerprint,s.fetched,s.heat FROM news_sources s JOIN news_reports p USING(job_id) JOIN news_runs n USING(job_id)
+      WHERE n.interest=? AND (? OR n.grant_id IS ?) AND s.id IN (SELECT value FROM json_each(p.sources))
       ORDER BY p.id DESC LIMIT 80`,
           )
-          .all(interest, r.grant_id) as Source[])
+          .all(interest, Number(brief), r.grant_id)
+          .map(withHeat) as Source[])
       : [];
     const sources = db
       .prepare(
-        "SELECT id,title,url,origin,published,excerpt,fingerprint,fetched FROM news_sources WHERE job_id=? ORDER BY rowid",
+        "SELECT id,title,url,origin,published,excerpt,fingerprint,fetched,heat FROM news_sources WHERE job_id=? ORDER BY rowid",
       )
-      .all(b.id) as Source[];
+      .all(b.id)
+      .map(withHeat) as Source[];
     return {
       job: b.id,
       attempt: b.attempts,
@@ -149,6 +180,8 @@ export function claimNews(db: DB, source?: string): Research | undefined {
       now,
       next: r.next as Stage,
       pick,
+      terms,
+      history: brief ? history(db, interest) : undefined,
     };
   });
 }
@@ -167,7 +200,7 @@ export function beginStage(db: DB, input: Research, stage: Stage) {
   });
 }
 
-export function saveStage(db: DB, input: Research, stage: Stage, result: Source[] | Pick | Finding) {
+export function saveStage(db: DB, input: Research, stage: Stage, result: Source[] | Pick | Finding | Terms | Brief) {
   const next = transaction(db, () => {
     const r = owner(db, input.job, input.attempt);
     if (!r || r.next !== stage) return;
@@ -182,7 +215,7 @@ export function saveStage(db: DB, input: Research, stage: Stage, result: Source[
     if (Array.isArray(result)) {
       if (stage !== "search" && stage !== "check") throw new Error("检索阶段错误。");
       const insert = db.prepare(
-        "INSERT INTO news_sources(job_id,id,title,url,origin,published,excerpt,fingerprint,fetched) VALUES (?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO news_sources(job_id,id,title,url,origin,published,excerpt,fingerprint,fetched,heat) VALUES (?,?,?,?,?,?,?,?,?,?)",
       );
       for (const s of result)
         insert.run(
@@ -195,8 +228,16 @@ export function saveStage(db: DB, input: Research, stage: Stage, result: Source[
           s.excerpt,
           s.fingerprint,
           s.fetched,
+          s.heat ? JSON.stringify(s.heat) : null,
         );
-      next = stage === "search" && !input.direct ? "pick" : "write";
+      next = stage === "search" && !input.direct && !input.terms ? "pick" : "write";
+    } else if (result.kind === "terms") {
+      if (stage !== "expand") throw new Error("拓展阶段错误。");
+      db.prepare("UPDATE news_runs SET pick=? WHERE job_id=?").run(JSON.stringify(result), input.job);
+      next = "search";
+    } else if (result.kind === "brief") {
+      if (stage !== "write") throw new Error("撰写阶段错误。");
+      completeBrief(db, input, result);
     } else if (result.kind === "new" || result.kind === "revisit") {
       if (stage !== "pick") throw new Error("选题阶段错误。");
       savePick(db, input, result);
@@ -214,6 +255,7 @@ export function saveStage(db: DB, input: Research, stage: Stage, result: Source[
   if (next && Array.isArray(result)) input.sources.push(...result);
   if (next && !Array.isArray(result) && (result.kind === "new" || result.kind === "revisit"))
     input.pick = result;
+  if (next && !Array.isArray(result) && result.kind === "terms") input.terms = result.terms;
 }
 
 export function failNews(db: DB, input: Research, reason: string) {

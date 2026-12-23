@@ -31,11 +31,25 @@ const sources = new Map([
   ["github", "GitHub"],
 ]);
 
+const sites = new Map([
+  ["news.ycombinator.com", "Hacker News"],
+  ["dev.to", "DEV"],
+  ["www.v2ex.com", "V2EX"],
+  ["juejin.cn", "掘金"],
+]);
+
+export function siteName(url: string): string {
+  const host = URL.parse(url)?.hostname ?? "";
+  return sites.get(host) ?? (host || "未知来源");
+}
+
 export function sourceLabel(value: string): string {
   return sources.get(value) ?? value;
 }
 
 export const fmtDate = new Intl.DateTimeFormat("zh-CN", { dateStyle: "long" }).format;
+
+export const fmtDay = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric" }).format;
 
 export function fmtDateTime(d: Date): string {
   return `${fmtDate(d)} ${d.toTimeString().slice(0, 5)}`;

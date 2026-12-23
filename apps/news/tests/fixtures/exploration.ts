@@ -143,7 +143,10 @@ export async function verifyExploration(
     try {
       setNewsClock(db, () => now);
       installGoals(db, owner);
-      const provider = real ? createProvider(db, identity, { fixtures: true }) : scripted(expected, strategy);
+      // 这里验收的是已停用的问题追踪，不走简报流程。
+      const provider = real
+        ? { ...createProvider(db, identity, { fixtures: true }), expand: undefined, brief: undefined }
+        : scripted(expected, strategy);
       if (provider.blocked) throw new Error(provider.blocked);
       const invoke = () => {
         requests++;

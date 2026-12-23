@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Report } from "../web/reports.ts";
+import { withHeat } from "../heat.ts";
 import type { Source } from "../types.ts";
 
 export function readReports(db: DatabaseSync) {
@@ -17,7 +18,7 @@ export function readReports(db: DatabaseSync) {
     JOIN news_sources s ON s.job_id=r.job_id AND s.id=ref.value
     WHERE r.id=? ORDER BY ref.key
   `);
-  return rows.map((row) => ({ ...row, citations: cited.all(row.id) as Source[] }));
+  return rows.map((row) => ({ ...row, citations: cited.all(row.id).map(withHeat) as Source[] }));
 }
 
 export function published(db: DatabaseSync, id: number) {

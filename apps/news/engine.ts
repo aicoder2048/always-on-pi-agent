@@ -2,29 +2,42 @@ import { randomUUID } from "node:crypto";
 import type { NewsStore } from "./database/access.ts";
 import type { ModelRegistry } from "@earendil-works/pi-coding-agent";
 import { clean } from "../../runtime/app-api.ts";
+import { validateBrief, validateTerms } from "./brief.ts";
 import { createProvider, validateFinding, validatePick } from "./provider.ts";
 import { openResearch } from "./database/access.ts";
 import type { ResearchStore } from "./database/research.ts";
-import type { Provider, Research } from "./types.ts";
+import type { Provider, Research, Stage } from "./types.ts";
 
 const newsHelp =
-  "主题及公开标题词发往已选公开数据源，目标和材料发往主模型。每轮每源最多检索 2 次、选题和撰写各 1 次。";
+  "主题及公开标题词发往已选公开数据源，目标和材料发往主模型。简报每轮拓展和撰写各 1 次、每源最多检索 4 次，拓展出的搜索词也会发往数据源。指定主题撰写 1 次、每源检索 1 次。";
+
+function perform(provider: Provider, input: Research, stage: Stage, signal: AbortSignal) {
+  switch (stage) {
+    case "expand":
+      return provider.expand!(input, signal).then(validateTerms);
+    case "search":
+    case "check":
+      return provider.search(input, signal);
+    case "pick":
+      return provider.pick(input, signal).then((raw) => validatePick(input, raw));
+    case "write":
+      return input.terms
+        ? provider.brief!(input, signal).then((raw) => (raw.kind === "quiet" ? raw : validateBrief(input, raw)))
+        : provider.write(input, signal).then((raw) => validateFinding(input, raw));
+  }
+}
 
 async function execute(store: ResearchStore, provider: Provider, input: Research, signal: AbortSignal) {
   try {
     while (input.next && !signal.aborted) {
       const stage = input.next;
-      if (stage !== "search" && !input.sources.length) {
-        store.saveStage(input, stage, { kind: "quiet", reason: "本轮检索没有返回材料。" });
+      if (stage !== "expand" && stage !== "search" && !input.sources.length) {
+        const reason = input.terms ? "最近 7 天没有新的相关材料。" : "本轮检索没有返回材料。";
+        store.saveStage(input, stage, { kind: "quiet", reason });
         return;
       }
       if (!store.beginStage(input, stage)) return;
-      const result =
-        stage === "search" || stage === "check"
-          ? await provider.search(input, signal)
-          : stage === "pick"
-            ? validatePick(input, await provider.pick(input, signal))
-            : validateFinding(input, await provider.write(input, signal));
+      const result = await perform(provider, input, stage, signal);
       if (signal.aborted) return;
       store.saveStage(input, stage, result);
     }
@@ -72,7 +85,7 @@ export function createNews(
     store.schedule(scope);
     interrupt();
     if (running) return;
-    const input = store.claimNews(scope);
+    const input = store.claimNews(scope, !!provider.expand);
     if (!input) return;
     const abort = new AbortController();
     const work = execute(store, provider, input, abort.signal)

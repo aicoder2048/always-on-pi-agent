@@ -58,12 +58,13 @@ export type Research = {
   previous: Source[];
   sources: Source[];
   pick?: Pick;
+  /** 有值表示这是一份简报。 */
   terms?: string[];
   history?: { topics: string[]; terms: string[]; interests: string[] };
   now: number;
   next?: Stage;
 };
-export type Stage = "search" | "pick" | "check" | "write";
+export type Stage = "expand" | "search" | "pick" | "check" | "write";
 export type Provider = {
   name: string;
   model: string;

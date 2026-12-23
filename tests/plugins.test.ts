@@ -231,7 +231,7 @@ test("接得上 · 示例应用的每个成员都由宿主接通，宿主代码�
   assert.match(await h.command("app"), /地图册[^}]*启动失败.*没有纸了/);
 });
 
-test("不丢数据 · V2.1.1 旧库升级、停用再启用后，身份、目标、授权、未读、进度和简报编号不变", async (t) => {
+test("不丢数据 · V2.1.1 旧库升级、停用再启用后，身份、目标、未读、进度和简报编号不变，News 旧授权只停一次", async (t) => {
   const c = workspace(t, { AOA_IDENTITY: "", AOA_WORDS: "on", AOA_NEWS: "on" }, {});
   cpSync("context/identity.example.md", "context/identity.md");
   rmSync("context/apps", { recursive: true });
@@ -243,7 +243,7 @@ test("不丢数据 · V2.1.1 旧库升级、停用再启用后，身份、目标
     身份: "agent_id FROM agent_identity",
     目标: "id, objective, state FROM goals",
     授权: "id, goal, expires, calls, revoked FROM goal_grants WHERE id=1",
-    "News 授权": "* FROM news_grants",
+    "News 授权": "id, goal, source, interests, due, expires, rounds, used, cursor FROM news_grants",
     未读: "id, job_id, kind, body FROM outbox WHERE status='unread' ORDER BY id",
     任务: "id, kind, status FROM inbox ORDER BY id",
     进度: "* FROM progress ORDER BY word",
@@ -258,10 +258,17 @@ test("不丢数据 · V2.1.1 旧库升级、停用再启用后，身份、目标
   old.close();
   for (const [name, rows] of Object.entries(before)) assert.ok(rows.length, name);
 
+  let stopped: unknown;
   for (const apps of ["on", "on", "off", "on"]) {
     process.env.AOA_WORDS = process.env.AOA_NEWS = apps;
     const h = await c.boot();
     assert.deepEqual(read(c.db), before);
+    // 简报的检索范围变大，旧授权停下，等用户重新授权。
+    const [grant] = c.db.prepare("SELECT revoked, skip FROM news_grants").all();
+    assert.match(String(grant.skip), /重新授权/);
+    stopped ??= grant.revoked;
+    assert.ok(stopped);
+    assert.equal(grant.revoked, stopped);
     // News 的旧授权导入公共表一次，此后不重复。
     assert.equal(c.count("goal_grants"), 2);
     assert.doesNotMatch(await h.command("app"), /启动失败/);

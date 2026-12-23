@@ -33,12 +33,13 @@ export function notices(db: DB) {
         )
         .all(limit) as Array<{ id: number; job_id: number; topic: string; updated: number }>;
     },
+    /** 没有新内容的定时任务不通知，失败仍会通知。 */
     scheduled(binding: string) {
       return db
         .prepare(
           `
         SELECT r.job_id FROM news_runs r JOIN news_schedules s ON r.schedule_id=s.id
-        WHERE s.binding=? AND r.outcome IS NOT NULL
+        WHERE s.binding=? AND r.outcome IS NOT NULL AND r.outcome!='quiet'
       `,
         )
         .all(binding)

@@ -277,6 +277,22 @@ test("格式错误时指出字段，不带出模型写的内容", () => {
   assert.throws(() => validateBrief(research, long), { message: "简报格式错误（/topics/0/why）。" });
 });
 
+test("主题按热度从高到低排，零互动的不算热门", () => {
+  const at = (n: number, points: number, host: string) => ({
+    ...source(n),
+    url: `https://${host}/${n}`,
+    heat: { points, comments: 0 },
+  });
+  const sources = [at(1, 0, "dev.to"), at(2, 3, "news.ycombinator.com"), at(3, 232, "news.ycombinator.com")];
+  const topics = [1, 2, 3].map((n) => ({ ...topic, title: "主题" + n, sources: ["S" + n] }));
+  const result = validateBrief({ ...research, sources }, { ...brief, topics });
+  assert.ok(result.kind === "brief");
+  assert.deepEqual(
+    result.topics.map((t) => t.title),
+    ["主题3", "主题2", "主题1"],
+  );
+});
+
 test("同一期主题不能重复，也不能换期重写以前的主题", () => {
   const twice = (second: object) => ({ ...brief, topics: [topic, { ...topic, ...second }] });
   assert.throws(() => validateBrief(research, twice({ sources: ["S2"] })), /主题重复/);

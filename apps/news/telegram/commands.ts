@@ -64,7 +64,7 @@ export function accept(store: Notices, hooks: Hooks, { binding, manager, key, te
     if (run) {
       job = Number(run.job_id);
       reply = brief
-        ? `✅ 已收到简报请求 #${job}\n⭐ 兴趣：${run.topic}\n⏳ 正在选题……`
+        ? `✅ 已收到简报请求 #${job}\n⭐ 兴趣：${run.topic}\n⏳ 正在找近期话题……`
         : `✅ 已收到调研请求 #${job}\n📋 主题：${run.topic}\n⏳ 正在调研中……`;
     } else reply = "🚫 调研请求未入队，请检查兴趣编号或本地 News 状态。";
   } else if (name === "interest") {

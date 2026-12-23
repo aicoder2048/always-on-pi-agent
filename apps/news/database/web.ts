@@ -2,7 +2,7 @@ import type { DatabaseSync as DB } from "node:sqlite";
 import type { PrivateSite, WebAction, WebApp } from "../../../runtime/app-api.ts";
 import type { createNews } from "../engine.ts";
 import { readSettings, saveSettings } from "../settings.ts";
-import { validTopic } from "./commands.ts";
+import { followable, validTopic } from "./commands.ts";
 import { authorized, cancelRuns, nextManualInterest } from "./schema.ts";
 import { refreshDue } from "./schedules.ts";
 import { panel } from "./panel.ts";
@@ -109,6 +109,11 @@ function readReportDetail(db: DB, archive: PrivateSite, id: number) {
     sections: parsed.sections,
     findings: parsed.findings,
     blocks: parsed.blocks,
+    topics: db
+      .prepare(
+        "SELECT id,question,state FROM news_questions WHERE origin_report=? AND needed GLOB 'S[0-9]*' AND state IN ('topic','followed') ORDER BY id",
+      )
+      .all(id),
     citations: report.citations.map((c) => ({
       id: c.id,
       title: c.title,
@@ -297,7 +302,7 @@ function act(db: DB, news: Engine, input: WebAction): string {
     const q = db
       .prepare(
         `SELECT q.question FROM news_questions q LEFT JOIN news_interests i ON i.id=q.interest
-      WHERE q.id=? AND q.state='suggested' AND (q.interest IS NULL OR i.state='active')`,
+      WHERE q.id=? AND ${followable}`,
       )
       .get(id);
     if (!q || args.topic !== q.question) throw new Error("建议已变更，请刷新。");

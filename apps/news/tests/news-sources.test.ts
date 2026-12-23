@@ -258,29 +258,29 @@ test("重启后变更来源不能扩大发送范围，缺少来源不能发起�
   assert.equal(fetcher.mock.callCount(), 0);
 });
 
-test("授权轮最多检索两阶段，每个阶段只访问每个已授权来源一次", async (t) => {
-  const { db, news, faux } = await setup(t, "devto,hn,devto");
-  const fetcher = t.mock.method(globalThis, "fetch", async (url: URL) => {
-    const term = url.searchParams.get("q") ?? url.searchParams.get("query");
-    const n = term === "robot" ? 1 : 2;
-    return url.hostname === "dev.to" ? Response.json([dev(n)]) : Response.json({ hits: [hn(n)] });
+test("授权轮每组搜索词只访问每个已授权来源一次，目标不外发", async (t) => {
+  const { db, news, faux } = await setup(t, "v2ex,hn,v2ex");
+  const asked: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: URL) => {
+    const term = url.searchParams.get("q") ?? url.searchParams.get("query")!;
+    asked.push(url.hostname + " " + term);
+    assert.doesNotMatch(url.href, /private|%E7%9B%AE%E6%A0%87/);
+    const n = asked.length;
+    const at = Math.floor(Date.now() / 1000) - 3600;
+    return Response.json({ hits: [url.hostname === "hn.algolia.com" ? hn(n, at) : v2ex(n, at)] });
   });
-  const choice = {
-    kind: "new",
-    question: "arm 在低照度下如何工作？",
-    why: "固定照度",
-    leads: ["S1"],
-    needed: "更多照度数据",
+  const terms = ["robot", "robot arm", "robots"];
+  const brief = {
+    kind: "brief",
+    title: "机械臂近况",
+    summary: "机械臂有新讨论。",
+    topics: [{ title: "照度变化", what: "有新试验。", why: "影响抓取。", sources: ["S1", "S2"] }],
+    coverage: "只看公开帖子。",
   };
-  const report = {
-    kind: "report",
-    summary: "照度影响机械臂",
-    changes: "试验提供额外照度数据",
-    sources: ["S3", "S4"],
-    article: sampleArticle(["S3", "S4"]),
-  };
-  faux.setResponses([choice, report].map((value) => fauxAssistantMessage(JSON.stringify(value))));
-  await goalsCommand(db, "new 机器人进展");
+  faux.setResponses(
+    [{ kind: "terms", terms, why: "从宽到窄" }, brief].map((value) => fauxAssistantMessage(JSON.stringify(value))),
+  );
+  await goalsCommand(db, "new private 目标");
   news.command("interest", "add robot");
   news.command("news", "grant G1 7 1 1");
   t.mock.timers.tick(86400000);
@@ -288,17 +288,18 @@ test("授权轮最多检索两阶段，每个阶段只访问每个已授权来�
   await news.idle();
   news.poll();
   await news.idle();
-  assert.equal(db.prepare("SELECT source FROM news_grants").get()!.source, "hn,devto");
-  assert.equal(db.prepare("SELECT outcome FROM news_runs").get()!.outcome, "report");
-  assert.equal(fetcher.mock.callCount(), 4);
-  const records = db.prepare("SELECT * FROM news_fetches ORDER BY stage DESC,source DESC").all();
+  assert.equal(db.prepare("SELECT source FROM news_grants").get()!.source, "hn,v2ex");
+  const run = db.prepare("SELECT outcome,reason FROM news_runs").get()!;
+  assert.equal(run.outcome, "report", String(run.reason));
   assert.deepEqual(
-    records.map((r) => [r.source, r.stage, r.detail]),
+    asked.toSorted(),
+    terms.flatMap((term) => ["hn.algolia.com " + term, "www.sov2ex.com " + term]).toSorted(),
+  );
+  assert.deepEqual(
+    db.prepare("SELECT source,stage,state FROM news_fetches ORDER BY source").all().map((r) => Object.values(r)),
     [
-      ["hn", "search", "S1"],
-      ["devto", "search", "S2"],
-      ["hn", "check", "S3"],
-      ["devto", "check", "S4"],
+      ["hn", "search", "done"],
+      ["v2ex", "search", "done"],
     ],
   );
 });

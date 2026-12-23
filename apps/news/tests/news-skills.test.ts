@@ -55,21 +55,21 @@ async function workspace(t: TestContext) {
   let now = end * 1000;
   setNewsClock(db, () => now);
   const start = () => createNews(db, "test", undefined, registry);
-  const answer = (sources: string[], pick = false) =>
+  const brief = () =>
+    faux.setResponses(
+      [
+        { kind: "terms", terms: ["robot", "robot arm", "机器人"], why: "从宽到窄" },
+        {
+          kind: "brief",
+          title: "机械臂近况",
+          summary: "机械臂有新讨论。",
+          topics: [{ title: "照度变化", what: "有新试验。", why: "影响抓取。", sources: ["S1"] }],
+          coverage: "只看公开帖子。",
+        },
+      ].map((value) => fauxAssistantMessage(JSON.stringify(value))),
+    );
+  const answer = (sources: string[]) =>
     faux.setResponses([
-      ...(pick
-        ? [
-            fauxAssistantMessage(
-              JSON.stringify({
-                kind: "new",
-                question: "机械臂运行速度如何？",
-                why: "新的试验",
-                needed: "试验数据",
-                leads: ["S1"],
-              }),
-            ),
-          ]
-        : []),
       fauxAssistantMessage(
         JSON.stringify({
           kind: "report",
@@ -85,6 +85,7 @@ async function workspace(t: TestContext) {
     start,
     requests,
     answer,
+    brief,
     advance() {
       now += 86400000;
     },
@@ -92,7 +93,7 @@ async function workspace(t: TestContext) {
 }
 
 test("默认可直接 /news，四源技能与主模型共用任务号并生成一份简报", async (t) => {
-  const { db, start, requests, answer } = await workspace(t);
+  const { db, start, requests, brief } = await workspace(t);
   const active = () => installed().find((e) => e.id === "news")?.active;
   assert.equal(active(), true);
   process.env.AOA_NEWS = "off";
@@ -106,14 +107,14 @@ test("默认可直接 /news，四源技能与主模型共用任务号并生成�
   assert.equal(requests().length, 0);
   assert.match(news.command("news", "", "manual"), /任务 #1/);
   assert.match(news.command("news", "", "manual"), /任务 #1/);
-  answer(["S1", "S2", "S3", "S4"], true);
+  brief();
   news.poll();
   await news.idle();
-  assert.equal(requests().length, 8);
+  assert.equal(requests().length, 12);
   const run = db.prepare("SELECT outcome, reason FROM news_runs").get()!;
   assert.equal(run.outcome, "report", String(run.reason));
-  assert.match(String(db.prepare("SELECT body FROM news_reports").get()?.body), /新进展 · 照度变化/);
-  assert.equal(db.prepare("SELECT count(*) n FROM news_fetches WHERE job_id=1 AND state='done'").get()?.n, 8);
+  assert.match(String(db.prepare("SELECT body FROM news_reports").get()?.body), /主题 · 照度变化/);
+  assert.equal(db.prepare("SELECT count(*) n FROM news_fetches WHERE job_id=1 AND state='done'").get()?.n, 4);
   assert.equal(db.prepare("SELECT count(*) n FROM model_calls WHERE ref='1'").get()?.n, 2);
   assert.equal(db.prepare("SELECT count(*) n FROM outbox WHERE kind='news' AND status='unread'").get()?.n, 1);
   await news.close();

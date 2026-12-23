@@ -1,5 +1,6 @@
 import type { Report } from "./reports.ts";
-import { clip, escapeHtml, fmtDateTime, hue, metadata, sourceLabel } from "./html-util.ts";
+import { heatLabel } from "../heat.ts";
+import { clip, escapeHtml, fmtDateTime, fmtDay, hue, metadata, siteName, sourceLabel } from "./html-util.ts";
 import { themeHead, themeToggle } from "./theme.ts";
 
 export interface Block {
@@ -93,6 +94,27 @@ export function parseReport(report: Report): ParsedReport {
       <div ${articleTitle ? say(spoken) : ""}><h3 ${articleTitle ? "" : say(lead)}>${escapeHtml(lead)}</h3><p ${articleTitle ? "" : say(text)}>${escapeHtml(text)}${refs}</p></div></article>`;
   }
 
+  /** 简报的一个主题。热度和日期取自材料，不朗读。 */
+  function topic(part: Section, lead: string, lines: string[][], cited: Report["citations"]) {
+    const id = "f-" + (findings.length + 1);
+    const finding = { id, lead: clip(lead, 60) };
+    findings.push(finding);
+    part.findings.push(finding);
+    const heading = say(lead);
+    const text = lines
+      .map(([label, value]) => `<p ${say(value)}><b>${escapeHtml(label)}</b>　${escapeHtml(value)}</p>`)
+      .join("");
+    const from = cited
+      .map((s) => {
+        const day = s.published ? fmtDay(new Date(s.published)) : "日期未知";
+        const site = siteName(s.url);
+        return `<li>${link(s.url, `[${s.id}] ${s.title}`)}<br><small>${escapeHtml(site)} · ${day} · ${heatLabel(s.heat)}</small></li>`;
+      })
+      .join("");
+    part.html += `<article class="finding" id="${id}"><span class="num">${String(findings.length).padStart(2, "0")}</span>
+      <div><h3 ${heading}>${escapeHtml(lead)}</h3>${text}<ul class="heat">${from}</ul></div></article>`;
+  }
+
   say(title);
   const intro = section("概览", "overview", articleTitle ? "概览" : "简报");
   intro.html += paragraph(summary);
@@ -140,6 +162,17 @@ export function parseReport(report: Report): ParsedReport {
           .join(" ");
         point(group, lead, text, refs ? ` <sup>${refs}</sup>` : "");
         excerpt ||= text;
+      }
+    }
+    const topics = content.filter((p) => p.startsWith("主题 · "));
+    if (topics.length) {
+      const group = section("本期主题", "hot");
+      for (const item of topics) {
+        const lines = item.split(/\r?\n/);
+        const ids = new Set(lines.pop()!.split(" "));
+        const [lead, ...rest] = lines.map((text) => text.slice(text.indexOf(" · ") + 3));
+        topic(group, lead, lines.slice(1).map((text, i) => [text.split(" · ")[0], rest[i]]), citations.filter((s) => ids.has(`[${s.id}]`)));
+        excerpt ||= rest[0];
       }
     }
     const coverage = content.find((part) => part.startsWith("讨论范围 · "));
@@ -363,6 +396,9 @@ h1 {
 }
 .finding h3 { font-family: var(--font-head); font-size: 18px; line-height: 1.45; margin: 1px 0 6px; font-weight: 600; }
 .finding p { margin: 0; color: var(--muted); }
+.finding p + p { margin-top: 8px; }
+.finding .heat { margin: 10px 0 0; padding: 0; list-style: none; font-size: .86em; color: var(--muted); }
+.finding .heat li + li { margin-top: 6px; }
 .finding sup { font-size: .78em; white-space: normal; }
 .finding sup a { display: inline-block; padding: 1px 5px; border-radius: 5px; font-weight: 600; }
 

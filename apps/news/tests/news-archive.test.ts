@@ -47,7 +47,7 @@ function setup(t: TestContext) {
       { ...source, id: "S3", title: "未引用内容" },
     ];
     for (const s of sources)
-      db.prepare("INSERT INTO news_sources VALUES(?,?,?,?,?,?,?,?,?)").run(
+      db.prepare("INSERT INTO news_sources(job_id,id,title,url,origin,published,excerpt,fingerprint,fetched) VALUES(?,?,?,?,?,?,?,?,?)").run(
         job,
         s.id,
         s.title,

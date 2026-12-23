@@ -98,19 +98,26 @@ test("嵌套命令回滚与建议的一次性委托", async (t) => {
   assert.doesNotMatch(run("news", "suggestions"), /新问题/);
 });
 
-test("V2.1 原地升级保留兴趣游标和九点授权，恢复未知检索禁止重放", async (t) => {
+test("V2.1 原地升级保留兴趣游标，旧授权停下等重新授权，恢复未知检索禁止重放", async (t) => {
   const { db, run, tick } = await setup(t);
   run("news", "grant G1 7 3 1");
   db.exec(`ALTER TABLE news_runs DROP COLUMN schedule_id;
     ALTER TABLE news_grants DROP COLUMN flex;
     DROP TABLE news_schedules;
     DROP TABLE news_fetches;
+    ALTER TABLE news_sources DROP COLUMN heat;
     UPDATE news_schema SET version=1,manual_cursor=1;`);
   installNews(db);
   installNews(db);
-  assert.deepEqual({ ...db.prepare("SELECT * FROM news_schema").get() }, { version: 2, manual_cursor: 1 });
-  assert.equal(db.prepare("SELECT flex FROM news_grants").get()?.flex, 0);
+  assert.deepEqual({ ...db.prepare("SELECT * FROM news_schema").get() }, { version: 3, manual_cursor: 1 });
+  const old = db.prepare("SELECT flex,revoked,skip FROM news_grants").get()!;
+  assert.equal(old.flex, 0);
+  assert.ok(old.revoked);
+  assert.match(String(old.skip), /重新授权/);
   tick(1);
+  assert.equal(claimNews(db), undefined);
+  assert.match(run("news", "grant G1 7 3 1"), /授权 N2/);
+  tick(24);
   const r = claimNews(db)!;
   assert.equal(r.topic, "机器人");
   db.exec(

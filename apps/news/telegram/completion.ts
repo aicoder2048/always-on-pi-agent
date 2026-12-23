@@ -16,7 +16,7 @@ export function completion(
   const subject = `📋 主题：${topic} · #${job}`;
   switch (row.outcome) {
     case "quiet":
-      return { text: `✅ 调研完成，暂无新发现\n${subject}` };
+      return { text: `✅ 调研完成，没有新内容\n${subject}` };
     case "failed":
       return { text: `❌ 调研失败\n${subject}` };
     case "cancelled":
@@ -39,6 +39,7 @@ export function completion(
     ),
   );
   const title = `${topic} · #${job}`;
+  const topics = [...body.matchAll(/(?:^|\n\n)主题 · (.+)/g)].map(([, name]) => "• " + name);
   const lines = [
     `📰 ${title}`,
     "",
@@ -46,6 +47,7 @@ export function completion(
     `📅 ${new Date(at).toLocaleString("zh-CN")}`,
     `📖 预计阅读 ${minutes} 分钟`,
   ];
+  if (topics.length) lines.push("", ...topics);
   if (!site) {
     lines.push(`📁 本地报告 #${report} · 在 Pi 中使用 /aoa:news open → 简报`);
     if (hooks.siteError?.())

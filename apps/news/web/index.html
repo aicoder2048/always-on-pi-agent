@@ -866,6 +866,19 @@
         color: var(--muted);
         margin: 0;
       }
+      .reader-body .finding p + p {
+        margin-top: 8px;
+      }
+      .reader-body .finding .heat {
+        margin: 10px 0 0;
+        padding: 0;
+        list-style: none;
+        font-size: 0.86em;
+        color: var(--muted);
+      }
+      .reader-body .finding .heat li + li {
+        margin-top: 6px;
+      }
       .reader-body .finding sup {
         font-size: 0.78em;
       }
@@ -2581,13 +2594,13 @@
           <div class="section-head">
             <div>
               <h3>委托调研与执行追踪</h3>
-              <p class="section-sub">独立任务追踪，公开来源与四阶段执行过程全程可核对。</p>
+              <p class="section-sub">独立任务追踪，公开来源与每个执行阶段全程可核对。</p>
             </div>
             <div class="chip-bar" id="run-filter" role="group" aria-label="按结果筛选任务">
               <button type="button" class="chip active" data-rfilter="all" aria-pressed="true">全部</button>
               <button type="button" class="chip" data-rfilter="active" aria-pressed="false">进行中</button>
               <button type="button" class="chip" data-rfilter="report" aria-pressed="false">有报告</button>
-              <button type="button" class="chip" data-rfilter="quiet" aria-pressed="false">无新证据</button>
+              <button type="button" class="chip" data-rfilter="quiet" aria-pressed="false">没有新内容</button>
               <button type="button" class="chip" data-rfilter="issue" aria-pressed="false">异常 / 停止</button>
             </div>
           </div>
@@ -2905,12 +2918,12 @@
         { id: "ink", icon: "🖌️", label: "水墨" },
       ];
       const STAGES = [
+        { key: "expand", label: "拓展" },
         { key: "search", label: "检索" },
-        { key: "pick", label: "选题" },
-        { key: "check", label: "补充核对" },
         { key: "write", label: "撰写" },
       ];
-      const STAGE_NAME = { search: "检索", pick: "选题", check: "补充核对", write: "撰写" };
+      /* 以前的调研记录仍有选题和补充核对。 */
+      const STAGE_NAME = { expand: "拓展", search: "检索", pick: "选题", check: "补充核对", write: "撰写" };
       const STATE_NAME = {
         pending: "等待中",
         running: "调研中",
@@ -2920,7 +2933,7 @@
         unknown: "结果待核对",
         resolved: "已核对",
         report: "有报告",
-        quiet: "没有新证据",
+        quiet: "没有新内容",
       };
 
       /* Theme sync: light / dark / ink shared with static archive via localStorage["news-theme"] */
@@ -3116,7 +3129,7 @@
             "</dd></div>" +
             "<div><dt>预算边界</dt><dd>" +
             (interest
-              ? "每源最多检索 2 次，选题与撰写各最多 1 次。"
+              ? "每源最多检索 4 次，拓展与撰写各最多 1 次。拓展出的搜索词也会发往公开来源。"
               : "每源最多检索 1 次，撰写最多 1 次。") +
             "</dd></div>" +
             "</dl>" +
@@ -3425,6 +3438,25 @@
 
       function renderReaderFollowups() {
         const wrap = $("reader-followups");
+        const topics = readerData?.topics || [];
+        if (topics.length) {
+          wrap.hidden = false;
+          wrap.innerHTML =
+            "<h4>想看得更深</h4>" +
+            topics
+              .map(
+                (q) =>
+                  '<div class="followup-item"><div><strong>' +
+                  esc(q.question) +
+                  "</strong></div>" +
+                  (q.state === "topic"
+                    ? btn("research-follow", q.id, "深入调研", "primary sm", !!state?.adapter?.blocked)
+                    : pill("已委托", "neutral")) +
+                  "</div>",
+              )
+              .join("");
+          return;
+        }
         if (!readerData || !state?.suggestions?.length) {
           wrap.hidden = true;
           return;
@@ -3798,11 +3830,18 @@
       }
 
       /* Config Drawer Tab 2: Research */
+      function stagesOf(r) {
+        const seen = new Set(r.steps.map((s) => s.stage));
+        if (seen.has("pick") || seen.has("check"))
+          return ["search", "pick", "check", "write"].map((key) => ({ key, label: STAGE_NAME[key] }));
+        const expands = seen.has("expand") || r.next === "expand";
+        return expands ? STAGES : STAGES.filter((s) => s.key !== "expand");
+      }
       function renderStepper(r) {
         const byStage = new Map(r.steps.map((s) => [s.stage, s]));
         return (
           '<div class="stepper">' +
-          STAGES.map(({ key, label }) => {
+          stagesOf(r).map(({ key, label }) => {
             const step = byStage.get(key);
             const active = !r.outcome && (r.stage === key || (!r.stage && r.next === key));
             const cls = step
@@ -4528,12 +4567,17 @@
               ? state.interests.find((i) => i.id === id)?.name
               : action === "research-rotate"
                 ? state.nextInterest?.id === id && state.nextInterest.name
-                : state.suggestions.find((q) => q.id === id)?.question;
+                : [...(readerData?.topics || []), ...state.suggestions].find((q) => q.id === id)?.question;
           if (
             topic &&
             (await confirmResearch(topic, action !== "research-follow")) &&
             (await aoa.act(action, String(id), { topic, source: state.adapter.source }))
           ) {
+            const followed = action === "research-follow" && readerData?.topics?.find((q) => q.id === id);
+            if (followed) {
+              followed.state = "followed";
+              renderReaderFollowups();
+            }
             openConfig("research");
           }
           return;

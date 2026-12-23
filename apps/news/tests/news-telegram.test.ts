@@ -213,7 +213,7 @@ test("仅在匹配的私网链接可用时附按钮，等待音频有上限，�
   await client.close();
 });
 
-test("按时推送只认原绑定管理者，终态通知重启去重", async (t) => {
+test("按时推送只认原绑定管理者，没有新内容不打扰，失败仍通知，重启去重", async (t) => {
   const { db, start, poll, sent } = fixture(t);
   const client = start({ ...config, interestChatId: "22" });
   db.exec(`INSERT INTO news_schedules VALUES(1,'telegram:123:11'),(2,NULL),(3,'telegram:321:22');
@@ -227,15 +227,25 @@ test("按时推送只认原绑定管理者，终态通知重启去重", async (t
   await poll(next);
   assert.deepEqual(
     sent.map((s) => s.chat_id),
-    ["11", "11"],
+    ["11"],
   );
-  assert.match(sent[0].text, /暂无新发现/);
-  assert.match(sent[1].text, /调研失败/);
+  assert.match(sent[0].text, /调研失败[^]*卫星/);
   await next.close();
   const last = start();
   await poll(last);
-  assert.equal(sent.length, 2);
+  assert.equal(sent.length, 1);
   await last.close();
+});
+
+test("手动发起的调研没有新内容时照常回复", async (t) => {
+  const { db, start, poll, sent } = fixture(t);
+  const client = start();
+  await poll(client);
+  await poll(client, message(1, "/news robot"));
+  db.exec("UPDATE news_runs SET outcome='quiet'");
+  await poll(client);
+  assert.match(sent.at(-1)!.text, /没有新内容/);
+  await client.close();
 });
 
 test("明确拒绝时重试，发送中断后不自动重发，状态不含令牌", async (t) => {
