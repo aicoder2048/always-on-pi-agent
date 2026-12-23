@@ -1,4 +1,11 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { DatabaseSync as DB } from "node:sqlite";
+
+const originStorage = new AsyncLocalStorage<number | undefined>();
+
+export function withOriginSession<T>(sessionId: number | undefined, fn: () => T): T {
+  return originStorage.run(sessionId, fn);
+}
 
 export type Action = { tool: string; input: unknown };
 export type Job = {
@@ -83,6 +90,12 @@ export function openDb(path = "context/memory.db") {
         UPDATE notes SET app=CASE WHEN key='name' OR key LIKE 'core.%' THEN 'core'
           WHEN key LIKE 'news.%' THEN 'news' ELSE 'words' END`);
       }
+      if (!db.prepare("SELECT 1 FROM pragma_table_info('inbox') WHERE name='origin_session_id'").get()) {
+        db.exec("ALTER TABLE inbox ADD COLUMN origin_session_id INTEGER;");
+      }
+      if (!db.prepare("SELECT 1 FROM pragma_table_info('inbox') WHERE name='reported_status'").get()) {
+        db.exec("ALTER TABLE inbox ADD COLUMN reported_status TEXT;");
+      }
       version(db, "runtime", 1);
     });
     return db;
@@ -118,14 +131,15 @@ export function enqueue<T extends { kind: string }>(
   task: T,
   now = Date.now(),
 ): number {
+  const origin = originStorage.getStore() ?? null;
   return Number(
     db
       .prepare(
         `
-    INSERT INTO inbox(app,kind,payload,status,created,updated) VALUES (?,?,?,'pending',?,?)
+    INSERT INTO inbox(app,kind,payload,status,created,updated,origin_session_id) VALUES (?,?,?,'pending',?,?,?)
   `,
       )
-      .run(app, task.kind, JSON.stringify(task), now, now).lastInsertRowid,
+      .run(app, task.kind, JSON.stringify(task), now, now, origin).lastInsertRowid,
   );
 }
 

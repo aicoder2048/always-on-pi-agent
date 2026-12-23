@@ -524,7 +524,7 @@ export function openTelegram(
     AND kind!='notice' AND notice_for IS NULL
     AND (
       (state='sending' AND (error_kind IS NULL OR error_kind != 'connect'))
-      OR (kind='resend' AND state='failed')
+      OR state='failed'
     )`;
 
   type EventRow = {
@@ -700,11 +700,12 @@ export function openTelegram(
         `INSERT OR IGNORE INTO telegram_events(event,app,bot,chat,managed,job,kind,body,state,track_unknown,resend_of)
          VALUES (?,?,?,?,?,NULL,'resend',?,'pending',1,?)`,
       );
+      const markSilent = db.prepare("UPDATE telegram_events SET resent_at=?, state='silent', body='' WHERE event=?");
       for (const row of rows) {
         if (!authorized(chat, Boolean(row.managed))) continue;
         const rebuilt = buildPayload(row, true);
         if (!rebuilt || !rebuilt.text) {
-          markResent.run(now, row.event);
+          markSilent.run(now, row.event);
           continue;
         }
         const rootEvent = row.resend_of ?? row.event;
@@ -813,7 +814,7 @@ export function openTelegram(
           const status = attempts >= 3 ? "failed" : "pending";
           const delay = 15 * attempts;
           db.prepare(
-            "UPDATE telegram_events SET state=?,due=?,error_at=?,error_kind=?,body=CASE WHEN ?='pending' OR kind='resend' THEN body ELSE '' END WHERE event=?",
+            "UPDATE telegram_events SET state=?,due=?,error_at=?,error_kind=?,body=CASE WHEN ?='pending' OR track_unknown=1 THEN body ELSE '' END WHERE event=?",
           ).run(status, now + delay * 1000, now, kind, status, row.event);
           continue;
         }
@@ -824,7 +825,7 @@ export function openTelegram(
       const status = result.ok ? "sent" : attempts >= 3 ? "failed" : "pending";
       const delay = Math.max(15 * attempts, Number(result.parameters?.retry_after) || 0);
       db.prepare(
-        "UPDATE telegram_events SET state=?,due=?,body=CASE WHEN ?='pending' OR kind='resend' THEN body ELSE '' END WHERE event=?",
+        "UPDATE telegram_events SET state=?,due=?,body=CASE WHEN ?='pending' OR track_unknown=1 THEN body ELSE '' END WHERE event=?",
       ).run(status, Date.now() + delay * 1000, status, row.event);
       if (result.error_code === 429) return;
     }
@@ -857,7 +858,31 @@ export function openTelegram(
 
   function status() {
     const failures = db.prepare(
-      "SELECT app,count(*) n FROM telegram_events WHERE bot=? AND state IN ('sending','failed') AND kind!='notice' AND notice_for IS NULL GROUP BY app",
+      `SELECT e.app, COUNT(*) n
+       FROM telegram_events e
+       WHERE e.bot=?
+         AND e.track_unknown=1
+         AND e.state IN ('sending','failed')
+         AND e.kind!='notice'
+         AND e.notice_for IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM telegram_events r
+           WHERE r.bot=e.bot
+             AND r.kind='resend'
+             AND (r.resend_of=COALESCE(e.resend_of, e.event) OR r.event='resend:'||e.bot||':'||e.chat||':'||e.event)
+             AND r.state IN ('sent','silent')
+         )
+         AND (
+           e.resent_at IS NULL
+           OR NOT EXISTS (
+             SELECT 1 FROM telegram_events r2
+             WHERE r2.bot=e.bot
+               AND r2.kind='resend'
+               AND r2.resend_of=COALESCE(e.resend_of, e.event)
+               AND r2.rowid>e.rowid
+           )
+         )
+       GROUP BY e.app`,
     );
     let count = 0;
     for (const row of failures.all(bot)) if (routes.has(String(row.app))) count += Number(row.n);

@@ -133,7 +133,7 @@ test("migration preserves legacy cursor, event identity, unknown sends and retry
   assert.deepEqual(calls, []);
   assert.deepEqual(offsets, [40, 0]);
   assert.equal(sent.length, 0);
-  assert.match(client.status(), /1 条投递失败或结果未知/);
+  assert.doesNotMatch(client.status(), /投递失败或结果未知/);
   await client.close();
   const next = start([news]);
   await poll(next);
@@ -1093,5 +1093,143 @@ test("S5 round2 test 3: resend rejected with ok:false 3 times -> recovers -> not
   await poll(client);
   assert.equal(sent.length, 1);
   assert.equal(sent[0].text, "重发\noriginal-reply");
+  await client.close();
+});
+
+test("Batch B part 1: normal message failing 3 connect errors keeps body, notifies once, resends, and clears status() count", async (t) => {
+  const { db, poll, sent, behavior } = fixture(t);
+  const route = receiver("app", {
+    accept: (input) =>
+      input.text === "/app" ? { managed: false, job: input.messageId ?? null, kind: "reply", body: "connect-3x" } : undefined,
+    finished: () => false,
+  });
+  const client = openTelegram(db, parseTelegram(settings), [route]);
+  await poll(client);
+
+  // 3 connect errors -> state='failed', body retained
+  behavior.send = async () => {
+    throw Object.assign(new Error("refused"), { code: "ECONNREFUSED" });
+  };
+  await poll(client, message(1, "/app", 11));
+  db.exec("UPDATE telegram_events SET due=0");
+  await poll(client);
+  db.exec("UPDATE telegram_events SET due=0");
+  await poll(client);
+  const failed = db.prepare("SELECT state, body FROM telegram_events WHERE kind='reply'").get()!;
+  assert.equal(failed.state, "failed");
+  assert.equal(failed.body, "connect-3x");
+  assert.match(client.status(), /1 条投递失败或结果未知/);
+
+  // Recover -> exactly 1 merged notice
+  behavior.send = async () => Response.json({ ok: true });
+  sent.length = 0;
+  await poll(client);
+  assert.deepEqual(sent.map((s) => s.text), ["有 1 条回复可能没送到。发 /bot resend 重看。"]);
+
+  // /bot resend retrieves original text -> status() drops to 0
+  sent.length = 0;
+  assert.equal(client.enqueueResends("11", 5, "b-conn-1").resent, 1);
+  await poll(client);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].text, "重发\nconnect-3x");
+  assert.doesNotMatch(client.status(), /投递失败或结果未知/);
+  await client.close();
+});
+
+test("Batch B part 1: normal message rejected ok:false 3 times keeps body, notifies once, resends, and clears status() count", async (t) => {
+  const { db, poll, sent, behavior } = fixture(t);
+  const route = receiver("app", {
+    accept: (input) =>
+      input.text === "/app" ? { managed: false, job: input.messageId ?? null, kind: "reply", body: "rejected-3x" } : undefined,
+    finished: () => false,
+  });
+  const client = openTelegram(db, parseTelegram(settings), [route]);
+  await poll(client);
+
+  behavior.send = async () => Response.json({ ok: false, error_code: 500, description: "Internal error" });
+  await poll(client, message(1, "/app", 11));
+  db.exec("UPDATE telegram_events SET due=0");
+  await poll(client);
+  db.exec("UPDATE telegram_events SET due=0");
+  await poll(client);
+  const failed = db.prepare("SELECT state, body FROM telegram_events WHERE kind='reply'").get()!;
+  assert.equal(failed.state, "failed");
+  assert.equal(failed.body, "rejected-3x");
+  assert.match(client.status(), /1 条投递失败或结果未知/);
+
+  behavior.send = async () => Response.json({ ok: true });
+  sent.length = 0;
+  await poll(client);
+  assert.deepEqual(sent.map((s) => s.text), ["有 1 条回复可能没送到。发 /bot resend 重看。"]);
+
+  sent.length = 0;
+  assert.equal(client.enqueueResends("11", 5, "b-rej-1").resent, 1);
+  await poll(client);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].text, "重发\nrejected-3x");
+  assert.doesNotMatch(client.status(), /投递失败或结果未知/);
+  await client.close();
+});
+
+test("Batch B part 1: resend resolving to silent (app says no longer needed) clears status() count to 0", async (t) => {
+  const { db, poll, sent, behavior } = fixture(t);
+  let needed = true;
+  const route = receiver("app", {
+    accept: (input) =>
+      input.text === "/app" ? { managed: false, job: input.messageId ?? null, kind: "reply", body: "temp-reminder" } : undefined,
+    finished: () => false,
+    message: ({ body }) => (needed ? { text: body } : false),
+  });
+  const client = openTelegram(db, parseTelegram(settings), [route]);
+  await poll(client);
+
+  // Original fails with timeout
+  behavior.send = async () => {
+    const err = new Error("timeout");
+    err.name = "TimeoutError";
+    throw err;
+  };
+  await poll(client, message(1, "/app", 11));
+  assert.match(client.status(), /1 条投递失败或结果未知/);
+
+  // Queue resend while still needed, hit connect error so resend stays pending
+  behavior.send = async () => {
+    throw Object.assign(new Error("refused"), { code: "ECONNREFUSED" });
+  };
+  assert.equal(client.enqueueResends("11", 5, "b-sil-1").resent, 1);
+  await poll(client);
+
+  // App says no longer needed before retry; deliver() marks resend silent -> status() drops to 0
+  needed = false;
+  behavior.send = async () => Response.json({ ok: true });
+  db.exec("UPDATE telegram_events SET due=0 WHERE kind='resend'");
+  sent.length = 0;
+  await poll(client);
+  assert.equal(db.prepare("SELECT state FROM telegram_events WHERE kind='resend'").get()!.state, "silent");
+  assert.doesNotMatch(client.status(), /投递失败或结果未知/);
+  await client.close();
+});
+
+test("Batch B part 1: legacy track_unknown=0 failed row still does NOT notify or resend", async (t) => {
+  const { db, poll, sent } = fixture(t);
+  db.exec(`
+    CREATE TABLE telegram_offsets(bot TEXT PRIMARY KEY, cursor INTEGER NOT NULL);
+    INSERT INTO telegram_offsets VALUES('123', 10);
+    CREATE TABLE telegram_events(
+      event TEXT PRIMARY KEY, app TEXT NOT NULL, bot TEXT NOT NULL, chat TEXT NOT NULL, managed INTEGER NOT NULL,
+      job INTEGER, kind TEXT NOT NULL, body TEXT NOT NULL DEFAULT '',
+      state TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL DEFAULT 0
+    );
+    INSERT INTO telegram_events VALUES('legacy:failed','app','123','11',1,1,'reply','old failed','failed',3,0);
+    INSERT INTO telegram_events VALUES('legacy:sending','app','123','11',1,2,'reply','old sending','sending',1,0);
+  `);
+  const route = receiver("app", { finished: () => false });
+  const client = openTelegram(db, parseTelegram(settings), [route]);
+  await poll(client);
+  assert.equal(sent.length, 0);
+  assert.equal(client.enqueueResends("11", 5, "legacy-fail-key").resent, 0);
+  // Legacy rows are preserved in SQLite but excluded from status() count
+  assert.equal(db.prepare("SELECT count(*) n FROM telegram_events WHERE track_unknown=0").get()!.n, 2);
+  assert.doesNotMatch(client.status(), /投递失败或结果未知/);
   await client.close();
 });

@@ -15,7 +15,7 @@ import { clean, type Card } from "../channels/tui/cards.ts";
 import { systemPrompt } from "../core/agent.ts";
 import { agentName, readModel } from "../core/config.ts";
 import { installMemory, recordReported } from "../core/memory.ts";
-import { transaction } from "./db.ts";
+import { transaction, withOriginSession } from "./db.ts";
 import type { Display, LiveApp } from "./app-api.ts";
 import { createMemoryTools } from "./memory-tools.ts";
 import { appName } from "./registry.ts";
@@ -154,6 +154,8 @@ export type HostOptions = {
   report?(error: unknown): void;
   /** 应用为什么不在场，省略时为已停用。 */
   absence?(app: string): string;
+  /** 把 (app, kind, source) 转成可读的任务名称。 */
+  jobLabel?(app: string, kind: string, source: string): string;
   runtime?: Runtime;
   modelRuntime?: ModelRuntime;
   identityVersion?: string;
@@ -224,12 +226,16 @@ export async function openSessionHost(opts: HostOptions) {
         const names = own.map((tool) => tool.name).sort();
         if (names.join() !== Object.keys(app.toolUses ?? {}).sort().join())
           throw new Error(`${app.id} 的工具与登记不一致，本次不提供`);
+        const wrapTool = (tool: ToolDefinition): ToolDefinition => ({
+          ...tool,
+          execute: (...args) => withOriginSession(attempt.sessionId, () => tool.execute(...args)),
+        });
         if (!isRemote) {
-          tools.push(...own);
+          tools.push(...own.map(wrapTool));
           return ready;
         }
         const open = new Set(app.remoteTools);
-        tools.push(...own.filter(({ name }) => open.has(name)));
+        tools.push(...own.filter(({ name }) => open.has(name)).map(wrapTool));
         return { ...ready, toolUses: Object.fromEntries(Object.entries(app.toolUses ?? {}).filter(([name]) => open.has(name))) };
       } catch (error) {
         opts.report?.(error);
@@ -622,6 +628,7 @@ export async function openSessionHost(opts: HostOptions) {
   }
   function displayHistory(id: number, preview: Preview[]) {
     for (const item of preview) {
+      if (item.role === "context" && item.text.startsWith("[系统记录，非用户输入]")) continue;
       const heading = item.role === "assistant" ? agentName : item.role === "user" ? "你" : "历史输出";
       show(card(heading, item.text));
       if (item.role === "assistant") sm.seen(id, item.eventId);
@@ -736,10 +743,94 @@ export async function openSessionHost(opts: HostOptions) {
     }
     if (stream.visible) renderStream();
   });
+  const JOB_STATUS_CLAUSES: Record<string, string> = {
+    done: "已完成",
+    failed: "已失败",
+    cancelled: "已取消",
+    denied: "已拒绝",
+    unknown: "结果未知，待本机核对",
+  };
+  function formatJobReport(id: number, app: string, kind: string, source: string, status: string): string {
+    const rawLabel = (opts.jobLabel?.(app, kind, source) ?? `${app} · 任务`).replace(/\s+/g, " ").trim();
+    const name = appName(app);
+    const hasAppName =
+      rawLabel.toLowerCase().includes(name.toLowerCase()) ||
+      rawLabel.toLowerCase().includes(app.toLowerCase());
+    const fullLabel = hasAppName ? rawLabel : `${name} · ${rawLabel}`;
+    const statusClause = JOB_STATUS_CLAUSES[status] ?? status;
+    const prefix = `[系统记录，非用户输入] 任务 #${id}（`;
+    const suffix = `）${statusClause}。`;
+    const budget = Math.max(1, 200 - Array.from(prefix).length - Array.from(suffix).length);
+    const chars = Array.from(fullLabel);
+    const label = chars.length > budget ? chars.slice(0, Math.max(0, budget - 1)).join("") + "…" : fullLabel;
+    return `${prefix}${label}${suffix}`;
+  }
+  /** 把源自对话的任务终态以被动上下文写回原会话（不唤醒模型）。 */
+  function reportFinishedJobs(): number {
+    if (closed) return 0;
+    const rows = db
+      .prepare(
+        `
+        SELECT id, app, kind, payload, status, origin_session_id FROM inbox
+        WHERE origin_session_id IS NOT NULL
+          AND status IN ('done','failed','cancelled','denied','unknown')
+          AND (reported_status IS NULL OR (reported_status='unknown' AND status<>'unknown'))
+        ORDER BY id
+        `,
+      )
+      .all() as { id: number; app: string; kind: string; payload: string; status: string; origin_session_id: number }[];
+    if (!rows.length) return 0;
+    const sessions = new Map(sm.snapshot().sessions.map((s) => [s.id, s]));
+    let reported = 0;
+    for (const row of rows) {
+      const originId = Number(row.origin_session_id);
+      const status = String(row.status);
+      const targetSession = sessions.get(originId);
+      if (!targetSession || targetSession.storage === "unavailable") {
+        try {
+          db.prepare("UPDATE inbox SET reported_status=? WHERE id=?").run(status, row.id);
+        } catch {
+          // ignore
+        }
+        opts.report?.(`任务 #${row.id} 无法回写原会话 #${originId}：会话不可用或不存在`);
+        continue;
+      }
+      let source = "";
+      try {
+        source = String(JSON.parse(row.payload)?.source ?? "");
+      } catch {
+        source = "";
+      }
+      try {
+        transaction(db, () => {
+          const text = formatJobReport(Number(row.id), String(row.app), String(row.kind), source, status);
+          sm.accept({
+            id: originId,
+            key: `job-result:${row.id}:${status}`,
+            kind: "context",
+            source: "job",
+            text,
+          });
+          db.prepare("UPDATE inbox SET reported_status=? WHERE id=?").run(status, row.id);
+        });
+        reported++;
+      } catch (error) {
+        try {
+          db.prepare("UPDATE inbox SET reported_status=? WHERE id=?").run(status, row.id);
+        } catch {
+          // ignore
+        }
+        opts.report?.(`任务 #${row.id} 无法回写原会话 #${originId}：${error}`);
+      }
+    }
+    return reported;
+  }
   return {
     remote,
     wake,
     wakes: (limit = 10) => sm.wakes(limit),
+    selectedSessionId: () => selected(),
+    reportFinishedJobs,
     destination: () => (target ? status() : undefined),
     currentSession: () => status(true),
     activity,

@@ -9,7 +9,7 @@ import type {
   TelegramInlineButton,
   TelegramMessagePayload,
 } from "../channels/telegram/index.ts";
-import { transaction } from "./db.ts";
+import { transaction, withOriginSession } from "./db.ts";
 import { localOnly } from "./commands.ts";
 import { taskNumber } from "./inbox.ts";
 import { installed } from "./registry.ts";
@@ -310,27 +310,39 @@ export function createTelegramRouter(options: RouterOptions) {
     const bot = parseBotFromBinding(input.binding);
     const canonicalSlash = canonicalSlashFor(action, args);
 
+    const activeSessionId = (() => {
+      if (!input.manager) return undefined;
+      if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='sm_routes'").get()) {
+        return undefined;
+      }
+      const row = db
+        .prepare("SELECT session_id FROM sm_routes WHERE route_key=?")
+        .get("remote:" + input.binding);
+      return row ? Number(row.session_id) : undefined;
+    })();
     let reply: AcceptReply | undefined;
-    if (action.app === "core") {
-      reply = coreExecute(action.id, args.trim(), input, source);
-    } else {
-      const target = appReceivers.get(action.app);
-      if (!target) return undefined;
-      const accepted = target.accept({
-        chat: input.chat,
-        binding: input.binding,
-        key: input.key,
-        manager: input.manager,
-        text: canonicalSlash,
-      });
-      if (!accepted) return undefined;
-      const showPrefix = (source === "nl-rule" || source === "nl-llm") && accepted.kind === "reply";
-      reply = {
-        ...accepted,
-        app: accepted.app ?? target.app,
-        body: showPrefix ? `🧭 ${canonicalSlash}\n${accepted.body}` : accepted.body,
-      };
-    }
+    withOriginSession(activeSessionId, () => {
+      if (action.app === "core") {
+        reply = coreExecute(action.id, args.trim(), input, source);
+      } else {
+        const target = appReceivers.get(action.app);
+        if (!target) return;
+        const accepted = target.accept({
+          chat: input.chat,
+          binding: input.binding,
+          key: input.key,
+          manager: input.manager,
+          text: canonicalSlash,
+        });
+        if (!accepted) return;
+        const showPrefix = (source === "nl-rule" || source === "nl-llm") && accepted.kind === "reply";
+        reply = {
+          ...accepted,
+          app: accepted.app ?? target.app,
+          body: showPrefix ? `🧭 ${canonicalSlash}\n${accepted.body}` : accepted.body,
+        };
+      }
+    });
 
     if (reply) {
       recordAudit(db, {

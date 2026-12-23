@@ -18,7 +18,7 @@ import { heartbeatMs, heartbeatCard, setHeartbeatState } from "./heartbeat.ts";
 import { notes, remember } from "../core/notes.ts";
 import { listMemory } from "../core/memory.ts";
 import { appName, installed, loadApp } from "./registry.ts";
-import { transaction } from "./db.ts";
+import { transaction, withOriginSession } from "./db.ts";
 import { complete, type Display, type Host } from "./bridge.ts";
 import { openSessionHost, wakesCard } from "./session-host.ts";
 import { checkApp, jobLabel, openApp, type App } from "./capabilities.ts";
@@ -285,6 +285,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     for (const app of running.values()) app.poll().catch(report);
     telegram?.poll();
     try {
+      host.reportFinishedJobs();
       host.deliver();
       paint();
     } catch (error) {
@@ -376,6 +377,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         busy,
         open: startApps,
         absence: (id) => (failed.has(id) ? "启动失败" : "已停用"),
+        jobLabel: (app, kind, source) => jobLabel(modules.get(app) ?? { id: app }, kind, source),
         identityVersion: workspace.identity.version,
         memoryTools: true,
       });
@@ -513,7 +515,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     const handler = async (args: string) => {
       if (!ready) return;
       try {
-        const result = await run(args.trim());
+        const result = await withOriginSession(host?.selectedSessionId(), () => run(args.trim()));
         if (!ready) return;
         if (result !== undefined) show(result);
         paint();
