@@ -1,10 +1,10 @@
 import { execFile } from "node:child_process";
 import {
-  copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync,
+  copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { cp, rm } from "node:fs/promises";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { Type, type Static } from "typebox";
@@ -202,7 +202,9 @@ async function produce(
   writeFileSync(join(dir, "request.json"), JSON.stringify(request, null, 2) + "\n");
   const report: Report = { id, name, kind, request, ok: false, base: "", files: [], allow: [], checks: [], unmet: "", created };
   const modules = join(formal, "node_modules");
-  const sandbox = { formal, tmp, signal } satisfies Partial<Sandbox>;
+  // 路径里不能带应用标识。守门测试会把工作目录写进提示词，再检查提示词里没有应用名。
+  const temporary = realpathSync(mkdtempSync(join(tmpdir(), "aoa-build-")));
+  const sandbox = { formal, tmp: temporary, signal } satisfies Partial<Sandbox>;
   const formalStatus = () => git(formal, signal, "--no-optional-locks", "status", "--porcelain");
 
   /** 副本里与正式目录一致的那个提交。 */
@@ -218,7 +220,7 @@ async function produce(
         system: "worker-subagent.system.md",
         // 需求放在用户消息里，因为 Pi 只展开用户消息开头的 /skill:。
         user: kind === "new" ? "worker-subagent.build.user.md" : "worker-subagent.change.user.md",
-        values: { id, request: JSON.stringify(request, null, 2), summary, decisions, unmet, tmp, previous },
+        values: { id, request: JSON.stringify(request, null, 2), summary, decisions, unmet, tmp: temporary, previous },
         tools: "read,grep,find,ls,bash,edit,write",
         skills: true,
       },
@@ -323,6 +325,7 @@ async function produce(
     // 先写完再改名，中途退出不会留下读不出的半份报告。
     writeFileSync(join(tmp, "report.json"), JSON.stringify(report, null, 2) + "\n");
     renameSync(join(tmp, "report.json"), join(dir, "report.json"));
+    await rm(temporary, { recursive: true, force: true });
   }
 }
 

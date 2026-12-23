@@ -214,8 +214,8 @@ const stubborn = spawn(process.execPath, ["-e", "process.on('SIGTERM', () => {})
 const apart = spawn("sleep", ["60"], { detached: true, stdio: "inherit" });
 process.on("SIGTERM", () => { process.kill(-apart.pid, "SIGKILL"); process.exit(143); });
 setInterval(() => {}, 1000);
-setTimeout(() => fs.writeFileSync(process.env.TMPDIR + "/pids", stubborn.pid + " " + apart.pid), 200);`;
-const pids = (dir: string) => readFileSync(join(dir, "tmp/pids"), "utf8").split(" ").map(Number);
+setTimeout(() => fs.writeFileSync("pids", stubborn.pid + " " + apart.pid), 200);`;
+const pids = (dir: string) => readFileSync(join(dir, "repo/pids"), "utf8").split(" ").map(Number);
 
 test("中止时杀掉 worker 和它的孙进程，不再进行下一轮", async () => {
   const stop = new AbortController();
@@ -223,7 +223,7 @@ test("中止时杀掉 worker 和它的孙进程，不再进行下一轮", async 
   const running = build(request(hang), stop.signal);
   const failed = assert.rejects(running, /已中止/);
   let dir = "";
-  for (let i = 0; i < 300 && !existsSync(join(dir, "tmp/pids")); i++) {
+  for (let i = 0; i < 300 && !existsSync(join(dir, "repo/pids")); i++) {
     await delay(20);
     dir = join(runs, readdirSync(runs).find((name) => !known.has(name)) ?? "");
   }
@@ -240,6 +240,13 @@ test("超时算失败，进程一并清掉", async () => {
   const { dir, report } = latest();
   assert.equal(report.ok, false);
   await gone(pids(dir));
+});
+
+test("验证时的临时目录不带应用标识，用完删掉", async () => {
+  const left = () => readdirSync(tmpdir()).filter((name) => name.startsWith("aoa-build-")).length;
+  const before = left();
+  await build(request("app(\"assert.doesNotMatch(process.env.TMPDIR, /sample_meds/)\")"), never);
+  assert.equal(left(), before);
 });
 
 test("标识非法、保留或已存在时拒绝", () => {
