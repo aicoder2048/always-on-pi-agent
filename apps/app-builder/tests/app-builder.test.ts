@@ -242,6 +242,10 @@ async function host(t: Parameters<typeof workspace>[0], mode: "on" | undefined) 
   const others = JSON.parse(readFileSync("apps/installed.json", "utf8")).filter(({ id }: { id: string }) => id !== "app_builder");
   const entry = { id: "app_builder", enabled: false, allow: ["jobs", "mail", "tools"] };
   writeFileSync("apps/installed.json", JSON.stringify([...others, entry]));
+  for (const file of ["justfile", ".gitignore"]) cpSync(join(formal, file), file);
+  git(".", "init", "-q");
+  git(".", "add", "justfile", ".gitignore", "package.json", "apps", "runtime", "core", "channels", "services", "just");
+  git(".", "commit", "-qm", "init");
   return { c, h: await c.boot() };
 }
 
@@ -254,14 +258,16 @@ test("开启后主模型能用 build_app 提交需求，标识冲突时如实报
   assert.match(JSON.stringify(c.requests[1].messages), /已经有应用 news/);
   assert.equal(c.count("inbox WHERE app='app_builder'"), 0);
 
-  c.replies.push({ tool: "build_app", args: JSON.parse(request()), id: "second" }, "已提交");
+  c.replies.push({ tool: "build_app", args: JSON.parse(request("app()")), id: "second" }, "已提交");
   h.input("那就做吃药提醒");
   await c.until(() => assert.equal(c.requests.length, 4));
   assert.match(JSON.stringify(c.requests[3].messages.at(-1)), /任务 #\d+/);
-  // 副本不是 git 仓库，任务会失败。这里只看宿主领走任务并交给流水线。
-  await c.until(() => assert.equal(c.count("inbox WHERE app='app_builder' AND kind='build' AND status='failed'"), 1));
+  const job = () => c.db.prepare("SELECT id,status,error FROM inbox WHERE app='app_builder'").get()!;
+  await c.until(() => assert.notEqual(job().status, "running"), 2000);
+  assert.equal(job().status, "done", String(job().error));
+  assert.match(await h.command("app_builder", String(job().id)), /已生成并通过验证.*git apply --check/s);
   assert.equal(readdirSync(runs).length, before + 1);
-  assert.match(await h.command("app_builder", "list"), /吃药提醒（sample_meds）· 失败/);
+  assert.match(await h.command("app_builder", "list"), /吃药提醒（sample_meds）· 成功/);
 });
 
 test("默认停用，不加载也不给工具", async (t) => {
