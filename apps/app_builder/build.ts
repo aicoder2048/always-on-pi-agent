@@ -1,30 +1,33 @@
 import { execFile } from "node:child_process";
 import {
-  existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, symlinkSync, writeFileSync,
+  copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { cp, rm } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { Type } from "typebox";
+import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
-import { fillTemplate, readModel, readText } from "../../runtime/app-api.ts";
-import { parseRequest } from "./request.ts";
+import { appName } from "./installed.ts";
+import { parseChange, parseRequest, type Change, type Request } from "./request.ts";
 import { run, type Sandbox } from "./sandbox.ts";
+import { describe, explain, scan } from "./scan.ts";
+import { runPi } from "./worker.ts";
 
 const home = import.meta.dirname;
-export const modelPath = join(home, "models/worker-subagent.md");
-const systemPath = join(home, "prompts/worker-subagent.system.md");
-// 需求放在用户消息里，因为 Pi 只展开用户消息开头的 /skill:。
-const promptPath = join(home, "prompts/worker-subagent.build.user.md");
 const rounds = 2;
 const checkTimeout = 10 * 60_000;
 
-const Manifest = Type.Object({ id: Type.String(), capabilities: Type.Array(Type.String()) });
+const Manifest = Type.Object({ id: Type.String(), version: Type.Integer(), capabilities: Type.Array(Type.String()) });
 
 export type Report = {
   id: string;
   name: string;
+  /** 旧记录没有，都是新建。 */
+  kind?: "new" | "change";
+  /** 交给 worker 的需求。旧记录没有。 */
+  request?: Request | Change;
   ok: boolean;
   reason?: string;
   /** 生成时正式目录的提交。 */
@@ -33,12 +36,16 @@ export type Report = {
   /** 建议准许的能力，即应用清单声明的能力。 */
   allow: string[];
   checks: { name: string; ok: boolean }[];
+  /** worker 用大白话写的说明。 */
+  summary?: string;
+  /** 程序查到的、需要留意的写法。 */
+  risks?: string[];
   /** worker 说明的没做到的需求。 */
   unmet: string;
   created: string;
 };
 
-const runsPath = () => join(homedir(), ".cache/always-on-agent/app_builder");
+export const runsPath = () => join(homedir(), ".cache/always-on-agent/app_builder");
 
 /** 已结束的生成记录，新的在前。 */
 export function reports(): (Report & { dir: string })[] {
@@ -65,7 +72,27 @@ async function clone(from: string, to: string, modules: string, signal: AbortSig
   writeFileSync(join(to, ".git/info/exclude"), "/node_modules\n");
 }
 
-/** worker 只能新增自己的应用。返回应用声明的能力。 */
+/** 把正式目录里 apps/ 下还没提交的内容带进副本。刚装上、没提交的应用也能改，patch 也只含这一次的改动。 */
+async function carry(formal: string, repo: string, signal: AbortSignal) {
+  const changed = lines(
+    await git(formal, signal, "--no-optional-locks", "status", "--porcelain", "-uall", "-z", "--no-renames", "--", "apps"),
+  ).map((line) => line.slice(3));
+  if (!changed.length) return;
+  for (const path of changed) {
+    const from = join(formal, path);
+    if (!existsSync(from)) rmSync(join(repo, path), { force: true });
+    else if (lstatSync(from).isFile()) {
+      mkdirSync(dirname(join(repo, path)), { recursive: true });
+      copyFileSync(from, join(repo, path));
+    }
+  }
+  await git(repo, signal, "add", "-A", "apps");
+  await git(repo, signal, "-c", "user.name=app_builder", "-c", "user.email=app_builder@localhost", "commit", "-q", "--allow-empty", "-m", "基线");
+}
+
+const manifestOf = (root: string, id: string): unknown => JSON.parse(readFileSync(join(root, "apps", id, "app.json"), "utf8"));
+
+/** worker 只能动这一个应用。返回应用的清单。 */
 async function inspect(repo: string, id: string, signal: AbortSignal) {
   const app = `apps/${id}/`;
   const changed = lines(await git(repo, signal, "status", "--porcelain", "-uall", "-z", "--no-renames"));
@@ -74,10 +101,11 @@ async function inspect(repo: string, id: string, signal: AbortSignal) {
   for (const file of readdirSync(join(repo, app), { recursive: true, withFileTypes: true }))
     if (file.name === ".git" || (!file.isFile() && !file.isDirectory()))
       throw new Error(`${app} 里只能有普通文件和目录，不能有 ${file.name}`);
-  const manifest: unknown = JSON.parse(readFileSync(join(repo, app, "app.json"), "utf8"));
+  if (!changed.some((line) => line.slice(3).startsWith(app))) throw new Error(`${app} 没有任何改动`);
+  const manifest = manifestOf(repo, id);
   if (!Value.Check(Manifest, manifest) || manifest.id !== id)
-    throw new Error(`${app}app.json 有误，id 应为 ${id}，capabilities 应为字符串数组`);
-  return manifest.capabilities;
+    throw new Error(`${app}app.json 有误，id 应为 ${id}，version 应为整数，capabilities 应为字符串数组`);
+  return manifest;
 }
 
 /** 在末尾加一项，其余文字不动。 */
@@ -87,71 +115,89 @@ function register(path: string, id: string, allow: string[]) {
   writeFileSync(path, `${text}${text.trim() === "[" ? "" : ","}\n  ${entry}\n]\n`);
 }
 
-/** 生成一个应用，返回交付说明。没做成时抛错，运行目录都保留。`timeoutMs` 是每轮 worker 的时限。 */
-export async function build(text: string, signal: AbortSignal, { timeoutMs = 30 * 60_000 } = {}): Promise<string> {
+/** 只在缺能力时补上，启停和其余文字不动。 */
+function permit(path: string, id: string, needed: string[]) {
+  const text = readFileSync(path, "utf8");
+  const { allow } = JSON.parse(text).find((entry: { id: string }) => entry.id === id);
+  if (needed.every((name) => allow.includes(name))) return;
+  const list = [...new Set([...allow, ...needed])].map((name) => JSON.stringify(name)).join(", ");
+  const entry = new RegExp(`("id":\\s*"${id}"[^}]*?"allow":\\s*)\\[[^\\]]*\\]`);
+  if (!entry.test(text)) throw new Error(`apps/installed.json 里 ${id} 一项的写法认不出来`);
+  writeFileSync(path, text.replace(entry, (_, head) => `${head}[${list}]`));
+}
+
+type Options = { timeoutMs?: number };
+export const build = (text: string, signal: AbortSignal, options?: Options) => {
   const request = parseRequest(text);
-  const { id, name } = request;
+  return produce("new", request, request.name, signal, options);
+};
+export const change = (text: string, signal: AbortSignal, options?: Options) => {
+  const request = parseChange(text);
+  return produce("change", request, appName(request.id), signal, options);
+};
+
+/** 生成或修改一个应用，返回交付说明。没做成时抛错，运行目录都保留。`timeoutMs` 是每轮 worker 的时限。 */
+async function produce(
+  kind: "new" | "change",
+  request: Request | Change,
+  name: string,
+  signal: AbortSignal,
+  { timeoutMs = 30 * 60_000 }: Options = {},
+): Promise<string> {
+  const { id } = request;
   const formal = realpathSync(".");
   const created = new Date().toISOString();
   mkdirSync(runsPath(), { recursive: true, mode: 0o700 });
   const dir = join(realpathSync(runsPath()), `${id}-${created.replace(/\D/g, "")}`);
   mkdirSync(dir, { mode: 0o700 });
-  const [repo, check, tmp, decisions, unmet] = ["repo", "check", "tmp", "decisions.tsv", "unmet.md"].map((file) =>
-    join(dir, file),
-  );
+  const [repo, check, tmp, decisions, unmet, summary] = [
+    "repo", "check", "tmp", "decisions.tsv", "unmet.md", "summary.md",
+  ].map((file) => join(dir, file));
   // 验证通过后才移到运行目录，那里的 app.patch 一定可以装。
   const patch = join(tmp, "app.patch");
   mkdirSync(tmp);
   writeFileSync(join(dir, "request.json"), JSON.stringify(request, null, 2) + "\n");
-  const report: Report = { id, name, ok: false, base: "", files: [], allow: [], checks: [], unmet: "", created };
+  const report: Report = { id, name, kind, request, ok: false, base: "", files: [], allow: [], checks: [], unmet: "", created };
   const modules = join(formal, "node_modules");
   const sandbox = { formal, tmp, signal } satisfies Partial<Sandbox>;
   const formalStatus = () => git(formal, signal, "--no-optional-locks", "status", "--porcelain");
 
-  async function work(round: number, previous: string) {
-    const prompt = fillTemplate(
-      readText(promptPath),
-      /\{\{([^{}]+)\}\}/g,
-      { id, request: JSON.stringify(request, null, 2), decisions, unmet, tmp, previous },
-      promptPath,
-    );
-    const agent = realpathSync(process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi/agent"));
-    return run(
-      [
-        "pi", "--mode", "json", "--no-session",
-        "--no-extensions", "--no-skills", "--skill", join(home, "skills/pstack"),
-        "--no-context-files", "--no-prompt-templates", "--no-mcp", "--offline", "--no-approve",
-        "--models", "", "--model", readModel(modelPath),
-        "--system-prompt", readText(systemPath).trim(),
-        "--tools", "read,grep,find,ls,bash,edit,write",
-        "--", prompt.trim(),
-      ],
+  /** 修改前的样子，新建时没有。 */
+  let old: (Static<typeof Manifest> & { risks: ReturnType<typeof scan> }) | undefined;
+
+  const work = (round: number, previous: string) =>
+    runPi(
       {
-        ...sandbox,
-        cwd: repo,
-        // Pi 刷新登录要写 auth.json。两个 .lock 是它读写登录和设置时建的目录。
-        writable: [decisions, unmet, ...["auth.json", "auth.json.lock", "settings.json.lock"].map((file) => join(agent, file))],
-        log: join(dir, `worker-${round}.jsonl`),
-        timeoutMs,
+        system: "worker-subagent.system.md",
+        // 需求放在用户消息里，因为 Pi 只展开用户消息开头的 /skill:。
+        user: kind === "new" ? "worker-subagent.build.user.md" : "worker-subagent.change.user.md",
+        values: { id, request: JSON.stringify(request, null, 2), summary, decisions, unmet, tmp, previous },
+        tools: "read,grep,find,ls,bash,edit,write",
+        skills: true,
       },
+      { ...sandbox, cwd: repo, writable: [summary, decisions, unmet], log: join(dir, `worker-${round}.jsonl`), timeoutMs },
     );
-  }
 
   /** 把应用装进干净副本，写出 patch。 */
   async function assemble() {
     await rm(check, { recursive: true, force: true });
     await clone(repo, check, modules, signal);
+    // 先删掉旧的，worker 删除的文件才不会留下。
+    await rm(join(check, "apps", id), { recursive: true, force: true });
     await cp(join(repo, "apps", id), join(check, "apps", id), { recursive: true });
-    register(join(check, "apps/installed.json"), id, report.allow);
+    (kind === "new" ? register : permit)(join(check, "apps/installed.json"), id, report.allow);
     await git(check, signal, "add", "apps");
     // 被忽略的文件不在 patch 里，也不能留下来参与验证。
     await git(check, signal, "clean", "-fdXq", "--", `apps/${id}`);
-    await git(check, signal, "diff", "--cached", "--binary", "--output=" + patch);
-    report.files = lines(await git(check, signal, "diff", "--cached", "--name-only", "-z"));
+    await git(check, signal, "diff", "--cached", "--binary", "--no-renames", "--output=" + patch);
+    report.files = lines(await git(check, signal, "diff", "--cached", "--name-only", "--no-renames", "-z"));
   }
 
   async function verify() {
-    const tests = report.files.filter((path) => path.startsWith(`apps/${id}/tests/`) && path.endsWith(".test.ts"));
+    const root = `apps/${id}/tests`;
+    const tests = existsSync(join(check, root))
+      ? (readdirSync(join(check, root), { recursive: true }) as string[]).filter((path) => path.endsWith(".test.ts")).map((path) => join(root, path))
+      : [];
     if (!tests.length) throw new Error(`没有测试，请写在 apps/${id}/tests/*.test.ts`);
     const table: Record<string, string[]> = {
       check: ["just", "check"],
@@ -173,14 +219,19 @@ export async function build(text: string, signal: AbortSignal, { timeoutMs = 30 
 
   async function attempt(round: number, previous: string) {
     Object.assign(report, { files: [], allow: [], checks: [] });
-    await rm(unmet, { force: true });
+    for (const file of [unmet, summary]) await rm(file, { force: true });
     const worker = await work(round, previous);
     if (!worker.ok) throw new Error(worker.detail);
     // json 模式下模型报错，Pi 也返回 0，原因只在输出末尾。
     if (!existsSync(join(repo, "apps", id, "app.json")))
       throw new Error(`没有生成 apps/${id}/app.json\n${worker.detail}`);
-    report.allow = await inspect(repo, id, signal);
+    const manifest = await inspect(repo, id, signal);
+    report.allow = manifest.capabilities;
+    report.summary = existsSync(summary) ? readFileSync(summary, "utf8").trim().slice(0, 1500) : "";
+    if (!report.summary) throw new Error(`没有写大白话说明 ${summary}`);
+    if (old && manifest.version !== old.version) throw new Error(`app.json 的 version 应保持 ${old.version}，改了就不能退回旧版`);
     await assemble();
+    report.risks = describe(scan(join(check, "apps", id)), old?.risks);
     await verify();
     if (existsSync(unmet)) report.unmet = readFileSync(unmet, "utf8").trim();
     renameSync(patch, join(dir, "app.patch"));
@@ -190,6 +241,12 @@ export async function build(text: string, signal: AbortSignal, { timeoutMs = 30 
     const before = await formalStatus();
     await clone(formal, repo, modules, signal);
     report.base = (await git(repo, signal, "rev-parse", "HEAD")).trim();
+    await carry(formal, repo, signal);
+    if (kind === "change") {
+      const manifest = manifestOf(repo, id);
+      if (!Value.Check(Manifest, manifest)) throw new Error(`apps/${id}/app.json 有误`);
+      old = { ...manifest, risks: scan(join(repo, "apps", id)) };
+    }
     let previous = "这是第一轮。";
     for (let round = 1; ; round++) {
       try {
@@ -203,7 +260,7 @@ export async function build(text: string, signal: AbortSignal, { timeoutMs = 30 
     }
     const touched = (await formalStatus()) !== before;
     report.ok = true;
-    return delivery(report, dir, touched);
+    return delivery(report, dir, formal, touched, old?.capabilities);
   } catch (error) {
     report.reason = signal.aborted ? "已中止" : (error as Error).message;
     throw new Error(`没有做成 ${name}（${id}）。${report.reason}\n运行目录 ${dir}`, { cause: error });
@@ -214,26 +271,34 @@ export async function build(text: string, signal: AbortSignal, { timeoutMs = 30 
   }
 }
 
-function delivery({ id, name, base, files, allow, checks, unmet }: Report, dir: string, touched: boolean) {
-  const patch = `'${join(dir, "app.patch").replaceAll("'", `'\\''`)}'`;
+const quote = (path: string) => `'${path.replaceAll("'", `'\\''`)}'`;
+
+function delivery(report: Report, dir: string, formal: string, touched: boolean, before?: string[]) {
+  const { id, name, allow, summary, risks, unmet, checks, files } = report;
+  const added = allow.filter((capability) => !before?.includes(capability));
+  const list = (items: string[]) => items.map((item) => "  " + item);
   return [
-    `${name}（${id}）已生成并通过验证，还没有安装。`,
-    ...(unmet ? ["", "没做到的需求", unmet] : []),
+    `${name}（${id}）${before ? "改好了" : "做好了"}，验证通过，还没有安装。`,
     "",
-    "文件",
-    ...files.map((path) => "  " + path),
-    `建议准许的能力　${allow.join("、") || "无"}`,
+    "制作者的说明",
+    ...list(summary!.split("\n")),
+    ...(unmet ? ["", "没做到的需求", ...list(unmet.split("\n"))] : []),
+    "",
+    before ? "要多给它的权限" : "要给它的权限",
+    ...list(added.length ? added.map(explain) : ["没有"]),
+    "",
+    "程序自动检查代码（只看写法，不保证安全）",
+    ...list(risks!),
+    "",
+    "想装就在终端运行",
+    `  cd ${quote(formal)}`,
+    `  just install-app ${id}`,
+    "  然后在青鸟里输入 /quit，再运行 just aoa",
+    "装了又不想要",
+    `  just install-app ${id} --undo`,
+    "",
     `验证　${checks.map(({ name }) => name + " 通过").join("、")}`,
-    `基线　${base.slice(0, 7)}`,
-    `运行目录　${dir}`,
-    "",
-    "看过 patch 后，在仓库目录安装",
-    `  git apply --check ${patch} && git apply ${patch}`,
-    `  just apps add ${id}`,
-    "  用 /quit 退出，再运行 just aoa",
-    "撤销",
-    `  just apps remove ${id}`,
-    `  git apply -R ${patch}`,
-    ...(touched ? ["", "生成期间正式目录有改动。worker 写不到那里，多半是你自己改的，可用 git status 核对。"] : []),
+    `想看代码　${files.length} 个文件，在 ${join(dir, "check")}`,
+    ...(touched ? ["", "制作期间正式目录有改动。worker 写不到那里，多半是你自己改的，可用 git status 核对。"] : []),
   ].join("\n");
 }

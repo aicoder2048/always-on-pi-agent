@@ -8,8 +8,11 @@ import { join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { workspace } from "../../../tests/host-fixture.ts";
-import { build, type Report } from "../build.ts";
-import { parseRequest } from "../request.ts";
+import { build, change, type Report } from "../build.ts";
+import { parseChange, parseRequest } from "../request.ts";
+import { due, review } from "../review.ts";
+import { describe, scan } from "../scan.ts";
+import * as suggestions from "../suggestions.ts";
 
 // 正式目录的替身。路径带中文、空格和单引号，一并检查沙箱规则和安装命令的转义。
 // 示例标识用 sample_meds，免得和用户真装上的应用重名。
@@ -23,7 +26,7 @@ const git = (dir: string, ...args: string[]) =>
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir, encoding: "utf8" });
 
 mkdirSync(join(formal, "apps"), { recursive: true });
-for (const name of ["runtime", "extensions", "core", "channels", "services", "just", "package.json", "apps/words", "apps/news", "tests/host-fixture.ts", "context/identity.example.md"])
+for (const name of ["runtime", "extensions", "core", "channels", "services", "just", "package.json", "apps/README.md", "apps/words", "apps/news", "tests/host-fixture.ts", "context/identity.example.md"])
   cpSync(name, join(formal, name), { recursive: true });
 symlinkSync(resolve("node_modules"), join(formal, "node_modules"));
 writeFileSync(
@@ -33,7 +36,8 @@ writeFileSync(
 writeFileSync(join(formal, ".gitignore"), "/node_modules\n/context/*\n!/context/identity.example.md\n*.ignored\n");
 writeFileSync(
   join(formal, "justfile"),
-  'check:\n    @test ! -e apps/sample_meds/broken\nverify-plugins:\n    @true\napps *args:\n    @node just/apps.ts {{args}}\n',
+  'check:\n    @test ! -e apps/sample_meds/broken\nverify-plugins:\n    @true\napps *args:\n    @node just/apps.ts {{args}}\ninstall-app *args:\n    @node ' +
+    JSON.stringify(resolve("apps/app_builder/just/install.ts")) + ' {{args}}\n',
 );
 git(formal, "init", "-q");
 git(formal, "add", ".");
@@ -48,9 +52,16 @@ writeFileSync(
 const fs = require("node:fs");
 const { spawn } = require("node:child_process");
 const prompt = process.argv.at(-1);
+if (prompt.startsWith("检查应用")) {
+  fs.writeFileSync("seen.json", JSON.stringify({ prompt, tools: process.argv[process.argv.indexOf("--tools") + 1], app: fs.readdirSync("app") }));
+  fs.copyFileSync(${JSON.stringify(join(root, "ideas.json"))}, "suggestions.json");
+  process.exit(0);
+}
 const request = JSON.parse(/\`\`\`json\\n([^]*?)\\n\`\`\`/.exec(prompt)[1]);
 const round = fs.existsSync("apps/sample_meds") ? 2 : 1;
+const summary = (text) => fs.writeFileSync(/\`([^\`]*summary\\.md)\`/.exec(prompt)[1], text);
 function app(body = "assert.ok(true)") {
+  summary("到点会提醒你吃药");
   fs.mkdirSync("apps/sample_meds/tests", { recursive: true });
   fs.writeFileSync("apps/sample_meds/app.json", JSON.stringify({ id: "sample_meds", name: "吃药提醒", version: 1, capabilities: ["jobs", "mail"], channels: ["tui"] }));
   fs.writeFileSync("apps/sample_meds/index.ts", 'export const tasks = { remind: () => "该吃药了" };\\n');
@@ -100,14 +111,14 @@ async function gone(pids: number[]) {
 test("做成后交出 patch，按给出的命令能装上、能启用、能撤销", async () => {
   const script = 'app(); fs.writeFileSync("apps/sample_meds/x.ignored", ""); fs.writeFileSync(/`([^`]*unmet\\.md)`/.exec(prompt)[1], "不能打电话")';
   const text = await build(request(script), never);
-  assert.match(text, /没做到的需求\n不能打电话/);
+  assert.match(text, /没做到的需求\n  不能打电话/);
   const { dir, report } = latest();
   assert.equal(report.ok, true);
   assert.deepEqual(report.allow, ["jobs", "mail"]);
   assert.deepEqual(report.checks.map(({ name, ok }) => name + ok), ["checktrue", "verify-pluginstrue", "teststrue", "smoketrue"]);
   const files = ["apps/installed.json", "apps/sample_meds/app.json", "apps/sample_meds/index.ts", "apps/sample_meds/tests/sample_meds.test.ts"];
   assert.deepEqual(report.files, files);
-  for (const file of files) assert.ok(text.includes(file));
+  assert.ok(text.includes(`4 个文件，在 ${join(dir, "check")}`));
   assert.ok(!existsSync(join(dir, "check/apps/sample_meds/x.ignored")), "不在 patch 里的文件不能参与验证");
 
   const clean = join(root, "clean");
@@ -115,16 +126,18 @@ test("做成后交出 patch，按给出的命令能装上、能启用、能撤�
   symlinkSync(resolve(cwd, "node_modules"), join(clean, "node_modules"));
   const sh = (command: string) => execFileSync("/bin/sh", ["-c", command.trim()], { cwd: clean, encoding: "utf8" });
   const command = (start: string) => text.split("\n").find((line) => line.startsWith("  " + start))!;
-  sh(command("git apply --check"));
-  assert.match(sh("just apps list"), /sample_meds\s*停用/);
+  assert.match(text, /制作者的说明\n  到点会提醒你吃药/);
+  assert.match(text, /没发现　联网、读写电脑上的文件/);
+  assert.match(sh(command("just install-app sample_meds")), /已装上 吃药提醒/);
+  assert.match(sh("just apps list"), /sample_meds\s*启用/);
+  assert.throws(() => sh("just install-app sample_meds"), /已经装过了/);
   assert.equal(
     git(clean, "diff", "apps/installed.json").split("\n").filter((line) => /^[-+] /.test(line)).length,
     3,
     "只加一项，外加上一行的逗号",
   );
-  assert.match(sh(command("just apps add")), /sample_meds\s*启用/);
-  assert.match(sh(command("just apps remove")), /sample_meds\s*停用/);
-  sh(command("git apply -R"));
+  assert.match(sh("just install-app sample_meds --undo"), /已撤销/);
+  assert.ok(text.includes("just install-app sample_meds --undo"));
   assert.equal(git(clean, "status", "--porcelain"), "");
 });
 
@@ -152,6 +165,7 @@ test("两轮都没通过时报错，写明哪一项和运行目录", async () =>
 test("没有产物、没有测试、多改文件、放符号链接，都不交付", async () => {
   const cases: [script: string, reason: RegExp][] = [
     ['console.log("没有登录")', /没有生成 apps\/sample_meds\/app\.json[^]*没有登录/],
+    ['app(); summary("")', /没有写大白话说明/],
     ['app(); fs.rmSync("apps/sample_meds/tests", { recursive: true })', /没有测试/],
     ['app(); fs.appendFileSync("apps/sample_meds/index.ts", "export function start() { throw new Error(\\"起不来\\"); }")', /\[smoke\][^]*起不来/],
     ['app(); fs.appendFileSync("apps/sample_meds/index.ts", "export const start = () => ({ summary() { throw new Error(\\"摘要坏了\\"); } });")', /\[smoke\]/],
@@ -239,15 +253,131 @@ test("标识非法、保留或已存在时拒绝", () => {
   rmSync("apps/draft", { recursive: true });
 });
 
+const edit = (...details: string[]) =>
+  JSON.stringify({ id: "sample_meds", change: "提醒文字更清楚", details, constraints: [] });
+/** 在正式目录替身里装上示例应用，不提交，像用户刚装完那样。 */
+function install(t: Parameters<typeof workspace>[0]) {
+  process.chdir(formal);
+  const list = readFileSync("apps/installed.json", "utf8");
+  mkdirSync("apps/sample_meds/tests", { recursive: true });
+  const manifest = { id: "sample_meds", name: "吃药提醒", version: 1, capabilities: ["jobs", "mail"], channels: ["tui"] };
+  writeFileSync("apps/sample_meds/app.json", JSON.stringify(manifest));
+  writeFileSync("apps/sample_meds/index.ts", 'export const tasks = { remind: () => "该吃药了" };\n');
+  writeFileSync("apps/sample_meds/old.ts", "export {};\n");
+  writeFileSync("apps/sample_meds/tests/sample_meds.test.ts", 'import { test } from "node:test";\ntest("提醒", () => {});\n');
+  writeFileSync("apps/installed.json", JSON.stringify([...JSON.parse(list), { id: "sample_meds", enabled: false, allow: ["jobs", "mail"] }], null, 2));
+  t.after(() => {
+    // 用绝对路径。收尾时当前目录可能已切回真的仓库，那里有用户的 context。
+    rmSync(join(formal, "apps/sample_meds"), { recursive: true, force: true });
+    writeFileSync(join(formal, "apps/installed.json"), list);
+    rmSync(join(formal, "context/apps"), { recursive: true, force: true });
+    rmSync(join(formal, "context/apps.json"), { force: true });
+  });
+}
+const sh = (command: string) => execFileSync("/bin/sh", ["-c", command], { encoding: "utf8", stdio: "pipe" });
+
+test("修改刚装上、还没提交的应用，patch 只含这次改动，能装上也能撤销", async (t) => {
+  install(t);
+  const before = git(formal, "status", "--porcelain", "-uall");
+  const source = readFileSync("apps/sample_meds/index.ts", "utf8");
+  const script = [
+    'summary("提醒文字更清楚了")',
+    'fs.writeFileSync("apps/sample_meds/index.ts", \'import { readFileSync } from "node:fs";\\nexport const tasks = { remind: () => "请现在吃药" + (readFileSync ? "" : "") };\\n\')',
+    'fs.rmSync("apps/sample_meds/old.ts")',
+    'const m = JSON.parse(fs.readFileSync("apps/sample_meds/app.json")); m.capabilities.push("storage"); fs.writeFileSync("apps/sample_meds/app.json", JSON.stringify(m))',
+  ].join(";");
+  const text = await change(edit(script), never);
+  assert.match(text, /吃药提醒（sample_meds）改好了/);
+  assert.match(text, /要多给它的权限\n  .*（storage）\n\n/);
+  assert.match(text, /这次新增　读写电脑上的文件（index\.ts:1）/);
+  assert.deepEqual(latest().report.files, ["apps/installed.json", "apps/sample_meds/app.json", "apps/sample_meds/index.ts", "apps/sample_meds/old.ts"]);
+  assert.equal(git(formal, "status", "--porcelain", "-uall"), before, "没装之前正式目录不变");
+
+  sh("just install-app sample_meds");
+  assert.match(readFileSync("apps/sample_meds/index.ts", "utf8"), /请现在吃药/);
+  assert.ok(!existsSync("apps/sample_meds/old.ts"));
+  const entry = () => JSON.parse(readFileSync("apps/installed.json", "utf8")).find(({ id }: { id: string }) => id === "sample_meds");
+  assert.deepEqual(entry(), { id: "sample_meds", enabled: false, allow: ["jobs", "mail", "storage"] });
+  sh("just install-app sample_meds --undo");
+  assert.equal(readFileSync("apps/sample_meds/index.ts", "utf8"), source);
+  assert.ok(existsSync("apps/sample_meds/old.ts"));
+  assert.deepEqual(entry().allow, ["jobs", "mail"]);
+
+  writeFileSync("apps/sample_meds/index.ts", "// 又改过\n");
+  assert.throws(() => sh("just install-app sample_meds"), /代码又变了/);
+  assert.equal(readFileSync("apps/sample_meds/index.ts", "utf8"), "// 又改过\n");
+});
+
+test("修改时没有改动、改了数据版本、动了别的应用，都不交付", async (t) => {
+  install(t);
+  const touch = 'summary("改了"); fs.appendFileSync("apps/sample_meds/index.ts", "// x\\n");';
+  const cases: [script: string, reason: RegExp][] = [
+    ['summary("改了")', /没有任何改动/],
+    [touch + 'fs.writeFileSync("apps/sample_meds/app.json", fs.readFileSync("apps/sample_meds/app.json", "utf8").replace(\'"version":1\', \'"version":2\'))', /version 应保持 1/],
+    [touch + 'fs.appendFileSync("apps/words/index.ts", "// x")', /以外的文件：apps\/words\/index\.ts/],
+  ];
+  for (const [script, reason] of cases) await assert.rejects(change(edit(script), never), reason, script);
+});
+
+test("只能修改装着的应用，不能修改生成器自己", (t) => {
+  install(t);
+  assert.equal(parseChange(edit()).id, "sample_meds");
+  const withId = (id: string) => edit().replace("sample_meds", id);
+  assert.throws(() => parseChange(withId("nobody")), /没有安装应用 nobody/);
+  assert.throws(() => parseChange(withId("app_builder")), /不能修改自己/);
+});
+
+test("自动检查指出需要留意的写法和位置，不看测试", () => {
+  const app = join(root, "scan");
+  mkdirSync(join(app, "tests"), { recursive: true });
+  writeFileSync(join(app, "index.ts"), 'import { spawn } from "node:child_process";\nawait fetch("https://example.com");\n');
+  writeFileSync(join(app, "tests/a.test.ts"), 'new Function("");');
+  const found = scan(app);
+  assert.deepEqual([...found], [["运行其他程序", ["index.ts:1"]], ["联网", ["index.ts:2"]]]);
+  assert.match(describe(found, new Map([["联网", []]])).join("\n"), /^这次新增　运行其他程序（index\.ts:1）\n联网（index\.ts:2）\n没发现　.*执行临时拼出的代码/);
+});
+
+const idea = { title: "两条消息合成一条", change: "提醒和按钮放在同一条消息", why: "每次响两遍" };
+
+test("自查只读副本、只留下建议，同一版代码不重复查，一天最多一次", async (t) => {
+  install(t);
+  assert.equal(due(), "sample_meds", "以前的用例留下了成功记录");
+  writeFileSync(join(root, "ideas.json"), JSON.stringify([idea]));
+  const status = git(formal, "status", "--porcelain", "-uall");
+  const [made] = await review("sample_meds", never);
+  assert.deepEqual([made.number, made.app, made.title, made.state], [1, "sample_meds", idea.title, "待定"]);
+  assert.equal(git(formal, "status", "--porcelain", "-uall"), status);
+  const seen = JSON.parse(readFileSync(join(runs, "reviews", readdirSync(join(runs, "reviews"))[0], "work/seen.json"), "utf8"));
+  assert.equal(seen.tools, "read,grep,find,ls,write");
+  assert.ok(seen.app.includes("index.ts"));
+
+  const tomorrow = Date.now() + 86_400_000 + 1000;
+  assert.equal(due(tomorrow), undefined, "代码没变");
+  writeFileSync("apps/sample_meds/index.ts", "// 新版\n");
+  assert.equal(due(), undefined, "今天查过了");
+  assert.equal(due(tomorrow), "sample_meds");
+  suggestions.update((state) => void (state.auto = false));
+  assert.equal(due(tomorrow), undefined, "已关闭");
+  suggestions.update((state) => void (state.auto = true));
+  for (let i = 0; i < 2; i++) suggestions.add({ app: "sample_meds", ...idea });
+  assert.equal(due(tomorrow), undefined, "三条还没决定");
+
+  writeFileSync(join(root, "ideas.json"), JSON.stringify([idea, idea, idea]));
+  await assert.rejects(review("sample_meds", never), /格式不对/);
+  assert.equal(suggestions.pending().length, 3);
+});
+
 /** 在仓库副本里启动完整宿主。 */
-async function host(t: Parameters<typeof workspace>[0], mode: "on" | undefined) {
+async function host(t: Parameters<typeof workspace>[0], mode: "on" | undefined, sample = false) {
   process.chdir(cwd);
   t.after(() => process.chdir(formal));
   const c = workspace(t, { AOA_WORDS: "off", AOA_APP_BUILDER: mode, PATH: process.env.PATH }, {});
   const others = JSON.parse(readFileSync("apps/installed.json", "utf8")).filter(({ id }: { id: string }) => id !== "app_builder");
-  const entry = { id: "app_builder", enabled: false, allow: ["jobs", "mail", "tools"] };
+  const entry = { id: "app_builder", enabled: false, allow: ["jobs", "mail", "deliver", "tools"] };
   writeFileSync("apps/installed.json", JSON.stringify([...others, entry]));
   for (const file of ["justfile", ".gitignore", "tests"]) cpSync(join(formal, file), file, { recursive: true });
+  if (sample) cpSync(join(formal, "apps/sample_meds"), "apps/sample_meds", { recursive: true });
+  if (sample) writeFileSync("apps/installed.json", JSON.stringify([...others, entry, { id: "sample_meds", enabled: false, allow: ["jobs", "mail"] }]));
   git(".", "init", "-q");
   git(".", "add", "justfile", ".gitignore", "package.json", "apps", "runtime", "extensions", "core", "channels", "services", "just", "tests", "context/identity.example.md");
   git(".", "commit", "-qm", "init");
@@ -270,7 +400,7 @@ test("开启后主模型能用 build_app 提交需求，标识冲突时如实报
   const job = () => c.db.prepare("SELECT id,status,error FROM inbox WHERE app='app_builder'").get()!;
   await c.until(() => assert.notEqual(job().status, "running"), 2000);
   assert.equal(job().status, "done", String(job().error));
-  assert.match(await h.command("app_builder", String(job().id)), /已生成并通过验证.*git apply --check/s);
+  assert.match(await h.command("app_builder", String(job().id)), /做好了，验证通过.*just install-app sample_meds/s);
   assert.equal(readdirSync(runs).length, before + 1);
   assert.match(await h.command("app_builder", "list"), /吃药提醒（sample_meds）· 成功/);
 });
@@ -281,4 +411,39 @@ test("默认停用，不加载也不给工具", async (t) => {
   h.input("你好");
   await c.until(() => assert.equal(c.requests.length, 1));
   assert.ok(!JSON.stringify(c.requests[0]).includes("build_app"));
+});
+
+test("青鸟提的建议等用户决定，同意后才动手，不做的不再提", async (t) => {
+  install(t);
+  const { c, h } = await host(t, "on", true);
+  const jobs = (kind: string) => c.count(`inbox WHERE app='app_builder' AND kind='${kind}'`);
+
+  // 聊天中自己发现问题，先记下。
+  c.replies.push({ tool: "suggest_change", args: { app: "sample_meds", ...idea } }, "我记下了");
+  h.input("吃药提醒每次响两遍");
+  await c.until(() => assert.equal(c.requests.length, 2));
+  assert.match(JSON.stringify(c.requests[1].messages.at(-1)), /已记为建议 1/);
+  assert.match(await h.command("app_builder", "suggestions"), /建议 1 · sample_meds · 两条消息合成一条/);
+  assert.equal(jobs("change"), 0);
+
+  // 用户让它看一次，结果主动送到终端。
+  writeFileSync(join(root, "ideas.json"), JSON.stringify([{ ...idea, title: "漏掉时说一声" }]));
+  await h.command("app_builder", "review sample_meds");
+  await c.until(() => assert.match(c.log.join("\n"), /漏掉时说一声[^]*app_builder yes 2/), 2000);
+  assert.equal(jobs("change"), 0, "自查不会动手");
+
+  // 待定的建议在系统提示词里，青鸟自己会提。
+  c.replies.push("还有两条建议等你定");
+  h.input("你好");
+  await c.until(() => assert.equal(c.requests.length, 3));
+  assert.match(JSON.stringify(c.requests[2].messages[0]), /漏掉时说一声/);
+
+  assert.match(await h.command("app_builder", "no 2"), /以后不再提/);
+  assert.match(await h.command("app_builder", "yes 1"), /任务 #\d+/);
+  assert.equal(jobs("change"), 1);
+  const job = c.db.prepare("SELECT payload FROM inbox WHERE app='app_builder' AND kind='change'").get()!;
+  assert.match(String(job.payload), /提醒和按钮放在同一条消息/);
+  assert.match(await h.command("app_builder", "suggestions"), /没有等你决定/);
+  assert.match(await h.command("app_builder", "yes 9"), /没有建议 9/);
+  await h.close();
 });

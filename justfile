@@ -27,6 +27,10 @@ always-on-agent *args:
 apps *args:
     @node just/apps.ts "$@"
 
+# 装上应用生成器做好的应用，如 just install-app meds。加 --undo 撤销
+install-app *args:
+    @node apps/app_builder/just/install.ts "$@"
+
 # 查看主模型，或切换到 deepseek / openai-codex
 main-model provider='':
     @node just/model.ts core/models/main-agent.md "$1"

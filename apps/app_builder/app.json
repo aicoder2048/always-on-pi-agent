@@ -2,6 +2,6 @@
   "id": "app_builder",
   "name": "应用生成器",
   "version": 1,
-  "capabilities": ["jobs", "mail", "tools"],
+  "capabilities": ["jobs", "mail", "deliver", "tools"],
   "channels": ["tui"]
 }
