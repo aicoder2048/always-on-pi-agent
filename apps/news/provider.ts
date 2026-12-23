@@ -5,7 +5,8 @@ import { agentName, fillTemplate, readModel, readText } from "../../runtime/app-
 import { providerStore } from "./database/access.ts";
 import { modelInput, validateFinding, validatePick } from "./planner.ts";
 
-import { routes, searchRoutes } from "./research.ts";
+import { expandInput, validateTerms } from "./brief.ts";
+import { routes, searchRoutes, searchTerms } from "./research.ts";
 import { loadRetrieval } from "./retrieval.ts";
 import type { Provider, Research } from "./types.ts";
 export { validatePick, validateFinding } from "./planner.ts";
@@ -25,7 +26,7 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
   let targets: ReturnType<typeof routes> = [];
   let registry = options.registry;
   let model = "";
-  const templates = { pick: "", write: "" };
+  const templates = { expand: "", pick: "", write: "" };
 
   function resolve(models: ModelRegistry) {
     const [path, level] = model.split(":");
@@ -40,7 +41,7 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
   try {
     if (!options.fixtures) targets = routes(loadRetrieval());
     model = readModel();
-    for (const stage of ["pick", "write"] as const) {
+    for (const stage of ["expand", "pick", "write"] as const) {
       const path = `apps/news/prompts/${stage}.md`;
       templates[stage] = fillTemplate(
         readText(path).trim(),
@@ -49,7 +50,7 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
         path,
       );
     }
-    if (!templates.pick || !templates.write) throw new Error("缺少 News 提示词。");
+    if (Object.values(templates).some((text) => !text)) throw new Error("缺少 News 提示词。");
     if (registry) resolve(registry);
   } catch (e) {
     blocked = e instanceof Error ? e.message : "无法读取 News 配置。";
@@ -65,14 +66,14 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
   }
 
   async function ask<T>(
-    stage: "pick" | "write",
+    stage: keyof typeof templates,
     input: Research,
     signal: AbortSignal,
     validate: (input: Research, raw: unknown) => T,
   ) {
     const { models, target, reasoning } = await ready(input, signal);
     signal.throwIfAborted();
-    const prompt = modelInput(input);
+    const prompt = stage === "expand" ? expandInput(input) : modelInput(input);
     const systemPrompt = templates[stage];
     const call = store.startCall(
       {
@@ -83,7 +84,7 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
         identity,
         context:
           "News · " +
-          (stage === "pick" ? "选题" : "撰写") +
+          { expand: "拓展", pick: "选题", write: "撰写" }[stage] +
           " · 材料 " +
           input.sources.map((s) => s.id).join(","),
       },
@@ -157,12 +158,13 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
       signal.throwIfAborted();
       const stage = input.pick ? "check" : "search";
       store.beginFetch(input, stage, sources);
-      const { items, batches } = await searchRoutes(input, signal, targets);
+      const { items, batches } = await (input.terms ? searchTerms : searchRoutes)(input, signal, targets);
       store.endFetch(input, stage, batches);
       const errors = batches.map((b) => b.error).filter(Boolean);
       if (!items.length && errors.length) throw new Error(errors.join(" · "));
       return items;
     },
+    expand: (input, signal) => ask("expand", input, signal, (_, raw) => validateTerms(raw)),
     pick: (input, signal) => ask("pick", input, signal, validatePick),
     write: (input, signal) =>
       ask("write", input, signal, (research, raw) => {

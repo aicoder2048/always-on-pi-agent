@@ -259,7 +259,7 @@ export function endFetch(db: DB, input: Research, stage: Stage, batches: Batch[]
     for (const batch of batches)
       finish.run(
         batch.error ? "failed" : "done",
-        batch.error ?? (batch.ids.join(",") || "无新增材料"),
+        batch.error ?? [batch.ids.join(",") || "无新增材料", batch.note].filter(Boolean).join(" · "),
         newsTime(db),
         input.job,
         stage,

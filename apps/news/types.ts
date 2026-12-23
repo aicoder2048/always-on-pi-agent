@@ -1,3 +1,5 @@
+import type { Heat } from "./heat.ts";
+
 export type Source = {
   id: string;
   title: string;
@@ -7,7 +9,10 @@ export type Source = {
   excerpt: string;
   fingerprint: string;
   fetched: number;
+  heat?: Heat | null;
 };
+/** 简报先把兴趣拓展成几组搜索词。 */
+export type Terms = { kind: "terms"; terms: string[]; why: string };
 export type Pick =
   | { kind: "wait"; reason: string }
   | { kind: "new"; question: string; why: string; leads: string[]; needed: string }
@@ -44,6 +49,8 @@ export type Research = {
   previous: Source[];
   sources: Source[];
   pick?: Pick;
+  terms?: string[];
+  history?: { topics: string[]; terms: string[]; interests: string[] };
   now: number;
   next?: Stage;
 };
@@ -52,6 +59,8 @@ export type Provider = {
   name: string;
   model: string;
   blocked?: string;
+  /** 有它才按简报处理兴趣，没有时沿用已停用的问题追踪流程。 */
+  expand?(input: Research, signal: AbortSignal): Promise<Terms>;
   search(input: Research, signal: AbortSignal): Promise<Source[]>;
   pick(input: Research, signal: AbortSignal): Promise<Pick>;
   write(input: Research, signal: AbortSignal): Promise<Finding>;
