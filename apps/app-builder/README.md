@@ -6,13 +6,7 @@
 
 需要 macOS、git、just、Pi 1.10.0，以及 `pi auth login openai-codex` 登录过的 Codex 订阅。
 
-它还没有登记。`tests/cli.test.ts` 写死了应用清单，多一项就会失败，要先放宽那条断言，再在 `apps/installed.json` 末尾加上：
-
-```json
-{ "id": "app_builder", "enabled": false, "allow": ["jobs", "mail", "tools"] }
-```
-
-登记后默认停用，开启并重启青鸟。
+已登记，默认停用。开启并重启青鸟：
 
 ```sh
 just apps add app_builder

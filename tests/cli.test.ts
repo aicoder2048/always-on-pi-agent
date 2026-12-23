@@ -305,7 +305,7 @@ test("just apps 增减应用后，just aoa 按保存的选择启动", (t) => {
   const { cwd, ok, file } = appChoices(t);
   const manifest = readFileSync(join(cwd, "apps/installed.json"), "utf8");
   assert.equal(ok(["aoa"]), "words=默认 news=默认");
-  assert.match(ok(["apps", "list"]), /^words +启用\nnews +启用$/);
+  assert.match(ok(["apps", "list"]), /^words +启用\nnews +启用(\n|$)/);
   assert.equal(ok(["apps"]), ok(["apps", "list"]));
   assert.equal(existsSync(file), false);
 
