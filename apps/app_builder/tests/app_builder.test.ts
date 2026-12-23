@@ -284,11 +284,11 @@ test("修改刚装上、还没提交的应用，patch 只含这次改动，能�
     'summary("提醒文字更清楚了")',
     'fs.writeFileSync("apps/sample_meds/index.ts", \'import { readFileSync } from "node:fs";\\nexport const tasks = { remind: () => "请现在吃药" + (readFileSync ? "" : "") };\\n\')',
     'fs.rmSync("apps/sample_meds/old.ts")',
-    'const m = JSON.parse(fs.readFileSync("apps/sample_meds/app.json")); m.capabilities.push("storage"); fs.writeFileSync("apps/sample_meds/app.json", JSON.stringify(m))',
+    'const m = JSON.parse(fs.readFileSync("apps/sample_meds/app.json")); m.capabilities.push("storage"); m.channels.push("web"); fs.writeFileSync("apps/sample_meds/app.json", JSON.stringify(m))',
   ].join(";");
   const text = await change(edit(script), never);
   assert.match(text, /吃药提醒（sample_meds）改好了/);
-  assert.match(text, /要多给它的权限\n  .*（storage）\n\n/);
+  assert.match(text, /要多给它的权限\n  .*（storage）\n声明的渠道有变化　增加 web\n\n/);
   assert.match(text, /这次新增　读写电脑上的文件（index\.ts:1）/);
   assert.deepEqual(latest().report.files, ["apps/installed.json", "apps/sample_meds/app.json", "apps/sample_meds/index.ts", "apps/sample_meds/old.ts"]);
   assert.equal(git(formal, "status", "--porcelain", "-uall"), before, "没装之前正式目录不变");
@@ -327,14 +327,14 @@ test("只能修改装着的应用，不能修改生成器自己", (t) => {
   assert.throws(() => parseChange(withId("app_builder")), /不能修改自己/);
 });
 
-test("自动检查指出需要留意的写法和位置，不看测试", () => {
+test("自动检查指出需要留意的写法和位置，测试单独标出", () => {
   const app = join(root, "scan");
   mkdirSync(join(app, "tests"), { recursive: true });
   writeFileSync(join(app, "index.ts"), 'import { spawn } from "node:child_process";\nawait fetch("https://example.com");\n');
   writeFileSync(join(app, "tests/a.test.ts"), 'new Function("");');
   const found = scan(app);
-  assert.deepEqual([...found], [["运行其他程序", ["index.ts:1"]], ["联网", ["index.ts:2"]]]);
-  assert.match(describe(found, new Map([["联网", []]])).join("\n"), /^这次新增　运行其他程序（index\.ts:1）\n联网（index\.ts:2）\n没发现　.*执行临时拼出的代码/);
+  assert.deepEqual([...found], [["运行其他程序", ["index.ts:1"]], ["联网", ["index.ts:2"]], ["测试里执行临时拼出的代码", ["tests/a.test.ts:1"]]]);
+  assert.match(describe(found, new Map([["联网", []], ["测试里执行临时拼出的代码", []]])).join("\n"), /^这次新增　运行其他程序（index\.ts:1）\n联网（index\.ts:2）\n测试里.*\n没发现　.*执行临时拼出的代码/);
 });
 
 const idea = { title: "两条消息合成一条", change: "提醒和按钮放在同一条消息", why: "每次响两遍" };
@@ -444,6 +444,9 @@ test("青鸟提的建议等用户决定，同意后才动手，不做的不再�
   const job = c.db.prepare("SELECT payload FROM inbox WHERE app='app_builder' AND kind='change'").get()!;
   assert.match(String(job.payload), /提醒和按钮放在同一条消息/);
   assert.match(await h.command("app_builder", "suggestions"), /没有等你决定/);
+  // 替身没有脚本，什么都没改，任务失败后建议退回待定。
+  await c.until(() => assert.equal(c.count("inbox WHERE app='app_builder' AND kind='change' AND status='failed'"), 1), 2000);
+  assert.match(await h.command("app_builder", "suggestions"), /建议 1/);
   assert.match(await h.command("app_builder", "yes 9"), /没有建议 9/);
   await h.close();
 });

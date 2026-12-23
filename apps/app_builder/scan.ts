@@ -12,15 +12,18 @@ const rules: [what: string, pattern: RegExp][] = [
   ["运行时才决定加载什么代码", /\bimport\s*\(|\bcreateRequire\b|\brequire\s*\(/],
 ];
 
-/** 应用里每种需要留意的写法出现在哪里。不看测试，测试不随应用运行。 */
+/** 应用里每种需要留意的写法出现在哪里。测试也看，单独标出，因为装上后 `just test` 会运行它们。 */
 export function scan(app: string): Map<string, string[]> {
   const found = new Map<string, string[]>();
   for (const file of readdirSync(app, { recursive: true, withFileTypes: true })) {
     const path = relative(app, join(file.parentPath, file.name));
-    if (!file.isFile() || path.startsWith("tests/") || /\.(md|json)$/.test(path)) continue;
+    if (!file.isFile() || /\.(md|json)$/.test(path)) continue;
     readFileSync(join(app, path), "utf8").split("\n").forEach((line, i) => {
-      for (const [what, pattern] of rules)
-        if (pattern.test(line)) found.set(what, [...(found.get(what) ?? []), `${path}:${i + 1}`]);
+      for (const [what, pattern] of rules) {
+        if (!pattern.test(line)) continue;
+        const key = path.startsWith("tests/") ? "测试里" + what : what;
+        found.set(key, [...(found.get(key) ?? []), `${path}:${i + 1}`]);
+      }
     });
   }
   return found;

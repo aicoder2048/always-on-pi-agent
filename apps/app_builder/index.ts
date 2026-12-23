@@ -18,7 +18,16 @@ export const tools = {
 };
 export const tasks = {
   build: (text: string, signal: AbortSignal) => build(text, signal),
-  change: (text: string, signal: AbortSignal) => change(text, signal),
+  async change(text: string, signal: AbortSignal) {
+    try {
+      return await change(text, signal);
+    } catch (error) {
+      // 没改成，建议退回待定，用户可以再同意一次。
+      const { suggestion } = JSON.parse(text);
+      if (suggestion) suggestions.settle(suggestion, "待定");
+      throw error;
+    }
+  },
   suggest: (text: string) => text,
 };
 export const jobLabels = {
@@ -54,7 +63,7 @@ const guide = `对方想做一个新应用时，由你先问清需求，再调�
 对方当场同意，直接用 change_app。没有当场决定，用 suggest_change 记下。对方说不做，用 drop_suggestion 划掉，以后不再提。
 没得到对方同意，不能调用 build_app 或 change_app。
 
-提交后告诉对方任务号，说明要几分钟到一小时，结果进 Inbox。工具报错时如实转述。
+提交后告诉对方任务号，说明要几分钟到一小时，做好后结果会显示在终端，也能用 /aoa:app_builder 任务号 再看。工具报错时如实转述。
 你不能安装应用。结果里有安装命令，由对方在本机终端运行。不要说已经做好或装好。`;
 
 function prompt() {
@@ -153,13 +162,13 @@ export function start({ api, signal }: AppHost): AppRuntime {
         }
         if (!changeable().includes(value)) return `没有应用 ${value}，能查的有 ${changeable().join("、") || "无"}。`;
         asked = value;
-        return `我去看看${appName(value)}，几分钟后把建议放进 Inbox。`;
+        return `我去看看${appName(value)}，几分钟后告诉你。`;
       }
       if ((action === "yes" || action === "no") && /^[1-9]\d*$/.test(value ?? "")) {
         try {
           const { number, app, change, why } = suggestions.find(Number(value));
           if (action === "yes")
-            return `好，${submitChange({ id: app, change, details: ["起因　" + why], constraints: [], suggestion: number })}。做好后进 Inbox，装不装由你决定。`;
+            return `好，${submitChange({ id: app, change, details: ["起因　" + why], constraints: [], suggestion: number })}。做好后会告诉你，装不装由你决定。`;
           suggestions.settle(number, "不做");
           return `好，建议 ${number} 不做，以后不再提。`;
         } catch (error) {

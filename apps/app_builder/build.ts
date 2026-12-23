@@ -19,7 +19,7 @@ const home = import.meta.dirname;
 const rounds = 2;
 const checkTimeout = 10 * 60_000;
 
-const Manifest = Type.Object({ id: Type.String(), version: Type.Integer(), capabilities: Type.Array(Type.String()) });
+const Manifest = Type.Object({ id: Type.String(), version: Type.Integer(), capabilities: Type.Array(Type.String()), channels: Type.Array(Type.String()) });
 
 export type Report = {
   id: string;
@@ -36,6 +36,8 @@ export type Report = {
   /** 建议准许的能力，即应用清单声明的能力。 */
   allow: string[];
   checks: { name: string; ok: boolean }[];
+  /** 应用清单声明的渠道。 */
+  channels?: string[];
   /** worker 用大白话写的说明。 */
   summary?: string;
   /** 程序查到的、需要留意的写法。 */
@@ -104,7 +106,7 @@ async function inspect(repo: string, id: string, signal: AbortSignal) {
   if (!changed.some((line) => line.slice(3).startsWith(app))) throw new Error(`${app} 没有任何改动`);
   const manifest = manifestOf(repo, id);
   if (!Value.Check(Manifest, manifest) || manifest.id !== id)
-    throw new Error(`${app}app.json 有误，id 应为 ${id}，version 应为整数，capabilities 应为字符串数组`);
+    throw new Error(`${app}app.json 有误，id 应为 ${id}，version 应为整数，capabilities 和 channels 应为字符串数组`);
   return manifest;
 }
 
@@ -227,6 +229,7 @@ async function produce(
       throw new Error(`没有生成 apps/${id}/app.json\n${worker.detail}`);
     const manifest = await inspect(repo, id, signal);
     report.allow = manifest.capabilities;
+    report.channels = manifest.channels;
     report.summary = existsSync(summary) ? readFileSync(summary, "utf8").trim().slice(0, 1500) : "";
     if (!report.summary) throw new Error(`没有写大白话说明 ${summary}`);
     if (old && manifest.version !== old.version) throw new Error(`app.json 的 version 应保持 ${old.version}，改了就不能退回旧版`);
@@ -260,7 +263,7 @@ async function produce(
     }
     const touched = (await formalStatus()) !== before;
     report.ok = true;
-    return delivery(report, dir, formal, touched, old?.capabilities);
+    return delivery(report, dir, formal, touched, old);
   } catch (error) {
     report.reason = signal.aborted ? "已中止" : (error as Error).message;
     throw new Error(`没有做成 ${name}（${id}）。${report.reason}\n运行目录 ${dir}`, { cause: error });
@@ -273,9 +276,13 @@ async function produce(
 
 const quote = (path: string) => `'${path.replaceAll("'", `'\\''`)}'`;
 
-function delivery(report: Report, dir: string, formal: string, touched: boolean, before?: string[]) {
+function delivery(report: Report, dir: string, formal: string, touched: boolean, before?: Static<typeof Manifest>) {
   const { id, name, allow, summary, risks, unmet, checks, files } = report;
-  const added = allow.filter((capability) => !before?.includes(capability));
+  const added = allow.filter((capability) => !before?.capabilities.includes(capability));
+  const sign = (from: string[], to: string[], mark: string) => from.filter((c) => !to.includes(c)).map((c) => mark + c);
+  const channels = before
+    ? [...sign(report.channels!, before.channels, "增加 "), ...sign(before.channels, report.channels!, "去掉 ")]
+    : report.channels!;
   const list = (items: string[]) => items.map((item) => "  " + item);
   return [
     `${name}（${id}）${before ? "改好了" : "做好了"}，验证通过，还没有安装。`,
@@ -286,6 +293,7 @@ function delivery(report: Report, dir: string, formal: string, touched: boolean,
     "",
     before ? "要多给它的权限" : "要给它的权限",
     ...list(added.length ? added.map(explain) : ["没有"]),
+    ...(channels.length ? [`${before ? "声明的渠道有变化" : "声明的渠道"}　${channels.join("、")}`] : []),
     "",
     "程序自动检查代码（只看写法，不保证安全）",
     ...list(risks!),
