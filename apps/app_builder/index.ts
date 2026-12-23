@@ -30,13 +30,18 @@ function progress(api: Pick<AppApi, "queue">) {
   const jobs = api.queue().filter(({ kind }) => kind === "build" || kind === "change");
   if (!jobs.length) return;
   const title = (kind: string, text: string) => {
-    const { id, name } = JSON.parse(text);
-    return kind === "build" ? `新应用${name}` : `修改${appName(id)}`;
+    try {
+      const { id, name } = JSON.parse(text);
+      return kind === "build" ? "新应用" + name : appName(id);
+    } catch {
+      return "读不出的任务";
+    }
   };
+  // 控制台一行放不下太多字，所以写短。
   const doing = jobs.filter(({ running }) => running)
-    .map(({ kind, text, since }) => `${title(kind, text)}，已 ${Math.floor((Date.now() - since) / 60_000)} 分钟`);
+    .map(({ kind, text, since }) => `${title(kind, text)} ${Math.floor((Date.now() - since) / 60_000)} 分钟`);
   const waiting = jobs.filter(({ running }) => !running).map(({ kind, text }) => title(kind, text));
-  return [doing.length && "正在做：" + doing.join("、"), waiting.length && "等待：" + waiting.join("、")].filter(Boolean).join("；");
+  return [doing.length && "在做 " + doing.join("、"), waiting.length && "等待 " + waiting.join("、")].filter(Boolean).join("；");
 }
 
 /** 一条建议和答复办法。`entries` 是各渠道的命令入口。 */

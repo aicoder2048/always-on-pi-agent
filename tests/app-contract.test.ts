@@ -281,7 +281,7 @@ const kiln = {
       }
       return "好了";
     } };
-    export const queue = { resume: ["fire"], limit: 2, lane: (_, text) => text.includes(":") ? text.split(":")[0] : undefined };
+    export const queue = { resume: ["fire"], limit: 2, lane: (_, text) => { if (text === "坏的") throw new Error("看不懂"); return text.includes(":") ? text.split(":")[0] : undefined; } };
     export const start = ({ api }) => ({ run: (_, args) => "任务 #" + api.submit("fire", args) });`,
 };
 
@@ -296,6 +296,17 @@ test("声明了 queue 的应用，同队按先后做，不同队同时做，不�
   await c.until(() => assert.equal(states(), "running pending done running running"));
   writeFileSync("context/done-a-1", "");
   await c.until(() => assert.equal(states(), "done running done running running"));
+  await h.close();
+});
+
+test("分不清排哪队的任务只作废它自己，后面的照常做", async (t) => {
+  const c = workspace(t, { AOA_WORDS: "off" }, { kiln });
+  const h = await c.boot();
+  await h.command("kiln", "fire 坏的");
+  await h.command("kiln", "fire a:1");
+  await c.until(() =>
+    assert.deepEqual(c.db.prepare("SELECT status FROM inbox ORDER BY id").all().map(({ status }) => status), ["failed", "running"]),
+  );
   await h.close();
 });
 

@@ -615,6 +615,6 @@ test("说清在做什么、谁在等，重启后接着做被打断的", async (t
   await again.close();
   again = await c.boot();
   await c.until(() => assert.equal(states(), "running2 pending0 running2"));
-  assert.match(await again.command("app_builder"), /正在做：修改吃药提醒，已 0 分钟、新应用喝茶，已 0 分钟；等待：修改吃药提醒/);
+  assert.match(await again.command("app_builder"), /在做 吃药提醒 0 分钟、新应用喝茶 0 分钟；等待 吃药提醒/);
   await again.close();
 });

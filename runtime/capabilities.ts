@@ -186,7 +186,14 @@ export function openApp(
     let free = app.queue.limit - taken.size;
     for (const { id, kind, text, running } of api.queue()) {
       if (running || !kinds.includes(kind)) continue;
-      const lane = app.queue.lane(kind, text);
+      let lane: string | undefined;
+      try {
+        lane = app.queue.lane(kind, text);
+      } catch (error) {
+        // 只作废这一条，后面的照常做。
+        if (claimJob(db, app.id, id)) updateJob(db, app.id, id, "failed", String(error), Date.now());
+        continue;
+      }
       if (lane !== undefined) {
         if (taken.has(lane)) continue;
         taken.add(lane);
