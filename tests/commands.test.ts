@@ -220,7 +220,7 @@ test("输入空格后补全下一级", async (t) => {
   const names = (name: string, prefix: string) => (c.h.complete(name, prefix) as { value: string }[] | null)?.map((item) => item.value.trim());
   assert.deepEqual(names("bot", ""), ["identity", "goal", "thread"]);
   assert.match(await c.remote("/help"), /resend/);
-  assert.deepEqual(names("alwayson", ""), ["heartbeat", "wake", "timer", "inbox", "outbox", "memory", "permission"]);
+  assert.deepEqual(names("alwayson", ""), ["heartbeat", "wake", "timer", "check", "inbox", "outbox", "memory", "permission"]);
   assert.deepEqual(names("alwayson", "me"), ["memory"]);
   assert.deepEqual(names("alwayson", "memory "), ["memory set", "memory show", "memory delete"]);
   await c.local("bot goal new 了解机器人");

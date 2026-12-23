@@ -205,7 +205,8 @@ Words 网页「学习进度」中的「今日新词」能解释当天的数字�
 | `/aoa:alwayson inbox`、`/aoa:alwayson inbox 42` | 任务清单，待审批和未读排在前面。加任务号看结果 |
 | `/aoa:alwayson inbox stop 42`、`approve`、`deny` | 停止任务，批准或拒绝待审批的动作 |
 | `/aoa:agent log 42`、`/aoa:agent log main` | 回查任务和主会话用的模型、提示词版本、上下文来源及工具结果 |
-| `/aoa:alwayson timer` | 查看所有启用应用的定时计划，调整计划请到相应应用网页 |
+| `/aoa:alwayson timer` | 查看所有启用应用的定时计划和每日检查状态，调整应用计划请到相应应用网页 |
+| `/aoa:alwayson check`、`/aoa:alwayson check on`、`off`、`08:00`、`now` | 查看、设置或立即运行每日检查（默认关闭，默认 08:00 本机时区）。有事只推一条通知并写入当前远程会话上下文；没事不打扰，终端显示「每日检查：看过了，没事」，醒睡记录写「看过了，没事」 |
 | `/aoa:alwayson outbox` | 只列未读结果 |
 | `/aoa:alwayson memory`、`show 路径`、`delete 路径 confirm`、`/name 小明`、`/aoa:alwayson memory set likes 恐龙` | 列出长期记忆（标明每次对话带上的内容）、看全文、确认删除（仅本机），以及设置共享昵称和偏好 |
 | `/aoa:bot goal`、`/aoa:bot goal G1`、`/aoa:bot goal history G1` | 管理目标和 News 授权，查看已有反馈。Words 去提示试验已冻结，旧记录仍可查看和撤权。仅创建或采纳目标不会授权 |

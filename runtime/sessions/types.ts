@@ -10,6 +10,7 @@ export type WakeRecord = {
   startedAt: number;
   endedAt: number | null;
   outcome: WakeOutcome;
+  note?: string | null;
 };
 export type FileRef = { piId: string; relativePath: string };
 export type Attempt = { sessionId: number; eventId: number; runId: string };

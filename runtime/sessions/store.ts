@@ -122,7 +122,8 @@ export function openStore(db: DatabaseSync) {
         count INTEGER NOT NULL,
         started_at INTEGER NOT NULL,
         ended_at INTEGER,
-        outcome TEXT NOT NULL CHECK(outcome IN ('running','completed','failed','interrupted','stopped'))
+        outcome TEXT NOT NULL CHECK(outcome IN ('running','completed','failed','interrupted','stopped')),
+        note TEXT
       )
     `);
     const wakesSql = (
@@ -140,13 +141,22 @@ export function openStore(db: DatabaseSync) {
           count INTEGER NOT NULL,
           started_at INTEGER NOT NULL,
           ended_at INTEGER,
-          outcome TEXT NOT NULL CHECK(outcome IN ('running','completed','failed','interrupted','stopped'))
+          outcome TEXT NOT NULL CHECK(outcome IN ('running','completed','failed','interrupted','stopped')),
+          note TEXT
         );
         INSERT INTO sm_wakes_new(id,run_id,session_id,sources,count,started_at,ended_at,outcome)
           SELECT id,run_id,session_id,sources,count,started_at,ended_at,outcome FROM sm_wakes;
         DROP TABLE sm_wakes;
         ALTER TABLE sm_wakes_new RENAME TO sm_wakes;
       `);
+    }
+    const wakeColumns = new Set(
+      (db.prepare("SELECT name FROM pragma_table_info('sm_wakes')").all() as { name: string }[]).map(
+        (c) => c.name,
+      ),
+    );
+    if (!wakeColumns.has("note")) {
+      db.exec("ALTER TABLE sm_wakes ADD COLUMN note TEXT");
     }
   });
 
@@ -173,11 +183,18 @@ export function openStore(db: DatabaseSync) {
       // 醒睡记录更新失败不得影响主流程
     }
   }
+  function setWakeNote(runId: string, note: string) {
+    try {
+      db.prepare("UPDATE sm_wakes SET note=? WHERE run_id=?").run(note, runId);
+    } catch {
+      // 醒睡备注写入失败不得影响主流程
+    }
+  }
   function wakes(limit = 10): WakeRecord[] {
     const rows = db
       .prepare(
         `SELECT id, run_id AS runId, session_id AS sessionId, sources, count,
-                started_at AS startedAt, ended_at AS endedAt, outcome
+                started_at AS startedAt, ended_at AS endedAt, outcome, note
          FROM sm_wakes
          ORDER BY started_at DESC, id DESC
          LIMIT ?`,
@@ -191,6 +208,7 @@ export function openStore(db: DatabaseSync) {
       startedAt: number;
       endedAt: number | null;
       outcome: WakeOutcome;
+      note: string | null;
     }[];
     return rows.map((r) => ({
       id: Number(r.id),
@@ -201,6 +219,7 @@ export function openStore(db: DatabaseSync) {
       startedAt: Number(r.startedAt),
       endedAt: r.endedAt === null ? null : Number(r.endedAt),
       outcome: r.outcome,
+      note: r.note ?? null,
     }));
   }
 
@@ -312,19 +331,23 @@ export function openStore(db: DatabaseSync) {
     }
   }
 
+  const CLAIMABLE_INPUT_SQL = `
+    SELECT e.id, e.session_id AS sessionId, e.payload AS text, e.source
+    FROM sm_events e JOIN sm_sessions s ON s.id=e.session_id
+    WHERE e.kind='input' AND e.status='queued' AND s.storage_state!='unavailable' AND NOT EXISTS (
+      SELECT 1 FROM sm_events WHERE session_id=s.id AND status IN ('running','interrupted')
+    ) ORDER BY e.id LIMIT 1
+  `;
+
+  function hasRunnableQueued(): boolean {
+    return Boolean(db.prepare(CLAIMABLE_INPUT_SQL).get());
+  }
+
   function claim() {
     return atomic(() => {
-      const head = db
-        .prepare(
-          `
-        SELECT e.id, e.session_id AS sessionId, e.payload AS text, e.source
-        FROM sm_events e JOIN sm_sessions s ON s.id=e.session_id
-        WHERE e.kind='input' AND e.status='queued' AND s.storage_state!='unavailable' AND NOT EXISTS (
-          SELECT 1 FROM sm_events WHERE session_id=s.id AND status IN ('running','interrupted')
-        ) ORDER BY e.id LIMIT 1
-      `,
-        )
-        .get() as { id: number; sessionId: number; text: string; source: string } | undefined;
+      const head = db.prepare(CLAIMABLE_INPUT_SQL).get() as
+        | { id: number; sessionId: number; text: string; source: string }
+        | undefined;
       if (!head) return undefined;
       const barrierRow = db
         .prepare(
@@ -529,11 +552,13 @@ export function openStore(db: DatabaseSync) {
     seen,
     resolve,
     claim,
+    hasRunnableQueued,
     running,
     replyTarget,
     pending,
     interrupted,
     isFollower,
+    setWakeNote,
     wakes,
     reserve,
     storage,

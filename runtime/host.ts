@@ -29,6 +29,7 @@ import { appName, installed, loadApp } from "./registry.ts";
 import { transaction, withOriginSession } from "./db.ts";
 import { complete, type Display, type Host } from "./bridge.ts";
 import { openSessionHost, wakesCard } from "./session-host.ts";
+import { configureMorning, morningCard, morningTimerRow, readMorningState } from "./morning.ts";
 import { checkApp, jobLabel, openApp, type App } from "./capabilities.ts";
 import { callHistory, forgetJobDetails } from "./calls.ts";
 import type { DatabaseSync } from "node:sqlite";
@@ -294,6 +295,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     telegram?.poll();
     try {
       host.reportFinishedJobs();
+      host.runMorningCheck();
       host.deliver();
       paint();
     } catch (error) {
@@ -394,10 +396,13 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         const receivers = [...running.values()].flatMap(
           (app) => app.telegram ?? addonReceiver(db, modules.get(app.id)!, app.api, own) ?? [],
         );
-        const pushes = live
-          .filter(({ capabilities = [], channels = [] }) =>
-            channels.includes("telegram") && ["deliver", "telegram"].every((name) => capabilities.includes(name)))
-          .map(({ id }) => ({ app: id, title: appName(id) }));
+        const pushes = [
+          { app: "core", title: agentName },
+          ...live
+            .filter(({ capabilities = [], channels = [] }) =>
+              channels.includes("telegram") && ["deliver", "telegram"].every((name) => capabilities.includes(name)))
+            .map(({ id }) => ({ app: id, title: appName(id) })),
+        ];
         telegram = connectTelegram(db, {
           receivers,
           pushes,
@@ -596,8 +601,9 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     });
   }
   function timerPlans(): Card {
-    const plans = timers();
-    const pages = plans.filter((plan) => plan.page && page(plan.app));
+    const appPlans = timers();
+    const plans = [morningTimerRow(readMorningState(db)), ...appPlans];
+    const pages = appPlans.filter((plan) => plan.page && page(plan.app));
     return {
       title: "Timer · 定时计划",
       badge: `${plans.length} 项计划`,
@@ -605,6 +611,11 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       rows: plans.length ? plans.map(({ label, text }) => ({ label, text })) : [{ text: "暂无启用的计划。", tone: "muted" }],
       hint: [...new Set(pages.map((plan) => `/aoa:${plan.app} open → ${plan.page}`))].join("    "),
     };
+  }
+  function morning(args: string): Display {
+    if (!args) return morningCard(readMorningState(db));
+    if (args.trim().toLowerCase() === "now") return host.runCheckNow().message;
+    return configureMorning(db, args).message;
   }
   function inbox(args: string): Display | void {
     if (!args) {
@@ -857,6 +868,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     "alwayson heartbeat": { run: () => heartbeatCard(db, Date.now(), timers()) },
     "alwayson wake": { run: () => wakesCard(host.wakes(10)) },
     "alwayson timer": { run: timerPlans },
+    "alwayson check": { run: morning, complete: (prefix) => complete(["on", "off", "08:00", "now"], prefix) },
     "alwayson inbox": { run: inbox, complete: completeInbox },
     "alwayson outbox": {
       run(args) {

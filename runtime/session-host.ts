@@ -20,6 +20,22 @@ import type { Display, LiveApp } from "./app-api.ts";
 import { createMemoryTools } from "./memory-tools.ts";
 import { appName } from "./registry.ts";
 import {
+  buildMorningDigest,
+  createMorningReportTool,
+  getMorningRunBySession,
+  installMorning,
+  localDateKey,
+  markManualOutcome,
+  markMorningOutcome,
+  markMorningRunSettled,
+  MORNING_FAILURE_TEXT,
+  readMorningState,
+  recordMorningRun,
+  shouldRunMorning,
+  submitMorningRun,
+  unsettledMorningRuns,
+} from "./morning.ts";
+import {
   activeRemoteRoutes,
   claimPauseNotice,
   installRoutes,
@@ -77,6 +93,7 @@ export function formatWakeLine(wake: WakeRecord, now = Date.now()): string {
     parts.push(`用时 ${seconds} 秒`);
   }
   parts.push(WAKE_OUTCOME_LABELS[wake.outcome] ?? wake.outcome);
+  if (wake.note) parts.push(wake.note);
   return parts.join(" · ");
 }
 
@@ -178,6 +195,7 @@ export async function openSessionHost(opts: HostOptions) {
   const remoteIdleMs = opts.remoteIdleMs;
   const now = opts.now ?? (() => Date.now());
   installMemory(db);
+  installMorning(db);
   let live: readonly LiveApp[] = [];
   const appOf = (id: string) => live.find((app) => app.id === id);
   const mailApps = new Set<string>();
@@ -214,6 +232,17 @@ export async function openSessionHost(opts: HostOptions) {
     }));
   /** 本次运行的提示词和工具。读不出或与登记不符的应用本次缺席，不影响对话。 */
   function equip(attempt: Attempt) {
+    // Morning check sessions are hard-restricted to strictly 3 tools: memory_list, memory_read, morning_report.
+    if (morningSession(attempt.sessionId)) {
+      const run = getMorningRunBySession(db, attempt.sessionId);
+      const tools: ToolDefinition[] = [
+        ...createMemoryTools(db, { allowWrite: false }),
+        createMorningReportTool((submission) =>
+          run ? submitMorningRun(db, run.runKey, submission) : false,
+        ),
+      ];
+      return { apps: [], tools };
+    }
     // 远程私聊只给应用明确开放的工具，提示词里也只说有这些。
     const isRemote = remoteSession(attempt.sessionId);
     const tools: ToolDefinition[] = [];
@@ -255,6 +284,9 @@ export async function openSessionHost(opts: HostOptions) {
 
   function remoteSession(id: number) {
     return !!db.prepare("SELECT 1 FROM sm_sessions WHERE id=? AND kind='remote'").get(id);
+  }
+  function morningSession(id: number) {
+    return !!db.prepare("SELECT 1 FROM sm_sessions WHERE id=? AND kind='morning'").get(id);
   }
   function eventSource(eventId: number): string | undefined {
     const row = db.prepare("SELECT source FROM sm_events WHERE id=?").get(eventId);
@@ -554,6 +586,10 @@ export async function openSessionHost(opts: HostOptions) {
       if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
     }
     const { selectedId, sessions } = sm.snapshot();
+    const morningIds = new Set(
+      db.prepare("SELECT id FROM sm_sessions WHERE kind='morning'").all().map((r) => Number(r.id)),
+    );
+    const visibleSessions = sessions.filter((s) => !morningIds.has(s.id));
     const phoneCurrent = activeRemoteRoutes(db);
     const remoteIds = new Set(
       db.prepare("SELECT id FROM sm_sessions WHERE kind='remote'").all().map((r) => Number(r.id)),
@@ -561,10 +597,10 @@ export async function openSessionHost(opts: HostOptions) {
     const working = live.flatMap((app) => app.status?.() ?? []);
     return {
       title: "会话 · ▶ 终端当前 · 📱 手机当前",
-      badge: sessions.length ? `${sessions.length} 个会话` : "暂无会话",
+      badge: visibleSessions.length ? `${visibleSessions.length} 个会话` : "暂无会话",
       badgeTone: "brand",
-      rows: sessions.length
-        ? sessions.map((s) => {
+      rows: visibleSessions.length
+        ? visibleSessions.map((s) => {
             const unreadCount = s.unread + (counts.get(s.id) ?? 0);
             const parts = [
               new Date(s.updatedAt).toLocaleString("zh-CN"),
@@ -698,6 +734,106 @@ export async function openSessionHost(opts: HostOptions) {
     }
     return usageOf("bot thread", "/aoa:");
   }
+  function settleMorningRun(
+    sessionId: number,
+    outcome: { runId?: string; eventType?: string },
+  ): void {
+    const run = getMorningRunBySession(db, sessionId);
+    if (!run || run.settled) return;
+    const runKey = run.runKey;
+    const dateKey = run.date;
+    const isManual = run.trigger === "manual";
+    const runNow = now();
+    if (!isManual && dateKey !== localDateKey(runNow)) {
+      markMorningRunSettled(db, runKey);
+      if (outcome.runId) sm.noteWake(outcome.runId, "已过期");
+      return;
+    }
+
+    if (run.action === "notify" && run.body) {
+      const body = run.body;
+      transaction(db, () => {
+        db.prepare(
+          "INSERT INTO outbox(app, job_id, kind, body, status, created) VALUES ('core', NULL, 'morning', ?, 'read', ?)",
+        ).run(body, runNow);
+        const routes = [...activeRemoteRoutes(db)];
+        for (const routeSessionId of routes) {
+          try {
+            sm.accept({
+              id: routeSessionId,
+              key: `morning:${runKey}:${routeSessionId}`,
+              kind: "context",
+              source: "timer",
+              text: `[每日检查已汇报 · ${dateKey}]\n${body}`,
+            });
+          } catch {
+            // Skip unavailable route session
+          }
+        }
+        try {
+          recordReported(db, body, "morning:" + runKey);
+        } catch (error) {
+          opts.report?.(error);
+        }
+        if (isManual) markManualOutcome(db, "notified", null, runNow);
+        else markMorningOutcome(db, dateKey, "notified", null, runNow, run.digestAt);
+        markMorningRunSettled(db, runKey);
+      });
+      show(card("每日检查", body));
+      return;
+    }
+
+    if (run.action === "silent") {
+      const reason = run.reason?.trim() || undefined;
+      transaction(db, () => {
+        if (isManual) markManualOutcome(db, "silent", reason ?? "看过了，没事", runNow);
+        else markMorningOutcome(db, dateKey, "silent", reason ?? "看过了，没事", runNow, run.digestAt);
+        markMorningRunSettled(db, runKey);
+      });
+      if (outcome.runId) sm.noteWake(outcome.runId, "看过了，没事");
+      show(reason ? `每日检查：看过了，没事（${reason}）` : "每日检查：看过了，没事");
+      return;
+    }
+
+    const userStopped =
+      outcome.eventType === "stopped" ||
+      (outcome.eventType === "interrupted" &&
+        !!db.prepare("SELECT stop_notice FROM sm_sessions WHERE id=?").get(sessionId)?.stop_notice);
+
+    transaction(db, () => {
+      if (!userStopped) {
+        db.prepare(
+          "INSERT INTO outbox(app, job_id, kind, body, status, created) VALUES ('core', NULL, 'morning', ?, 'read', ?)",
+        ).run(MORNING_FAILURE_TEXT, runNow);
+      }
+      if (isManual) markManualOutcome(db, "failed", "没看成", runNow);
+      else markMorningOutcome(db, dateKey, "failed", "没看成", runNow);
+      markMorningRunSettled(db, runKey);
+    });
+    if (outcome.runId) sm.noteWake(outcome.runId, "没看成");
+    show(card("每日检查", MORNING_FAILURE_TEXT));
+  }
+  // Reconcile any unsettled morning_runs whose sm_events already finished or expired before restart.
+  const reconcileToday = localDateKey(now());
+  for (const run of unsettledMorningRuns(db)) {
+    if (!run.eventId || !run.sessionId) continue;
+    const ev = db.prepare("SELECT status, run_id FROM sm_events WHERE id=?").get(run.eventId);
+    if (!ev) continue;
+    const status = String(ev.status);
+    if (run.date !== reconcileToday) {
+      if (status === "queued") {
+        db.prepare("UPDATE sm_events SET status='stopped', payload=NULL WHERE id=? AND status='queued'").run(run.eventId);
+      }
+      markMorningRunSettled(db, run.runKey);
+      if (ev.run_id != null) sm.noteWake(String(ev.run_id), "已过期");
+      continue;
+    }
+    if (status === "queued" || status === "running") continue;
+    settleMorningRun(run.sessionId, {
+      runId: ev.run_id != null ? String(ev.run_id) : undefined,
+      eventType: status,
+    });
+  }
   const unsubscribe = sm.subscribe((event) => {
     if (closed) return;
     if (event.type === "start")
@@ -710,6 +846,14 @@ export async function openSessionHost(opts: HostOptions) {
       renderStream();
       const seenEventId = event.eventIds?.length ? Math.max(...event.eventIds) : event.eventId;
       const eventIds = event.eventIds?.length ? event.eventIds : [event.eventId];
+      if (morningSession(event.sessionId)) {
+        settleMorningRun(event.sessionId, {
+          runId: event.runId,
+          eventType: event.type,
+        });
+        opts.paint();
+        return;
+      }
       const background = eventIds.some((id) => isBackgroundSource(eventSource(id)));
       if (event.type === "completed" && background) {
         try {
@@ -831,12 +975,61 @@ export async function openSessionHost(opts: HostOptions) {
     }
     return reported;
   }
+  function enqueueCheck(trigger: "daily" | "manual", currentNow: number): number {
+    const today = localDateKey(currentNow);
+    const runKey = trigger === "manual" ? `${today}:manual:${randomUUID().slice(0, 8)}` : today;
+    const state = readMorningState(db);
+    const digestAt = currentNow;
+    const sinceMs = state.seenAt ?? digestAt - 24 * 60 * 60 * 1000;
+    const digest = buildMorningDigest(db, live, sinceMs, digestAt, opts.jobLabel);
+    return transaction(db, () => {
+      const id = sm.ensure(`morning:${runKey}`, `每日检查 ${today}`, "morning");
+      const eventId = sm.accept({
+        id,
+        key: `morning:${runKey}`,
+        kind: "input",
+        source: "timer",
+        text: `${digest}\n\n请只看上面的数据和必要的记忆，判断今天是否需要打扰用户。必须调用一次 morning_report 工具提交结论（notify 或 silent）。`,
+      });
+      recordMorningRun(db, { runKey, date: today, trigger, sessionId: id, eventId, digestAt });
+      return id;
+    });
+  }
+  function runMorningCheck(): boolean {
+    if (closed) return false;
+    const currentNow = now();
+    const verdict = shouldRunMorning(db, currentNow);
+    const today = localDateKey(currentNow);
+    if (verdict === "skip") {
+      markMorningOutcome(db, today, "skipped", "跳过", currentNow);
+      return false;
+    }
+    if (verdict !== "run") return false;
+    const snap = sm.snapshot();
+    if (snap.running || sm.hasRunnableQueued() || opts.busy()) return false;
+    if (db.prepare("SELECT 1 FROM sm_events WHERE source_key=?").get(`morning:${today}`)) return false;
+    return enqueueCheck("daily", currentNow) > 0;
+  }
+  function runCheckNow(): { ok: boolean; message: string } {
+    if (closed) return { ok: false, message: "会话已关闭，无法执行每日检查。" };
+    const snap = sm.snapshot();
+    if (snap.running || sm.hasRunnableQueued() || opts.busy()) {
+      return { ok: false, message: "当前正在忙碌或有排队消息，请稍后再试 /aoa:alwayson check now。" };
+    }
+    if (unsettledMorningRuns(db).length > 0) {
+      return { ok: false, message: "上一次每日检查还未结束，请稍后再试。" };
+    }
+    enqueueCheck("manual", now());
+    return { ok: true, message: "开始看了" };
+  }
   return {
     remote,
     wake,
     wakes: (limit = 10) => sm.wakes(limit),
     selectedSessionId: () => selected(),
     reportFinishedJobs,
+    runMorningCheck,
+    runCheckNow,
     destination: () => (target ? status() : undefined),
     currentSession: () => status(true),
     activity,

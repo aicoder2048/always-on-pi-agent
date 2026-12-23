@@ -376,7 +376,7 @@ export function openTelegram(
         db.prepare(
           `INSERT OR IGNORE INTO telegram_events(event,app,bot,chat,managed,job,kind,body,track_unknown)
           SELECT 'mail:'||app||':'||?||':'||id,app,?,?,1,NULL,'mail',substr(?||char(10)||body,1,4000),1 FROM outbox
-          WHERE app=? AND id>? AND (?=0 OR (status='unread' AND created>?)) ORDER BY id`,
+          WHERE app=? AND id>? AND (?=0 OR ((status='unread' OR (app='core' AND kind='morning')) AND created>?)) ORDER BY id`,
         ).run(bot, bot, manager, title, app, cursor, Number(connecting), Date.now() - 86_400_000);
       db.prepare("INSERT OR REPLACE INTO telegram_pushes VALUES(?,?,?)").run(bot, app, last);
     }

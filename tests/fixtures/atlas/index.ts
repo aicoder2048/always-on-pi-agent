@@ -53,6 +53,7 @@ export function start(host: AppHost): AppRuntime {
       },
     ],
     timers: () => [{ label: "地图册 · 校准", text: "每天 08:00", page: "校准" }],
+    checkBrief: () => ["1 条待查看摘要"],
     permissions: () => [{ label: "画笔", text: "只画地图" }],
     tools: (attempt) => [
       defineTool({

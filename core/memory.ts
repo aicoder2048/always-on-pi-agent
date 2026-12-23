@@ -145,10 +145,6 @@ export function memoryLoadMode(entry: Pick<MemoryEntry, "path" | "kind">): Memor
   return "none";
 }
 
-export function isBaselineKind(kind: MemoryKind): boolean {
-  return kind === "instructions" || kind === "index" || kind === "reported";
-}
-
 export function deleteMemory(db: DatabaseSync, path: string): boolean {
   if (!hasTable(db, "agent_memory")) return false;
   const result = db.prepare("DELETE FROM agent_memory WHERE path=?").run(path);

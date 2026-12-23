@@ -818,3 +818,19 @@ test("点按钮就能记录和看总结，只列今天没记录的，旧按钮�
   assert.match(tap(second)!.body, /之前的按钮/);
   assert.equal(state().history.filter(e => e.state.status === "已服用").length, 1);
 });
+
+test("checkBrief 只返回昨天的次数汇总，不含任何药名", t => {
+  const { act, app, poll, at } = setup(t);
+  assert.deepEqual(app.checkBrief!(), []);
+  act("add", { ...plan, name: "虚构演示名甲", time: "08:00" });
+  act("add", { ...plan, name: "虚构演示名乙", time: "20:00" });
+  poll("07T08:00");
+  poll("07T20:00");
+  // Next day: yesterday's reminders are unconfirmed (or missed)
+  t.mock.timers.setTime(at("08T08:00"));
+  const lines = app.checkBrief!();
+  assert.ok(lines.length > 0);
+  const joined = lines.join("\n");
+  assert.match(joined, /昨天有 2 次/);
+  assert.doesNotMatch(joined, /虚构演示名|甲|乙|一片|注意事项/);
+});

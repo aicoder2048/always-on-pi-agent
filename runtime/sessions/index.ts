@@ -224,6 +224,8 @@ export function openSessionManager({ db, root, runtime }: Options) {
       )?.text;
     },
     isFollower: store.isFollower,
+    hasRunnableQueued: store.hasRunnableQueued,
+    noteWake: (runId: string, note: string) => store.setWakeNote(runId, note),
     wakes: (limit?: number) => store.wakes(limit),
     seen: (id: number, eventId: number) => write(() => store.seen(id, eventId)),
     resolve(eventId: number) {

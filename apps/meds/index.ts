@@ -518,6 +518,26 @@ export function start({ api }: { api: Pick<AppApi, "get" | "put" | "submit"> }):
   return {
     poll,
     command,
+    checkBrief(): readonly string[] {
+      const data = load();
+      const now = Date.now();
+      const d = new Date(now);
+      d.setHours(12, 0, 0, 0);
+      d.setDate(d.getDate() - 1);
+      const yesterday = localDay(d.getTime());
+      let unconfirmed = 0;
+      let missed = 0;
+      for (const entry of data.history) {
+        if (!entry.scheduled.startsWith(yesterday + " ")) continue;
+        const status = currentStatus(entry, now);
+        if (status === "未确认" || status === "已过期，未确认") unconfirmed++;
+        else if (status === "错过") missed++;
+      }
+      const lines: string[] = [];
+      if (unconfirmed > 0) lines.push(`昨天有 ${unconfirmed} 次没有确认`);
+      if (missed > 0) lines.push(`昨天有 ${missed} 次错过`);
+      return lines;
+    },
     usage: actions.map(([name, , args]) => `${name} ${args}`),
     mail: {
       card({ job_id, body }) {

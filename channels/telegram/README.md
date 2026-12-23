@@ -32,7 +32,7 @@ Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动�
 | 青鸟宿主 | `/bot identity`、`/bot goal`、`/help` | 「你是谁」「看看长期目标」「有哪些应用」 | 管理员 · 只读 |
 | 青鸟宿主 | `/bot thread`、`/bot thread 12`、`/bot new [标题]` | | 管理员 · 仅限这个聊天自己的会话。不列出本机会话，切到本机或他人会话均回「找不到这个会话」 |
 | 青鸟宿主 | `/bot resend` | | 管理员 · 重发这个聊天里结果未知的回复，从旧到新，每次最多 5 条，不调用模型 |
-| 青鸟宿主 | `/alwayson inbox`、`outbox`、`timer`、`wake`、`memory`、`memory show 路径`、`permission` | 「最近有什么任务」「有未读输出吗」「有什么待审批」「看看定时任务」 | 管理员 · 只读。`wake` 显示最近 10 次醒睡记录，不含聊天原文。`memory show 路径` 可查看全文。收到不支持的参数会回复用法 |
+| 青鸟宿主 | `/alwayson inbox`、`outbox`、`timer`、`wake`、`memory`、`memory show 路径`、`check`、`permission` | 「最近有什么任务」「有未读输出吗」「有什么待审批」「看看定时任务」 | 管理员 · 只读。`wake` 显示最近 10 次醒睡记录，不含聊天原文。`memory show 路径` 可查看全文。`check` 查看每日检查开关、时间和上次结果（`on`/`off`/`HH:MM`/`now` 仅限本机）。收到不支持的参数会回复用法 |
 | 青鸟宿主 | `/alwayson inbox 335`、`/alwayson inbox stop 335` | | 管理员 · 查看任务结果或停止任务，**不改变本机未读状态**。Words 的题目和批改也会发来。只限已接入 Telegram 的应用 |
 | Words | `/words`（`/words status`）、`/words review` | 「看看背单词进度」「还有多少单词要复习」 | 管理员 · 仅 Words 启用时可见 |
 | Words | `/words quiz`、`/words open` | 「给我出一套单词题」「打开单词网页」 | 管理员 · 网页仅限本机回环访问 |

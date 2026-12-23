@@ -69,7 +69,7 @@ async function classroom(t: TestContext, others: LiveApp[] = []) {
   const schema = () =>
     db
       .prepare(
-        "SELECT sql FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sm_%' AND name NOT LIKE 'coach_%' AND name NOT IN ('sqlite_sequence', 'agent_memory') ORDER BY name",
+        "SELECT sql FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sm_%' AND name NOT LIKE 'coach_%' AND name NOT IN ('sqlite_sequence', 'agent_memory', 'morning_check', 'morning_runs') ORDER BY name",
       )
       .all();
   const original = schema();

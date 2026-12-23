@@ -48,6 +48,12 @@ export const hostCommands: readonly HostCommand[] = [
   { path: "alwayson wake", about: "最近醒睡记录" },
   { path: "alwayson timer", about: "定时计划，时段在应用网页里改" },
   {
+    path: "alwayson check",
+    about: "每日检查",
+    usage: ["on", "off", "08:00", "now"],
+    local: /^(?:on|off|now|\d{1,2}:\d{2})$/i,
+  },
+  {
     path: "alwayson inbox",
     about: "任务清单与审批",
     usage: ["335", "stop 335", "approve 335", "deny 335", "resolve 335 confirm"],

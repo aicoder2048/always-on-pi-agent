@@ -76,6 +76,7 @@ export function start({ api }: AppHost): AppRuntime {
 | `prompt()` | 主智能体的系统提示词。占位符由应用自己填好 |
 | `agents(mainModel)` | `/aoa:agent` 与控制台 |
 | `timers()` | `/aoa:alwayson timer`、`/aoa:alwayson heartbeat`、Telegram 定时概览。只作展示，计时由应用在 `poll()` 中处理 |
+| `checkBrief()` | 每日检查时读取的几行短文字。**规则**：只给数量、标题和状态，不给网页或新闻原文；健康类应用只给次数，不给药名（例如「昨天有 1 次没有确认」）。没有值得提的事返回 `[]`；出错时只跳过该应用，不影响其余 |
 | `permissions()` | `/aoa:alwayson permission`。省略时列出声明的能力 |
 | `notes` | `/aoa:alwayson memory`。用 `/aoa:alwayson memory set hello.tone 活泼` 修改 |
 | `run(command, args)` | `commands` 中只写 `{ description }` 的命令，启动后由它处理 |

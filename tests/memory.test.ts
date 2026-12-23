@@ -11,7 +11,6 @@ import {
   deleteMemory,
   indexMentionsPath,
   installMemory,
-  isBaselineKind,
   listMemory,
   loadMemoryBaseline,
   memoryLoadMode,
@@ -349,14 +348,6 @@ test("systemPrompt honors opts.tools when apps have no tools", (t) => {
 
   const withExtraTools = systemPrompt(db, [], { tools: true });
   assert.doesNotMatch(withExtraTools, /没有可调用的工具/);
-});
-
-test("isBaselineKind distinguishes full-body vs summary-only kinds", () => {
-  assert.equal(isBaselineKind("instructions"), true);
-  assert.equal(isBaselineKind("index"), true);
-  assert.equal(isBaselineKind("reported"), true);
-  assert.equal(isBaselineKind("note"), false);
-  assert.equal(isBaselineKind("progress"), false);
 });
 
 test("suggestMemoryPaths returns similar existing paths and respects limit", (t) => {

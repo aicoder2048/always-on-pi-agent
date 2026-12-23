@@ -671,7 +671,7 @@ for (const words of [false, true])
         ...(news ? ["News · 调研：运行 0 · 暂停 0"] : []),
       ];
       const timer = await h.run("alwayson", "timer");
-      assert.deepEqual(lines(timer), timers.length ? timers : ["暂无启用的计划。"]);
+      assert.deepEqual(lines(timer), ["宿主 · 每日检查：每天 08:00（已关闭）", ...timers]);
       assert.equal(
         JSON.parse(timer).hint,
         [words && "/aoa:words open → 设置", news && "/aoa:news open → 定时计划"].filter(Boolean).join("    "),
@@ -745,7 +745,7 @@ test("第三方应用按契约提供提示词、子智能体、定时、权限�
   assert.match(await h.run("agent"), /gardener.*园丁/);
   assert.match(await h.run("agent", "gardener model"), /rose/);
   assert.match(await h.run("agent", "main prompt"), /你也照看花园。\{植物名字\}/);
-  assert.deepEqual(lines(await h.run("alwayson", "timer")), ["花园 · 浇水：每天 08:00"]);
+  assert.deepEqual(lines(await h.run("alwayson", "timer")), ["宿主 · 每日检查：每天 08:00（已关闭）", "花园 · 浇水：每天 08:00"]);
   assert.match(await h.run("alwayson", "permission"), /应用权限 · Garden.*只浇水/);
   assert.match(await h.run("alwayson", "memory set garden.soil 偏酸"), /已记住/);
   assert.match(await h.run("alwayson", "memory"), /garden\.soil.*偏酸/);

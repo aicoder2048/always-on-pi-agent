@@ -174,6 +174,8 @@ export type AppRuntime = {
   telegram?: Receiver;
   /** Telegram 已连接且能发消息。 */
   channelReady?(config: { tailscaleReports?: string }): void;
+  /** 每日检查摘要行（仅限数量、标题与状态；健康类应用只报数量，不含药名）。 */
+  checkBrief?(): readonly string[];
 };
 
 /** 声明能力 `deliver` 后，输出会主动送达：终端空闲时直接展示，Telegram 推给管理私聊。 */

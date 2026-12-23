@@ -1233,3 +1233,45 @@ test("Batch B part 1: legacy track_unknown=0 failed row still does NOT notify or
   assert.doesNotMatch(client.status(), /投递失败或结果未知/);
   await client.close();
 });
+
+test("Batch D round 2 #1: queuePushes(connecting=true) catches up core/morning status='read' within 1 day, skips >1 day and other apps' read rows", async (t) => {
+  const { db, poll, sent } = fixture(t);
+  db.exec(`
+    CREATE TABLE outbox(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      app TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      body TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'unread',
+      created INTEGER NOT NULL
+    );
+    CREATE TABLE telegram_pushes(
+      bot TEXT NOT NULL,
+      app TEXT NOT NULL,
+      cursor INTEGER NOT NULL,
+      PRIMARY KEY(bot, app)
+    );
+    INSERT INTO telegram_pushes VALUES('123','core',0),('123','other',0);
+  `);
+  const now = Date.now();
+  const insert = db.prepare("INSERT INTO outbox(app,kind,body,status,created) VALUES(?,?,?,?,?)");
+  insert.run("core", "morning", "今天早上没看成，请在本机查看", "read", now - 60_000);
+  insert.run("core", "morning", "昨天的过期晨检", "read", now - 86_400_000 - 60_000);
+  insert.run("other", "notice", "已读的其他应用", "read", now - 60_000);
+  insert.run("other", "notice", "未读的其他应用", "unread", now - 60_000);
+
+  const core = receiver("core", { finished: () => false });
+  const other = receiver("other", { finished: () => false });
+  const client = openTelegram(db, parseTelegram(settings), [core, other], {
+    pushes: [
+      { app: "core", title: "青鸟" },
+      { app: "other", title: "Other" },
+    ],
+  });
+  await poll(client);
+  assert.deepEqual(
+    sent.map((s) => s.text),
+    ["青鸟\n今天早上没看成，请在本机查看", "Other\n未读的其他应用"],
+  );
+  await client.close();
+});

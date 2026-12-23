@@ -849,3 +849,84 @@ test("T1: 旧版 sm_sessions 表缺少 stop_notice 列时幂等升级", async (t
   };
   assert.equal(row.stop_notice, 0);
 });
+
+test("D: sm_wakes 增加 note 列并幂等升级，noteWake() 写入备注且 wakes() 可读取", async (t) => {
+  const { root, runtime } = fixture(t);
+  const legacyDb = new DatabaseSync(join(root, "legacy-d-note.db"));
+  t.after(() => legacyDb.close());
+  legacyDb.exec(`
+    CREATE TABLE sm_schema(version INTEGER PRIMARY KEY);
+    INSERT INTO sm_schema VALUES (1);
+    CREATE TABLE sm_sessions(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL, kind TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+      last_seen_event_id INTEGER NOT NULL DEFAULT 0,
+      pi_id TEXT UNIQUE, pi_file TEXT UNIQUE,
+      storage_state TEXT NOT NULL DEFAULT 'draft'
+        CHECK(storage_state IN ('draft','reserved','ready','unavailable')),
+      stop_notice INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE sm_selection(id INTEGER PRIMARY KEY CHECK(id=1), selected_id INTEGER REFERENCES sm_sessions(id));
+    INSERT INTO sm_selection VALUES (1,NULL);
+    CREATE TABLE sm_refs(ref TEXT PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES sm_sessions(id));
+    CREATE TABLE sm_events(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL REFERENCES sm_sessions(id),
+      source_key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, payload TEXT, digest TEXT NOT NULL,
+      status TEXT NOT NULL, run_id TEXT UNIQUE, created_at INTEGER NOT NULL, error TEXT, entry_id TEXT,
+      source TEXT NOT NULL DEFAULT 'user', batch_id TEXT,
+      CHECK((kind='input' AND status IN ('queued','running','completed','interrupted','resolved','failed','stopped'))
+        OR (kind='context' AND status IN ('pending','applied')))
+    );
+    CREATE TABLE sm_wakes(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      run_id TEXT UNIQUE NOT NULL,
+      session_id INTEGER NOT NULL,
+      sources TEXT NOT NULL,
+      count INTEGER NOT NULL,
+      started_at INTEGER NOT NULL,
+      ended_at INTEGER,
+      outcome TEXT NOT NULL CHECK(outcome IN ('running','completed','failed','interrupted','stopped'))
+    );
+    INSERT INTO sm_wakes(run_id,session_id,sources,count,started_at,ended_at,outcome)
+      VALUES ('r-legacy',1,'["timer"]',1,100,200,'completed');
+  `);
+  const sm = openSessionManager({ db: legacyDb, root, runtime });
+  t.after(() => sm.close());
+  assert.equal(sm.wakes().length, 1);
+  assert.equal(sm.wakes()[0].runId, "r-legacy");
+  assert.equal(sm.wakes()[0].note, null);
+
+  sm.noteWake("r-legacy", "看过了，没事");
+  assert.equal(sm.wakes()[0].note, "看过了，没事");
+});
+
+test("hasRunnableQueued 忽略已暂停与不可用会话的排队消息，仅在有可领取输入时返回 true", async (t) => {
+  const { db, runtime, files, sm } = fixture(t);
+  assert.equal(sm.hasRunnableQueued(), false);
+
+  // 1. 已暂停会话里有排队输入 → false
+  const paused = sm.ensure("hq:paused", "暂停会话");
+  const p1 = sm.accept({ id: paused, key: "hq-p1", kind: "input", text: "一", source: "user" });
+  const p2 = sm.accept({ id: paused, key: "hq-p2", kind: "input", text: "二", source: "user" });
+  // 直接将 p1 标为 interrupted，p2 保持 queued
+  db.prepare("UPDATE sm_events SET status='interrupted' WHERE id=?").run(p1);
+  db.prepare("UPDATE sm_events SET status='queued' WHERE id=?").run(p2);
+  assert.equal(sm.snapshot().queued >= 1, true);
+  assert.equal(sm.hasRunnableQueued(), false);
+
+  // 2. 不可用会话里有排队输入 → false
+  const broken = sm.ensure("hq:broken", "不可用会话");
+  const b1 = sm.accept({ id: broken, key: "hq-b1", kind: "input", text: "损坏前", source: "user" });
+  await setImmediate();
+  files.delete(String(broken));
+  db.prepare("UPDATE sm_sessions SET storage_state='unavailable' WHERE id=?").run(broken);
+  db.prepare("UPDATE sm_events SET status='queued' WHERE id=?").run(b1);
+  assert.equal(sm.hasRunnableQueued(), false);
+
+  // 3. 正常会话里有排队输入 → true（直接插入一条 queued，避免立即被消费）
+  const ok = sm.ensure("hq:ok", "正常会话");
+  db.prepare(
+    "INSERT INTO sm_events(session_id,source_key,kind,payload,digest,status,created_at,source) VALUES (?,?,?,?,?,?,?,?)",
+  ).run(ok, "hq-ok-1", "input", "可执行", "d-hq", "queued", Date.now(), "user");
+  assert.equal(sm.hasRunnableQueued(), true);
+});
