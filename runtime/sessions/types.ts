@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+export type EventSource = "user" | "remote" | "job" | "timer" | "system";
 export type FileRef = { piId: string; relativePath: string };
 export type Attempt = { sessionId: number; eventId: number; runId: string };
 export type Message = { eventId: number; text: string };
@@ -15,6 +16,8 @@ export type Run = Attempt & {
   reserve(file: FileRef): void;
   context: Message[];
   text: string;
+  eventIds?: number[];
+  messages?: { eventId: number; text: string; source?: string }[];
   signal: AbortSignal;
   delta(text: string): void;
 };
@@ -25,6 +28,7 @@ export interface Runtime {
 export type Notice = Attempt & {
   type: "start" | "delta" | "completed" | "interrupted" | "failed";
   text: string;
+  eventIds?: number[];
 };
 export type Summary = {
   id: number;

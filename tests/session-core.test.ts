@@ -150,6 +150,7 @@ test("取消只影响对应尝试，迟到的增量无效，其他会话仍可�
     throw new Error();
   };
   const held = sm.accept(input(a, "hold"));
+  await setImmediate();
   sm.accept(input(a, "next"));
   sm.accept(input(b, "other"));
   await setImmediate();
@@ -186,6 +187,7 @@ test("完成标记优先，未知尝试暂停，不重放。文件截断或丢�
   const b = sm.ensure("b", "乙");
   sm.select(b);
   const first = sm.accept(input(a, "a1"));
+  await setImmediate();
   const second = sm.accept(input(a, "a2"));
   const third = sm.accept(input(b, "b1"));
   await setImmediate();
@@ -256,6 +258,7 @@ test("已预留但未落盘的文件，确认中断后保留上下文并重新�
   };
   sm.accept({ id, kind: "context", key: "old", text: "先前资料" });
   const held = sm.accept(input(id, "先前输入"));
+  await setImmediate();
   sm.accept(input(id, "后来输入"));
   await setImmediate();
   await sm.close();
@@ -273,4 +276,170 @@ test("已预留但未落盘的文件，确认中断后保留上下文并重新�
   assert.equal(runs[0].context[0].text, "先前资料");
   assert.equal(reopened.snapshot().sessions[0].storage, "ready");
   await reopened.close();
+});
+
+test("连续 input 合并为一个批次，pending context 阻断合并，follower 可查 reply", async (t) => {
+  const { db, sm, runs, notices } = fixture(t);
+  const a = sm.ensure("batch:a", "批甲");
+  const e1 = sm.accept({ id: a, key: "b1", kind: "input", text: "第一句", source: "user" });
+  const e2 = sm.accept({ id: a, key: "b2", kind: "input", text: "第二句", source: "job" });
+  const ctx = sm.accept({ id: a, key: "bc", kind: "context", text: "中间资料" });
+  const e3 = sm.accept({ id: a, key: "b3", kind: "input", text: "第三句", source: "remote" });
+  assert.equal(sm.accept({ id: a, key: "b2", kind: "input", text: "第二句", source: "job" }), e2);
+  assert.throws(() => sm.accept({ id: a, key: "b2", kind: "input", text: "第二句", source: "user" }));
+  await setImmediate();
+  assert.equal(runs.length, 2);
+  assert.deepEqual(runs[0].eventIds, [e1, e2]);
+  assert.deepEqual(runs[0].messages, [
+    { eventId: e1, text: "第一句", source: "user" },
+    { eventId: e2, text: "第二句", source: "job" },
+  ]);
+  assert.equal(runs[0].eventId, e1);
+  assert.deepEqual(runs[1].eventIds, [e3]);
+  assert.deepEqual(
+    runs[1].context.map((c) => c.eventId),
+    [ctx],
+  );
+  const start = notices.find((n) => n.type === "start" && n.eventId === e1);
+  const done = notices.find((n) => n.type === "completed" && n.eventId === e1);
+  assert.deepEqual(start?.eventIds, [e1, e2]);
+  assert.deepEqual(done?.eventIds, [e1, e2]);
+  assert.equal(sm.reply(a, e1), sm.reply(a, e2));
+  assert.equal(sm.reply(a, e2), "答 第一句\n第二句");
+  const rows = db
+    .prepare("SELECT id, status, run_id, batch_id, entry_id, source FROM sm_events WHERE id IN (?,?) ORDER BY id")
+    .all(e1, e2) as { id: number; status: string; run_id: string | null; batch_id: string; entry_id: string; source: string }[];
+  assert.equal(rows[0].status, "completed");
+  assert.equal(rows[1].status, "completed");
+  assert.equal(rows[0].run_id, runs[0].runId);
+  assert.equal(rows[1].run_id, null);
+  assert.equal(rows[0].batch_id, runs[0].runId);
+  assert.equal(rows[1].batch_id, runs[0].runId);
+  assert.equal(rows[0].entry_id, rows[1].entry_id);
+  assert.equal(rows[1].source, "job");
+});
+
+test("批次中断恢复时按 leader 聚合 running 并一次 resolve 全部行", async (t) => {
+  const { db, runtime, files, sm, runs, open } = fixture(t);
+  const a = sm.ensure("batch:crash", "崩甲");
+  const normal = runtime.run;
+  runtime.run = async (req) => {
+    runs.push(req);
+    throw Object.assign(new Error("crash"), { name: "InterruptedError" });
+  };
+  const e1 = sm.accept({ id: a, key: "c1", kind: "input", text: "一" });
+  const e2 = sm.accept({ id: a, key: "c2", kind: "input", text: "二" });
+  const e3 = sm.accept({ id: a, key: "c3", kind: "input", text: "三" });
+  await setImmediate();
+  assert.equal(runs.length, 1);
+  assert.deepEqual(runs[0].eventIds, [e1, e2, e3]);
+  // 模拟崩在 running 状态且无完成标记
+  db.prepare("UPDATE sm_events SET status='running' WHERE id IN (?,?,?)").run(e1, e2, e3);
+  files.clear();
+  await sm.close();
+  runtime.run = normal;
+  const reopened = open();
+  await setImmediate();
+  assert.equal(reopened.snapshot().sessions.find((s) => s.id === a)?.interrupted, e1);
+  const states = db
+    .prepare("SELECT status, payload FROM sm_events WHERE id IN (?,?,?) ORDER BY id")
+    .all(e1, e2, e3) as { status: string; payload: string | null }[];
+  assert.deepEqual(
+    states.map((s) => s.status),
+    ["interrupted", "interrupted", "interrupted"],
+  );
+  assert.deepEqual(
+    states.map((s) => s.payload),
+    ["一", "二", "三"],
+  );
+  reopened.resolve(e1);
+  const resolved = db
+    .prepare("SELECT status, payload FROM sm_events WHERE id IN (?,?,?) ORDER BY id")
+    .all(e1, e2, e3) as { status: string; payload: string | null }[];
+  assert.deepEqual(
+    resolved.map((s) => [s.status, s.payload]),
+    [
+      ["resolved", null],
+      ["resolved", null],
+      ["resolved", null],
+    ],
+  );
+  await reopened.close();
+});
+
+test("批次中断后 preview 返回全部中断消息，isFollower 区分 leader 和 follower", async (t) => {
+  const { runtime, files, sm, open } = fixture(t);
+  const a = sm.ensure("batch:preview", "预览甲");
+  const normal = runtime.run;
+  runtime.run = async () => {
+    throw Object.assign(new Error("interrupted"), { name: "InterruptedError" });
+  };
+  const e1 = sm.accept({ id: a, key: "p1", kind: "input", text: "消息一", source: "user" });
+  const e2 = sm.accept({ id: a, key: "p2", kind: "input", text: "消息二", source: "remote" });
+  const e3 = sm.accept({ id: a, key: "p3", kind: "input", text: "消息三", source: "user" });
+  await setImmediate();
+  assert.equal(sm.isFollower(e1), false);
+  assert.equal(sm.isFollower(e2), true);
+  assert.equal(sm.isFollower(e3), true);
+  assert.equal(sm.isFollower(99999), false);
+  await sm.close();
+  runtime.run = normal;
+  const reopened = open();
+  const shown = reopened.preview(a);
+  assert.deepEqual(
+    shown.map((m) => [m.eventId, m.role, m.text]),
+    [
+      [e1, "user", "消息一"],
+      [e2, "user", "消息二"],
+      [e3, "user", "消息三"],
+    ],
+  );
+  // 若 history 已包含 leader 消息，不应重复出现
+  const h = files.get(String(a));
+  if (h) {
+    h.preview.push({ eventId: e1, role: "user", text: "消息一" });
+    const deduped = reopened.preview(a);
+    assert.deepEqual(
+      deduped.map((m) => m.eventId),
+      [e1, e2, e3],
+    );
+  }
+  await reopened.close();
+});
+
+test("已有 v1 表结构缺少 source 和 batch_id 时幂等升级", async (t) => {
+  const { root, runtime } = fixture(t);
+  const legacyDb = new DatabaseSync(join(root, "legacy.db"));
+  t.after(() => legacyDb.close());
+  legacyDb.exec(`
+    CREATE TABLE sm_schema(version INTEGER PRIMARY KEY);
+    INSERT INTO sm_schema VALUES (1);
+    CREATE TABLE sm_sessions(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL, kind TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+      last_seen_event_id INTEGER NOT NULL DEFAULT 0,
+      pi_id TEXT UNIQUE, pi_file TEXT UNIQUE,
+      storage_state TEXT NOT NULL DEFAULT 'draft'
+        CHECK(storage_state IN ('draft','reserved','ready','unavailable'))
+    );
+    CREATE TABLE sm_selection(id INTEGER PRIMARY KEY CHECK(id=1), selected_id INTEGER REFERENCES sm_sessions(id));
+    INSERT INTO sm_selection VALUES (1,NULL);
+    CREATE TABLE sm_refs(ref TEXT PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES sm_sessions(id));
+    CREATE TABLE sm_events(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL REFERENCES sm_sessions(id),
+      source_key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, payload TEXT, digest TEXT NOT NULL,
+      status TEXT NOT NULL, run_id TEXT UNIQUE, created_at INTEGER NOT NULL, error TEXT, entry_id TEXT,
+      CHECK((kind='input' AND status IN ('queued','running','completed','interrupted','resolved','failed'))
+        OR (kind='context' AND status IN ('pending','applied')))
+    );
+  `);
+  const sm = openSessionManager({ db: legacyDb, root, runtime });
+  t.after(() => sm.close());
+  const cols = new Set(
+    (legacyDb.prepare("SELECT name FROM pragma_table_info('sm_events')").all() as { name: string }[]).map(
+      (c) => c.name,
+    ),
+  );
+  assert.equal(cols.has("source"), true);
+  assert.equal(cols.has("batch_id"), true);
 });

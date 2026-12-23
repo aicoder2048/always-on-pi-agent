@@ -69,7 +69,7 @@ async function classroom(t: TestContext, others: LiveApp[] = []) {
   const schema = () =>
     db
       .prepare(
-        "SELECT sql FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sm_%' AND name NOT LIKE 'coach_%' AND name!='sqlite_sequence' ORDER BY name",
+        "SELECT sql FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sm_%' AND name NOT LIKE 'coach_%' AND name NOT IN ('sqlite_sequence', 'agent_memory') ORDER BY name",
       )
       .all();
   const original = schema();
@@ -757,8 +757,9 @@ test("Telegram 管理私聊独立排队，重启仍按原输入回查，不切�
   c.responses(fauxAssistantMessage("第一次回答"), fauxAssistantMessage("第二次回答"));
   const chat = c.host.remote;
   const first = chat.submit("telegram:123:11", "telegram:123:11:1", "你好");
-  const second = chat.submit("telegram:123:11", "telegram:123:11:2", "再说一次");
   assert.equal(chat.submit("telegram:123:11", "telegram:123:11:1", "你好"), first);
+  await c.idle();
+  const second = chat.submit("telegram:123:11", "telegram:123:11:2", "再说一次");
   await c.idle();
   assert.equal(selected(), local);
   assert.equal(c.requests.length, 2);

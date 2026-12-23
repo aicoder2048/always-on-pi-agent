@@ -604,7 +604,10 @@ test("在 Telegram 里看进度、决定建议，没做成也会收到通知，�
   // 直接聊天也能提交任务。
   c.replies.push({ tool: "change_app", args: { id: "sample_meds", change: "字大一点", details: [], constraints: [] } }, "交给后台了");
   await say("把那个药的提醒字放大些吧，看不清", /交给后台了/);
-  assert.deepEqual(c.requests[0].tools?.map((tool) => tool.function.name).sort(), ["build_app", "change_app", "drop_suggestion", "suggest_change"]);
+  assert.deepEqual(
+    c.requests[0].tools?.map((tool) => tool.function.name).sort(),
+    ["build_app", "change_app", "drop_suggestion", "memory_list", "memory_read", "suggest_change"],
+  );
   assert.match(JSON.stringify(c.requests[1].messages.at(-1)), /任务 #\d+/);
   await h.close();
 });

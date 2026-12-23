@@ -4,6 +4,7 @@ import { lastPromptCard, lastPromptsDigestCard } from "../channels/tui/views.ts"
 import { allLastPrompts, lastPrompt } from "../runtime/calls.ts";
 import type { LiveApp } from "../runtime/app-api.ts";
 import { agentName, mainPrompt, readText } from "./config.ts";
+import { loadMemoryBaseline } from "./memory.ts";
 import { notes as profile } from "./notes.ts";
 
 export const inspectCommand = "agent";
@@ -37,11 +38,13 @@ const mainTools = (apps: Apps) => apps.flatMap((app) => Object.entries(app.toolU
 export const toolNames = (apps: Apps) => mainTools(apps).map(([name]) => name).join(" · ");
 
 /** 主智能体下次调用的系统提示词。会话与 /aoa:agent 共用，看到的就是发出的。 */
-export function systemPrompt(db: DatabaseSync, apps: Apps) {
-  return mainPrompt(readText(promptPath), profile(db).name, {
+export function systemPrompt(db: DatabaseSync, apps: Apps, opts?: { tools?: boolean }) {
+  const base = mainPrompt(readText(promptPath), profile(db).name, {
     prompts: apps.flatMap((app) => app.prompt?.() ?? []),
-    tools: mainTools(apps).length > 0,
+    tools: mainTools(apps).length > 0 || !!opts?.tools,
   });
+  const baseline = loadMemoryBaseline(db);
+  return baseline ? `${base}\n\n## 长期记忆\n${baseline}` : base;
 }
 
 function rolesMap(apps: Apps): Record<string, string> {
@@ -165,7 +168,13 @@ function lastSummaryText(db: DatabaseSync, agentId: string): string {
   return `最近调用 #${rec.call_id} · ${time} · ${command} ${agentId} last`;
 }
 
-export function agentCard(db: DatabaseSync, mainModel: string, args: string, apps: Apps): Card {
+export function agentCard(
+  db: DatabaseSync,
+  mainModel: string,
+  args: string,
+  apps: Apps,
+  opts?: { tools?: boolean },
+): Card {
   const [agent, corner, extra] = args.trim().toLowerCase().split(/\s+/);
   if (!agent) return guide(mainModel, apps);
 
@@ -198,7 +207,7 @@ export function agentCard(db: DatabaseSync, mainModel: string, args: string, app
   if (agent === "main") {
     const tools = mainTools(apps);
     const badge = `主智能体 · ${agentName} · 下次调用`;
-    const prompt = () => systemPrompt(db, apps);
+    const prompt = () => systemPrompt(db, apps, opts);
 
     if (corner === "last") {
       return lastPromptCard("main", `主智能体 · ${agentName} (Main Agent)`, lastPrompt(db, "main"));

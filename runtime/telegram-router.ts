@@ -133,6 +133,7 @@ export type RemoteChatBridge = {
   submit(binding: string, key: string, text: string): number;
   finished(event: number): boolean;
   result(event: number): string | undefined;
+  newTopic?(binding: string, title?: string): number;
 };
 
 export type RouterOptions = {
@@ -478,6 +479,25 @@ export function createTelegramRouter(options: RouterOptions) {
 
   function acceptSlash(input: Incoming, text: string): AcceptReply | undefined {
     const { manager } = input;
+    if (manager && chat?.newTopic && (text === "/bot new" || text.startsWith("/bot new "))) {
+      const title = text.slice("/bot new".length).trim() || undefined;
+      try {
+        const sessionId = chat.newTopic(input.binding, title);
+        recordAudit(db, {
+          eventKey: input.key,
+          bot: parseBotFromBinding(input.binding),
+          chat: input.chat,
+          source: "slash",
+          actionId: "core.bot_new",
+          canonicalText: text,
+          now: now(),
+        });
+        const label = title ? `「${title}」` : "";
+        return say(`已开启新话题 #${sessionId}${label}，后续消息将发往这个会话。`);
+      } catch {
+        return say("无法创建新话题，请在本机检查远程私聊。");
+      }
+    }
     const hit = matchSlash(text, registry.executable(manager));
     const task = manager && openedTask(text);
     if (task) {

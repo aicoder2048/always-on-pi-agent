@@ -663,7 +663,7 @@ for (const words of [false, true])
       const prompt = lines(await h.run("agent", "main prompt")).join("\n");
       assert.doesNotMatch(prompt, /<!--/);
       assert.equal(/搭档是单词教练豆芽.*enqueue_task/s.test(prompt), words);
-      assert.equal(/没有可调用的工具/.test(prompt), !words);
+      assert.equal(/没有可调用的工具/.test(prompt), false);
       if (!words) assert.doesNotMatch(prompt, /words|news|单词|豆芽|简报/i);
 
       const timers = [
@@ -788,7 +788,7 @@ for (const words of ["on", "off"])
       assert.ok(sent);
     });
     assert.equal(sent.includes("enqueue_task"), words === "on");
-    assert.equal(sent.includes("没有可调用的工具"), words === "off");
+    assert.equal(sent.includes("没有可调用的工具"), false);
     const card: Card = JSON.parse(await h.run("agent", "main prompt"));
     const shown = card.rows.map((row) => row.text).join("\n");
     for (const line of sent.split("\n").filter(Boolean)) assert.ok(shown.includes(line), line);

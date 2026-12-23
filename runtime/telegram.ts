@@ -22,7 +22,7 @@ import {
   TelegramActionRegistry,
   type IntentSource,
 } from "./telegram-actions.ts";
-import { createTelegramRouter, type IntentClassifier } from "./telegram-router.ts";
+import { createTelegramRouter, type IntentClassifier, type RemoteChatBridge } from "./telegram-router.ts";
 
 export type { IntentClassification, IntentClassifier } from "./telegram-router.ts";
 
@@ -232,7 +232,7 @@ export type ConnectTelegramOptions = {
   receivers: Receiver[];
   /** 主动推送输出的应用。没有自己的接收器时，只发不收。 */
   pushes?: readonly { app: string; title: string }[];
-  remote?: Host["remote"];
+  remote?: RemoteChatBridge;
   warn(message: string): void;
   /** 连接成功且能发消息时调用。 */
   onReady?(config: { tailscaleReports?: string }): void;
@@ -253,11 +253,21 @@ function buildCoreHostReceiver(
   db: DatabaseSync,
   options: ConnectTelegramOptions,
   appReceivers: Receiver[],
-  chat?: Host["remote"],
+  chat?: RemoteChatBridge,
   site?: string,
 ): { receiver: Receiver; registry: TelegramActionRegistry } {
   const registry = new TelegramActionRegistry();
   registry.registerMany(buildCoreActions());
+  if (chat?.newTopic) {
+    registry.register({
+      id: "core.bot_new",
+      app: "core",
+      slash: "/bot new",
+      scope: "manager",
+      risk: "write",
+      description: "开启新话题会话（可选标题）",
+    });
+  }
   const byApp = new Map<string, Receiver>();
   const extraHelpLines: string[] = [];
   const appHelp = new Map<string, string>();
@@ -334,8 +344,16 @@ function buildCoreHostReceiver(
       return respond(job ? (options.stop?.(Number(job[1])) ?? "请在本机终端停止任务。") : formatInbox());
     }
     if (path === "alwayson outbox") return respond(formatOutbox());
-    if (path === "help" && args !== "version")
-      return rich(registry.buildHelpPayload({ hasChat: Boolean(chat), extraHelpLines, appHelp }));
+    if (path === "help" && args !== "version") {
+      const payload = registry.buildHelpPayload({ hasChat: Boolean(chat), extraHelpLines, appHelp });
+      if (chat?.newTopic) {
+        payload.text = payload.text.replace(
+          /(^\/bot .+\n    .+)/m,
+          "$1 · new [标题]（新话题）",
+        );
+      }
+      return rich(payload);
+    }
     return rich({ text: options.view?.(path, args) ?? "请在本机终端查看。" });
   }
 

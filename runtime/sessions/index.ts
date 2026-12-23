@@ -49,9 +49,12 @@ export function openSessionManager({ db, root, runtime }: Options) {
     for (const item of store.pending(id)) {
       if (!applied.has(item.eventId)) records.push({ ...item, role: "context" });
     }
-    const paused = store.interrupted(id);
-    if (paused && !records.some((m) => m.eventId === paused.eventId && m.role === "user")) {
-      records.push({ ...paused, role: "user" });
+    const existingUser = new Set(records.filter((m) => m.role === "user").map((m) => m.eventId));
+    for (const paused of store.interrupted(id)) {
+      if (!existingUser.has(paused.eventId)) {
+        records.push({ ...paused, role: "user" });
+        existingUser.add(paused.eventId);
+      }
     }
     records.sort((a, b) => a.eventId - b.eventId);
     const last = records.findLast((m) => m.role !== "context")?.eventId;
@@ -81,22 +84,30 @@ export function openSessionManager({ db, root, runtime }: Options) {
     return store.atomic(() => store.finish(attempt, history, status, error));
   }
 
-  async function execute(attempt: Attempt, text: string) {
+  async function execute(
+    attempt: Attempt,
+    text: string,
+    eventIds?: number[],
+    messages?: { eventId: number; text: string; source?: string }[],
+  ) {
     const { sessionId, eventId } = attempt;
     const controller = new AbortController();
     const { signal } = controller;
     active = { attempt, controller };
     const valid = () => !signal.aborted && active?.attempt === attempt;
+    const ids = eventIds ? { eventIds } : {};
     let status: "interrupted" | "failed" = "interrupted";
     let error = "运行未写入完成标记，请检查会话。";
     try {
       const { file } = inspect(sessionId);
       const context = store.pending(sessionId, eventId);
-      notify({ ...attempt, type: "start", text });
+      notify({ ...attempt, ...ids, type: "start", text });
       signal.throwIfAborted();
       await runtime.run({
         ...attempt,
         text,
+        eventIds,
+        messages,
         context,
         file,
         signal,
@@ -106,7 +117,7 @@ export function openSessionManager({ db, root, runtime }: Options) {
           store.atomic(() => store.reserve(sessionId, location));
         },
         delta(chunk) {
-          if (valid()) notify({ ...attempt, type: "delta", text: chunk });
+          if (valid()) notify({ ...attempt, ...ids, type: "delta", text: chunk });
         },
       });
     } catch (cause) {
@@ -117,10 +128,10 @@ export function openSessionManager({ db, root, runtime }: Options) {
       active = undefined;
     }
     try {
-      notify({ ...attempt, ...settle(attempt, status, error) });
+      notify({ ...attempt, ...ids, ...settle(attempt, status, error) });
     } catch (cause) {
       // 确认失败时保留 running，重启核对标记，不能重试工具。
-      notify({ ...attempt, type: "interrupted", text: `保存失败，请重启。 ${cause}` });
+      notify({ ...attempt, ...ids, type: "interrupted", text: `保存失败，请重启。 ${cause}` });
     }
   }
 
@@ -133,8 +144,8 @@ export function openSessionManager({ db, root, runtime }: Options) {
       requested = false;
       const next = store.atomic(store.claim);
       if (!next) return;
-      const { text, ...attempt } = next;
-      await execute(attempt, text);
+      const { text, eventIds, messages, ...attempt } = next;
+      await execute(attempt, text, eventIds, messages);
     }
   }
 
@@ -182,10 +193,20 @@ export function openSessionManager({ db, root, runtime }: Options) {
     },
     preview,
     reply(id: number, eventId: number) {
-      return inspect(id).history?.completed.find(
-        (reply) => reply.sessionId === id && reply.eventId === eventId,
+      const target = store.replyTarget(id, eventId);
+      const completed = inspect(id).history?.completed;
+      if (!completed) return undefined;
+      if (!target) {
+        return completed.find((reply) => reply.sessionId === id && reply.eventId === eventId)?.text;
+      }
+      return completed.find(
+        (reply) =>
+          reply.sessionId === id &&
+          (reply.eventId === target.eventId ||
+            (target.entryId != null && reply.entryId === target.entryId)),
       )?.text;
     },
+    isFollower: store.isFollower,
     seen: (id: number, eventId: number) => write(() => store.seen(id, eventId)),
     resolve(eventId: number) {
       write(() => store.resolve(eventId));

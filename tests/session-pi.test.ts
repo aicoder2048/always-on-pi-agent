@@ -224,3 +224,31 @@ test("写完成标记前中断，预览保留实际回复，已写的上下文�
   await run(4, 6, "continue", { context });
   assert.deepEqual(runtime.inspect(root, file)?.applied, [3]);
 });
+
+test("Pi SDK 单条非用户事件带来源标记，多条批次编号拼接，单条用户/远程保持原文", async (t) => {
+  const { faux, run } = await fixture(t);
+  const userTexts: string[] = [];
+  faux.setResponses(
+    ["r1", "r2", "r3", "r4"].map((reply) => (req: TranscriptContext) => {
+      const last = req.messages.findLast((m) => m.role === "user");
+      userTexts.push(last && typeof last.content === "string" ? last.content : JSON.stringify(last?.content));
+      return fauxAssistantMessage(reply);
+    }),
+  );
+  await run(1, 1, "你好", { messages: [{ eventId: 1, text: "你好", source: "user" }] });
+  await run(1, 2, "远程消息", { messages: [{ eventId: 2, text: "远程消息", source: "remote" }] });
+  await run(1, 3, "任务已完成", { messages: [{ eventId: 3, text: "任务已完成", source: "job" }] });
+  await run(1, 4, "第一条\n第二条", {
+    eventIds: [4, 5],
+    messages: [
+      { eventId: 4, text: "第一条", source: "user" },
+      { eventId: 5, text: "第二条", source: "timer" },
+    ],
+  });
+  assert.match(userTexts[0], /你好/);
+  assert.doesNotMatch(userTexts[0], /来源/);
+  assert.match(userTexts[1], /远程消息/);
+  assert.doesNotMatch(userTexts[1], /来源/);
+  assert.match(userTexts[2], /\[来源: job\]\\n任务已完成/);
+  assert.match(userTexts[3], /1\. 第一条\\n2\. \[timer\] 第二条/);
+});

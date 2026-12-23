@@ -14,9 +14,12 @@ import type {
 import { clean, type Card } from "../channels/tui/cards.ts";
 import { systemPrompt } from "../core/agent.ts";
 import { agentName, readModel } from "../core/config.ts";
+import { installMemory, recordReported } from "../core/memory.ts";
 import { transaction } from "./db.ts";
 import type { Display, LiveApp } from "./app-api.ts";
+import { createMemoryTools } from "./memory-tools.ts";
 import { appName } from "./registry.ts";
+import { DEFAULT_REMOTE_IDLE_MS, installRoutes, resolveRemoteSession } from "./routing.ts";
 import {
   createPiRuntime,
   openSessionManager,
@@ -32,6 +35,16 @@ export type SessionMail = {
   job_id: number | null;
   body: string;
   payload: string | null;
+};
+
+export type WakeEvent = {
+  ref: string;
+  key: string;
+  title?: string;
+  kind?: string;
+  source: "job" | "timer" | "system";
+  text: string;
+  passive?: boolean;
 };
 
 /** 应用在主会话里能做的事。`sm` 的写入和应用自己的写入可放在同一事务。 */
@@ -54,6 +67,8 @@ export type AppSessions = {
   consume(id: number): void;
   /** 登记正在处理的会话，应用停用后这里标为只读。省略编号则取消登记。 */
   inputOwner(id?: number): void;
+  /** 投递后台唤醒事件（job/timer/system），不切换终端当前会话。 */
+  wake(event: WakeEvent): number;
 };
 
 export type HostOptions = {
@@ -71,6 +86,9 @@ export type HostOptions = {
   runtime?: Runtime;
   modelRuntime?: ModelRuntime;
   identityVersion?: string;
+  remoteIdleMs?: number;
+  memoryTools?: boolean;
+  now?: () => number;
 };
 
 function completions(values: string[], prefix: string) {
@@ -84,6 +102,9 @@ function card(title: string, text: string): Card {
 
 export async function openSessionHost(opts: HostOptions) {
   const { db, ctx, pi, show } = opts;
+  const remoteIdleMs = opts.remoteIdleMs;
+  const now = opts.now ?? (() => Date.now());
+  installMemory(db);
   let live: readonly LiveApp[] = [];
   const appOf = (id: string) => live.find((app) => app.id === id);
   const mailApps = new Set<string>();
@@ -113,7 +134,7 @@ export async function openSessionHost(opts: HostOptions) {
         return {
           model: ctx.model,
           thinkingLevel: pi.getThinkingLevel(),
-          systemPrompt: systemPrompt(db, apps),
+          systemPrompt: systemPrompt(db, apps, tools.length > 0 ? { tools: true } : undefined),
           tools,
         };
       },
@@ -144,9 +165,13 @@ export async function openSessionHost(opts: HostOptions) {
         return { ...app, prompt: undefined, toolUses: undefined };
       }
     });
+    if (opts.memoryTools) {
+      tools.push(...createMemoryTools(db, { allowWrite: !isRemote }));
+    }
     return { apps, tools };
   }
   const sm = openSessionManager({ db, root: resolve("context/sessions"), runtime });
+  installRoutes(db);
   let target: number | undefined;
   let stream: (Attempt & { text: string; visible: boolean }) | undefined;
   let closed: Promise<void> | undefined;
@@ -154,22 +179,58 @@ export async function openSessionHost(opts: HostOptions) {
   function remoteSession(id: number) {
     return !!db.prepare("SELECT 1 FROM sm_sessions WHERE id=? AND kind='remote'").get(id);
   }
+  function eventSource(eventId: number): string | undefined {
+    const row = db.prepare("SELECT source FROM sm_events WHERE id=?").get(eventId);
+    return row ? String(row.source) : undefined;
+  }
+  function isBackgroundSource(source: string | undefined): boolean {
+    return source === "job" || source === "timer" || source === "system";
+  }
   function remoteEvent(eventId: number) {
     return db
       .prepare(
         `
-      SELECT e.session_id, e.status FROM sm_events e JOIN sm_sessions s ON s.id=e.session_id
+      SELECT e.session_id, e.status, e.run_id, e.batch_id FROM sm_events e JOIN sm_sessions s ON s.id=e.session_id
       WHERE e.id=? AND e.kind='input' AND s.kind='remote' AND e.source_key LIKE 'remote:%'
     `,
       )
       .get(eventId);
   }
+  function wake(event: WakeEvent): number {
+    if (closed) throw new Error("会话已关闭。");
+    return transaction(db, () => {
+      const id = sm.ensure(event.ref, event.title ?? event.ref, event.kind);
+      return sm.accept({
+        id,
+        key: event.key,
+        kind: event.passive ? "context" : "input",
+        text: event.text,
+        source: event.source,
+      });
+    });
+  }
   const remote = {
     submit(binding: string, key: string, text: string) {
       return transaction(db, () => {
-        const id = sm.ensure("remote:" + binding, "远程私聊", "remote");
-        return sm.accept({ id, key: "remote:" + key, kind: "input", text });
+        const sourceKey = "remote:" + key;
+        const existing = db
+          .prepare("SELECT session_id FROM sm_events WHERE source_key=?")
+          .get(sourceKey);
+        const id = existing
+          ? Number(existing.session_id)
+          : resolveRemoteSession(sm, db, binding, { idleMs: remoteIdleMs, now: now() });
+        return sm.accept({ id, key: sourceKey, kind: "input", text, source: "remote" });
       });
+    },
+    newTopic(binding: string, title?: string) {
+      return transaction(db, () =>
+        resolveRemoteSession(sm, db, binding, {
+          idleMs: remoteIdleMs,
+          now: now(),
+          forceNew: true,
+          title,
+        }),
+      );
     },
     finished(event: number) {
       const row = remoteEvent(event);
@@ -178,6 +239,8 @@ export async function openSessionHost(opts: HostOptions) {
     result(event: number) {
       const row = remoteEvent(event);
       if (!row) return;
+      // Batch followers share the leader's run; suppress duplicate replies on remote channels.
+      if (row.batch_id !== null && row.run_id === null) return undefined;
       const id = Number(row.session_id);
       if (row.status === "completed") {
         try {
@@ -211,6 +274,7 @@ export async function openSessionHost(opts: HostOptions) {
       if (!id) db.prepare("DELETE FROM sm_app_inputs WHERE app=?").run(app);
       else db.prepare("INSERT OR REPLACE INTO sm_app_inputs(app, session_id) VALUES (?, ?)").run(app, id);
     },
+    wake,
   });
   try {
     live = opts.open?.(sessionsFor) ?? [];
@@ -484,13 +548,23 @@ export async function openSessionHost(opts: HostOptions) {
     } else {
       stream = undefined;
       renderStream();
+      const seenEventId = event.eventIds?.length ? Math.max(...event.eventIds) : event.eventId;
+      const eventIds = event.eventIds?.length ? event.eventIds : [event.eventId];
+      const background = eventIds.some((id) => isBackgroundSource(eventSource(id)));
+      if (event.type === "completed" && background) {
+        try {
+          recordReported(db, event.text, "session:" + event.sessionId);
+        } catch (error) {
+          opts.report?.(error);
+        }
+      }
       if (event.sessionId !== selected() || target) {
         const notice =
           event.type === "completed" ? "有新回复" : event.type === "failed" ? "运行失败" : "运行中断";
         ctx.ui.notify(`会话 ${event.sessionId} ${notice}。/aoa:bot thread ${event.sessionId}`, "info");
       } else if (event.type === "completed") {
         show(card(agentName, event.text));
-        sm.seen(event.sessionId, event.eventId);
+        sm.seen(event.sessionId, seenEventId);
       } else {
         const tip =
           event.type === "interrupted" ? ` 用 /aoa:bot thread ${event.sessionId} 检查并恢复。` : "";
@@ -503,6 +577,7 @@ export async function openSessionHost(opts: HostOptions) {
   });
   return {
     remote,
+    wake,
     destination: () => (target ? status() : undefined),
     currentSession: () => status(true),
     activity,

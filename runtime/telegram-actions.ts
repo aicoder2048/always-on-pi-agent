@@ -300,8 +300,8 @@ export class TelegramActionRegistry {
       if (firstExample) nlExamples.push(`「${firstExample}」`);
     }
     lines.push(`💬 可直接用自然语言：${nlExamples.slice(0, 4).join("、")}`);
-    if (options.hasChat) lines.push("直接发文字与我聊天（独立远程会话，不开放工具）。");
-    lines.push("🔒 审批、授权、修改目标和记忆、切换话题，请在本机做。");
+    if (options.hasChat) lines.push("直接发文字与我聊天（独立远程会话，仅开放只读记忆和授权工具；可用 /bot new [标题] 开新话题）。");
+    lines.push("🔒 审批、授权、修改目标与长期记忆、切换历史话题，请在本机做。");
 
     const row1: TelegramInlineButton[] = [
       { text: "📊 系统状态", callback_data: "cb:run:core.alwayson" },

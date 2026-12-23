@@ -16,6 +16,7 @@ import { children, displayText, hostCommands, menu, groups, usageOf, versionText
 import { inboxItem, inboxItems, taskNumber, type InboxItem } from "./inbox.ts";
 import { heartbeatMs, heartbeatCard, setHeartbeatState } from "./heartbeat.ts";
 import { notes, remember } from "../core/notes.ts";
+import { listMemory } from "../core/memory.ts";
 import { appName, installed, loadApp } from "./registry.ts";
 import { transaction } from "./db.ts";
 import { complete, type Display, type Host } from "./bridge.ts";
@@ -376,6 +377,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         open: startApps,
         absence: (id) => (failed.has(id) ? "启动失败" : "已停用"),
         identityVersion: workspace.identity.version,
+        memoryTools: true,
       });
       if (options.telegram !== false) {
         const own = live.flatMap((app) => app.telegram ?? []);
@@ -654,7 +656,11 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     const appNotes = live.flatMap(({ id, notes }) =>
       Object.entries(notes?.list() ?? {}).map(([key, text]) => ({ label: `${id}.${key}`, text })),
     );
-    return memoryCard(coreNotes, appNotes);
+    const agentNotes = listMemory(db).map((entry) => ({
+      label: entry.path,
+      text: entry.summary || entry.kind,
+    }));
+    return memoryCard(coreNotes, [...appNotes, ...agentNotes]);
   }
   async function changeGoals(args: string) {
     const work = goalsCommand(db, args);
@@ -673,7 +679,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       const history = callHistory(db, target);
       return history.startsWith("用法") ? history : callAuditCard(target, history);
     }
-    const card = agentCard(db, host.model(), args, live);
+    const card = agentCard(db, host.model(), args, live, { tools: true });
     if (target && /^main\s+context$/i.test(args))
       card.rows.unshift({ label: "会话", text: target }, { label: "模型", text: host.model() });
     return card;

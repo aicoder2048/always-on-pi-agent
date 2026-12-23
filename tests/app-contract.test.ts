@@ -175,7 +175,10 @@ test("第三方应用给主智能体工具、把任务归到会话、接管未�
   c.replies.push({ tool: "write_diary", args: { text: "草稿" } }, { tool: "write_diary", args: { text: "急事" } }, "记下了");
   h.input("写日记");
   await c.until(() => assert.match(c.log.join("\n"), /日记本 · 写好了 急事/));
-  assert.deepEqual(c.requests[0].tools?.map((tool) => tool.function.name), ["write_diary"]);
+  assert.deepEqual(
+    c.requests[0].tools?.map((tool) => tool.function.name),
+    ["write_diary", "memory_list", "memory_read", "memory_write"],
+  );
   assert.match(JSON.stringify(c.requests[0]), /你会写日记/);
   assert.match(await h.command("agent", "main tools"), /write_diary.*记一篇日记/);
   const threads = await h.command("bot", "thread");
@@ -223,14 +226,20 @@ test("实际工具与登记不一致，或提示词读不出，只让这个应�
   c.replies.push("你好呀");
   h.input("你好");
   await c.until(() => assert.match(c.log.at(-1)!, /你好呀/));
-  assert.equal(c.requests[0].tools?.length ?? 0, 0);
-  assert.match(JSON.stringify(c.requests[0]), /没有可调用的工具/);
+  assert.deepEqual(
+    c.requests[0].tools?.map((tool) => tool.function.name).sort(),
+    ["memory_list", "memory_read", "memory_write"],
+  );
+  assert.doesNotMatch(JSON.stringify(c.requests[0]), /没有可调用的工具/);
   assert.match(c.notices.join("\n"), /diary.*工具与登记不一致/);
   c.db.exec("DELETE FROM app_records WHERE key='rename'; INSERT INTO app_records VALUES('diary','mute','1')");
   c.replies.push("还在");
   h.input("在吗");
   await c.until(() => assert.match(c.log.at(-1)!, /还在/));
-  assert.equal(c.requests[1].tools?.length ?? 0, 0);
+  assert.deepEqual(
+    c.requests[1].tools?.map((tool) => tool.function.name).sort(),
+    ["memory_list", "memory_read", "memory_write"],
+  );
   assert.match(c.notices.join("\n"), /提示词读不出/);
 });
 
@@ -252,12 +261,12 @@ test("Telegram 聊天只给应用明确开放的工具，本机聊天不受影�
   c.replies.push({ tool: "look", args: {} }, "看过了");
   c.telegram(1, "窑里今天怎么样呀");
   await c.until(() => assert.ok(c.sent.includes("看过了"), c.sent.join("\n")));
-  assert.deepEqual(names(0), ["look"]);
+  assert.deepEqual(names(0), ["look", "memory_list", "memory_read"]);
   assert.match(JSON.stringify(c.requests[1].messages.at(-1)), /look 好了/);
   c.replies.push("在");
   h.input("你好");
   await c.until(() => assert.equal(c.requests.length, 3));
-  assert.deepEqual(names(2), ["burn", "look"]);
+  assert.deepEqual(names(2), ["burn", "look", "memory_list", "memory_read", "memory_write"]);
   assert.match(await h.command("alwayson", "permission"), /Telegram 聊天可用　look/);
   await h.close();
 });

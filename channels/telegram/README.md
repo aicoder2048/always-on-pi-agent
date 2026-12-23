@@ -10,7 +10,7 @@ Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动�
 2. **两级自然语言路由**：
    - **一级确定性规则路由**（0 延迟、0 Token、离线可测）：直接匹配清晰的中英文请求并提取参数；对模糊请求（如同时启用 Words 和 News 时发「看看进度」）给出内联按钮消歧；对高风险写操作（如自然语言「删除兴趣 2」「每 2 小时调研一次」）要求一键确认或回复「确认/取消」。
    - **二级可选模型分类器**（`IntentClassifier`，异步非阻塞、无工具权限）：仅从当前已启用应用的动作清单中选择候选动作，结果仍须经过同一套权限、参数与确认校验。
-3. **隔离对话兜底与轻量已读反馈**：配置启用后默认开启远程对话（`chat: true`），未命中结构化动作的日常对话进入独立的远程私聊会话（只有应用在 `remoteTools` 中开放的工具，与本机 TUI 话题隔离）；可通过配置文件 `"chat": false` 或 `AOA_TELEGRAM_CHAT=off` 关闭。未知斜杠命令和本机独占审批命令绝不进入模型对话。收到自由对话或异步意图识别消息时，宿主直接在原消息下添加 `👀` 表情回应（`setMessageReaction`）并触发原生「正在输入」状态（`sendChatAction`），不再发送多余的「已收到，正在处理」文本气泡。
+3. **隔离对话兜底与轻量已读反馈**：配置启用后默认开启远程对话（`chat: true`），未命中结构化动作的日常对话进入独立的远程私聊会话（只有应用在 `remoteTools` 中开放的工具和只读的长期记忆，与本机 TUI 话题隔离）；可通过配置文件 `"chat": false` 或 `AOA_TELEGRAM_CHAT=off` 关闭。未知斜杠命令和本机独占审批命令绝不进入模型对话。收到自由对话或异步意图识别消息时，宿主直接在原消息下添加 `👀` 表情回应（`setMessageReaction`）并触发原生「正在输入」状态（`sendChatAction`），不再发送多余的「已收到，正在处理」文本气泡。
 
 ## 已有机器人
 
@@ -21,7 +21,7 @@ Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动�
 3. 在终端输入 `/aoa:alwayson`。等渠道显示「Telegram 收件与回执已开启」，宿主会自动同步当前启用能力的 Bot 命令菜单（设置 `AOA_TELEGRAM_MENU=off` 可关闭自动同步）。再从管理私聊发 `/help`、`状态怎么样` 或 `/alwayson`。首次接入新工作区会跳过积压消息。
 4. 要单独验证宿主，退出 Pi 后运行 `AOA_NEWS=off AOA_WORDS=off just aoa`（若配置里写了 `"enabled": false`，可加 `AOA_TELEGRAM=on` 覆盖）。此时 `/help` 和 Bot 菜单仅包含宿主功能，已停用应用的自然语言和命令均不可用。
 
-**管理私聊文字对话**　配置启用后默认开启。管理员发出的明确指令仍优先由规范动作层直接执行，其余自由对话交给主模型并经 Telegram 发回原私聊。本机用 `/aoa:bot thread` 查找「远程私聊」，再用 `/aoa:bot thread 编号` 只读预览，终端继续向原话题发送输入。远程聊天默认没有模型工具，应用可在 `app.json` 的 `remoteTools` 中逐个开放，用 `/aoa:alwayson permission` 查看。若只想保留宿主命令而不开启自由对话，可在 `channels.json` 中设置 `"chat": false` 或运行时加 `AOA_TELEGRAM_CHAT=off`；设了 `"chat": false` 时也可用 `AOA_TELEGRAM_CHAT=on` 临时开启。
+**管理私聊文字对话**　配置启用后默认开启。管理员发出的明确指令仍优先由规范动作层直接执行，其余自由对话交给主模型并经 Telegram 发回原私聊。本机用 `/aoa:bot thread` 查找「远程私聊」，再用 `/aoa:bot thread 编号` 只读预览，终端继续向原话题发送输入。连发的几条会合并成一次回答，手机只收到一条回复。对话一直接着同一个话题，发 `/bot new [标题]` 才换新的。远程聊天默认只能读长期记忆（`memory_list`、`memory_read`），不能写。应用的工具要在 `app.json` 的 `remoteTools` 中逐个开放，用 `/aoa:alwayson permission` 查看。若只想保留宿主命令而不开启自由对话，可在 `channels.json` 中设置 `"chat": false` 或运行时加 `AOA_TELEGRAM_CHAT=off`；设了 `"chat": false` 时也可用 `AOA_TELEGRAM_CHAT=on` 临时开启。
 
 ## 命令与自然语言示例
 
@@ -44,7 +44,7 @@ Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动�
 
 **写法与终端一致**：终端命令去掉 `aoa:` 就是 Telegram 命令，直接粘贴 `/aoa:news 335` 也能用。`open` 可写可不写。不认识或不能执行的命令会向管理私聊说明，其他账号不回应。旧命令已全部去掉，[新旧对照](../../docs/specs/commands.md#5-旧命令)。
 
-**本机独占安全边界**：青鸟自身的内容能看，不能改。批准/拒绝工具调用（`/aoa:alwayson inbox approve 任务号`）、授予或撤回长期授权、修改目标和记忆（`/aoa:bot goal`、`/aoa:alwayson memory set`）、操作话题、查看聊天原文（`/aoa:agent last`、`/aoa:agent log`）均严格限制在本机终端执行。Telegram 发送 `/approve`、`/grant` 或自然语言「帮我批准任务 1」「授权 news 7 天」会被直接拦截并提示回到本机处理。
+**本机独占安全边界**：青鸟自身的内容能看，不能改。批准/拒绝工具调用（`/aoa:alwayson inbox approve 任务号`）、授予或撤回长期授权、修改目标和记忆（`/aoa:bot goal`、`/aoa:alwayson memory set`）、切换或恢复旧话题、查看聊天原文（`/aoa:agent last`、`/aoa:agent log`）均严格限制在本机终端执行。Telegram 发送 `/approve`、`/grant` 或自然语言「帮我批准任务 1」「授权 news 7 天」会被直接拦截并提示回到本机处理。
 
 ## 第三方应用接入
 

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import type { Attempt, FileRef, History, Message, Snapshot, Summary } from "./types.ts";
+import type { Attempt, EventSource, FileRef, History, Message, Snapshot, Summary } from "./types.ts";
 
 type Session = {
   id: number;
@@ -9,7 +9,7 @@ type Session = {
   pi_file: string | null;
   last_seen_event_id: number;
 };
-export type Input = { id: number; key: string; kind: "input" | "context"; text: string };
+export type Input = { id: number; key: string; kind: "input" | "context"; text: string; source?: EventSource };
 
 export function openStore(db: DatabaseSync) {
   function atomic<T>(body: () => T): T {
@@ -29,33 +29,46 @@ export function openStore(db: DatabaseSync) {
     const schema = db.prepare("SELECT version FROM sm_schema").get();
     if (schema) {
       if (schema.version !== 1) throw new Error("会话数据库版本不兼容。");
-      return;
+    } else {
+      db.exec(`
+        CREATE TABLE sm_sessions(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          title TEXT NOT NULL, kind TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+          last_seen_event_id INTEGER NOT NULL DEFAULT 0,
+          pi_id TEXT UNIQUE, pi_file TEXT UNIQUE,
+          storage_state TEXT NOT NULL DEFAULT 'draft'
+            CHECK(storage_state IN ('draft','reserved','ready','unavailable'))
+        );
+        CREATE TABLE sm_selection(
+          id INTEGER PRIMARY KEY CHECK(id=1), selected_id INTEGER REFERENCES sm_sessions(id)
+        );
+        INSERT INTO sm_selection VALUES (1,NULL);
+        CREATE TABLE sm_refs(ref TEXT PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES sm_sessions(id));
+        CREATE TABLE sm_events(
+          id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL REFERENCES sm_sessions(id),
+          source_key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, payload TEXT, digest TEXT NOT NULL,
+          status TEXT NOT NULL, run_id TEXT UNIQUE, created_at INTEGER NOT NULL, error TEXT, entry_id TEXT,
+          source TEXT NOT NULL DEFAULT 'user', batch_id TEXT,
+          CHECK((kind='input' AND status IN ('queued','running','completed','interrupted','resolved','failed'))
+            OR (kind='context' AND status IN ('pending','applied')))
+        );
+        CREATE INDEX sm_queue ON sm_events(status,id);
+        CREATE INDEX sm_history ON sm_events(session_id,status,id);
+        INSERT INTO sm_schema VALUES (1);
+      `);
     }
-    db.exec(`
-      CREATE TABLE sm_sessions(
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        title TEXT NOT NULL, kind TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
-        last_seen_event_id INTEGER NOT NULL DEFAULT 0,
-        pi_id TEXT UNIQUE, pi_file TEXT UNIQUE,
-        storage_state TEXT NOT NULL DEFAULT 'draft'
-          CHECK(storage_state IN ('draft','reserved','ready','unavailable'))
-      );
-      CREATE TABLE sm_selection(
-        id INTEGER PRIMARY KEY CHECK(id=1), selected_id INTEGER REFERENCES sm_sessions(id)
-      );
-      INSERT INTO sm_selection VALUES (1,NULL);
-      CREATE TABLE sm_refs(ref TEXT PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES sm_sessions(id));
-      CREATE TABLE sm_events(
-        id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL REFERENCES sm_sessions(id),
-        source_key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, payload TEXT, digest TEXT NOT NULL,
-        status TEXT NOT NULL, run_id TEXT UNIQUE, created_at INTEGER NOT NULL, error TEXT, entry_id TEXT,
-        CHECK((kind='input' AND status IN ('queued','running','completed','interrupted','resolved','failed'))
-          OR (kind='context' AND status IN ('pending','applied')))
-      );
-      CREATE INDEX sm_queue ON sm_events(status,id);
-      CREATE INDEX sm_history ON sm_events(session_id,status,id);
-      INSERT INTO sm_schema VALUES (1);
-    `);
+    const columns = new Set(
+      (db.prepare("SELECT name FROM pragma_table_info('sm_events')").all() as { name: string }[]).map(
+        (c) => c.name,
+      ),
+    );
+    if (!columns.has("source")) {
+      db.exec("ALTER TABLE sm_events ADD COLUMN source TEXT NOT NULL DEFAULT 'user'");
+    }
+    if (!columns.has("batch_id")) {
+      db.exec("ALTER TABLE sm_events ADD COLUMN batch_id TEXT");
+    }
+    db.exec("CREATE INDEX IF NOT EXISTS sm_batch ON sm_events(batch_id)");
   });
 
   function session(id: number) {
@@ -103,7 +116,7 @@ export function openStore(db: DatabaseSync) {
       SELECT s.id, s.title, s.updated_at AS updatedAt, s.storage_state AS storage,
         (SELECT count(*) FROM sm_events e WHERE e.session_id=s.id
           AND e.status='completed' AND e.id>s.last_seen_event_id) AS unread,
-        (SELECT id FROM sm_events WHERE session_id=s.id AND status='interrupted') AS interrupted
+        (SELECT id FROM sm_events WHERE session_id=s.id AND status='interrupted' ORDER BY id LIMIT 1) AS interrupted
       FROM sm_sessions s ORDER BY updated_at DESC, id DESC
     `,
       )
@@ -112,9 +125,10 @@ export function openStore(db: DatabaseSync) {
     const queued = db.prepare("SELECT count(*) AS n FROM sm_events WHERE status='queued'").get()!;
     return { selectedId: selectedId ? Number(selectedId) : undefined, sessions, queued: Number(queued.n) };
   }
-  function accept({ id, key, kind, text }: Input) {
+  function accept({ id, key, kind, text, source }: Input) {
+    const src: EventSource = source ?? "user";
     const digest = createHash("sha256")
-      .update(JSON.stringify([id, kind, text]))
+      .update(JSON.stringify(src === "user" ? [id, kind, text] : [id, kind, text, src]))
       .digest("hex");
     const found = db.prepare("SELECT id,digest FROM sm_events WHERE source_key=?").get(key);
     if (found) {
@@ -126,11 +140,11 @@ export function openStore(db: DatabaseSync) {
     const result = db
       .prepare(
         `
-      INSERT INTO sm_events(session_id,source_key,kind,payload,digest,status,created_at)
-      VALUES (?,?,?,?,?,?,?)
+      INSERT INTO sm_events(session_id,source_key,kind,payload,digest,status,created_at,source)
+      VALUES (?,?,?,?,?,?,?,?)
     `,
       )
-      .run(id, key, kind, text, digest, kind === "input" ? "queued" : "pending", Date.now());
+      .run(id, key, kind, text, digest, kind === "input" ? "queued" : "pending", Date.now(), src);
     touch(id);
     return Number(result.lastInsertRowid);
   }
@@ -150,40 +164,114 @@ export function openStore(db: DatabaseSync) {
       throw new Error("该会话没有这条回复。");
   }
   function resolve(eventId: number) {
-    const result = db
-      .prepare(
-        `
-      UPDATE sm_events SET status='resolved', payload=NULL WHERE id=? AND status='interrupted'
-    `,
-      )
-      .run(eventId);
-    if (!result.changes) throw new Error("找不到中断的输入。");
+    const row = db
+      .prepare("SELECT batch_id FROM sm_events WHERE id=? AND status='interrupted'")
+      .get(eventId) as { batch_id: string | null } | undefined;
+    if (!row) throw new Error("找不到中断的输入。");
+    if (row.batch_id) {
+      db.prepare(
+        "UPDATE sm_events SET status='resolved', payload=NULL WHERE batch_id=? AND status='interrupted'",
+      ).run(row.batch_id);
+    } else {
+      db.prepare(
+        "UPDATE sm_events SET status='resolved', payload=NULL WHERE id=? AND status='interrupted'",
+      ).run(eventId);
+    }
   }
 
   function claim() {
-    const runId = randomUUID();
-    return db
-      .prepare(
-        `
-      UPDATE sm_events SET status='running', run_id=?
-      WHERE id=(
-        SELECT e.id FROM sm_events e JOIN sm_sessions s ON s.id=e.session_id
-        WHERE e.status='queued' AND s.storage_state!='unavailable' AND NOT EXISTS (
+    return atomic(() => {
+      const head = db
+        .prepare(
+          `
+        SELECT e.id, e.session_id AS sessionId, e.payload AS text, e.source
+        FROM sm_events e JOIN sm_sessions s ON s.id=e.session_id
+        WHERE e.kind='input' AND e.status='queued' AND s.storage_state!='unavailable' AND NOT EXISTS (
           SELECT 1 FROM sm_events WHERE session_id=s.id AND status IN ('running','interrupted')
         ) ORDER BY e.id LIMIT 1
-      ) RETURNING session_id AS sessionId, id AS eventId, run_id AS runId, payload AS text
-    `,
-      )
-      .get(runId) as (Attempt & { text: string }) | undefined;
+      `,
+        )
+        .get() as { id: number; sessionId: number; text: string; source: string } | undefined;
+      if (!head) return undefined;
+      const barrierRow = db
+        .prepare(
+          `
+        SELECT min(id) AS id FROM sm_events
+        WHERE session_id=? AND kind='context' AND status='pending' AND id>?
+      `,
+        )
+        .get(head.sessionId, head.id) as { id: number | null } | undefined;
+      const barrier = barrierRow?.id ?? Number.MAX_SAFE_INTEGER;
+      const rows = db
+        .prepare(
+          `
+        SELECT id AS eventId, payload AS text, source FROM sm_events
+        WHERE session_id=? AND kind='input' AND status='queued' AND id>=? AND id<?
+        ORDER BY id ASC
+      `,
+        )
+        .all(head.sessionId, head.id, barrier) as { eventId: number; text: string; source: string }[];
+      const runId = randomUUID();
+      const [leader, ...followers] = rows;
+      db.prepare("UPDATE sm_events SET status='running', run_id=?, batch_id=? WHERE id=?").run(
+        runId,
+        runId,
+        leader.eventId,
+      );
+      if (followers.length) {
+        const updateFollower = db.prepare(
+          "UPDATE sm_events SET status='running', run_id=NULL, batch_id=? WHERE id=?",
+        );
+        for (const follower of followers) {
+          updateFollower.run(runId, follower.eventId);
+        }
+      }
+      const eventIds = rows.map((r) => Number(r.eventId));
+      const messages = rows.map((r) => ({
+        eventId: Number(r.eventId),
+        text: r.text,
+        source: r.source,
+      }));
+      const text = rows.length === 1 ? leader.text : rows.map((r) => r.text).join("\n");
+      return {
+        sessionId: Number(head.sessionId),
+        eventId: Number(leader.eventId),
+        runId,
+        text,
+        eventIds,
+        messages,
+      };
+    });
   }
   function running() {
     return db
       .prepare(
         `
-      SELECT session_id AS sessionId,id AS eventId,run_id AS runId FROM sm_events WHERE status='running'
+      SELECT session_id AS sessionId, id AS eventId, run_id AS runId
+      FROM sm_events
+      WHERE status='running' AND run_id IS NOT NULL
+      GROUP BY COALESCE(batch_id, run_id)
     `,
       )
       .all() as Attempt[];
+  }
+  function replyTarget(id: number, eventId: number) {
+    const row = db
+      .prepare("SELECT id, batch_id, run_id, entry_id FROM sm_events WHERE session_id=? AND id=?")
+      .get(id, eventId) as
+      | { id: number; batch_id: string | null; run_id: string | null; entry_id: string | null }
+      | undefined;
+    if (!row) return undefined;
+    if (row.run_id !== null) return { eventId: Number(row.id), entryId: row.entry_id };
+    if (row.batch_id) {
+      const leader = db
+        .prepare(
+          "SELECT id, entry_id FROM sm_events WHERE session_id=? AND batch_id=? AND run_id IS NOT NULL",
+        )
+        .get(id, row.batch_id) as { id: number; entry_id: string | null } | undefined;
+      if (leader) return { eventId: Number(leader.id), entryId: leader.entry_id };
+    }
+    return { eventId: Number(row.id), entryId: row.entry_id };
   }
   function pending(id: number, before = Number.MAX_SAFE_INTEGER) {
     return db
@@ -199,10 +287,18 @@ export function openStore(db: DatabaseSync) {
     return db
       .prepare(
         `
-      SELECT id AS eventId,payload AS text FROM sm_events WHERE session_id=? AND status='interrupted'
+      SELECT id AS eventId, payload AS text FROM sm_events
+      WHERE session_id=? AND status='interrupted'
+      ORDER BY id ASC
     `,
       )
-      .get(id) as Message | undefined;
+      .all(id) as Message[];
+  }
+  function isFollower(eventId: number) {
+    const row = db
+      .prepare("SELECT batch_id, run_id FROM sm_events WHERE id=?")
+      .get(eventId) as { batch_id: string | null; run_id: string | null } | undefined;
+    return Boolean(row && row.batch_id !== null && row.run_id === null);
   }
   function reserve(id: number, file: FileRef) {
     const change = db
@@ -222,23 +318,27 @@ export function openStore(db: DatabaseSync) {
   function verify(id: number, history: History) {
     if (history.completed.some((a) => a.sessionId !== id)) throw unavailable(id);
     const replies = new Map(history.completed.map((a) => [a.eventId, a]));
+    const byEntry = new Map(history.completed.map((a) => [a.entryId, a]));
     const applied = new Set(history.applied);
     const acknowledged = db
       .prepare(
         `
-      SELECT id,run_id,entry_id,status FROM sm_events WHERE session_id=? AND status IN ('applied','completed')
+      SELECT id,run_id,batch_id,entry_id,status FROM sm_events WHERE session_id=? AND status IN ('applied','completed')
     `,
       )
       .all(id);
     for (const row of acknowledged) {
       const event = Number(row.id);
-      const reply = replies.get(event);
-      if (
-        row.status === "applied"
-          ? !applied.has(event)
-          : !reply || reply.runId !== row.run_id || reply.entryId !== row.entry_id
-      )
-        throw unavailable(id);
+      if (row.status === "applied") {
+        if (!applied.has(event)) throw unavailable(id);
+      } else if (row.run_id !== null) {
+        const reply = replies.get(event);
+        if (!reply || reply.runId !== row.run_id || reply.entryId !== row.entry_id)
+          throw unavailable(id);
+      } else {
+        const reply = row.entry_id != null ? byEntry.get(String(row.entry_id)) : undefined;
+        if (!reply || reply.runId !== row.batch_id) throw unavailable(id);
+      }
     }
   }
   function finish(
@@ -261,10 +361,10 @@ export function openStore(db: DatabaseSync) {
       .prepare(
         `
       UPDATE sm_events SET status=?,payload=CASE WHEN ?='interrupted' THEN payload END,error=?,entry_id=?
-      WHERE id=? AND session_id=? AND run_id=? AND status='running'
+      WHERE ((id=? AND run_id=?) OR batch_id=?) AND session_id=? AND status='running'
     `,
       )
-      .run(state, state, reply ? null : error, reply?.entryId ?? null, eventId, sessionId, runId);
+      .run(state, state, reply ? null : error, reply?.entryId ?? null, eventId, runId, runId, sessionId);
     if (!change.changes) throw new Error("运行已失效。");
     touch(sessionId);
     return { type: state, text: reply?.text ?? error } as const;
@@ -283,8 +383,10 @@ export function openStore(db: DatabaseSync) {
     resolve,
     claim,
     running,
+    replyTarget,
     pending,
     interrupted,
+    isFollower,
     reserve,
     storage,
     verify,

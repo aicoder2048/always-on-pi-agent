@@ -143,7 +143,10 @@ test("启动时已有排队输入，第一次请求就带上应用工具和提�
   await c.until(() => assert.equal(c.requests.length, 3));
   const request = c.requests[1];
   assert.match(text(request), /帮我出题/);
-  assert.deepEqual(request.tools?.map((tool) => tool.function.name), ["enqueue_task"]);
+  assert.deepEqual(
+    request.tools?.map((tool) => tool.function.name),
+    ["enqueue_task", "memory_list", "memory_read", "memory_write"],
+  );
   assert.match(text(request), /单词教练豆芽/);
   assert.equal(c.count("inbox WHERE kind='quiz'"), 1);
 });

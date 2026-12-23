@@ -127,6 +127,26 @@ function interrupted(message: string, cause?: unknown) {
   return error;
 }
 
+function isUserSource(source?: string) {
+  return !source || source === "user" || source === "remote";
+}
+
+function formatRunText(req: Run): string {
+  const messages = req.messages;
+  if (!messages || messages.length === 0) return req.text;
+  if (messages.length === 1) {
+    const [msg] = messages;
+    if (isUserSource(msg.source)) return req.text;
+    return `[来源: ${msg.source}]\n${msg.text}`;
+  }
+  return messages
+    .map((msg, i) => {
+      const tag = isUserSource(msg.source) ? "" : ` [${msg.source}]`;
+      return `${i + 1}.${tag} ${msg.text}`;
+    })
+    .join("\n");
+}
+
 export function createPiRuntime(options: PiOptions): Runtime {
   const cwd = resolve(options.cwd);
 
@@ -223,12 +243,13 @@ export function createPiRuntime(options: PiOptions): Runtime {
       sessionManager.appendCustomEntry("sm_start", attempt);
       const start = sessionManager.getEntryCount();
       try {
+        const userText = formatRunText(req);
         const prompt = req.context.length
           ? [
               ...req.context.map((item) => `[注入上下文 #${item.eventId}]\n${item.text}`),
-              `[用户输入]\n${req.text}`,
+              `[用户输入]\n${userText}`,
             ].join("\n\n")
-          : req.text;
+          : userText;
         call = options.onRequest?.(
           attempt,
           req.context.map((item) => item.eventId),
@@ -239,7 +260,7 @@ export function createPiRuntime(options: PiOptions): Runtime {
             tools: active,
           },
         );
-        await session.prompt(req.text, { expandPromptTemplates: false });
+        await session.prompt(userText, { expandPromptTemplates: false });
       } catch (error) {
         if (sessionManager.getEntryCount() > start)
           throw interrupted("回复过程中断，请检查已保存的消息。", error);

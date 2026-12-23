@@ -101,7 +101,10 @@ for (const [name, { source, allow: granted = allow, capabilities = granted, reas
     c.replies.push("你好呀");
     h.input("你好");
     await c.until(() => assert.match(c.log.at(-1)!, /你好呀/));
-    assert.deepEqual(c.requests[0].tools?.map((tool) => tool.function.name), ["enqueue_task"]);
+    assert.deepEqual(
+      c.requests[0].tools?.map((tool) => tool.function.name),
+      ["enqueue_task", "memory_list", "memory_read", "memory_write"],
+    );
   });
 
 for (const [name, body] of Object.entries({
