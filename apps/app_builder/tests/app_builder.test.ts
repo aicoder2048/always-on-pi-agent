@@ -418,12 +418,12 @@ test("自查只读副本、只留下建议，同一版代码不重复查，一�
 });
 
 /** 在仓库副本里启动完整宿主。 */
-async function host(t: Parameters<typeof workspace>[0], mode: "on" | undefined, sample = false) {
+async function host(t: Parameters<typeof workspace>[0], mode: "on" | undefined, sample = false, env: NodeJS.ProcessEnv = {}) {
   process.chdir(cwd);
   t.after(() => process.chdir(formal));
-  const c = workspace(t, { AOA_WORDS: "off", AOA_APP_BUILDER: mode, PATH: process.env.PATH }, {});
+  const c = workspace(t, { AOA_WORDS: "off", AOA_APP_BUILDER: mode, PATH: process.env.PATH, ...env }, {});
   const others = JSON.parse(readFileSync("apps/installed.json", "utf8")).filter(({ id }: { id: string }) => id !== "app_builder");
-  const entry = { id: "app_builder", enabled: false, allow: ["jobs", "mail", "deliver", "tools"] };
+  const entry = { id: "app_builder", enabled: false, allow: ["jobs", "mail", "deliver", "tools", "telegram"] };
   writeFileSync("apps/installed.json", JSON.stringify([...others, entry]));
   for (const file of ["justfile", ".gitignore", "tests"]) cpSync(join(formal, file), file, { recursive: true });
   if (sample) cpSync(join(formal, "apps/sample_meds"), "apps/sample_meds", { recursive: true });
@@ -431,6 +431,7 @@ async function host(t: Parameters<typeof workspace>[0], mode: "on" | undefined, 
   git(".", "init", "-q");
   git(".", "add", "justfile", ".gitignore", "package.json", "apps", "runtime", "extensions", "core", "channels", "services", "just", "tests", "context/identity.example.md");
   git(".", "commit", "-qm", "init");
+  if (env.AOA_TELEGRAM) writeFileSync("context/channels.json", JSON.stringify({ telegram: { chatIds: ["7"], notify: true } }));
   return { c, h: await c.boot() };
 }
 
@@ -498,5 +499,39 @@ test("青鸟提的建议等用户决定，同意后才动手，不做的不再�
   await c.until(() => assert.equal(c.count("inbox WHERE app='app_builder' AND kind='change' AND status='failed'"), 1), 2000);
   assert.match(await h.command("app_builder", "suggestions"), /建议 1/);
   assert.match(await h.command("app_builder", "yes 9"), /没有建议 9/);
+  await h.close();
+});
+
+test("在 Telegram 里看进度、决定建议，没做成也会收到通知，不能安装", async (t) => {
+  install(t);
+  const menus: { command: string }[][] = [];
+  const { c, h } = await host(t, "on", true, { AOA_TELEGRAM: "on", AOA_TELEGRAM_CHAT: "off", TELEGRAM_BOT_TOKEN: "123:stub" });
+  const { addonReceiver } = await import("../../../runtime/telegram.ts");
+  const app = await import("../index.ts");
+  const manifest = JSON.parse(readFileSync("apps/app_builder/app.json", "utf8"));
+  const receiver = addonReceiver(c.db, { ...app, ...manifest }, {} as never)!;
+  menus.push(receiver.actions!.flatMap(({ menuCommand }) => menuCommand ?? []));
+  assert.deepEqual(menus.flat().map(({ command }) => command), ["app_builder"]);
+
+  let update = 0;
+  const say = async (text: string, reply: RegExp) => {
+    const from = c.sent.length;
+    c.telegram(++update, text);
+    await c.until(() => assert.match(c.sent.slice(from).join("\n"), reply));
+  };
+  await say("/app_builder", /现在没有在做的应用[^]*安装也在电脑上做/);
+  await say("/app_builder suggestions", /没有等你决定的建议/);
+
+  // 新建议主动推过来，带 Telegram 能用的命令。
+  writeFileSync(join(root, "ideas.json"), JSON.stringify([idea, { ...idea, title: "漏掉时说一声" }]));
+  await say("/app_builder review sample_meds", /我去看看/);
+  await c.until(() => assert.match(c.sent.join("\n"), /两条消息合成一条[^]*\/app_builder yes 1/), 2000);
+  await say("/app_builder no 2", /以后不再提/);
+
+  // 替身没有脚本，什么都没改，所以做不成。
+  await say("/app_builder yes 1", /任务 #\d+/);
+  await c.until(() => assert.match(c.sent.join("\n"), /没有做成 吃药提醒/), 2000);
+  await say("/app_builder suggestions", /建议 1/);
+  await say("/app_builder install sample_meds", /用法/);
   await h.close();
 });

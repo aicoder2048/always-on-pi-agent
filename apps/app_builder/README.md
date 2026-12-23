@@ -41,7 +41,21 @@ just aoa
 /aoa:app_builder review off      关闭自动自查，on 开启
 ```
 
-自动自查每天最多一次，待定的建议满三条就停。它只能读副本和写建议，没有修改工具。它看的是代码、生成记录和以前的建议，看不到运行中的失败记录和聊天内容。Telegram 私聊没有工具，建议要在本机决定。
+自动自查每天最多一次，待定的建议满三条就停。它只能读副本和写建议，没有修改工具。它看的是代码、生成记录和以前的建议，看不到运行中的失败记录和聊天内容。
+
+## 在 Telegram 里
+
+管理私聊开启通知后，做好、没做成和新建议都会推送过来。命令菜单里有 `/app_builder`：
+
+```text
+/app_builder                看进度和最近的结果
+/app_builder suggestions    看等你决定的建议
+/app_builder yes 1          同意，开始修改
+/app_builder no 1           不做
+/app_builder review meds    检查一个应用
+```
+
+用大白话提新需求和安装都只能在电脑上做。青鸟在 Telegram 私聊里没有工具，装上的代码会直接在青鸟里运行。
 
 建议存在 `context/apps/app_builder/suggestions.json`。
 
