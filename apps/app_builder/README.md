@@ -20,7 +20,7 @@ just aoa
 
 装好一个应用后先提交，再生成下一个。每次生成都从 `HEAD` 开始，两份没提交的 patch 会同时改 `apps/installed.json` 的末尾，后一份套不上。
 
-模型在 [models/worker.md](models/worker.md) 中设置。不要填 `anthropic/*`，那会按 API 用量计费。
+模型在 [models/worker-subagent.md](models/worker-subagent.md) 中设置。不要填 `anthropic/*`，那会按 API 用量计费。
 
 ## 运行目录
 
@@ -50,4 +50,10 @@ node --test apps/app_builder/tests/*.test.ts
 
 测试用真的 git、just 和 sandbox-exec，Pi 换成脚本，不联网。
 
-[pstack](pstack/README.md) 是固定版本的技能副本，只给 worker 用。
+## worker 的提示词和技能
+
+| 文件 | 怎么用 |
+|---|---|
+| [worker-subagent.system.md](prompts/worker-subagent.system.md) | 系统提示词，身份、规则和交付要求。用 `--system-prompt` 传入，替换 Pi 默认的 |
+| [worker-subagent.build.user.md](prompts/worker-subagent.build.user.md) | 用户消息模板，每次的需求、位置和上一轮结果。开头的 `/skill:poteto-mode` 启用技能，Pi 只在用户消息里展开它 |
+| [skills/pstack](skills/pstack/README.md) | 固定版本的技能副本，用 `--skill` 加载，只给 worker 用 |

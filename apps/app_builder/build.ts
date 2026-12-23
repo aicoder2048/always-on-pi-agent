@@ -13,8 +13,10 @@ import { parseRequest } from "./request.ts";
 import { run, type Sandbox } from "./sandbox.ts";
 
 const home = import.meta.dirname;
-export const modelPath = join(home, "models/worker.md");
-const promptPath = join(home, "prompts/worker.md");
+export const modelPath = join(home, "models/worker-subagent.md");
+const systemPath = join(home, "prompts/worker-subagent.system.md");
+// 需求放在用户消息里，因为 Pi 只展开用户消息开头的 /skill:。
+const promptPath = join(home, "prompts/worker-subagent.build.user.md");
 const rounds = 2;
 const checkTimeout = 10 * 60_000;
 
@@ -117,9 +119,10 @@ export async function build(text: string, signal: AbortSignal, { timeoutMs = 30 
     return run(
       [
         "pi", "--mode", "json", "--no-session",
-        "--no-extensions", "--no-skills", "--skill", join(home, "pstack/skills"),
+        "--no-extensions", "--no-skills", "--skill", join(home, "skills/pstack"),
         "--no-context-files", "--no-prompt-templates", "--no-mcp", "--offline", "--no-approve",
         "--models", "", "--model", readModel(modelPath),
+        "--system-prompt", readText(systemPath).trim(),
         "--tools", "read,grep,find,ls,bash,edit,write",
         "--", prompt.trim(),
       ],

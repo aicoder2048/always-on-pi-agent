@@ -165,7 +165,7 @@ test("没有产物、没有测试、多改文件、放符号链接，都不交�
   }
 });
 
-test("worker 写不到正式目录和 .git，读不到正式目录的 context", async (t) => {
+test("worker 拿到系统提示词和技能，写不到正式目录和 .git，读不到正式目录的 context", async (t) => {
   process.env.TELEGRAM_BOT_TOKEN = "123:stub";
   t.after(() => delete process.env.TELEGRAM_BOT_TOKEN);
   const at = JSON.stringify(formal);
@@ -180,6 +180,8 @@ test("worker 写不到正式目录和 .git，读不到正式目录的 context", 
         source: attempt(() => fs.readFileSync(at + "/package.json")),
         context: attempt(() => fs.readFileSync(at + "/context/secret.txt")),
         token: process.env.TELEGRAM_BOT_TOKEN ?? "没有",
+        system: process.argv[process.argv.indexOf("--system-prompt") + 1].split("，")[0],
+        skill: prompt.startsWith("/skill:poteto-mode ") && fs.existsSync(process.argv[process.argv.indexOf("--skill") + 1] + "/poteto-mode/SKILL.md"),
       };`,
       'fs.writeFileSync("apps/sample_meds/probe.json", JSON.stringify(result));',
     ),
@@ -187,6 +189,7 @@ test("worker 写不到正式目录和 .git，读不到正式目录的 context", 
   );
   assert.deepEqual(JSON.parse(readFileSync(join(latest().dir, "check/apps/sample_meds/probe.json"), "utf8")), {
     own: "可以", formal: "EPERM", git: "EPERM", move: "EPERM", source: "可以", context: "EPERM", token: "没有",
+    system: "你是青鸟的应用工程师", skill: true,
   });
   assert.equal(git(formal, "status", "--porcelain"), "");
 });
