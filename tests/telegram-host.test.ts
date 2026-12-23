@@ -420,3 +420,131 @@ test("S5: 宿主超时后只提示一次，管理员 /bot resend 取回原文且
   assert.deepEqual(sent.map((s) => s.text), ["没有需要重发的回复"]);
   await bot.close();
 });
+
+test("T2: 非当前会话的聊天回复注明来源、切换回来不加、重发时重发在第一行来源在第二行、entities 后移且不越界、应用推送不加", async (t) => {
+  const { path, db, sent, connect, poll } = fixture(t);
+  let activeSession = 17;
+  let replyText = "**粗体** 和 `代码`";
+  const eventSession = new Map<number, number>();
+  let nextEvent = 0;
+
+  const remote = {
+    submit: () => {
+      const id = ++nextEvent;
+      eventSession.set(id, activeSession);
+      return id;
+    },
+    finished: () => true,
+    result: () => replyText,
+    sourceLabel: (_binding: string, eventId: number) => {
+      const sid = eventSession.get(eventId);
+      if (!sid || sid === activeSession) return undefined;
+      return `〔来自 #${sid} 远程私聊〕`;
+    },
+  };
+
+  const baseFetch = globalThis.fetch;
+  let timeoutNext = false;
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    if (timeoutNext && url.endsWith("/sendMessage")) {
+      const err = new Error("timeout");
+      err.name = "TimeoutError";
+      throw err;
+    }
+    return baseFetch(url, init);
+  });
+
+  const bot = connect([], { AOA_CHANNELS: path }, remote);
+  await poll(bot);
+
+  // 1. Same session -> no source prefix
+  await poll(bot, [10, "问题一"]);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].text, "粗体 和 代码");
+  assert.deepEqual((sent[0] as unknown as { entities?: unknown[] }).entities, [
+    { type: "bold", offset: 0, length: 2 },
+    { type: "code", offset: 5, length: 2 },
+  ]);
+
+  // 2. Ask in #17, switch to #19 before send -> prefixed with source line and entities shifted
+  sent.length = 0;
+  timeoutNext = true;
+  await poll(bot, [10, "问题二"]);
+  activeSession = 19;
+  timeoutNext = false;
+  // Recover -> notice
+  await poll(bot);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].text, "有 1 条回复可能没送到。发 /bot resend 重看。");
+
+  // Resend while activeSession=19 -> line 1 重发, line 2 〔来自 #17 远程私聊〕, entities shifted accurately
+  sent.length = 0;
+  await poll(bot, [10, "/bot resend"]);
+  assert.equal(sent.length, 1);
+  const expectedSource = "〔来自 #17 远程私聊〕\n";
+  const expectedResend = "重发\n";
+  assert.equal(sent[0].text, `${expectedResend}${expectedSource}粗体 和 代码`);
+  const totalShift = expectedResend.length + expectedSource.length;
+  assert.deepEqual((sent[0] as unknown as { entities?: unknown[] }).entities, [
+    { type: "bold", offset: totalShift, length: 2 },
+    { type: "code", offset: totalShift + 5, length: 2 },
+  ]);
+
+  // 3. Fallback reply ("本次对话未完成") from non-current session -> also prefixed
+  replyText = "本次对话未完成，请在本机检查会话 #17。";
+  sent.length = 0;
+  activeSession = 17;
+  timeoutNext = true;
+  await poll(bot, [10, "问题三"]);
+  activeSession = 19;
+  timeoutNext = false;
+  await poll(bot); // notice
+  sent.length = 0;
+  await poll(bot, [10, "/bot resend"]);
+  assert.equal(sent[0].text, `重发\n〔来自 #17 远程私聊〕\n本次对话未完成，请在本机检查会话 #17。`);
+
+  // 4. Switch away then switch back before send -> NO prefix
+  replyText = "切回后的回复";
+  sent.length = 0;
+  activeSession = 17;
+  timeoutNext = true;
+  await poll(bot, [10, "问题四"]);
+  activeSession = 19;
+  activeSession = 17;
+  timeoutNext = false;
+  await poll(bot); // notice
+  sent.length = 0;
+  await poll(bot, [10, "/bot resend"]);
+  assert.equal(sent[0].text, "重发\n切回后的回复");
+
+  // 5. Command reply (/alwayson outbox) -> NEVER prefixed
+  sent.length = 0;
+  activeSession = 19;
+  await poll(bot, [10, "/alwayson outbox"]);
+  assert.doesNotMatch(sent[0].text, /〔来自 #/);
+
+  // 6. Overlong formatted reply with source prefix stays <= 4000 and no entity exceeds text length
+  const chunk = "**粗体** 正常内容 ";
+  replyText = chunk.repeat(450);
+  sent.length = 0;
+  activeSession = 17;
+  timeoutNext = true;
+  await poll(bot, [10, "超长问题"]);
+  activeSession = 19;
+  timeoutNext = false;
+  await poll(bot); // notice
+  sent.length = 0;
+  await poll(bot, [10, "/bot resend"]);
+  assert.equal(sent.length, 1);
+  const longMsg = sent[0] as unknown as { text: string; entities?: Array<{ offset: number; length: number }> };
+  assert.ok(longMsg.text.startsWith("重发\n〔来自 #17 远程私聊〕\n"));
+  assert.ok(longMsg.text.length <= 4000, `length=${longMsg.text.length}`);
+  const entities = longMsg.entities ?? [];
+  for (const e of entities) {
+    assert.ok(e.offset >= 0 && e.length > 0 && e.offset + e.length <= longMsg.text.length);
+  }
+
+  // Ensure DB untouched (no session JSONL written by source line)
+  assert.equal(db.prepare("SELECT count(*) n FROM telegram_events WHERE kind='mail'").get()?.n, 0);
+  await bot.close();
+});

@@ -350,6 +350,18 @@ export async function openSessionHost(opts: HostOptions) {
       const row = remoteEvent(event);
       return !!row && !["queued", "running"].includes(String(row.status));
     },
+    sourceLabel(binding: string, eventId: number): string | undefined {
+      const row = remoteEvent(eventId);
+      if (!row) return undefined;
+      const sessionId = Number(row.session_id);
+      const route = db.prepare("SELECT session_id FROM sm_routes WHERE route_key=?").get("remote:" + binding);
+      if (!route || Number(route.session_id) === sessionId) return undefined;
+      const session = db.prepare("SELECT title FROM sm_sessions WHERE id=?").get(sessionId);
+      const rawTitle = String(session?.title ?? "").replace(/[\r\n]+/g, " ").trim();
+      const chars = Array.from(rawTitle);
+      const title = chars.length > 24 ? chars.slice(0, 24).join("") + "…" : rawTitle;
+      return title ? `〔来自 #${sessionId} ${title}〕` : `〔来自 #${sessionId}〕`;
+    },
     result(event: number) {
       const row = remoteEvent(event);
       if (!row) return;

@@ -94,7 +94,7 @@ export function openSessionManager({ db, root, runtime }: Options) {
       if (status === "stopped") error = "已停止。";
     }
     // 只有文件中的完成标记能确认这次尝试。异常也可能发生在写完标记之后。
-    return store.atomic(() => store.finish(attempt, history, status, error, recovery));
+    return store.atomic(() => store.finish(attempt, history, status, error, recovery, userAborted));
   }
 
   async function execute(
@@ -115,6 +115,7 @@ export function openSessionManager({ db, root, runtime }: Options) {
     try {
       const { file } = inspect(sessionId);
       const context = store.pending(sessionId, eventId);
+      const stoppedNotice = Boolean(store.session(sessionId).stop_notice);
       notify({ ...attempt, ...ids, type: "start", text });
       signal.throwIfAborted();
       await runtime.run({
@@ -122,6 +123,7 @@ export function openSessionManager({ db, root, runtime }: Options) {
         text,
         eventIds,
         messages,
+        ...(stoppedNotice ? { stoppedNotice: true } : {}),
         context,
         file,
         signal,

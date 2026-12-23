@@ -550,4 +550,18 @@ test("S3 & S4: terminal marks local + mobile current; Telegram /bot thread lists
   const rs = router.accept({ binding: bindingA, chat: "A", manager: true, key: "rs1", text: "/bot resend" })!;
   assert.equal(rs.body, "重发测试(5)");
   assert.equal(resendCalls, 1);
+
+  // T2: sourceLabel evaluates against current route and truncates overlong titles
+  const evA1 = c.host.remote.submit(bindingA, "t2-a1", "hi");
+  assert.equal(c.host.remote.sourceLabel(bindingA, evA1), undefined);
+  const longTitle = "一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十\n换行";
+  const aLong = c.host.remote.newTopic(bindingA, longTitle);
+  assert.equal(c.host.remote.sourceLabel(bindingA, evA1), `〔来自 #${a1} A话题一〕`);
+  const evLong = c.host.remote.submit(bindingA, "t2-long", "hi long");
+  assert.equal(c.host.remote.switchTopic(bindingA, a1).ok, true);
+  assert.equal(c.host.remote.sourceLabel(bindingA, evA1), undefined);
+  assert.equal(
+    c.host.remote.sourceLabel(bindingA, evLong),
+    `〔来自 #${aLong} 一二三四五六七八九十一二三四五六七八九十一二三四…〕`,
+  );
 });

@@ -30,6 +30,7 @@ export type Run = Attempt & {
   text: string;
   eventIds?: number[];
   messages?: { eventId: number; text: string; source?: string }[];
+  stoppedNotice?: boolean;
   signal: AbortSignal;
   delta(text: string): void;
 };

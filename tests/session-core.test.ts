@@ -687,3 +687,165 @@ test("S1: close() 中途退出中止未调工具的运行时仍结算为 interru
   );
   await reopened.close();
 });
+
+test("T1: 用户主动停止设置 stop_notice（含已排队/有工具/连续停止/重启），正常完成后清除，close/崩溃/失败不设置，不破坏批次", async (t) => {
+  const { db, runtime, files, sm, runs, open } = fixture(t);
+  const a = sm.ensure("t1:a", "停止提示甲");
+  const normal = runtime.run;
+
+  // 1. 先排队两条消息，第一条主动停止后，第二条（停止前已排队）应收到 stoppedNotice
+  let cancelRunId = "";
+  runtime.run = async (req) => {
+    runs.push(req);
+    if (req.text === "stop-me") {
+      cancelRunId = req.runId;
+      await new Promise((_, reject) => req.signal.addEventListener("abort", () => reject(req.signal.reason)));
+      throw new Error();
+    }
+    return normal(req);
+  };
+  sm.accept({ id: a, key: "t1-1", kind: "input", text: "stop-me", source: "user" });
+  await setImmediate();
+  sm.accept({ id: a, key: "t1-2", kind: "input", text: "已排队消息", source: "user" });
+  sm.cancel(cancelRunId);
+  await setImmediate();
+  const afterQueued = runs.find((r) => r.text === "已排队消息");
+  assert.equal(afterQueued?.stoppedNotice, true);
+  // 正常完成后应清除，下一条不应再带 stoppedNotice
+  sm.accept({ id: a, key: "t1-3", kind: "input", text: "正常下一条", source: "user" });
+  await setImmediate();
+  assert.equal(runs.find((r) => r.text === "正常下一条")?.stoppedNotice, undefined);
+
+  // 2. 连续两次停止只保留一次提示；两条快速消息仍合并为 1 批；失败不清除 stop_notice；重启不丢失
+  let stopCount = 0;
+  runtime.run = async (req) => {
+    runs.push(req);
+    if (req.text === "s1" || req.text === "s2") {
+      stopCount++;
+      cancelRunId = req.runId;
+      await new Promise((_, reject) => req.signal.addEventListener("abort", () => reject(req.signal.reason)));
+      throw new Error();
+    }
+    if (req.text === "fail-after-stop") {
+      throw new Error("boom");
+    }
+    return normal(req);
+  };
+  sm.accept({ id: a, key: "t1-s1", kind: "input", text: "s1", source: "user" });
+  await setImmediate();
+  sm.cancel(cancelRunId);
+  await setImmediate();
+  sm.accept({ id: a, key: "t1-s2", kind: "input", text: "s2", source: "user" });
+  await setImmediate();
+  sm.cancel(cancelRunId);
+  await setImmediate();
+  assert.equal(stopCount, 2);
+
+  // 失败不应清除 stop_notice
+  sm.accept({ id: a, key: "t1-fail", kind: "input", text: "fail-after-stop", source: "user" });
+  await setImmediate();
+  assert.equal(runs.at(-1)?.stoppedNotice, true);
+
+  // 重启后 stop_notice 仍在，且两条快速消息仍合并为 1 批
+  await sm.close();
+  runtime.run = normal;
+  const reopened = open();
+  const rBefore = runs.length;
+  reopened.accept({ id: a, key: "t1-b1", kind: "input", text: "批一", source: "user" });
+  reopened.accept({ id: a, key: "t1-b2", kind: "input", text: "批二", source: "user" });
+  await setImmediate();
+  assert.equal(runs.length, rBefore + 1);
+  assert.deepEqual(runs.at(-1)?.messages?.map((m) => m.text), ["批一", "批二"]);
+  assert.equal(runs.at(-1)?.stoppedNotice, true);
+
+  // 3. 调过工具后停止 (interrupted) → resolve() → 下一条也应收到 stoppedNotice
+  const b = reopened.ensure("t1:b", "工具停止乙");
+  runtime.run = async (req) => {
+    runs.push(req);
+    if (req.text === "tool-stop") {
+      cancelRunId = req.runId;
+      const piId = req.file?.piId ?? String(req.sessionId);
+      if (!req.file) req.reserve({ piId, relativePath: piId });
+      const h = files.get(piId) ?? ({ applied: [], completed: [], preview: [], toolUsedRuns: [] } as History);
+      files.set(piId, h);
+      h.toolUsedRuns = [...(h.toolUsedRuns ?? []), req.runId];
+      await new Promise((_, reject) => req.signal.addEventListener("abort", () => reject(req.signal.reason)));
+      throw new Error();
+    }
+    return normal(req);
+  };
+  const bt = reopened.accept({ id: b, key: "t1-bt", kind: "input", text: "tool-stop", source: "user" });
+  await setImmediate();
+  reopened.cancel(cancelRunId);
+  await setImmediate();
+  reopened.resolve(bt);
+  reopened.accept({ id: b, key: "t1-bn", kind: "input", text: "恢复后新消息", source: "user" });
+  await setImmediate();
+  assert.equal(runs.find((r) => r.text === "恢复后新消息")?.stoppedNotice, true);
+
+  // 4. close() 中途退出不设置 stop_notice
+  const c = reopened.ensure("t1:c", "退出丙");
+  let cStarted!: () => void;
+  const cReady = new Promise<void>((r) => {
+    cStarted = r;
+  });
+  runtime.run = async (req) => {
+    runs.push(req);
+    if (req.text === "close-me") {
+      cStarted();
+      await new Promise((_, reject) => req.signal.addEventListener("abort", () => reject(req.signal.reason)));
+      throw new Error();
+    }
+    return normal(req);
+  };
+  const ce = reopened.accept({ id: c, key: "t1-c1", kind: "input", text: "close-me", source: "user" });
+  await cReady;
+  await reopened.close();
+  assert.equal(
+    (db.prepare("SELECT stop_notice FROM sm_sessions WHERE id=?").get(c) as { stop_notice: number }).stop_notice,
+    0,
+  );
+  runtime.run = normal;
+  const reopened2 = open();
+  reopened2.resolve(ce);
+  reopened2.accept({ id: c, key: "t1-c2", kind: "input", text: "退出后新消息", source: "user" });
+  await setImmediate();
+  assert.equal(runs.find((r) => r.text === "退出后新消息")?.stoppedNotice, undefined);
+  await reopened2.close();
+});
+
+test("T1: 旧版 sm_sessions 表缺少 stop_notice 列时幂等升级", async (t) => {
+  const { root, runtime } = fixture(t);
+  const legacyDb = new DatabaseSync(join(root, "legacy-t1.db"));
+  t.after(() => legacyDb.close());
+  legacyDb.exec(`
+    CREATE TABLE sm_schema(version INTEGER PRIMARY KEY);
+    INSERT INTO sm_schema VALUES (1);
+    CREATE TABLE sm_sessions(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL, kind TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+      last_seen_event_id INTEGER NOT NULL DEFAULT 0,
+      pi_id TEXT UNIQUE, pi_file TEXT UNIQUE,
+      storage_state TEXT NOT NULL DEFAULT 'draft'
+        CHECK(storage_state IN ('draft','reserved','ready','unavailable'))
+    );
+    CREATE TABLE sm_selection(id INTEGER PRIMARY KEY CHECK(id=1), selected_id INTEGER REFERENCES sm_sessions(id));
+    INSERT INTO sm_selection VALUES (1,NULL);
+    CREATE TABLE sm_refs(ref TEXT PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES sm_sessions(id));
+    CREATE TABLE sm_events(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL REFERENCES sm_sessions(id),
+      source_key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, payload TEXT, digest TEXT NOT NULL,
+      status TEXT NOT NULL, run_id TEXT UNIQUE, created_at INTEGER NOT NULL, error TEXT, entry_id TEXT,
+      source TEXT NOT NULL DEFAULT 'user', batch_id TEXT,
+      CHECK((kind='input' AND status IN ('queued','running','completed','interrupted','resolved','failed','stopped'))
+        OR (kind='context' AND status IN ('pending','applied')))
+    );
+    INSERT INTO sm_sessions(title,kind,created_at,updated_at) VALUES ('旧会话','chat',1,1);
+  `);
+  const sm = openSessionManager({ db: legacyDb, root, runtime });
+  t.after(() => sm.close());
+  const row = legacyDb.prepare("SELECT stop_notice FROM sm_sessions WHERE id=1").get() as {
+    stop_notice: number;
+  };
+  assert.equal(row.stop_notice, 0);
+});

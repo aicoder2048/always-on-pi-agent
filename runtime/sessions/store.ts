@@ -18,6 +18,7 @@ type Session = {
   pi_id: string | null;
   pi_file: string | null;
   last_seen_event_id: number;
+  stop_notice: number;
 };
 export type Input = { id: number; key: string; kind: "input" | "context"; text: string; source?: EventSource };
 
@@ -47,7 +48,8 @@ export function openStore(db: DatabaseSync) {
           last_seen_event_id INTEGER NOT NULL DEFAULT 0,
           pi_id TEXT UNIQUE, pi_file TEXT UNIQUE,
           storage_state TEXT NOT NULL DEFAULT 'draft'
-            CHECK(storage_state IN ('draft','reserved','ready','unavailable'))
+            CHECK(storage_state IN ('draft','reserved','ready','unavailable')),
+          stop_notice INTEGER NOT NULL DEFAULT 0
         );
         CREATE TABLE sm_selection(
           id INTEGER PRIMARY KEY CHECK(id=1), selected_id INTEGER REFERENCES sm_sessions(id)
@@ -66,6 +68,14 @@ export function openStore(db: DatabaseSync) {
         CREATE INDEX sm_history ON sm_events(session_id,status,id);
         INSERT INTO sm_schema VALUES (1);
       `);
+    }
+    const sessionColumns = new Set(
+      (db.prepare("SELECT name FROM pragma_table_info('sm_sessions')").all() as { name: string }[]).map(
+        (c) => c.name,
+      ),
+    );
+    if (!sessionColumns.has("stop_notice")) {
+      db.exec("ALTER TABLE sm_sessions ADD COLUMN stop_notice INTEGER NOT NULL DEFAULT 0");
     }
     const columns = new Set(
       (db.prepare("SELECT name FROM pragma_table_info('sm_events')").all() as { name: string }[]).map(
@@ -476,6 +486,7 @@ export function openStore(db: DatabaseSync) {
     status: "interrupted" | "failed" | "stopped",
     error: string,
     recovery = false,
+    userAborted = false,
   ) {
     const { eventId, sessionId, runId } = attempt;
     const reply = history?.completed.find(
@@ -496,6 +507,11 @@ export function openStore(db: DatabaseSync) {
       )
       .run(state, state, reply ? null : error, reply?.entryId ?? null, eventId, runId, runId, sessionId);
     if (!change.changes) throw new Error("运行已失效。");
+    if (state === "completed") {
+      db.prepare("UPDATE sm_sessions SET stop_notice=0 WHERE id=?").run(sessionId);
+    } else if (userAborted && !recovery) {
+      db.prepare("UPDATE sm_sessions SET stop_notice=1 WHERE id=?").run(sessionId);
+    }
     recordWakeEnd(runId, state, recovery ? null : Date.now());
     touch(sessionId);
     return { type: state, text: reply?.text ?? error } as const;

@@ -156,6 +156,7 @@ export type Receiver = {
     body: string;
     manager: boolean;
     site?: string;
+    binding?: string;
     resend?: true;
   }): TelegramMessagePayload | false | undefined;
 };
@@ -580,6 +581,7 @@ export function openTelegram(
         body: String(source.body),
         manager: chat === manager,
         site: origin(receiver),
+        binding: `telegram:${bot}:${chat}`,
         ...(resend || isResend ? { resend: true as const } : {}),
       });
     }

@@ -58,7 +58,19 @@ function attemptOf(data: unknown): Attempt {
 }
 
 const TIME_PREFIX = /^\[现在 \d{4}-\d{2}-\d{2} [^\]]+\]\r?\n/;
+const STOP_NOTICE_LINE =
+  "[系统提示：上一条请求已被用户停止。除非用户这次重新提起（如说「继续」「接着讲」），否则不要继续执行上一条请求，只回应这次的新消息。]";
+const STOP_NOTICE_PREFIX = /^\[系统提示：上一条请求已被用户停止。[^\]]+\]\r?\n/;
 const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+
+function stripInternalPrefixes(rawText: string): string {
+  let text = rawText;
+  while (true) {
+    const next = text.replace(TIME_PREFIX, "").replace(STOP_NOTICE_PREFIX, "");
+    if (next === text) return text;
+    text = next;
+  }
+}
 
 function formatCurrentTime(ms: number): string {
   const date = new Date(ms);
@@ -127,7 +139,7 @@ function history(path: string, cwd: string, file: FileRef, sessionId?: number): 
       }
       if (message.role !== "user" && message.role !== "assistant") continue;
       const rawText = contentText(message.content);
-      const text = message.role === "user" ? rawText.replace(TIME_PREFIX, "") : rawText;
+      const text = message.role === "user" ? stripInternalPrefixes(rawText) : rawText;
       if (text) result.preview.push({ eventId: current.eventId, role: message.role, text });
       if (message.role === "assistant" && message.stopReason === "stop") answer = { entryId: entry.id, text };
     } else if (entry.type === "custom" && entry.customType === "sm_complete") {
@@ -273,7 +285,10 @@ export function createPiRuntime(options: PiOptions): Runtime {
       const start = sessionManager.getEntryCount();
       try {
         const timeLine = formatCurrentTime(startedAt);
-        const userText = `${timeLine}\n${formatRunText(req)}`;
+        const body = formatRunText(req);
+        const userText = req.stoppedNotice
+          ? `${timeLine}\n${STOP_NOTICE_LINE}\n${body}`
+          : `${timeLine}\n${body}`;
         const prompt = req.context.length
           ? [
               ...req.context.map((item) => `[注入上下文 #${item.eventId}]\n${item.text}`),

@@ -437,3 +437,30 @@ test("S1: history() 从 JSONL 条目识别工具调用（toolCall / toolResult�
   assert.ok(h2.toolUsedRuns?.includes("run-3"));
   assert.equal(h2.toolUsedRuns?.includes("run-1"), false);
 });
+
+test("T1: stoppedNotice 只加在发给模型的 userText（不进 systemPrompt），且 preview() 隐藏时间行和停止提示行", async (t) => {
+  const { root, files, faux, run, runtime } = await fixture(t);
+  const captured: { user: string; system: string }[] = [];
+  faux.setResponses(
+    ["r1", "r2"].map((reply) => (req: TranscriptContext) => {
+      const last = req.messages.findLast((m) => m.role === "user");
+      const user =
+        last && typeof last.content === "string" ? last.content : JSON.stringify(last?.content);
+      const system = JSON.stringify(req.messages.findLast((m) => m.role === "system"));
+      captured.push({ user, system });
+      return fauxAssistantMessage(reply);
+    }),
+  );
+  await run(1, 1, "你好", { stoppedNotice: true });
+  await run(1, 2, "继续");
+
+  assert.match(captured[0].user, /上一条请求已被用户停止/);
+  assert.match(captured[0].user, /继续/);
+  assert.doesNotMatch(captured[0].system, /上一条请求已被用户停止/);
+  assert.doesNotMatch(captured[1].user, /上一条请求已被用户停止/);
+
+  const history = runtime.inspect(root, files.get(1)!)!;
+  const userPreviews = history.preview.filter((p) => p.role === "user").map((p) => p.text);
+  assert.deepEqual(userPreviews, ["你好", "继续"]);
+  assert.ok(userPreviews.every((p) => !p.includes("上一条请求已被用户停止") && !p.includes("[现在 ")));
+});

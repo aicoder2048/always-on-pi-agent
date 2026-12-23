@@ -234,7 +234,9 @@ export type ConnectTelegramOptions = {
   receivers: Receiver[];
   /** 主动推送输出的应用。没有自己的接收器时，只发不收。 */
   pushes?: readonly { app: string; title: string }[];
-  remote?: RemoteChatBridge;
+  remote?: RemoteChatBridge & {
+    sourceLabel?(binding: string, eventId: number): string | undefined;
+  };
   warn(message: string): void;
   /** 连接成功且能发消息时调用。 */
   onReady?(config: { tailscaleReports?: string }): void;
@@ -400,23 +402,34 @@ function buildCoreHostReceiver(
     processAsync: router.processAsync,
     finished: (event) => !!chat?.finished(event),
     scheduled: () => [],
-    message({ kind, body, job }) {
+    message({ kind, body, job, binding, resend }) {
       if (kind === "rich") return decodeRichMessage(body);
       if (kind === "reply") return job !== null && !chat ? false : { text: body };
       if (!chat || kind !== "done" || job === null) return false;
       const text = chat.result(job);
       if (!text) return false;
-      const formatted = formatTelegramMarkdown(text);
-      if (formatted.text.length > 4000) {
-        const truncated = formatTelegramMarkdown(text, 3900);
-        return {
-          text: truncated.text + "\n…完整回复请到本机查看。",
-          ...(truncated.entities.length ? { entities: truncated.entities } : {}),
-        };
+      const sourceLabel = binding ? options.remote?.sourceLabel?.(binding, job) : undefined;
+      const sourcePrefix = sourceLabel ? sourceLabel + "\n" : "";
+      const reserve = sourcePrefix.length + (resend ? 3 : 0);
+      const maxText = Math.max(200, 4000 - reserve);
+      const suffix = "\n…完整回复请到本机查看。";
+      let formatted = formatTelegramMarkdown(text);
+      let outText = formatted.text;
+      let outEntities = formatted.entities;
+      if (outText.length > maxText) {
+        formatted = formatTelegramMarkdown(text, Math.max(100, maxText - suffix.length));
+        outText = formatted.text + suffix;
+        outEntities = formatted.entities;
       }
+      const finalText = sourcePrefix + outText;
+      const shifted = sourcePrefix
+        ? outEntities
+            .map((e) => ({ ...e, offset: e.offset + sourcePrefix.length }))
+            .filter((e) => e.offset >= 0 && e.length > 0 && e.offset + e.length <= finalText.length)
+        : outEntities;
       return {
-        text: formatted.text,
-        ...(formatted.entities.length ? { entities: formatted.entities } : {}),
+        text: finalText,
+        ...(shifted.length ? { entities: shifted } : {}),
       };
     },
   };

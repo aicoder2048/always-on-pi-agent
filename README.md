@@ -93,7 +93,7 @@ Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需�
 | Telegram 里发 `/bot resend` | 重发这个聊天里结果未知的回复，从旧到新，每次最多 5 条，不调用模型（仅限管理员） |
 | `/aoa:bot thread new`、`/aoa:bot thread new 标题` | 新建空白话题。标题和 `/name 小明` 设置的昵称分开保存 |
 | `/aoa:alwayson inbox`、`/aoa:alwayson inbox 7` | 查看归属，按任务号打开。审批卡保持原输入目标 |
-| Esc 或 `/aoa:bot thread stop` | 停止当前会话正在生成的回复。没发起过工具调用时直接记为「已停止」，不暂停；用过工具、崩溃重启或无法确认时仍会暂停。用 `/aoa:bot thread stop 3` 可以指定会话 |
+| Esc 或 `/aoa:bot thread stop` | 停止当前会话正在生成的回复。没发起过工具调用时直接记为「已停止」，不暂停；用过工具、崩溃重启或无法确认时仍会暂停。下一次回答时会提醒模型上一条请求已停止（除非用户重新提起，否则不要继续执行）；该提示不出现在对话或预览里。用 `/aoa:bot thread stop 3` 可以指定会话 |
 | `/aoa:bot thread resolve 8` | 先打开中断的会话，检查已生成的回复和任务，再按提示用事件编号解除暂停。往暂停的会话发话时会立刻提示排队条数和恢复方法。需要重做时重新输入 |
 | `/aoa:agent main context` | 查看话题和实际模型。Pi 的 `/session` 只统计宿主 |
 
