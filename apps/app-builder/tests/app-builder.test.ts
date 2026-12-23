@@ -12,6 +12,7 @@ import { build, type Report } from "../build.ts";
 import { parseRequest } from "../request.ts";
 
 // 正式目录的替身。路径带中文、空格和单引号，一并检查沙箱规则和安装命令的转义。
+// 示例标识用 sample_meds，免得和用户真装上的应用重名。
 const root = realpathSync(mkdtempSync(join(tmpdir(), "aoa-builder-")));
 const formal = join(root, "青鸟 it's");
 const cwd = process.cwd();
@@ -28,7 +29,7 @@ symlinkSync(resolve("node_modules"), join(formal, "node_modules"));
 writeFileSync(join(formal, ".gitignore"), "/node_modules\ncontext/\n*.ignored\n");
 writeFileSync(
   join(formal, "justfile"),
-  'check:\n    @test ! -e apps/meds/broken\nverify-plugins:\n    @true\napps *args:\n    @node just/apps.ts {{args}}\n',
+  'check:\n    @test ! -e apps/sample_meds/broken\nverify-plugins:\n    @true\napps *args:\n    @node just/apps.ts {{args}}\n',
 );
 git(formal, "init", "-q");
 git(formal, "add", ".");
@@ -45,12 +46,12 @@ const fs = require("node:fs");
 const { spawn } = require("node:child_process");
 const prompt = process.argv.at(-1);
 const request = JSON.parse(/\`\`\`json\\n([^]*?)\\n\`\`\`/.exec(prompt)[1]);
-const round = fs.existsSync("apps/meds") ? 2 : 1;
+const round = fs.existsSync("apps/sample_meds") ? 2 : 1;
 function app(body = "assert.ok(true)") {
-  fs.mkdirSync("apps/meds/tests", { recursive: true });
-  fs.writeFileSync("apps/meds/app.json", JSON.stringify({ id: "meds", name: "吃药提醒", version: 1, capabilities: ["jobs", "mail"], channels: ["tui"] }));
-  fs.writeFileSync("apps/meds/index.ts", 'export const tasks = { remind: () => "该吃药了" };\\n');
-  fs.writeFileSync("apps/meds/tests/meds.test.ts", 'import assert from "node:assert/strict";\\nimport { test } from "node:test";\\ntest("提醒", () => { ' + body + ' });\\n');
+  fs.mkdirSync("apps/sample_meds/tests", { recursive: true });
+  fs.writeFileSync("apps/sample_meds/app.json", JSON.stringify({ id: "sample_meds", name: "吃药提醒", version: 1, capabilities: ["jobs", "mail"], channels: ["tui"] }));
+  fs.writeFileSync("apps/sample_meds/index.ts", 'export const tasks = { remind: () => "该吃药了" };\\n');
+  fs.writeFileSync("apps/sample_meds/tests/sample_meds.test.ts", 'import assert from "node:assert/strict";\\nimport { test } from "node:test";\\ntest("提醒", () => { ' + body + ' });\\n');
 }
 const attempt = (run) => { try { run(); return "可以"; } catch (error) { return error.code; } };
 eval(request.details.join("\\n"));
@@ -69,7 +70,7 @@ after(() => {
 });
 
 const request = (...details: string[]) =>
-  JSON.stringify({ id: "meds", name: "吃药提醒", goal: "到点提醒吃药", details, channels: ["tui"], constraints: [] });
+  JSON.stringify({ id: "sample_meds", name: "吃药提醒", goal: "到点提醒吃药", details, channels: ["tui"], constraints: [] });
 
 const runs = join(root, "home/.cache/always-on-agent/app-builder");
 function latest() {
@@ -93,15 +94,15 @@ async function gone(pids: number[]) {
 }
 
 test("做成后交出 patch，按给出的命令能装上、能启用、能撤销", async () => {
-  const text = await build(request('app(); fs.writeFileSync("apps/meds/x.ignored", "")'), never);
+  const text = await build(request('app(); fs.writeFileSync("apps/sample_meds/x.ignored", "")'), never);
   const { dir, report } = latest();
   assert.equal(report.ok, true);
   assert.deepEqual(report.allow, ["jobs", "mail"]);
   assert.deepEqual(report.checks.map(({ name, ok }) => name + ok), ["checktrue", "verify-pluginstrue", "teststrue", "smoketrue"]);
-  const files = ["apps/installed.json", "apps/meds/app.json", "apps/meds/index.ts", "apps/meds/tests/meds.test.ts"];
+  const files = ["apps/installed.json", "apps/sample_meds/app.json", "apps/sample_meds/index.ts", "apps/sample_meds/tests/sample_meds.test.ts"];
   assert.deepEqual(report.files, files);
   for (const file of files) assert.ok(text.includes(file));
-  assert.ok(!existsSync(join(dir, "check/apps/meds/x.ignored")), "不在 patch 里的文件不能参与验证");
+  assert.ok(!existsSync(join(dir, "check/apps/sample_meds/x.ignored")), "不在 patch 里的文件不能参与验证");
 
   const clean = join(root, "clean");
   git(root, "clone", "-q", formal, clean);
@@ -110,14 +111,14 @@ test("做成后交出 patch，按给出的命令能装上、能启用、能撤�
   const sh = (command: string) => execFileSync("/bin/sh", ["-c", command.trim()], { cwd: clean, encoding: "utf8" });
   const command = (start: string) => text.split("\n").find((line) => line.startsWith("  " + start))!;
   sh(command("git apply --check"));
-  assert.match(sh("just apps list"), /meds\s*停用/);
+  assert.match(sh("just apps list"), /sample_meds\s*停用/);
   assert.equal(
     git(clean, "diff", "apps/installed.json").split("\n").filter((line) => /^[-+] /.test(line)).length,
     3,
     "只加一项，外加上一行的逗号",
   );
-  assert.match(sh(command("just apps add")), /meds\s*启用/);
-  assert.match(sh(command("just apps remove")), /meds\s*停用/);
+  assert.match(sh(command("just apps add")), /sample_meds\s*启用/);
+  assert.match(sh(command("just apps remove")), /sample_meds\s*停用/);
   sh(command("git apply -R"));
   assert.equal(git(clean, "status", "--porcelain"), "");
 });
@@ -131,7 +132,7 @@ test("第一轮验证没通过，第二轮拿到失败输出后修好", async ()
 });
 
 test("两轮都没通过时报错，写明哪一项和运行目录", async () => {
-  await assert.rejects(build(request('app(); fs.writeFileSync("apps/meds/broken", "")'), never), (error: Error) => {
+  await assert.rejects(build(request('app(); fs.writeFileSync("apps/sample_meds/broken", "")'), never), (error: Error) => {
     assert.match(error.message, /\[check\]/);
     assert.ok(error.message.includes(latest().dir));
     return true;
@@ -145,11 +146,11 @@ test("两轮都没通过时报错，写明哪一项和运行目录", async () =>
 
 test("没有产物、没有测试、多改文件、放符号链接，都不交付", async () => {
   const cases: [script: string, reason: RegExp][] = [
-    ['console.log("没有登录")', /没有生成 apps\/meds\/app\.json[^]*没有登录/],
-    ['app(); fs.rmSync("apps/meds/tests", { recursive: true })', /没有测试/],
-    ['app(); fs.appendFileSync("apps/meds/index.ts", "export function start() { throw new Error(\\"起不来\\"); }")', /\[smoke\][^]*起不来/],
+    ['console.log("没有登录")', /没有生成 apps\/sample_meds\/app\.json[^]*没有登录/],
+    ['app(); fs.rmSync("apps/sample_meds/tests", { recursive: true })', /没有测试/],
+    ['app(); fs.appendFileSync("apps/sample_meds/index.ts", "export function start() { throw new Error(\\"起不来\\"); }")', /\[smoke\][^]*起不来/],
     ['app(); fs.writeFileSync("runtime/extra.ts", "")', /以外的文件：runtime\/extra\.ts/],
-    ['app(); attempt(() => fs.symlinkSync("/etc/hosts", "apps/meds/hosts"))', /不能有 hosts/],
+    ['app(); attempt(() => fs.symlinkSync("/etc/hosts", "apps/sample_meds/hosts"))', /不能有 hosts/],
   ];
   for (const [script, reason] of cases) {
     await assert.rejects(build(request(script), never), reason, script);
@@ -173,11 +174,11 @@ test("worker 写不到正式目录和 .git，读不到正式目录的 context", 
         context: attempt(() => fs.readFileSync(at + "/context/secret.txt")),
         token: process.env.TELEGRAM_BOT_TOKEN ?? "没有",
       };`,
-      'fs.writeFileSync("apps/meds/probe.json", JSON.stringify(result));',
+      'fs.writeFileSync("apps/sample_meds/probe.json", JSON.stringify(result));',
     ),
     never,
   );
-  assert.deepEqual(JSON.parse(readFileSync(join(latest().dir, "check/apps/meds/probe.json"), "utf8")), {
+  assert.deepEqual(JSON.parse(readFileSync(join(latest().dir, "check/apps/sample_meds/probe.json"), "utf8")), {
     own: "可以", formal: "EPERM", git: "EPERM", move: "EPERM", source: "可以", context: "EPERM", token: "没有",
   });
   assert.equal(git(formal, "status", "--porcelain"), "");
@@ -218,8 +219,8 @@ test("超时算失败，进程一并清掉", async () => {
 });
 
 test("标识非法、保留或已存在时拒绝", () => {
-  const withId = (id: string) => request().replace('"meds"', JSON.stringify(id));
-  assert.equal(parseRequest(withId("meds")).id, "meds");
+  const withId = (id: string) => request().replace('"sample_meds"', JSON.stringify(id));
+  assert.equal(parseRequest(withId("sample_meds")).id, "sample_meds");
   for (const id of ["Meds", "吃药", "a-b", "../x", "1a", ""]) assert.throws(() => parseRequest(withId(id)), /需求有误/, id);
   for (const id of ["bot", "alwayson", "agent", "help"]) assert.throws(() => parseRequest(withId(id)), /保留/, id);
   assert.throws(() => parseRequest(withId("words")), /已经有应用/);
@@ -260,7 +261,7 @@ test("开启后主模型能用 build_app 提交需求，标识冲突时如实报
   // 副本不是 git 仓库，任务会失败。这里只看宿主领走任务并交给流水线。
   await c.until(() => assert.equal(c.count("inbox WHERE app='app_builder' AND kind='build' AND status='failed'"), 1));
   assert.equal(readdirSync(runs).length, before + 1);
-  assert.match(await h.command("app_builder", "list"), /吃药提醒（meds）· 失败/);
+  assert.match(await h.command("app_builder", "list"), /吃药提醒（sample_meds）· 失败/);
 });
 
 test("默认停用，不加载也不给工具", async (t) => {
