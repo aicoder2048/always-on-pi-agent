@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { reports } from "../build.ts";
+import { installedMark, reports } from "../build.ts";
 
 // 用法 just install-app <标识> [--undo]。装上或撤销应用生成器交出的最近一份结果。
 function git(...args: string[]) {
@@ -40,10 +40,18 @@ try {
     // 只装最新的一份，不悄悄换成旧的。
     const target = made[0];
     if (fits("-R", target.patch)) throw new Error(`已经装过了：${label(target)}。${restart}`);
-    if (!fits(target.patch)) throw new Error(`装不上 ${label(target)}。做好之后代码又变了，请让青鸟重做一次。什么都没有改动。`);
+    // 做这一份时，用户先装了它所包含的前一份。退回前一份，再换成这一份。
+    const previous = fits(target.patch) ? undefined : made.slice(1).find(({ patch }) => fits("-R", patch));
+    if (previous) git("apply", "-R", previous.patch);
+    if (!fits(target.patch)) {
+      if (previous) git("apply", previous.patch);
+      throw new Error(`装不上 ${label(target)}。做好之后代码又变了，请让青鸟重做一次。什么都没有改动。`);
+    }
     git("apply", target.patch);
     if (target.kind !== "change") apps("add", id);
-    console.log(`已装上 ${label(target)}。${restart}`);
+    writeFileSync(installedMark(target.dir), "");
+    const items = target.includes ?? [];
+    console.log([`已装上 ${label(target)}。`, ...items.map((item, i) => `  ${i + 1}. ${item}`), restart].join("\n"));
   }
 } catch (error) {
   console.error((error as Error).message);

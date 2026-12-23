@@ -26,6 +26,9 @@ export const Change = Type.Object(
     change: Type.String({ pattern: "\\S", description: "改成什么样，写清改完后的行为" }),
     details: Type.Array(Text, { description: "已向用户问清的细节" }),
     constraints: Type.Array(Text, { description: "限制，如 保留现有提醒时间" }),
+    fresh: Type.Optional(
+      Type.Boolean({ description: "true 表示不要之前做好、还没装的修改，从装着的版本重新改。只在用户明确说不要时填" }),
+    ),
     suggestion: Type.Optional(Type.Integer({ minimum: 1, description: "采纳的是哪条建议，填建议编号" })),
   },
   { additionalProperties: false },

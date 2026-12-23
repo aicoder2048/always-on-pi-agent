@@ -38,6 +38,8 @@ export type Report = {
   checks: { name: string; ok: boolean }[];
   /** 应用清单声明的渠道。 */
   channels?: string[];
+  /** 装上后会有的各项修改，含接着往下改的那几份。 */
+  includes?: string[];
   /** worker 用大白话写的说明。 */
   summary?: string;
   /** 程序查到的、需要留意的写法。 */
@@ -57,6 +59,25 @@ export function reports(): (Report & { dir: string })[] {
     .filter((dir) => existsSync(join(dir, "report.json")))
     .map((dir) => ({ ...JSON.parse(readFileSync(join(dir, "report.json"), "utf8")), dir }))
     .sort((a, b) => b.created.localeCompare(a.created));
+}
+
+/** 装过的结果留下这个记号。之后即使撤销，也不算还没装，新的修改不会再带上它。 */
+export const installedMark = (dir: string) => join(dir, "installed");
+
+/** 做好了但还没装的最近一份修改。`fits` 判断 patch 能不能套在正式目录上。 */
+async function waiting(id: string, formal: string, signal: AbortSignal) {
+  const last = reports().find((report) => report.ok && report.id === id);
+  if (last?.kind !== "change" || existsSync(installedMark(last.dir))) return;
+  const patch = join(last.dir, "app.patch");
+  if (!existsSync(patch)) return;
+  try {
+    await git(formal, signal, "apply", "--check", patch);
+  } catch {
+    signal.throwIfAborted();
+    // 已经装上，或装着的代码又变过，都从装着的版本改起。
+    return;
+  }
+  return { patch, includes: last.includes ?? [(last.request as Change).change] };
 }
 
 /** 不读用户的 git 配置，免得 diff 前缀、钩子等设置影响 patch。 */
@@ -88,6 +109,9 @@ async function carry(formal: string, repo: string, signal: AbortSignal) {
       copyFileSync(from, join(repo, path));
     }
   }
+  await commit(repo, signal);
+}
+async function commit(repo: string, signal: AbortSignal) {
   await git(repo, signal, "add", "-A", "apps");
   await git(repo, signal, "-c", "user.name=app_builder", "-c", "user.email=app_builder@localhost", "commit", "-q", "--allow-empty", "-m", "基线");
 }
@@ -164,7 +188,9 @@ async function produce(
   const sandbox = { formal, tmp, signal } satisfies Partial<Sandbox>;
   const formalStatus = () => git(formal, signal, "--no-optional-locks", "status", "--porcelain");
 
-  /** 修改前的样子，新建时没有。 */
+  /** 副本里与正式目录一致的那个提交。 */
+  let installedAt = "";
+  /** 装着的版本的样子，新建时没有。 */
   let old: (Static<typeof Manifest> & { risks: ReturnType<typeof scan> }) | undefined;
 
   const work = (round: number, previous: string) =>
@@ -191,8 +217,9 @@ async function produce(
     await git(check, signal, "add", "apps");
     // 被忽略的文件不在 patch 里，也不能留下来参与验证。
     await git(check, signal, "clean", "-fdXq", "--", `apps/${id}`);
-    await git(check, signal, "diff", "--cached", "--binary", "--no-renames", "--output=" + patch);
-    report.files = lines(await git(check, signal, "diff", "--cached", "--name-only", "--no-renames", "-z"));
+    // 相对装着的版本，所以也含接着往下改的那几份。
+    await git(check, signal, "diff", "--cached", "--binary", "--no-renames", "--output=" + patch, installedAt);
+    report.files = lines(await git(check, signal, "diff", "--cached", "--name-only", "--no-renames", "-z", installedAt));
   }
 
   async function verify() {
@@ -245,10 +272,18 @@ async function produce(
     await clone(formal, repo, modules, signal);
     report.base = (await git(repo, signal, "rev-parse", "HEAD")).trim();
     await carry(formal, repo, signal);
+    installedAt = (await git(repo, signal, "rev-parse", "HEAD")).trim();
     if (kind === "change") {
       const manifest = manifestOf(repo, id);
       if (!Value.Check(Manifest, manifest)) throw new Error(`apps/${id}/app.json 有误`);
       old = { ...manifest, risks: scan(join(repo, "apps", id)) };
+      const { change, fresh } = request as Change;
+      const last = fresh ? undefined : await waiting(id, formal, signal);
+      if (last) {
+        await git(repo, signal, "apply", last.patch);
+        await commit(repo, signal);
+      }
+      report.includes = [...(last?.includes ?? []), change];
     }
     let previous = "这是第一轮。";
     for (let round = 1; ; round++) {
@@ -287,6 +322,9 @@ function delivery(report: Report, dir: string, formal: string, touched: boolean,
   return [
     `${name}（${id}）${before ? "改好了" : "做好了"}，验证通过，还没有安装。`,
     "",
+    ...((report.includes?.length ?? 0) > 1
+      ? ["之前做好、还没装的修改也在这一份里，装这一份就够了", ...list(report.includes!.map((item, i) => `${i + 1}. ${item}`)), ""]
+      : []),
     "制作者的说明",
     ...list(summary!.split("\n")),
     ...(unmet ? ["", "没做到的需求", ...list(unmet.split("\n"))] : []),

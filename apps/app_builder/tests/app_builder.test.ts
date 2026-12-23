@@ -308,6 +308,56 @@ test("修改刚装上、还没提交的应用，patch 只含这次改动，能�
   assert.equal(readFileSync("apps/sample_meds/index.ts", "utf8"), "// 又改过\n");
 });
 
+const append = (word: string) => `summary("加了${word}"); fs.appendFileSync("apps/sample_meds/index.ts", "// ${word}\\n")`;
+const ask = (what: string, extra: object = {}) =>
+  JSON.stringify({ id: "sample_meds", change: what, details: [append(what)], constraints: [], ...extra });
+const current = () => readFileSync(join(formal, "apps/sample_meds/index.ts"), "utf8");
+
+test("连着提几个修改，都没装时后一份包含前一份，装一次就全有", async (t) => {
+  install(t);
+  const source = current();
+  await change(ask("甲"), never);
+  const text = await change(ask("乙"), never);
+  assert.match(text, /也在这一份里[^]*1\. 甲\n  2\. 乙/);
+  assert.match(sh("just install-app sample_meds"), /1\. 甲\n  2\. 乙/);
+  assert.equal(current(), source + "// 甲\n// 乙\n");
+
+  // 装上之后再改，从装着的版本改起。
+  assert.doesNotMatch(await change(ask("丙"), never), /也在这一份里/);
+  sh("just install-app sample_meds");
+  assert.equal(current(), source + "// 甲\n// 乙\n// 丙\n");
+  sh("just install-app sample_meds --undo");
+  assert.equal(current(), source + "// 甲\n// 乙\n");
+
+  // 撤销过的不再带上。
+  await change(ask("丁"), never);
+  sh("just install-app sample_meds");
+  assert.equal(current(), source + "// 甲\n// 乙\n// 丁\n");
+});
+
+test("用户说不要之前那份时，从装着的版本重新改", async (t) => {
+  install(t);
+  const source = current();
+  await change(ask("甲"), never);
+  await change(ask("乙", { fresh: true }), never);
+  sh("just install-app sample_meds");
+  assert.equal(current(), source + "// 乙\n");
+});
+
+test("后一份还在做时先装了前一份，之后能直接换成后一份，也能撤销", async (t) => {
+  install(t);
+  const source = current();
+  await change(ask("甲"), never);
+  await change(ask("乙"), never);
+  const [, first] = readdirSync(runs).filter((name) => name.startsWith("sample_meds-")).sort().reverse();
+  git(formal, "apply", join(runs, first, "app.patch"));
+  assert.equal(current(), source + "// 甲\n");
+  sh("just install-app sample_meds");
+  assert.equal(current(), source + "// 甲\n// 乙\n");
+  sh("just install-app sample_meds --undo");
+  assert.equal(current(), source);
+});
+
 test("修改时没有改动、改了数据版本、动了别的应用，都不交付", async (t) => {
   install(t);
   const touch = 'summary("改了"); fs.appendFileSync("apps/sample_meds/index.ts", "// x\\n");';
