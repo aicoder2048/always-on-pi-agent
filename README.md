@@ -103,7 +103,7 @@ Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需�
 
 每次运行时，宿主会在用户输入前附一行本机当前时间（日期、星期、时分和时区），同一批合并输入只附一次；终端、`/aoa:bot thread` 预览和 Telegram 均不显示该行。从对话、本机命令或 Telegram 命令派出的后台任务在结束（完成、失败、取消、拒绝或结果未知）后，宿主会把一条简短状态记录作为被动上下文写回**原会话**（不唤醒模型、不含正文或完整错误），你下次在原会话说话时青鸟就能答上来；定时器和应用自建任务不会写入。
 
-**长期记忆各话题共用。** 青鸟每次回答前会读到长期指令、记忆索引、笔记和进度的摘要，需要时再用 `memory_read` 看全文。它在本机可以用 `memory_write` 自己记下内容，在 Telegram 里只能读。`/aoa:alwayson memory` 列出这些记忆的摘要，目前还不能在这里看全文或删除。
+**长期记忆各话题共用。** 青鸟每次回答前会读到长期指令、记忆索引、笔记和进度的摘要，需要时再用 `memory_read` 看全文。它在本机可以用 `memory_write` 自己记下内容，在 Telegram 里只能读。`/aoa:alwayson memory` 列出记忆并标明哪些每次对话都会带上；用 `/aoa:alwayson memory show 路径` 查看全文、类型和更新时间，用 `/aoa:alwayson memory delete 路径` 先预览再加 `confirm` 删除（仅限本机，不影响 `memory set` 偏好或应用偏好；若 `index.md` 仍提到该路径会提醒手动更新）。
 
 退出 Pi 后，将 `context/sessions/`、`context/memory.db` 和词表一起备份，恢复到原工作目录。历史文件可能包含学生原话、答案和工具参数，课堂演示请用昵称和虚构数据。历史缺失或损坏时，先恢复备份或另开话题。应用不会自动重放结果不明的工具调用。
 
@@ -207,7 +207,7 @@ Words 网页「学习进度」中的「今日新词」能解释当天的数字�
 | `/aoa:agent log 42`、`/aoa:agent log main` | 回查任务和主会话用的模型、提示词版本、上下文来源及工具结果 |
 | `/aoa:alwayson timer` | 查看所有启用应用的定时计划，调整计划请到相应应用网页 |
 | `/aoa:alwayson outbox` | 只列未读结果 |
-| `/aoa:alwayson memory`、`/name 小明`、`/aoa:alwayson memory set likes 恐龙`、`/aoa:alwayson memory set words.likes 恐龙` | 查看长期记忆，设置共享昵称、全局兴趣与 Words 学习偏好 |
+| `/aoa:alwayson memory`、`show 路径`、`delete 路径 confirm`、`/name 小明`、`/aoa:alwayson memory set likes 恐龙` | 列出长期记忆（标明每次对话带上的内容）、看全文、确认删除（仅本机），以及设置共享昵称和偏好 |
 | `/aoa:bot goal`、`/aoa:bot goal G1`、`/aoa:bot goal history G1` | 管理目标和 News 授权，查看已有反馈。Words 去提示试验已冻结，旧记录仍可查看和撤权。仅创建或采纳目标不会授权 |
 | `/aoa:alwayson permission` | 查看主 Agent 的工具和子 Agent 的放行、待批准、禁用规则 |
 | `/aoa:help`、`/aoa:help version` | 列出全部命令和已启用的应用，查看版本。全部应用用 `just apps list` |

@@ -253,12 +253,25 @@ test("status variants (failed/cancelled/denied/unknown -> failed), restart dedup
     .prepare("SELECT payload FROM sm_events WHERE session_id=? AND kind='context' ORDER BY id")
     .all(sid)
     .map((r) => String(r.payload));
-  assert.equal(notes[0], `[系统记录，非用户输入] 任务 #${jFail}（words · k_fail）已失败。`);
+  assert.equal(
+    notes[0],
+    `[系统记录，非用户输入] 任务 #${jFail}（words · k_fail）已失败。手机发 /alwayson inbox ${jFail}，终端用 /aoa:alwayson inbox ${jFail} 查看。`,
+  );
   assert.equal(notes[1], `[系统记录，非用户输入] 任务 #${jCancel}（words · k_cancel）已取消。`);
   assert.equal(notes[2], `[系统记录，非用户输入] 任务 #${jDenied}（words · k_denied）已拒绝。`);
-  assert.equal(notes[3], `[系统记录，非用户输入] 任务 #${jUnknown}（words · k_unknown）结果未知，待本机核对。`);
-  assert.equal(notes[4], `[系统记录，非用户输入] 任务 #${jNamed}（Words · 专项出题）已完成。`);
+  assert.equal(
+    notes[3],
+    `[系统记录，非用户输入] 任务 #${jUnknown}（words · k_unknown）结果未知，待本机核对。请在终端用 /aoa:alwayson inbox ${jUnknown} 核对。`,
+  );
+  assert.equal(
+    notes[4],
+    `[系统记录，非用户输入] 任务 #${jNamed}（Words · 专项出题）已完成。手机发 /alwayson inbox ${jNamed}，终端用 /aoa:alwayson inbox ${jNamed} 查看。`,
+  );
   assert.ok(Array.from(notes[5]).length <= 200, `note too long: ${Array.from(notes[5]).length}`);
+  assert.ok(
+    notes[5].endsWith(`）已完成。手机发 /alwayson inbox ${jLong}，终端用 /aoa:alwayson inbox ${jLong} 查看。`),
+    `command truncated: ${notes[5]}`,
+  );
   assert.doesNotMatch(notes.join("\n"), /SECRET_BODY|超长错误堆栈SECRET/);
 
   // Unavailable/missing sessions were marked reported so they won't spam warnings
@@ -279,7 +292,10 @@ test("status variants (failed/cancelled/denied/unknown -> failed), restart dedup
   const lastNote = String(
     c.db.prepare("SELECT payload FROM sm_events WHERE session_id=? AND kind='context' ORDER BY id DESC LIMIT 1").get(sid)!.payload,
   );
-  assert.equal(lastNote, `[系统记录，非用户输入] 任务 #${jAfterDisable}（words · after_disable）已完成。`);
+  assert.equal(
+    lastNote,
+    `[系统记录，非用户输入] 任务 #${jAfterDisable}（words · after_disable）已完成。手机发 /alwayson inbox ${jAfterDisable}，终端用 /aoa:alwayson inbox ${jAfterDisable} 查看。`,
+  );
 });
 
 test("Telegram command/button wrapping records active remote route session as origin_session_id", async (t) => {

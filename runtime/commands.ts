@@ -55,7 +55,13 @@ export const hostCommands: readonly HostCommand[] = [
     local: /^(?:approve|deny|resolve)\b/i,
   },
   { path: "alwayson outbox", about: "未读结果", usage: ["335"] },
-  { path: "alwayson memory", about: "长期记忆", usage: ["set 名称 内容"], local: /^set\b/i },
+  {
+    path: "alwayson memory",
+    about: "长期记忆",
+    usage: ["set 名称 内容", "show 路径", "delete 路径 confirm"],
+    remote: /^show\s+\S+$/i,
+    local: /^(?:set|delete)\b/i,
+  },
   { path: "alwayson permission", about: "工具权限规则" },
   {
     path: "agent",

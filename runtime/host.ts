@@ -16,7 +16,15 @@ import { children, displayText, hostCommands, menu, groups, usageOf, versionText
 import { inboxItem, inboxItems, taskNumber, type InboxItem } from "./inbox.ts";
 import { heartbeatMs, heartbeatCard, setHeartbeatState } from "./heartbeat.ts";
 import { notes, remember } from "../core/notes.ts";
-import { listMemory } from "../core/memory.ts";
+import {
+  deleteMemory,
+  indexMentionsPath,
+  listMemory,
+  memoryLoadMode,
+  readMemory,
+  suggestMemoryPaths,
+  type MemoryLoadMode,
+} from "../core/memory.ts";
 import { appName, installed, loadApp } from "./registry.ts";
 import { transaction, withOriginSession } from "./db.ts";
 import { complete, type Display, type Host } from "./bridge.ts";
@@ -636,8 +644,67 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     ].filter((item) => item.value.startsWith(typed) && item.value !== prefix.trim());
     return items.length ? items.map((item) => ({ ...item, label: item.value })) : null;
   }
+  function loadModeLabel(mode: MemoryLoadMode): string {
+    if (mode === "full") return "每次对话带全文";
+    if (mode === "summary") return "每次对话带摘要";
+    return "不会自动带上";
+  }
+  function missingMemory(path: string): string {
+    const similar = suggestMemoryPaths(db, path);
+    if (!similar.length) return `未找到记忆：${path}`;
+    return `未找到记忆：${path}。相近的路径：\n${similar.map((p) => `- ${p}`).join("\n")}`;
+  }
   function memory(args: string): Display {
     if (args) {
+      const showMatch = /^show\s+(\S+)$/i.exec(args);
+      if (showMatch) {
+        const path = showMatch[1];
+        const found = readMemory(db, path);
+        if (!found) return missingMemory(path);
+        const rows: Card["rows"] = [
+          { label: "路径", text: found.path },
+          { label: "类型", text: `${found.kind} · ${loadModeLabel(memoryLoadMode(found))}` },
+          { label: "更新", text: new Date(found.updated).toLocaleString("zh-CN") },
+        ];
+        if (found.summary) rows.push({ label: "摘要", text: found.summary });
+        rows.push({ divider: true, label: "全文", text: "" }, { text: found.content });
+        return {
+          title: `Memory · ${found.path}`,
+          badge: found.kind,
+          badgeTone: "brand",
+          rows,
+          hint: `/aoa:alwayson memory delete ${found.path}`,
+        };
+      }
+      const deleteMatch = /^delete\s+(\S+)(?:\s+(\S+))?$/i.exec(args);
+      if (deleteMatch) {
+        const [, path, confirmation] = deleteMatch;
+        const found = readMemory(db, path);
+        if (!found) return missingMemory(path);
+        if (confirmation && confirmation.toLowerCase() !== "confirm") {
+          return usageOf("alwayson memory", "/aoa:");
+        }
+        if (!confirmation) {
+          return {
+            title: `准备删除记忆 · ${found.path}`,
+            badge: "待确认",
+            badgeTone: "warning",
+            rows: [
+              { label: "路径", text: found.path },
+              { label: "类型", text: `${found.kind} · ${loadModeLabel(memoryLoadMode(found))}` },
+              { label: "更新", text: new Date(found.updated).toLocaleString("zh-CN") },
+              { divider: true, label: "将删除以下内容", text: "" },
+              { text: found.content },
+            ],
+            hint: `确认请运行：/aoa:alwayson memory delete ${found.path} confirm`,
+          };
+        }
+        const mentionedInIndex = found.path !== "index.md" && indexMentionsPath(db, found.path);
+        deleteMemory(db, found.path);
+        return mentionedInIndex
+          ? `已删除记忆：${found.path}。\n提示：index.md 中仍提到 ${found.path}，未自动修改，请按需手动更新。`
+          : `已删除记忆：${found.path}。`;
+      }
       const entry = /^set\s+([^\s]{1,80})\s+(.{1,2000})$/u.exec(args);
       if (!entry) return usageOf("alwayson memory", "/aoa:");
       const [, key, value] = entry;
@@ -658,11 +725,34 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     const appNotes = live.flatMap(({ id, notes }) =>
       Object.entries(notes?.list() ?? {}).map(([key, text]) => ({ label: `${id}.${key}`, text })),
     );
-    const agentNotes = listMemory(db).map((entry) => ({
-      label: entry.path,
-      text: entry.summary || entry.kind,
-    }));
-    return memoryCard(coreNotes, [...appNotes, ...agentNotes]);
+    const agentEntries = listMemory(db);
+    const card = memoryCard(coreNotes, appNotes);
+    if (agentEntries.length) {
+      if (card.rows.length === 1 && card.rows[0].label === "记忆") card.rows = [];
+      card.rows.push(
+        { divider: true, label: `${agentName}长期记忆（show 查看全文，delete 删除）`, text: "" },
+        ...agentEntries.map((entry) => ({
+          label: entry.path,
+          text: `[${loadModeLabel(memoryLoadMode(entry))}] ${entry.summary || entry.kind}`,
+        })),
+      );
+      card.badge = `${Object.keys(coreNotes).length + appNotes.length + agentEntries.length} 条`;
+    }
+    return card;
+  }
+  function completeMemory(prefix: string) {
+    const sub = /^(show|delete)\s+(.*)$/i.exec(prefix.trimStart());
+    if (sub) {
+      const verb = sub[1].toLowerCase();
+      const rest = sub[2];
+      return (
+        complete(
+          listMemory(db).map((entry) => entry.path),
+          rest,
+        )?.map((item) => ({ ...item, value: `${verb} ${item.value}` })) ?? null
+      );
+    }
+    return complete(["set ", "show ", "delete "], prefix);
   }
   async function changeGoals(args: string) {
     const work = goalsCommand(db, args);
@@ -775,7 +865,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       },
       complete: (prefix) => host.completeOutbox(prefix),
     },
-    "alwayson memory": { run: memory, complete: (prefix) => complete(["set "], prefix) },
+    "alwayson memory": { run: memory, complete: completeMemory },
     "alwayson permission": { run: permissions },
     agent: { run: agents, complete: completeAgents },
     help: {

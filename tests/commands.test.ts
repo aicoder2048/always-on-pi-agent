@@ -3,6 +3,8 @@ import { writeFileSync } from "node:fs";
 import { test, type TestContext } from "node:test";
 import type { Provider } from "../apps/news/types.ts";
 import { enqueue, mail } from "../runtime/db.ts";
+import { installMemory, readMemory, writeMemory } from "../core/memory.ts";
+import { systemPrompt } from "../core/agent.ts";
 import { workspace } from "./host-fixture.ts";
 
 // 同一条命令，终端加 /aoa:，Telegram 只加 /，意思相同。
@@ -220,9 +222,141 @@ test("输入空格后补全下一级", async (t) => {
   assert.match(await c.remote("/help"), /resend/);
   assert.deepEqual(names("alwayson", ""), ["heartbeat", "wake", "timer", "inbox", "outbox", "memory", "permission"]);
   assert.deepEqual(names("alwayson", "me"), ["memory"]);
-  assert.deepEqual(names("alwayson", "memory "), ["memory set"]);
+  assert.deepEqual(names("alwayson", "memory "), ["memory set", "memory show", "memory delete"]);
   await c.local("bot goal new 了解机器人");
   assert.deepEqual(names("bot", "goal pause "), ["goal pause G1"]);
   assert.ok(names("agent", "")!.includes("log"));
   assert.deepEqual(names("help", ""), ["menu", "version"]);
+});
+
+test("alwayson memory show/delete：看全文、预览确认、删除后提示词更新、提醒 index.md、Telegram 拒绝删除、补全路径", async (t) => {
+  const c = await both(t);
+  installMemory(c.db);
+  await c.local("alwayson memory set likes 恐龙");
+  writeMemory(c.db, {
+    path: "instructions.md",
+    kind: "instructions",
+    summary: "回复规则",
+    content: "ALWAYS_RULE_BODY_UNIQUE",
+    now: Date.UTC(2026, 11, 23, 8, 0, 0),
+  });
+  writeMemory(c.db, {
+    path: "index.md",
+    kind: "index",
+    summary: "记忆目录",
+    content: "参见 notes/old-note.md 获取详情。",
+    now: Date.UTC(2026, 11, 23, 8, 5, 0),
+  });
+  writeMemory(c.db, {
+    path: "notes/old-note.md",
+    kind: "note",
+    summary: "旧笔记摘要",
+    content: "OLD_NOTE_FULL_BODY_123",
+    now: Date.UTC(2026, 11, 23, 8, 10, 0),
+  });
+
+  // 1. 列表标明哪些每次对话都会带上
+  const listCard = await c.local("alwayson memory");
+  assert.match(listCard, /instructions\.md.*每次对话带全文/s);
+  assert.match(listCard, /index\.md.*每次对话带全文/s);
+  assert.match(listCard, /notes\/old-note\.md.*每次对话带摘要/s);
+
+  // 2. show 在终端与 Telegram 都能看全文、类型、更新时间（本地时间格式）
+  const localShow = await c.local("alwayson memory show notes/old-note.md");
+  assert.match(localShow, /notes\/old-note\.md/);
+  assert.match(localShow, /note/);
+  assert.match(localShow, /每次对话带摘要/);
+  assert.match(localShow, /OLD_NOTE_FULL_BODY_123/);
+  assert.ok(localShow.includes(new Date(Date.UTC(2026, 11, 23, 8, 10, 0)).toLocaleString("zh-CN")));
+  assert.doesNotMatch(localShow, /2026-12-23T08:10:00\.000Z/);
+
+  const remoteShow = await c.remote("/alwayson memory show notes/old-note.md");
+  assert.match(remoteShow, /OLD_NOTE_FULL_BODY_123/);
+  assert.match(remoteShow, /note/);
+
+  // 3. 不存在时说明并列出相近路径
+  const missingShow = await c.local("alwayson memory show notes/old");
+  assert.match(missingShow, /没有找到|未找到/);
+  assert.match(missingShow, /notes\/old-note\.md/);
+
+  const missingDelete = await c.local("alwayson memory delete notes/old");
+  assert.match(missingDelete, /没有找到|未找到/);
+  assert.match(missingDelete, /notes\/old-note\.md/);
+
+  // 4. Telegram 拒绝删除
+  const remoteDelete = await c.remote("/alwayson memory delete notes/old-note.md confirm");
+  assert.match(remoteDelete, /请在本机/);
+  assert.ok(readMemory(c.db, "notes/old-note.md"));
+
+  // 5. 终端补全支持 show / delete 路径
+  const complete = (prefix: string) =>
+    (c.h.complete("alwayson", prefix) as { value: string }[] | null)?.map((item) => item.value.trim());
+  assert.ok(complete("memory show ")?.includes("memory show notes/old-note.md"));
+  assert.ok(complete("memory delete ")?.includes("memory delete notes/old-note.md"));
+
+  // 6. delete 不加 confirm 只预览不删除
+  const preview = await c.local("alwayson memory delete notes/old-note.md");
+  assert.match(preview, /OLD_NOTE_FULL_BODY_123/);
+  assert.match(preview, /confirm/);
+  assert.ok(readMemory(c.db, "notes/old-note.md"));
+
+  // 7. delete 加 confirm 真删，提醒 index.md 但不自动改它，且不影响 memory set 偏好
+  const deleted = await c.local("alwayson memory delete notes/old-note.md confirm");
+  assert.match(deleted, /已删除/);
+  assert.match(deleted, /index\.md/);
+  assert.equal(readMemory(c.db, "notes/old-note.md"), undefined);
+  assert.equal(readMemory(c.db, "index.md")?.content, "参见 notes/old-note.md 获取详情。");
+  assert.equal(c.db.prepare("SELECT value FROM notes WHERE key='core.memory.likes'").get()?.value, "恐龙");
+
+  // 8. 删除 instructions.md 后，下一次运行的系统提示词不再包含它
+  assert.match(systemPrompt(c.db, []), /ALWAYS_RULE_BODY_UNIQUE/);
+  await c.local("alwayson memory delete instructions.md confirm");
+  assert.doesNotMatch(systemPrompt(c.db, []), /ALWAYS_RULE_BODY_UNIQUE/);
+});
+
+test("memory load mode label matches actual systemPrompt content (instructions.md / notes/pref.md / rules.md)", async (t) => {
+  const c = await both(t);
+  installMemory(c.db);
+  writeMemory(c.db, {
+    path: "instructions.md",
+    kind: "instructions",
+    content: "REAL_INSTRUCTIONS_BODY",
+    now: Date.UTC(2026, 11, 23, 9, 0, 0),
+  });
+  writeMemory(c.db, {
+    path: "notes/pref.md",
+    kind: "note",
+    summary: "PREF_SUMMARY_ONLY",
+    content: "PREF_FULL_BODY_HIDDEN",
+    now: Date.UTC(2026, 11, 23, 9, 5, 0),
+  });
+  writeMemory(c.db, {
+    path: "rules.md",
+    kind: "instructions",
+    summary: "NON_BASELINE_SUMMARY",
+    content: "NON_BASELINE_RULES_BODY",
+    now: Date.UTC(2026, 11, 23, 9, 10, 0),
+  });
+
+  const list = await c.local("alwayson memory");
+  const prompt = systemPrompt(c.db, []);
+
+  // instructions.md -> 每次对话带全文 & present in systemPrompt
+  assert.match(list, /instructions\.md.*每次对话带全文/);
+  assert.match(await c.local("alwayson memory show instructions.md"), /每次对话带全文/);
+  assert.match(await c.local("alwayson memory delete instructions.md"), /每次对话带全文/);
+  assert.match(prompt, /REAL_INSTRUCTIONS_BODY/);
+
+  // notes/pref.md (note) -> 每次对话带摘要 & summary present / body absent
+  assert.match(list, /notes\/pref\.md.*每次对话带摘要/);
+  assert.match(await c.local("alwayson memory show notes/pref.md"), /每次对话带摘要/);
+  assert.match(prompt, /PREF_SUMMARY_ONLY/);
+  assert.doesNotMatch(prompt, /PREF_FULL_BODY_HIDDEN/);
+
+  // rules.md (kind: instructions, non-baseline path) -> 不会自动带上 & absent from systemPrompt
+  assert.match(list, /rules\.md.*不会自动带上/);
+  assert.match(await c.local("alwayson memory show rules.md"), /不会自动带上/);
+  assert.match(await c.local("alwayson memory delete rules.md"), /不会自动带上/);
+  assert.doesNotMatch(prompt, /NON_BASELINE_RULES_BODY/);
+  assert.doesNotMatch(prompt, /NON_BASELINE_SUMMARY/);
 });

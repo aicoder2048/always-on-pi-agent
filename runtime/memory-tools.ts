@@ -76,7 +76,7 @@ export function createMemoryTools(
       name: "memory_write",
       label: "写入长期记忆",
       description:
-        "新增或更新一条长期记忆（如 note、progress、instructions、index、reported）。单条上限 16KB。",
+        "新增或更新一条长期记忆（如 note、progress、instructions、index、reported）。每次都要遵守的长期指令必须写到 instructions.md，索引写到 index.md，写到其他路径不会自动带上。单条上限 16KB。",
       parameters: Type.Object({
         path: Type.String({ minLength: 1 }),
         kind: MemoryKindSchema,

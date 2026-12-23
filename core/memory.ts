@@ -3,6 +3,8 @@ import { notes as coreNotes } from "./notes.ts";
 
 export type MemoryKind = "instructions" | "index" | "reported" | "note" | "progress";
 
+export type MemoryLoadMode = "full" | "summary" | "none";
+
 export type MemoryEntry = {
   path: string;
   kind: MemoryKind;
@@ -133,10 +135,51 @@ export function listMemory(db: DatabaseSync, kind?: MemoryKind): MemoryEntry[] {
   return (rows as Record<string, unknown>[]).map(toEntry);
 }
 
+export function memoryLoadMode(entry: Pick<MemoryEntry, "path" | "kind">): MemoryLoadMode {
+  if (entry.path === INSTRUCTIONS_PATH || entry.path === INDEX_PATH || entry.path === REPORTED_PATH) {
+    return "full";
+  }
+  if (entry.kind === "note" || entry.kind === "progress") {
+    return "summary";
+  }
+  return "none";
+}
+
+export function isBaselineKind(kind: MemoryKind): boolean {
+  return kind === "instructions" || kind === "index" || kind === "reported";
+}
+
 export function deleteMemory(db: DatabaseSync, path: string): boolean {
   if (!hasTable(db, "agent_memory")) return false;
   const result = db.prepare("DELETE FROM agent_memory WHERE path=?").run(path);
   return Number(result.changes) > 0;
+}
+
+export function suggestMemoryPaths(db: DatabaseSync, query: string, limit = 5): string[] {
+  const q = query.trim().toLowerCase();
+  if (!q || limit <= 0) return [];
+  const scored: Array<{ path: string; score: number }> = [];
+  for (const entry of listMemory(db)) {
+    const p = entry.path.toLowerCase();
+    if (p === q) continue;
+    const base = p.split("/").pop() ?? p;
+    let score = 0;
+    if (p.startsWith(q)) score = 3;
+    else if (base.startsWith(q)) score = 2;
+    else if (p.includes(q) || q.includes(p)) score = 1;
+    if (score > 0) scored.push({ path: entry.path, score });
+  }
+  return scored
+    .sort((a, b) => b.score - a.score || a.path.localeCompare(b.path))
+    .slice(0, limit)
+    .map((item) => item.path);
+}
+
+export function indexMentionsPath(db: DatabaseSync, path: string): boolean {
+  if (!path) return false;
+  const index = readMemory(db, INDEX_PATH);
+  if (!index?.content) return false;
+  return index.content.includes(path);
 }
 
 function truncateChars(text: string, maxChars: number): string {
@@ -197,20 +240,20 @@ export function loadMemoryBaseline(db: DatabaseSync): string {
   const sections: string[] = [];
 
   if (hasTable(db, "agent_memory")) {
-    const instructions = readMemory(db, INSTRUCTIONS_PATH);
-    if (instructions?.content.trim()) {
+    const entries = listMemory(db);
+    const byPath = new Map(entries.map((entry) => [entry.path, entry]));
+
+    const instructions = byPath.get(INSTRUCTIONS_PATH);
+    if (instructions && memoryLoadMode(instructions) === "full" && instructions.content.trim()) {
       sections.push(`### 长期指令 (${INSTRUCTIONS_PATH})\n${instructions.content.trim()}`);
     }
 
-    const index = readMemory(db, INDEX_PATH);
-    if (index?.content.trim()) {
+    const index = byPath.get(INDEX_PATH);
+    if (index && memoryLoadMode(index) === "full" && index.content.trim()) {
       sections.push(`### 记忆索引 (${INDEX_PATH})\n${index.content.trim()}`);
     }
 
-    const indexed = [
-      ...listMemory(db, "note"),
-      ...listMemory(db, "progress"),
-    ];
+    const indexed = entries.filter((entry) => memoryLoadMode(entry) === "summary");
     if (indexed.length > 0) {
       const lines = indexed.map((entry) =>
         entry.summary ? `- ${entry.path}: ${entry.summary}` : `- ${entry.path}`,
@@ -218,8 +261,8 @@ export function loadMemoryBaseline(db: DatabaseSync): string {
       sections.push(`### 可查阅记忆\n${lines.join("\n")}`);
     }
 
-    const reported = readMemory(db, REPORTED_PATH);
-    if (reported?.content.trim()) {
+    const reported = byPath.get(REPORTED_PATH);
+    if (reported && memoryLoadMode(reported) === "full" && reported.content.trim()) {
       sections.push(`### 最近已汇报 (${REPORTED_PATH})\n${reported.content.trim()}`);
     }
   }

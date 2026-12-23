@@ -758,8 +758,14 @@ export async function openSessionHost(opts: HostOptions) {
       rawLabel.toLowerCase().includes(app.toLowerCase());
     const fullLabel = hasAppName ? rawLabel : `${name} · ${rawLabel}`;
     const statusClause = JOB_STATUS_CLAUSES[status] ?? status;
+    const hint =
+      status === "done" || status === "failed"
+        ? `手机发 /alwayson inbox ${id}，终端用 /aoa:alwayson inbox ${id} 查看。`
+        : status === "unknown"
+          ? `请在终端用 /aoa:alwayson inbox ${id} 核对。`
+          : "";
     const prefix = `[系统记录，非用户输入] 任务 #${id}（`;
-    const suffix = `）${statusClause}。`;
+    const suffix = `）${statusClause}。${hint}`;
     const budget = Math.max(1, 200 - Array.from(prefix).length - Array.from(suffix).length);
     const chars = Array.from(fullLabel);
     const label = chars.length > budget ? chars.slice(0, Math.max(0, budget - 1)).join("") + "…" : fullLabel;

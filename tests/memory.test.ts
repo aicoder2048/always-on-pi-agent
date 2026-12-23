@@ -9,11 +9,15 @@ import { remember } from "../core/notes.ts";
 import {
   MAX_MEMORY_BYTES,
   deleteMemory,
+  indexMentionsPath,
   installMemory,
+  isBaselineKind,
   listMemory,
   loadMemoryBaseline,
+  memoryLoadMode,
   readMemory,
   recordReported,
+  suggestMemoryPaths,
   writeMemory,
 } from "../core/memory.ts";
 import { systemPrompt } from "../core/agent.ts";
@@ -345,4 +349,89 @@ test("systemPrompt honors opts.tools when apps have no tools", (t) => {
 
   const withExtraTools = systemPrompt(db, [], { tools: true });
   assert.doesNotMatch(withExtraTools, /没有可调用的工具/);
+});
+
+test("isBaselineKind distinguishes full-body vs summary-only kinds", () => {
+  assert.equal(isBaselineKind("instructions"), true);
+  assert.equal(isBaselineKind("index"), true);
+  assert.equal(isBaselineKind("reported"), true);
+  assert.equal(isBaselineKind("note"), false);
+  assert.equal(isBaselineKind("progress"), false);
+});
+
+test("suggestMemoryPaths returns similar existing paths and respects limit", (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  installMemory(db);
+
+  for (const path of [
+    "instructions.md",
+    "index.md",
+    "notes/user-style.md",
+    "notes/user-goals.md",
+    "notes/study-plan.md",
+    "progress/user-week1.md",
+    "reported.md",
+  ]) {
+    writeMemory(db, { path, kind: "note", content: "x" });
+  }
+
+  const byPrefix = suggestMemoryPaths(db, "notes/user", 5);
+  assert.deepEqual(byPrefix, ["notes/user-goals.md", "notes/user-style.md"]);
+
+  const byBasename = suggestMemoryPaths(db, "style", 5);
+  assert.deepEqual(byBasename, ["notes/user-style.md"]);
+
+  const limited = suggestMemoryPaths(db, "user", 2);
+  assert.equal(limited.length, 2);
+
+  assert.deepEqual(suggestMemoryPaths(db, "zzzz-no-match"), []);
+});
+
+test("indexMentionsPath checks index.md read-only without mutating it", (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  installMemory(db);
+
+  assert.equal(indexMentionsPath(db, "notes/old.md"), false);
+
+  const body = "索引：\n- notes/old.md: 旧笔记\n- notes/keep.md: 保留";
+  writeMemory(db, { path: "index.md", kind: "index", content: body });
+
+  assert.equal(indexMentionsPath(db, "notes/old.md"), true);
+  assert.equal(indexMentionsPath(db, "notes/other.md"), false);
+  assert.equal(readMemory(db, "index.md")?.content, body);
+});
+
+test("createMemoryTools never exposes a delete tool", (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  installMemory(db);
+
+  for (const tool of createMemoryTools(db, { allowWrite: true })) {
+    assert.doesNotMatch(tool.name, /delete|remove/i);
+  }
+});
+
+test("memoryLoadMode matches loadMemoryBaseline exactly for full, summary, and none", () => {
+  assert.equal(memoryLoadMode({ path: "instructions.md", kind: "instructions" }), "full");
+  assert.equal(memoryLoadMode({ path: "index.md", kind: "index" }), "full");
+  assert.equal(memoryLoadMode({ path: "reported.md", kind: "reported" }), "full");
+  assert.equal(memoryLoadMode({ path: "notes/pref.md", kind: "note" }), "summary");
+  assert.equal(memoryLoadMode({ path: "progress/phase1.md", kind: "progress" }), "summary");
+  assert.equal(memoryLoadMode({ path: "rules.md", kind: "instructions" }), "none");
+  assert.equal(memoryLoadMode({ path: "other/index.md", kind: "index" }), "none");
+  assert.equal(memoryLoadMode({ path: "other/reported.md", kind: "reported" }), "none");
+});
+
+test("memory_write tool description states instructions.md and index.md requirement", (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  installMemory(db);
+
+  const writeTool = createMemoryTools(db, { allowWrite: true }).find((tool) => tool.name === "memory_write");
+  assert.ok(writeTool);
+  assert.match(writeTool.description, /instructions\.md/);
+  assert.match(writeTool.description, /index\.md/);
+  assert.match(writeTool.description, /不会自动带上/);
 });
