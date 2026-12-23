@@ -68,6 +68,8 @@ export type AppManifest = {
   version: number;
   capabilities: readonly string[];
   channels: readonly string[];
+  /** 在 Telegram 管理私聊里聊天时也能用的工具。省略时一个都不给。 */
+  remoteTools?: readonly string[];
 };
 
 /**
@@ -147,7 +149,7 @@ export type AppRuntime = {
   agents?(mainModel: string): readonly SubAgentSpec[];
   timers?(): AppTimer[];
   permissions?(): Row[];
-  /** 每次运行主智能体时取工具。远程私聊不给工具。能力 `tools`。 */
+  /** 每次运行主智能体时取工具。远程私聊只给 `remoteTools` 列出的。能力 `tools`。 */
   tools?(attempt: Attempt): ToolDefinition[];
   /** 主智能体的某次输入派出了哪些任务，用来说明中断的运行。 */
   created?(event: number): number[];
@@ -188,7 +190,7 @@ export type AppMail = {
 
 /** 已启用的应用。宿主只遍历这些，不问是哪一个。 */
 export type LiveApp = Pick<AppModule, "id"> &
-  Partial<Pick<AppModule, "capabilities" | "channels">> &
+  Partial<Pick<AppModule, "capabilities" | "channels" | "remoteTools">> &
   AppRuntime & { toolUses?: AppModule["tools"] };
 
 export type AppCommand = (args: string, api: AppApi) => string | Promise<string>;

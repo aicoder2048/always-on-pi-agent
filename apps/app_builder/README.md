@@ -56,9 +56,9 @@ just aoa
 /app_builder review meds    检查一个应用
 ```
 
-`change` 不会追问，要一次说清。做新应用和安装只能在电脑上做，因为装上的代码会直接在青鸟里运行。
+也可以直接跟青鸟聊，做新应用、改应用都行，它会先问清楚。`change` 不会追问，要一次说清。安装只能在电脑上做，因为装上的代码会直接在青鸟里运行。
 
-`change` 后面的文字原样交给 worker，而 worker 能联网，也能读你电脑上的大部分文件。能用你绑定的 Telegram 私聊的人，就能让它做事，所以要保管好手机和 Telegram 账号。
+你在 Telegram 里提的要求会交给 worker，而 worker 能联网，也能读你电脑上的大部分文件。能用你绑定的 Telegram 私聊的人，就能让它做事，所以要保管好手机和 Telegram 账号。
 
 建议存在 `context/apps/app_builder/suggestions.json`。
 

@@ -505,7 +505,7 @@ test("青鸟提的建议等用户决定，同意后才动手，不做的不再�
 test("在 Telegram 里看进度、决定建议，没做成也会收到通知，不能安装", async (t) => {
   install(t);
   const menus: { command: string }[][] = [];
-  const { c, h } = await host(t, "on", true, { AOA_TELEGRAM: "on", AOA_TELEGRAM_CHAT: "off", TELEGRAM_BOT_TOKEN: "123:stub" });
+  const { c, h } = await host(t, "on", true, { AOA_TELEGRAM: "on", AOA_TELEGRAM_CHAT: "on", TELEGRAM_BOT_TOKEN: "123:stub" });
   const { addonReceiver } = await import("../../../runtime/telegram.ts");
   const app = await import("../index.ts");
   const manifest = JSON.parse(readFileSync("apps/app_builder/app.json", "utf8"));
@@ -519,7 +519,7 @@ test("在 Telegram 里看进度、决定建议，没做成也会收到通知，�
     c.telegram(++update, text);
     await c.until(() => assert.match(c.sent.slice(from).join("\n"), reply));
   };
-  await say("/app_builder", /现在没有在做的应用[^]*安装也在电脑上做/);
+  await say("/app_builder", /现在没有在做的应用[^]*安装要在电脑上做/);
   await say("/app_builder suggestions", /没有等你决定的建议/);
 
   // 新建议主动推过来，带 Telegram 能用的命令。
@@ -538,5 +538,11 @@ test("在 Telegram 里看进度、决定建议，没做成也会收到通知，�
   await say("/app_builder change sample_meds 稍后提醒改成 20 分钟", /任务 #\d+.*原话/);
   const job = c.db.prepare("SELECT payload FROM inbox WHERE app='app_builder' AND kind='change' ORDER BY id DESC").get()!;
   assert.equal(JSON.parse(JSON.parse(String(job.payload)).text).change, "稍后提醒改成 20 分钟");
+
+  // 直接聊天也能提交任务。
+  c.replies.push({ tool: "change_app", args: { id: "sample_meds", change: "字大一点", details: [], constraints: [] } }, "交给后台了");
+  await say("把那个药的提醒字放大些吧，看不清", /交给后台了/);
+  assert.deepEqual(c.requests[0].tools?.map((tool) => tool.function.name).sort(), ["build_app", "change_app", "drop_suggestion", "suggest_change"]);
+  assert.match(JSON.stringify(c.requests[1].messages.at(-1)), /任务 #\d+/);
   await h.close();
 });

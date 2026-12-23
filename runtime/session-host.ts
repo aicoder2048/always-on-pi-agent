@@ -114,12 +114,14 @@ export async function openSessionHost(opts: HostOptions) {
           model: ctx.model,
           thinkingLevel: pi.getThinkingLevel(),
           systemPrompt: systemPrompt(db, apps),
-          tools: remoteSession(attempt.sessionId) ? [] : tools,
+          tools,
         };
       },
     }));
   /** 本次运行的提示词和工具。读不出或与登记不符的应用本次缺席，不影响对话。 */
   function equip(attempt: Attempt) {
+    // 远程私聊只给应用明确开放的工具，提示词里也只说有这些。
+    const isRemote = remoteSession(attempt.sessionId);
     const tools: ToolDefinition[] = [];
     const apps = live.map((app) => {
       try {
@@ -130,8 +132,13 @@ export async function openSessionHost(opts: HostOptions) {
         const names = own.map((tool) => tool.name).sort();
         if (names.join() !== Object.keys(app.toolUses ?? {}).sort().join())
           throw new Error(`${app.id} 的工具与登记不一致，本次不提供`);
-        tools.push(...own);
-        return ready;
+        if (!isRemote) {
+          tools.push(...own);
+          return ready;
+        }
+        const open = new Set(app.remoteTools);
+        tools.push(...own.filter(({ name }) => open.has(name)));
+        return { ...ready, toolUses: Object.fromEntries(Object.entries(app.toolUses ?? {}).filter(([name]) => open.has(name))) };
       } catch (error) {
         opts.report?.(error);
         return { ...app, prompt: undefined, toolUses: undefined };

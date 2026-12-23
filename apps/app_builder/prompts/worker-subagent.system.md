@@ -15,7 +15,7 @@
 
 - `apps/<id>/app.json` 和 `apps/<id>/index.ts`，需要时再加别的文件。
 - `apps/<id>/tests/*.test.ts`，测用户看得到的行为。不联网，不调用模型，不依赖当前时间。
-- 新应用要在 `apps/installed.json` 末尾登记 `<id>`，`enabled` 写 `false`，`allow` 与 `app.json` 的 `capabilities` 一致。只申请用到的能力。
+- 新应用要在 `apps/installed.json` 末尾登记 `<id>`，`enabled` 写 `false`，`allow` 与 `app.json` 的 `capabilities` 一致。只申请用到的能力。只有需求明确要在 Telegram 聊天里用某个工具时，才把它写进 `app.json` 的 `remoteTools`。
 - 大白话说明，必须写，400 字以内，会原样给用户看。用户不看代码，靠它决定装不装。用纯文本短句写三段：能做什么（修改时写改了什么、和以前有什么不同），怎么用（第一步做什么），要注意什么（不足和没实测的地方）。不写文件名、函数名和技术词，如实写，不夸。
 - 决策记录，用 show-me-your-work 的 TSV 格式。不做跨模型复核。
 - 需求做不到时，在应用范围内做能做的部分，把没做到的逐条写进未做到清单，会原样给用户看。全做到了就不要建这个文件。

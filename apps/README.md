@@ -100,7 +100,7 @@ export function start({ api }: AppHost): AppRuntime {
 | `web` | 返回 `web: { page, snapshot, act }`，用 `/aoa:<标识> open` 打开本机网页 |
 | `mail` | 返回 `mail`。`describe` 写未读清单里的一行，`card` 写打开时的卡片 |
 | `deliver` | 输出主动送达，需同时有 `mail`。见下节 |
-| `tools` | 导出 `tools: { 名称: 用途 }`，并返回同名的 `tools(attempt)`。两边不一致时本次不提供。Telegram 私聊没有工具 |
+| `tools` | 导出 `tools: { 名称: 用途 }`，并返回同名的 `tools(attempt)`。两边不一致时本次不提供。Telegram 私聊默认没有工具，在 `app.json` 里用 `remoteTools: ["名称"]` 逐个开放。能用你绑定的私聊的人就能让它们做事，只开放你放心的 |
 | `goals` | 返回 `goals`，让用户能为目标授权。见 `GoalApp` |
 | `model` | `host.models`，自行调用模型 |
 | `database` | `host.db`，管理自己的表 |

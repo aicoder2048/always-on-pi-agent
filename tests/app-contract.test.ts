@@ -233,3 +233,37 @@ test("实际工具与登记不一致，或提示词读不出，只让这个应�
   assert.equal(c.requests[1].tools?.length ?? 0, 0);
   assert.match(c.notices.join("\n"), /提示词读不出/);
 });
+
+test("Telegram 聊天只给应用明确开放的工具，本机聊天不受影响", async (t) => {
+  const source = `
+    import { defineTool } from "@earendil-works/pi-coding-agent";
+    export const tools = { look: "看", burn: "烧" };
+    const make = (name) => defineTool({ name, label: name, description: name, parameters: { type: "object", properties: {} },
+      async execute() { return { content: [{ type: "text", text: name + " 好了" }], details: {} }; } });
+    export const start = () => ({ tools: () => [make("look"), make("burn")] });`;
+  const c = workspace(
+    t,
+    { AOA_WORDS: "off", AOA_TELEGRAM: "on", AOA_TELEGRAM_CHAT: "on", TELEGRAM_BOT_TOKEN: "123:stub" },
+    { kiln: { allow: ["tools"], manifest: { remoteTools: ["look"] }, source } },
+  );
+  writeFileSync("context/channels.json", JSON.stringify({ telegram: { chatIds: ["7"], notify: true } }));
+  const h = await c.boot();
+  const names = (i: number) => c.requests[i].tools?.map((tool) => tool.function.name).sort() ?? [];
+  c.replies.push({ tool: "look", args: {} }, "看过了");
+  c.telegram(1, "窑里今天怎么样呀");
+  await c.until(() => assert.ok(c.sent.includes("看过了"), c.sent.join("\n")));
+  assert.deepEqual(names(0), ["look"]);
+  assert.match(JSON.stringify(c.requests[1].messages.at(-1)), /look 好了/);
+  c.replies.push("在");
+  h.input("你好");
+  await c.until(() => assert.equal(c.requests.length, 3));
+  assert.deepEqual(names(2), ["burn", "look"]);
+  assert.match(await h.command("alwayson", "permission"), /Telegram 聊天可用　look/);
+  await h.close();
+});
+
+test("remoteTools 里写了没登记的工具，不启动这个应用", async (t) => {
+  const c = workspace(t, { AOA_WORDS: "off" }, { kiln: { allow: [], manifest: { remoteTools: ["ghost"] }, source: "export const start = () => ({});" } });
+  const h = await c.boot();
+  assert.match(await h.command("help"), /Kiln[^}]*启动失败.*ghost/);
+});

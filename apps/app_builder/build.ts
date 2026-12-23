@@ -19,7 +19,7 @@ const home = import.meta.dirname;
 const rounds = 2;
 const checkTimeout = 10 * 60_000;
 
-const Manifest = Type.Object({ id: Type.String(), version: Type.Integer(), capabilities: Type.Array(Type.String()), channels: Type.Array(Type.String()) });
+const Manifest = Type.Object({ id: Type.String(), version: Type.Integer(), capabilities: Type.Array(Type.String()), channels: Type.Array(Type.String()), remoteTools: Type.Optional(Type.Array(Type.String())) });
 
 export type Report = {
   id: string;
@@ -38,6 +38,8 @@ export type Report = {
   checks: { name: string; ok: boolean }[];
   /** 应用清单声明的渠道。 */
   channels?: string[];
+  /** 在 Telegram 聊天里也能用的工具。 */
+  remoteTools?: string[];
   /** 装上后会有的各项修改，含接着往下改的那几份。 */
   includes?: string[];
   /** worker 用大白话写的说明。 */
@@ -257,6 +259,7 @@ async function produce(
     const manifest = await inspect(repo, id, signal);
     report.allow = manifest.capabilities;
     report.channels = manifest.channels;
+    report.remoteTools = manifest.remoteTools ?? [];
     report.summary = existsSync(summary) ? readFileSync(summary, "utf8").trim().slice(0, 1500) : "";
     if (!report.summary) throw new Error(`没有写大白话说明 ${summary}`);
     if (old && manifest.version !== old.version) throw new Error(`app.json 的 version 应保持 ${old.version}，改了就不能退回旧版`);
@@ -332,6 +335,7 @@ function delivery(report: Report, dir: string, formal: string, touched: boolean,
     before ? "要多给它的权限" : "要给它的权限",
     ...list(added.length ? added.map(explain) : ["没有"]),
     ...(channels.length ? [`${before ? "声明的渠道有变化" : "声明的渠道"}　${channels.join("、")}`] : []),
+    ...(report.remoteTools?.length ? [`在 Telegram 聊天里也能用的工具　${report.remoteTools.join("、")}`] : []),
     "",
     "程序自动检查代码（只看写法，不保证安全）",
     ...list(risks!),

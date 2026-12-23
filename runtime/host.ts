@@ -576,7 +576,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
   function permissions() {
     const tools = toolNames(live);
     return hostPermissionsCard({
-      mainTools: tools ? `${tools}（仅派单至 Inbox）` : "主 Agent 无工具。应用工具已停用，原审批保留。",
+      mainTools: tools ? `${tools}（仅派单至 Inbox） · Telegram 聊天可用　${live.flatMap(({ remoteTools = [] }) => remoteTools).join(" · ") || "无"}` : "主 Agent 无工具。应用工具已停用，原审批保留。",
       waitingCount: waitingApprovals().length,
       appSections: live.flatMap(({ id, permissions }) =>
         permissions ? [{ title: "应用权限 · " + appName(id), rows: permissions() }] : [],

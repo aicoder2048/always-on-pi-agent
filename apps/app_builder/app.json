@@ -3,5 +3,6 @@
   "name": "应用生成器",
   "version": 1,
   "capabilities": ["jobs", "mail", "deliver", "tools", "telegram"],
-  "channels": ["tui", "telegram"]
+  "channels": ["tui", "telegram"],
+  "remoteTools": ["build_app", "change_app", "suggest_change", "drop_suggestion"]
 }

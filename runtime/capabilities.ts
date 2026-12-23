@@ -128,6 +128,8 @@ export function openApp(
   for (const name of guarded)
     if (own[name] && !app.capabilities.includes(name)) throw new Error(app.id + " 未获准使用 " + name);
   if (!own.tools !== !app.tools) throw new Error(app.id + " 登记的工具与 start 返回的不一致");
+  const unknown = (app.remoteTools ?? []).filter((name) => !Object.hasOwn(app.tools ?? {}, name));
+  if (unknown.length) throw new Error(app.id + " 的 remoteTools 里有没登记的工具 " + unknown.join("、"));
   const actions = own.telegram?.actions ?? [];
   const ids = [...actions.map(({ id }) => id), ...(app.telegramActions ?? []).map(({ id }) => `${app.id}.${id}`)];
   if (
@@ -183,6 +185,7 @@ export function openApp(
     capabilities: app.capabilities,
     channels: app.channels,
     toolUses: app.tools,
+    remoteTools: app.remoteTools,
     api,
     run(command: string, args: string) {
       const handler = app.commands?.[command];
