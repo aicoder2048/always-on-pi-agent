@@ -358,6 +358,52 @@ test("后一份还在做时先装了前一份，之后能直接换成后一份�
   assert.equal(current(), source);
 });
 
+test("先装了前一份再提修改，没装的那份照样带上", async (t) => {
+  install(t);
+  const source = current();
+  await change(ask("甲"), never);
+  sh("just install-app sample_meds");
+  // 乙 做好时 甲 已经装上，丙 要接着 乙 改。
+  await change(ask("乙"), never);
+  assert.match(await change(ask("丙"), never), /1\. 乙\n  2\. 丙/);
+  sh("just install-app sample_meds");
+  assert.equal(current(), source + "// 甲\n// 乙\n// 丙\n");
+});
+
+test("做的时候只装了前一份，后面的修改只列没装的", async (t) => {
+  install(t);
+  const source = current();
+  await change(ask("甲"), never);
+  await change(ask("乙"), never);
+  const [, first] = readdirSync(runs).filter((name) => name.startsWith("sample_meds-")).sort().reverse();
+  git(formal, "apply", join(runs, first, "app.patch"));
+  const text = await change(ask("丙"), never);
+  assert.match(text, /1\. 乙\n  2\. 丙/);
+  assert.doesNotMatch(text, /甲/);
+  sh("just install-app sample_meds");
+  assert.equal(current(), source + "// 甲\n// 乙\n// 丙\n");
+});
+
+test("同时做的两个新应用，先后装、先后撤都不冲突，登记文件一字不差地复原", async () => {
+  const list = readFileSync("apps/installed.json", "utf8");
+  const other = `for (const [name, text] of Object.entries({
+    "app.json": JSON.stringify({ id: "sample_tea", name: "喝茶", version: 1, capabilities: ["jobs"], channels: ["tui"] }),
+    "index.ts": 'export const tasks = { sip: () => "喝" };\\n',
+    "tests/sample_tea.test.ts": 'import { test } from "node:test";\\ntest("喝", () => {});\\n',
+  })) { fs.mkdirSync("apps/sample_tea/tests", { recursive: true }); fs.writeFileSync("apps/sample_tea/" + name, text); }
+  summary("喝茶");`;
+  const tea = JSON.stringify({ ...JSON.parse(request(other)), id: "sample_tea", name: "喝茶" });
+  await Promise.all([build(request("app()"), never), build(tea, never)]);
+  const ids = () => JSON.parse(readFileSync("apps/installed.json", "utf8")).map(({ id }: { id: string }) => id).filter((id: string) => id.startsWith("sample"));
+  sh("just install-app sample_tea");
+  sh("just install-app sample_meds");
+  assert.deepEqual(ids(), ["sample_tea", "sample_meds"]);
+  sh("just install-app sample_tea --undo");
+  assert.deepEqual(ids(), ["sample_meds"]);
+  sh("just install-app sample_meds --undo");
+  assert.equal(readFileSync("apps/installed.json", "utf8"), list);
+});
+
 test("修改时没有改动、改了数据版本、动了别的应用，都不交付", async (t) => {
   install(t);
   const touch = 'summary("改了"); fs.appendFileSync("apps/sample_meds/index.ts", "// x\\n");';
@@ -545,4 +591,23 @@ test("在 Telegram 里看进度、决定建议，没做成也会收到通知，�
   assert.deepEqual(c.requests[0].tools?.map((tool) => tool.function.name).sort(), ["build_app", "change_app", "drop_suggestion", "suggest_change"]);
   assert.match(JSON.stringify(c.requests[1].messages.at(-1)), /任务 #\d+/);
   await h.close();
+});
+
+test("说清在做什么、谁在等，重启后接着做被打断的", async (t) => {
+  install(t);
+  const { c, h } = await host(t, "on", true);
+  const wait = ask("甲", { details: ["setInterval(() => {}, 1000)"] });
+  await h.close();
+  const add = c.db.prepare("INSERT INTO inbox(app,kind,payload,status,created,updated) VALUES('app_builder',?,?,'pending',1,1)");
+  add.run("change", JSON.stringify({ text: wait }));
+  add.run("change", JSON.stringify({ text: wait }));
+  add.run("build", JSON.stringify({ text: JSON.stringify({ ...JSON.parse(request("setInterval(() => {}, 1000)")), id: "sample_tea", name: "喝茶" }) }));
+  const states = () => c.db.prepare("SELECT status, attempts FROM inbox ORDER BY id").all().map(({ status, attempts }) => `${status}${attempts}`).join(" ");
+  let again = await c.boot();
+  await c.until(() => assert.equal(states(), "running1 pending0 running1"));
+  await again.close();
+  again = await c.boot();
+  await c.until(() => assert.equal(states(), "running2 pending0 running2"));
+  assert.match(await again.command("app_builder"), /正在做：修改吃药提醒，已 0 分钟、新应用喝茶，已 0 分钟；等待：修改吃药提醒/);
+  await again.close();
 });

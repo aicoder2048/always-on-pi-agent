@@ -1,7 +1,7 @@
 import { accessSync, constants } from "node:fs";
 import { delimiter, join } from "node:path";
 import { defineTool } from "@earendil-works/pi-coding-agent";
-import { readModel, type AppApi, type AppHost, type AppRuntime, type AppTelegramAction } from "../../runtime/app-api.ts";
+import { readModel, type AppApi, type AppHost, type AppQueue, type AppRuntime, type AppTelegramAction } from "../../runtime/app-api.ts";
 import { Type } from "typebox";
 import { build, change, reports } from "./build.ts";
 import { appName } from "./installed.ts";
@@ -13,21 +13,30 @@ import { modelPath } from "./worker.ts";
 type Submit = Pick<AppApi, "submit">;
 /** 用户点名要看的应用，下次轮询时去看。 */
 let asked: string | undefined;
-/** 正在做的一项。 */
-let working: { name: string; since: number } | undefined;
 /** 没做成的原因，下次轮询时告诉用户。任务失败不会自己产生消息。 */
 let failures: string[] = [];
 
-async function track(name: string, signal: AbortSignal, run: () => Promise<string>) {
-  working = { name, since: Date.now() };
+async function track(signal: AbortSignal, run: () => Promise<string>) {
   try {
     return await run();
   } catch (error) {
     if (!signal.aborted) failures.push((error as Error).message);
     throw error;
-  } finally {
-    working = undefined;
   }
+}
+
+/** 做应用的任务，说清在做什么、谁在等。没有时返回 undefined。 */
+function progress(api: Pick<AppApi, "queue">) {
+  const jobs = api.queue().filter(({ kind }) => kind === "build" || kind === "change");
+  if (!jobs.length) return;
+  const title = (kind: string, text: string) => {
+    const { id, name } = JSON.parse(text);
+    return kind === "build" ? `新应用${name}` : `修改${appName(id)}`;
+  };
+  const doing = jobs.filter(({ running }) => running)
+    .map(({ kind, text, since }) => `${title(kind, text)}，已 ${Math.floor((Date.now() - since) / 60_000)} 分钟`);
+  const waiting = jobs.filter(({ running }) => !running).map(({ kind, text }) => title(kind, text));
+  return [doing.length && "正在做：" + doing.join("、"), waiting.length && "等待：" + waiting.join("、")].filter(Boolean).join("；");
 }
 
 /** 一条建议和答复办法。`entries` 是各渠道的命令入口。 */
@@ -45,11 +54,13 @@ export const tools = {
   drop_suggestion: "用户说不做时，划掉一条建议。",
 };
 export const tasks = {
-  build: (text: string, signal: AbortSignal) => track(JSON.parse(text).name, signal, () => build(text, signal)),
+  build: (text: string, signal: AbortSignal) => track(signal, () => build(text, signal)),
   async change(text: string, signal: AbortSignal) {
     try {
-      return await track("修改" + appName(JSON.parse(text).id), signal, () => change(text, signal));
+      return await track(signal, () => change(text, signal));
     } catch (error) {
+      // 退出时被打断的，重启后会接着做。
+      if (signal.aborted) throw error;
       // 没改成，建议退回待定，用户可以再同意一次。
       const { suggestion } = JSON.parse(text);
       if (suggestion) suggestions.settle(suggestion, "待定");
@@ -58,6 +69,12 @@ export const tasks = {
   },
   suggest: (text: string) => text,
   failure: (text: string) => text,
+};
+/** 同一个应用的修改要接着上一份往下改，所以排一队。不同应用互不相干，可以同时做。通知不用等。 */
+export const queue: AppQueue = {
+  resume: ["build", "change"],
+  limit: 2,
+  lane: (kind, text) => (kind === "build" || kind === "change" ? JSON.parse(text).id : undefined),
 };
 export const jobLabels = {
   build: "应用生成器 → 生成应用",
@@ -184,12 +201,12 @@ function command(args: string, api: Submit, entry: string): string | undefined {
 }
 
 /** Telegram 里不带参数时看到的概况。手机上看不了目录，也不能安装。 */
-function overview() {
+function overview(api: AppApi) {
   const waiting = suggestions.pending().length;
-  const list = reports().slice(0, 5).map(({ id, name, kind, ok, created }) =>
-    `${ok ? "✅" : "❌"} ${new Date(created).toLocaleString("zh-CN")} ${kind === "change" ? "修改" : "新建"} ${name}（${id}）`);
+  const list = reports().slice(0, 5).map(({ id, name, kind, ok, reason, created }) =>
+    `${ok ? "✅" : reason === "已中止" ? "⏸ 被重启打断" : "❌"} ${new Date(created).toLocaleString("zh-CN")} ${kind === "change" ? "修改" : "新建"} ${name}（${id}）`);
   return [
-    working ? `正在做　${working.name}，已 ${Math.floor((Date.now() - working.since) / 60_000)} 分钟` : "现在没有在做的应用",
+    progress(api) ?? "现在没有在做的应用",
     `等你决定的建议　${waiting} 条${waiting ? "，用 /app_builder suggestions 查看" : ""}`,
     ...(list.length ? ["", "最近的结果", ...list] : []),
     "",
@@ -206,7 +223,7 @@ export const telegramActions: AppTelegramAction[] = [
   {
     id: "overview", description: "做应用的进度和结果，suggestions 看建议", risk: "read",
     keywords: ["应用进度", "看看应用进度"], examples: ["应用进度"],
-    run: (args, api) => (args ? remote("")(args, api) : overview()),
+    run: (args, api) => (args ? remote("")(args, api) : overview(api)),
   },
   {
     id: "suggestions", subcommand: "suggestions", description: "等你决定的改进建议", risk: "read",
@@ -261,6 +278,8 @@ export function start({ api, signal }: AppHost): AppRuntime {
       },
     ],
     summary() {
+      const doing = progress(api);
+      if (doing) return doing;
       const list = reports();
       const waiting = suggestions.pending().length;
       const made = list.length ? `做过 ${list.length} 次，成功 ${list.filter(({ ok }) => ok).length} 次` : "还没有生成过应用";

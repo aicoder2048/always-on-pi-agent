@@ -117,6 +117,8 @@ export function start({ api }: AppHost): AppRuntime {
 
 `deliver` 管的是宿主代为展示和推送。获准 `sessions` 的应用可以用 `mail.deliver()` 自行决定何时在终端展示，Words 就是这样，它的题单和批改不会推到 Telegram。准许 `sessions` 就等于允许它自己弹出内容。
 
+任务默认一次只做一项。耗时长的可以导出 `queue`，写明哪些能同时做、重启后哪些要重做，见 `AppQueue`。
+
 宿主没有通用定时。到点提醒由应用在 `poll()` 中判断，再用 `api.submit()` 提交任务，任务结果就是提醒内容。
 
 ## 接入 Telegram

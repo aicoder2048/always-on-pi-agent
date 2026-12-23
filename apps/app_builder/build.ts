@@ -12,6 +12,7 @@ import { Value } from "typebox/value";
 import { appName } from "./installed.ts";
 import { parseChange, parseRequest, type Change, type Request } from "./request.ts";
 import { run, type Sandbox } from "./sandbox.ts";
+import { exceptList, granted, listPath, permit, register } from "./registry.ts";
 import { describe, explain, scan } from "./scan.ts";
 import { runPi } from "./worker.ts";
 
@@ -36,6 +37,8 @@ export type Report = {
   /** 建议准许的能力，即应用清单声明的能力。 */
   allow: string[];
   checks: { name: string; ok: boolean }[];
+  /** 装上时要新准许的能力，撤销时收回。 */
+  added?: string[];
   /** 应用清单声明的渠道。 */
   channels?: string[];
   /** 在 Telegram 聊天里也能用的工具。 */
@@ -65,22 +68,6 @@ export function reports(): (Report & { dir: string })[] {
 
 /** 装过的结果留下这个记号。之后即使撤销，也不算还没装，新的修改不会再带上它。 */
 export const installedMark = (dir: string) => join(dir, "installed");
-
-/** 做好了但还没装的最近一份修改。`fits` 判断 patch 能不能套在正式目录上。 */
-async function waiting(id: string, formal: string, signal: AbortSignal) {
-  const last = reports().find((report) => report.ok && report.id === id);
-  if (last?.kind !== "change" || existsSync(installedMark(last.dir))) return;
-  const patch = join(last.dir, "app.patch");
-  if (!existsSync(patch)) return;
-  try {
-    await git(formal, signal, "apply", "--check", patch);
-  } catch {
-    signal.throwIfAborted();
-    // 已经装上，或装着的代码又变过，都从装着的版本改起。
-    return;
-  }
-  return { patch, includes: last.includes ?? [(last.request as Change).change] };
-}
 
 /** 不读用户的 git 配置，免得 diff 前缀、钩子等设置影响 patch。 */
 async function git(cwd: string, signal: AbortSignal, ...args: string[]) {
@@ -136,22 +123,50 @@ async function inspect(repo: string, id: string, signal: AbortSignal) {
   return manifest;
 }
 
-/** 在末尾加一项，其余文字不动。 */
-function register(path: string, id: string, allow: string[]) {
-  const entry = `{ "id": "${id}", "enabled": false, "allow": [${allow.map((name) => JSON.stringify(name)).join(", ")}] }`;
-  const text = readFileSync(path, "utf8").replace(/\s*\]\s*$/, "");
-  writeFileSync(path, `${text}${text.trim() === "[" ? "" : ","}\n  ${entry}\n]\n`);
-}
-
-/** 只在缺能力时补上，启停和其余文字不动。 */
-function permit(path: string, id: string, needed: string[]) {
-  const text = readFileSync(path, "utf8");
-  const { allow } = JSON.parse(text).find((entry: { id: string }) => entry.id === id);
-  if (needed.every((name) => allow.includes(name))) return;
-  const list = [...new Set([...allow, ...needed])].map((name) => JSON.stringify(name)).join(", ");
-  const entry = new RegExp(`("id":\\s*"${id}"[^}]*?"allow":\\s*)\\[[^\\]]*\\]`);
-  if (!entry.test(text)) throw new Error(`apps/installed.json 里 ${id} 一项的写法认不出来`);
-  writeFileSync(path, text.replace(entry, (_, head) => `${head}[${list}]`));
+/**
+ * 把做好、还没装的最近一份修改套进副本，接着往下改。副本此时与正式目录一致。
+ * 用户只装了它所包含的前几份时，先退掉再套，结果只含没装的那几项。
+ */
+async function stack(id: string, repo: string, signal: AbortSignal): Promise<string[]> {
+  const made = reports().filter((report) => report.ok && report.id === id && existsSync(join(report.dir, "app.patch")));
+  const [last, ...earlier] = made;
+  if (last?.kind !== "change" || existsSync(installedMark(last.dir))) return [];
+  const items = (report: Report) => report.includes ?? [(report.request as Change).change];
+  const apply = (report: { dir: string }, ...args: string[]) =>
+    git(repo, signal, "apply", exceptList, ...args, join(report.dir, "app.patch"));
+  const fits = async (report: { dir: string }, ...args: string[]) => {
+    try {
+      await apply(report, "--check", ...args);
+      return true;
+    } catch {
+      signal.throwIfAborted();
+      return false;
+    }
+  };
+  let skip = 0;
+  if (!(await fits(last))) {
+    const all = items(last);
+    let before: (typeof made)[number] | undefined;
+    for (const report of earlier) {
+      const part = report.kind === "change" ? items(report) : [];
+      if (part.length && part.length < all.length && part.every((item, i) => item === all[i]) && (await fits(report, "-R"))) {
+        before = report;
+        break;
+      }
+    }
+    // 已经装上，或装着的代码又变过，都从装着的版本改起。
+    if (!before) return [];
+    await apply(before, "-R");
+    if (!(await fits(last))) {
+      await apply(before);
+      return [];
+    }
+    skip = items(before).length;
+  }
+  await apply(last);
+  permit(join(repo, listPath), id, last.allow);
+  await commit(repo, signal);
+  return items(last).slice(skip);
 }
 
 type Options = { timeoutMs?: number };
@@ -192,6 +207,8 @@ async function produce(
 
   /** 副本里与正式目录一致的那个提交。 */
   let installedAt = "";
+  /** 用户已经准许的能力。 */
+  let allowed: string[] = [];
   /** 装着的版本的样子，新建时没有。 */
   let old: (Static<typeof Manifest> & { risks: ReturnType<typeof scan> }) | undefined;
 
@@ -258,6 +275,7 @@ async function produce(
       throw new Error(`没有生成 apps/${id}/app.json\n${worker.detail}`);
     const manifest = await inspect(repo, id, signal);
     report.allow = manifest.capabilities;
+    report.added = report.allow.filter((name) => !allowed.includes(name));
     report.channels = manifest.channels;
     report.remoteTools = manifest.remoteTools ?? [];
     report.summary = existsSync(summary) ? readFileSync(summary, "utf8").trim().slice(0, 1500) : "";
@@ -275,18 +293,14 @@ async function produce(
     await clone(formal, repo, modules, signal);
     report.base = (await git(repo, signal, "rev-parse", "HEAD")).trim();
     await carry(formal, repo, signal);
+    allowed = granted(join(repo, listPath), id);
     installedAt = (await git(repo, signal, "rev-parse", "HEAD")).trim();
     if (kind === "change") {
       const manifest = manifestOf(repo, id);
       if (!Value.Check(Manifest, manifest)) throw new Error(`apps/${id}/app.json 有误`);
       old = { ...manifest, risks: scan(join(repo, "apps", id)) };
       const { change, fresh } = request as Change;
-      const last = fresh ? undefined : await waiting(id, formal, signal);
-      if (last) {
-        await git(repo, signal, "apply", last.patch);
-        await commit(repo, signal);
-      }
-      report.includes = [...(last?.includes ?? []), change];
+      report.includes = [...(fresh ? [] : await stack(id, repo, signal)), change];
     }
     let previous = "这是第一轮。";
     for (let round = 1; ; round++) {

@@ -79,6 +79,8 @@ export type AppModule = Omit<AppManifest, "name"> & {
   /** 命令在挂载扩展时登记，那时应用还没启动。值为函数时直接执行，为说明时交给 `run`。 */
   commands?: Record<string, AppCommand | { description: string }>;
   tasks?: Record<string, AppTask>;
+  /** 任务怎么排队。省略时一次只做一项，中断的不重做。 */
+  queue?: AppQueue;
   /** 任务来源说明，键为 `种类` 或更具体的 `种类:来源`。 */
   jobLabels?: Record<string, string>;
   /** 交给主智能体的工具和用途，与 `AppRuntime.tools` 实际给出的一致。能力 `tools`。 */
@@ -195,6 +197,14 @@ export type LiveApp = Pick<AppModule, "id"> &
 
 export type AppCommand = (args: string, api: AppApi) => string | Promise<string>;
 export type AppTask = (text: string, signal: AbortSignal) => string | Promise<string>;
+export type AppQueue = {
+  /** 重启后重做被打断的任务种类。只写做两遍也没有坏处的。做过三次仍没做完，就交给用户核对。 */
+  resume?: readonly string[];
+  /** 最多同时做几项。 */
+  limit: number;
+  /** 同一队的按先后一项项做，不同队的可以同时做。返回 undefined 的马上做，不占名额。 */
+  lane(kind: string, text: string): string | undefined;
+};
 /** `page` 是应用网页中调整这项计划的栏目。 */
 export type AppTimer = { label: string; text: string; page?: string };
 export type AppSummary =

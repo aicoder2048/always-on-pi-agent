@@ -267,3 +267,48 @@ test("remoteTools 里写了没登记的工具，不启动这个应用", async (t
   const h = await c.boot();
   assert.match(await h.command("help"), /Kiln[^}]*启动失败.*ghost/);
 });
+
+// 任务内容是「队:名字」，没有队的写「名字」。放行文件出现才做完。
+const kiln = {
+  allow: ["jobs"],
+  source: `
+    import { existsSync } from "node:fs";
+    export const commands = { fire: { description: "烧" } };
+    export const tasks = { async fire(text, signal) {
+      while (!existsSync("context/done-" + text.replace(":", "-"))) {
+        if (signal.aborted) throw new Error("停了");
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      return "好了";
+    } };
+    export const queue = { resume: ["fire"], limit: 2, lane: (_, text) => text.includes(":") ? text.split(":")[0] : undefined };
+    export const start = ({ api }) => ({ run: (_, args) => "任务 #" + api.submit("fire", args) });`,
+};
+
+test("声明了 queue 的应用，同队按先后做，不同队同时做，不超过上限", async (t) => {
+  const c = workspace(t, { AOA_WORDS: "off" }, { kiln });
+  const h = await c.boot();
+  const states = () => c.db.prepare("SELECT status FROM inbox ORDER BY id").all().map(({ status }) => status).join(" ");
+  for (const text of ["a:1", "a:2", "b:1", "c:1", "零活"]) await h.command("kiln", "fire " + text);
+  await c.until(() => assert.equal(states(), "running pending running pending running"));
+  writeFileSync("context/done-b-1", "");
+  // b 做完空出一个名额。a 的第二项要等第一项，所以轮到 c。
+  await c.until(() => assert.equal(states(), "running pending done running running"));
+  writeFileSync("context/done-a-1", "");
+  await c.until(() => assert.equal(states(), "done running done running running"));
+  await h.close();
+});
+
+test("声明了 resume 的任务，重启后重做，做过三次就交给人核对", async (t) => {
+  const c = workspace(t, { AOA_WORDS: "off" }, { kiln });
+  const job = () => c.db.prepare("SELECT status, attempts FROM inbox").get()!;
+  let h = await c.boot();
+  await h.command("kiln", "fire a:1");
+  for (const attempts of [1, 2, 3]) {
+    await c.until(() => assert.deepEqual({ ...job() }, { status: "running", attempts }));
+    await h.close();
+    h = await c.boot();
+  }
+  assert.deepEqual({ ...job() }, { status: "unknown", attempts: 3 });
+  await h.close();
+});

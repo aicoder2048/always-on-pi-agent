@@ -143,6 +143,18 @@ export function claim(db: DB, app: string, kind?: string | readonly string[]) {
     .get(now, app, kinds, kinds, now) as Job | undefined;
 }
 
+/** 领取指定的一项。已被领走时返回空。 */
+export function claimJob(db: DB, app: string, id: number) {
+  const now = Date.now();
+  return db
+    .prepare(
+      `UPDATE inbox SET status='running', attempts=attempts+1, updated=?
+      WHERE id=? AND app=? AND status='pending' AND retry_at<=?
+      RETURNING id, payload, grants, attempts, failures, missed`,
+    )
+    .get(now, id, app, now) as Job | undefined;
+}
+
 export function updateJob(
   db: DB,
   app: string,

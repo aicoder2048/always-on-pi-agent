@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { AppHost, AppModule, AppRuntime, HostContext } from "./app-api.ts";
 import { registerGoalApp } from "../core/goals.ts";
 import { scopedDatabase } from "./storage.ts";
-import { claim, enqueue, mail, transaction, updateJob, version } from "./db.ts";
+import { claim, claimJob, enqueue, mail, transaction, updateJob, version, type Job } from "./db.ts";
 
 export type App = AppModule;
 
@@ -47,6 +47,20 @@ export function capabilities(db: DB, app: App, signal: AbortSignal) {
       check("jobs");
       if (!kinds.has(kind)) throw new Error("未登记此任务");
       return enqueue(db, id, { kind, text });
+    },
+    /** 自己正在做和还在排队的任务，先提交的在前。`since` 是开始或提交的时间。 */
+    queue() {
+      check("jobs");
+      return db
+        .prepare("SELECT id,kind,payload,status,updated FROM inbox WHERE app=? AND status IN ('running','pending') ORDER BY id")
+        .all(id)
+        .map((row) => ({
+          id: Number(row.id),
+          kind: String(row.kind),
+          text: String(JSON.parse(String(row.payload)).text ?? ""),
+          running: row.status === "running",
+          since: Number(row.updated),
+        }));
     },
     take(output: number) {
       check("mail");
@@ -117,6 +131,11 @@ export function openApp(
   const api = capabilities(db, app, signal);
   version(db, app.id, app.version);
   // 由宿主执行的任务由宿主恢复。自己执行任务的应用，在 start 中自己恢复。
+  if (app.queue?.resume)
+    db.prepare(
+      `UPDATE inbox SET status='pending',updated=? WHERE app=? AND status='running' AND attempts<3
+        AND kind IN (SELECT value FROM json_each(?))`,
+    ).run(Date.now(), app.id, JSON.stringify(app.queue.resume));
   if (app.tasks) db.prepare("UPDATE inbox SET status='unknown' WHERE app=? AND status='running'").run(app.id);
   const own: AppRuntime = app.start?.(hostFor(db, app, api, signal, context)) ?? {};
   // 异步的 start 不被接受，它之后的报错也不能弄崩进程。
@@ -143,30 +162,56 @@ export function openApp(
   if (own.mail?.deliver && !app.capabilities.includes("sessions"))
     throw new Error(app.id + " 自行展示还需要 sessions 能力");
   if (own.goals) registerGoalApp(db, app.id, own.goals);
-  let running: Promise<void> | undefined;
   let polling: Promise<void> | undefined;
-  async function work() {
+  /** 正在做的任务和它们的队。 */
+  const working = new Map<Promise<void>, string | undefined>();
+  function launch(kind: string, job: Job, lane?: string) {
+    const running = work(kind, job).finally(() => working.delete(running));
+    working.set(running, lane);
+  }
+  /** 领取现在可以做的任务。 */
+  function dispatch() {
     if (!app.capabilities.includes("jobs")) return;
-    for (const [kind, run] of Object.entries(app.tasks ?? {})) {
-      const job = claim(db, app.id, kind);
-      if (!job) continue;
-      try {
-        const result = await run(JSON.parse(job.payload).text, signal);
-        if (signal.aborted) return;
-        transaction(db, () => {
-          if (
-            !db
-              .prepare("SELECT 1 FROM inbox WHERE app=? AND id=? AND status='running' AND attempts=?")
-              .get(app.id, job.id, job.attempts)
-          )
-            return;
-          if (app.capabilities.includes("mail")) mail(db, job.id, kind, result, app.id);
-          updateJob(db, app.id, job.id, "done", null, Date.now());
-        });
-      } catch (error) {
-        if (!signal.aborted) updateJob(db, app.id, job.id, "failed", String(error), Date.now());
+    const kinds = Object.keys(app.tasks ?? {});
+    if (!app.queue) {
+      if (working.size) return;
+      for (const kind of kinds) {
+        const job = claim(db, app.id, kind);
+        if (job) return launch(kind, job);
       }
       return;
+    }
+    // 前面的还没做，后面同一队的也要等。
+    const taken = new Set([...working.values()].filter((lane) => lane !== undefined));
+    let free = app.queue.limit - taken.size;
+    for (const { id, kind, text, running } of api.queue()) {
+      if (running || !kinds.includes(kind)) continue;
+      const lane = app.queue.lane(kind, text);
+      if (lane !== undefined) {
+        if (taken.has(lane)) continue;
+        taken.add(lane);
+        if (free-- <= 0) continue;
+      }
+      const job = claimJob(db, app.id, id);
+      if (job) launch(kind, job, lane);
+    }
+  }
+  async function work(kind: string, job: Job) {
+    try {
+      const result = await app.tasks![kind](JSON.parse(job.payload).text, signal);
+      if (signal.aborted) return;
+      transaction(db, () => {
+        if (
+          !db
+            .prepare("SELECT 1 FROM inbox WHERE app=? AND id=? AND status='running' AND attempts=?")
+            .get(app.id, job.id, job.attempts)
+        )
+          return;
+        if (app.capabilities.includes("mail")) mail(db, job.id, kind, result, app.id);
+        updateJob(db, app.id, job.id, "done", null, Date.now());
+      });
+    } catch (error) {
+      if (!signal.aborted) updateJob(db, app.id, job.id, "failed", String(error), Date.now());
     }
   }
   return {
@@ -199,14 +244,12 @@ export function openApp(
         polling ??= (async () => own.poll?.())().finally(() => {
           polling = undefined;
         });
-        running ??= work().finally(() => {
-          running = undefined;
-        });
+        dispatch();
       }
-      await Promise.all([polling, running]);
+      await Promise.all([polling, ...working.keys()]);
     },
     async close() {
-      await Promise.all([running, polling?.catch(() => {}), own.close?.()]);
+      await Promise.all([...working.keys(), polling?.catch(() => {}), own.close?.()]);
     },
   };
 }

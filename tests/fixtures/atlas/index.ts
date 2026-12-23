@@ -16,6 +16,7 @@ export const tasks = {
     return "画好了 " + text;
   },
 };
+export const queue = { limit: 1, lane: () => "画室" };
 export const jobLabels = { draw: "地图册 → 绘图" };
 export const tools = { draw_map: "画一张地图" };
 export const render = (view: { maps: number }, _theme: unknown, width: number) => [`${view.maps} 张地图 · 宽 ${width}`];
