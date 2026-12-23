@@ -1,0 +1,7 @@
+{
+  "id": "meds",
+  "name": "吃药提醒",
+  "version": 1,
+  "capabilities": ["storage", "jobs", "mail", "deliver", "web", "telegram"],
+  "channels": ["web", "tui"]
+}
