@@ -1,6 +1,6 @@
 # app-builder 实现计划
 
-Spec: `docs/specs/app-builder-app-by-zoe-122226-2015.md`。代码在 `apps/app-builder/`，标识 `app_builder`，经链接 `apps/app_builder -> app-builder` 加载。
+Spec: `docs/specs/app-builder-app-by-zoe-122226-2015.md`。代码在 `apps/app-builder/`，标识 `app_builder`，经 `apps/app_builder/` 里的文件链接加载。不能用目录链接：`plugins.test.ts` 复制 `apps/` 后会顺着它改写正式目录里的源码。
 
 ## 已定的事（均已实测或由 spec 默认推荐）
 
@@ -63,6 +63,6 @@ macOS `/usr/bin/sandbox-exec -p <profile>`，已实测可用。`(allow default)(
 ## Stage 1: pstack 副本与链接加载
 **Goal**: worker 有固定版本的技能。**Success Criteria**: 类型检查和测试不扫到它。**Tests**: just check。**Status**: Complete
 ## Stage 2: 应用实现与测试
-**Goal**: 上述文件。**Success Criteria**: 端到端测试用假 `pi` 走完整流水线。**Tests**: `apps/app-builder/tests/`。**Status**: Not Started
+**Goal**: 上述文件。**Success Criteria**: 端到端测试用假 `pi` 走完整流水线。**Tests**: `apps/app-builder/tests/`。**Status**: In Progress，只差登记。`installed.json` 多一项会让 `tests/cli.test.ts` 第 308 行的断言失败，等确认怎么改
 ## Stage 3: 真实生成 meds
 **Goal**: spec 第九节走查。**Success Criteria**: patch 可在干净副本套用，启用后能启动并提醒。**Status**: Not Started
