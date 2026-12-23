@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { themeHead } from "../web/theme.ts";
@@ -28,5 +29,18 @@ test("三种配色下任意主题色相都能看清主题标签", () => {
       ...Array.from({ length: 360 }, (_, h) => contrast(hsl(h, s, l), hsl(h, s, soft))),
     );
     assert.ok(worst >= 4.5, `${theme} 最低对比度 ${worst.toFixed(2)}`);
+  }
+});
+
+test("文章模式每个主题的标题和各项分段显示，网页和归档页一致", () => {
+  const page = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
+  const archive = readFileSync(new URL("../web/report-page.ts", import.meta.url), "utf8");
+  for (const css of [page, archive]) {
+    const rules = [...css.matchAll(/([^{}]*\[data-view="article"\][^{}]*\.finding[^{}]*)\{([^{}]*)\}/g)];
+    assert.ok(rules.length > 3);
+    for (const [, selector, body] of rules) {
+      assert.doesNotMatch(body, /display:\s*inline/, selector);
+      assert.doesNotMatch(selector, /::after/);
+    }
   }
 });

@@ -585,12 +585,10 @@ h1 {
 [data-view="article"] .sec-overview { background: none; border: 0; padding: 0; }
 [data-view="article"] .callout { background: none; border-radius: 0; border-left-width: 3px; }
 [data-view="article"] .content > section > p { color: var(--fg); }
-[data-view="article"] .finding { background: none; border: 0; box-shadow: none; border-radius: 0; padding: 0; margin: 0 0 1.15em; }
+[data-view="article"] .finding { background: none; border: 0; box-shadow: none; border-radius: 0; padding: 0; margin: 0 0 1.8em; }
 [data-view="article"] .finding:hover { transform: none; box-shadow: none; }
 [data-view="article"] .finding .num { display: none; }
-[data-view="article"] .finding h3, [data-view="article"] .finding p { display: inline; font-size: inherit; line-height: inherit; }
-[data-view="article"] .finding h3 { font-family: inherit; font-weight: 700; margin: 0; }
-[data-view="article"] .finding h3::after { content: " — "; font-weight: 400; color: var(--muted); }
+[data-view="article"] .finding h3 { font-size: 1.12em; margin: 0 0 8px; }
 [data-view="article"] .finding p { color: var(--fg); }
 [data-view="article"] .finding:has(.speaking) { background: var(--mark); border-radius: 6px; padding: 4px 8px; }
 `;
