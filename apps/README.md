@@ -2,6 +2,8 @@
 
 宿主按 [installed.json](installed.json) 中的 `enabled` 决定默认启动哪些应用。`just apps add|remove <标识>` 把本机选择存入 Git 忽略的 `context/apps.json`，由 `just aoa` 读取。环境变量 `AOA_<大写标识>=on|off` 优先于两者。缺少入口时，`just apps list` 显示未安装。退出 Pi 后再停用或移走应用，保留 `context/`。
 
+不想自己写，可以用[应用生成器](app-builder/README.md)，把需求告诉青鸟，由它在后台生成并交出 patch。它还没有登记，启用前先按它的说明在安装清单中加一项。
+
 ## 固定回执示例
 
 新建 `apps/hello/app.json`，写明标识、显示名称、数据版本、要用的能力和渠道。宿主先读它，应用停用时也能显示名称。
