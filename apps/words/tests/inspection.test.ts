@@ -30,5 +30,5 @@ test("权限卡展示主 Agent 的提交工具和子 Agent 当前权限，保留
     const group = card.rows.find((row) => row.label?.includes(rule));
     assert.ok(group?.text.split(" · ").includes(tool));
   }
-  assert.match(card.hint!, /approvals/);
+  assert.match(card.hint!, /aoa:inbox/);
 });

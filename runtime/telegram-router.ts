@@ -10,6 +10,7 @@ import type {
   TelegramMessagePayload,
 } from "../channels/telegram/index.ts";
 import { transaction } from "./db.ts";
+import { taskNumber } from "./inbox.ts";
 import { installed } from "./registry.ts";
 import {
   consumeConfirmation,
@@ -138,6 +139,8 @@ export type RouterOptions = {
   registry: TelegramActionRegistry;
   appReceivers: ReadonlyMap<string, Receiver>;
   coreExecute: CoreExecutor;
+  /** 按任务号打开结果。 */
+  openTask(job: number): AcceptReply;
   chat?: RemoteChatBridge;
   classifier?: IntentClassifier;
   confirmMode?: "smart" | "always";
@@ -150,7 +153,8 @@ const CASUAL_GREETING =
 const CONFIRM_YES = /^(?:\/confirm|确认|确认执行|好的?|是的?|执行|同意执行|yes|y)[!！。.\s]*$/i;
 const CONFIRM_NO = /^(?:\/cancel|取消|算了|不用了?|不要|否|no|n)[!！。.\s]*$/i;
 
-const LOCAL_ONLY_APPROVAL_SLASH = /^\/(?:approve|deny)(?:\s|$)/i;
+const LOCAL_ONLY_APPROVAL_SLASH =
+  /^\/(?:approve|deny)(?:\s|$)|^\/approvals\s+(?:approve|deny)(?:\s|$)|^\/inbox\s+(?:open\s+)?#?\d+\s+(?:approve|deny)$/i;
 const LOCAL_ONLY_GOAL_SLASH =
   /^\/(?:grant|revoke)(?:\s|$)|^\/goals\s+(?:grant|revoke|cancel|new|pause|resume|accept|reject)(?:\s|$)/i;
 
@@ -172,7 +176,7 @@ function checkLocalOnlyGuard(text: string, manager: boolean, grant: RegExp): { a
   if (LOCAL_ONLY_APPROVAL_SLASH.test(text)) {
     return {
       actionId: "core.local_only_approval",
-      message: "🔒 审批操作仅限本机终端执行，无法在 Telegram 远程批准或拒绝。\n请回本机使用 /aoa:approvals 核对参数并审批。",
+      message: "🔒 审批操作仅限本机终端执行，无法在 Telegram 远程批准或拒绝。\n请回本机用 /aoa:inbox 核对参数，再用 /aoa:inbox 任务号 approve 或 deny。",
     };
   }
   if (LOCAL_ONLY_GOAL_SLASH.test(text)) {
@@ -185,7 +189,7 @@ function checkLocalOnlyGuard(text: string, manager: boolean, grant: RegExp): { a
     if (!LOCAL_ONLY_APPROVAL_QUERY.test(text) && LOCAL_ONLY_APPROVAL_NL.test(text.trim())) {
       return {
         actionId: "core.local_only_approval",
-        message: "🔒 审批操作仅限本机终端执行，无法在 Telegram 远程批准或拒绝。\n请回本机使用 /aoa:approvals 核对参数并审批。",
+        message: "🔒 审批操作仅限本机终端执行，无法在 Telegram 远程批准或拒绝。\n请回本机用 /aoa:inbox 核对参数，再用 /aoa:inbox 任务号 approve 或 deny。",
       };
     }
     if (!LOCAL_ONLY_APPROVAL_QUERY.test(text) && grant.test(text.trim())) {
@@ -207,7 +211,7 @@ function canonicalSlashFor(action: TelegramActionSpec, args: string): string {
 function matchSlash(
   text: string,
   actions: readonly TelegramActionSpec[],
-): { action: TelegramActionSpec; args: string } | undefined {
+): { action: TelegramActionSpec; args: string; replaced?: string } | undefined {
   if (!text.startsWith("/")) return undefined;
   // Reject @botname syntax and multi-line/control tricks (security invariant).
   const firstToken = text.split(/\s+/, 1)[0];
@@ -222,8 +226,9 @@ function matchSlash(
   candidates.sort((a, b) => b.trigger.length - a.trigger.length);
 
   for (const { trigger, action } of candidates) {
-    if (text === trigger) return { action, args: "" };
-    if (text.startsWith(trigger + " ")) return { action, args: text.slice(trigger.length + 1).trim() };
+    const replaced = action.replaced?.[trigger];
+    if (text === trigger) return { action, args: "", replaced };
+    if (text.startsWith(trigger + " ")) return { action, args: text.slice(trigger.length + 1).trim(), replaced };
   }
   return undefined;
 }
@@ -455,7 +460,48 @@ export function createTelegramRouter(options: RouterOptions) {
     return undefined;
   }
 
-  function accept(input: Incoming): AcceptReply | undefined {
+  const say = (body: string): AcceptReply => ({ app: "core", managed: true, kind: "reply", job: null, body });
+
+  /** 命令后面跟任务号时返回它，`/inbox 335` 和 `/inbox open 335` 一样。 */
+  function openedTask(text: string) {
+    const match = /^(\/\S+)\s+(.+)$/.exec(text);
+    const id = match && taskNumber(match[2]);
+    if (id && registry.all().some((action) => action.tasks && action.slash === match[1])) return id;
+  }
+
+  function acceptSlash(input: Incoming, text: string): AcceptReply | undefined {
+    const { manager } = input;
+    const task = manager && openedTask(text);
+    if (task) {
+      recordAudit(db, {
+        eventKey: input.key,
+        bot: parseBotFromBinding(input.binding),
+        chat: input.chat,
+        source: "slash",
+        actionId: "core.inbox",
+        canonicalText: text,
+        now: now(),
+      });
+      return options.openTask(task);
+    }
+    const hit = matchSlash(text, registry.executable(manager));
+    const reply = hit && executeCanonical(hit.action, hit.args, input, "slash");
+    if (reply) {
+      if (hit.replaced && reply.kind !== "rich")
+        reply.body = [reply.body, `💡 以后可用 ${hit.replaced}`].filter(Boolean).join("\n");
+      return reply;
+    }
+    // 其他账号不回应，以免试探出有哪些功能。
+    if (!manager) return undefined;
+    const shown = text.split("\n")[0].slice(0, 80);
+    if (!hit) return say(`不认识「${shown}」。发 /help 查看命令。`);
+    const help = appReceivers.get(hit.action.app)?.help;
+    return say(`无法执行「${shown}」，参数不对，或只能在本机终端做。${help ? "\n" + help : ""}`);
+  }
+
+  function accept(message: Incoming): AcceptReply | undefined {
+    // 带 /aoa: 的终端写法直接粘贴过来也能用。
+    const input = { ...message, text: message.text.replace(/^\/aoa:(?=\S)/i, "/") };
     const { text, manager } = input;
     if (!text) return undefined;
     const bot = parseBotFromBinding(input.binding);
@@ -481,9 +527,7 @@ export function createTelegramRouter(options: RouterOptions) {
 
     // Stage 3: Explicit slash commands (NEVER fall through to NL or remote chat!)
     if (text.startsWith("/")) {
-      const slashHit = matchSlash(text, registry.executable(manager));
-      if (!slashHit) return undefined;
-      return executeCanonical(slashHit.action, slashHit.args, input, "slash");
+      return acceptSlash(input, text);
     }
 
     // Stage 4: Tier-A deterministic NL-to-command parser (0ms, 0 tokens, sync)

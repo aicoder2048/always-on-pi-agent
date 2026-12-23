@@ -265,11 +265,25 @@ export async function openSessionHost(opts: HostOptions) {
     )
       throw new Error("找不到这项未读输出。");
   }
+  const mailCard = (mail: SessionMail) =>
+    appOf(mail.app)?.mail?.card?.(mail) ?? card(`${appName(mail.app)} · 任务 #${mail.job_id}`, clean(mail.body));
   function readMail(mail: SessionMail) {
     const view = appOf(mail.app)?.mail;
     if (view?.open) return view.open(mail);
-    show(view?.card?.(mail) ?? card(`${mail.app} · #${mail.id}`, clean(mail.body)));
+    show(mailCard(mail));
     consume(mail.app, mail.id);
+  }
+  /** 打开任务的结果。未读的显示后标为已读，看过的可以再看。没有结果时返回 undefined。 */
+  function result(job: number): { view: Display | void } | undefined {
+    const next = unread().find((mail) => mail.job_id === job);
+    if (next) return { view: readMail(next) };
+    const seen = db
+      .prepare(
+        `SELECT o.app,o.id,o.job_id,o.kind,o.body,i.payload FROM outbox o JOIN inbox i ON o.job_id=i.id AND o.app=i.app
+        WHERE o.job_id=? AND o.app IN (SELECT value FROM json_each(?)) ORDER BY o.id DESC LIMIT 1`,
+      )
+      .get(job, JSON.stringify([...mailApps])) as SessionMail | undefined;
+    if (seen) return { view: mailCard(seen) };
   }
   /** 每次轮询后展示应当主动送达的输出。一个应用出错不影响其他应用。 */
   function deliver() {
@@ -496,6 +510,7 @@ export async function openSessionHost(opts: HostOptions) {
     deliver,
     input,
     outbox,
+    result,
     thread,
     status,
     cancel,

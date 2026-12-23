@@ -141,7 +141,7 @@ function finish(db: DB, job: Job, task: Task, result: Awaited<ReturnType<typeof 
       db,
       job.id,
       "approval",
-      `✋ 任务 #${job.id} 等你批准：${action}\n/aoa:approvals approve ${job.id} 或 /aoa:approvals deny ${job.id}`,
+      `✋ 任务 #${job.id} 等你批准：${action}\n/aoa:inbox ${job.id} approve 或 /aoa:inbox ${job.id} deny`,
     );
     return;
   }

@@ -155,7 +155,7 @@ test("控制台 3+5+(N+1) 异构 Bento 与 2×2/紧凑响应式分层清晰呈�
           assert.match(dashboard[7], /0 运行 · 0 暂停.*空闲.*0 项未读.*0 条笔记.*0 待审批/);
           assert.match(
             dashboard[8],
-            /\/aoa:timer.*\/aoa:inbox.*\/aoa:outbox list.*\/aoa:memory.*\/aoa:permissions/,
+            /\/aoa:timer.*\/aoa:inbox.*\/aoa:inbox.*\/aoa:memory.*\/aoa:permissions/,
           );
           assert.match(dashboard[11], /^│ ◆ 应用 · 纯本体模式.*│ │ ◆ 渠道 · Telegram.*│$/);
           assert.match(dashboard[12], /已停用或未安装应用.*● Telegram (收件与回执)?已开启/);
@@ -266,7 +266,7 @@ test("控制台 3+5+3 异构 Bento 呈现独立五大机制卡片、动态应用
   // Row 2: 5 independent Always-On mechanism cards
   assert.match(lines[6], /◆ Timer · 唤醒.*◆ Inbox · 队列.*◆ Outbox · 送达.*◆ Memory · 记忆.*◆ Permissions/);
   assert.match(lines[7], /2 运行 · 0 暂停.*空闲.*#329.*● 5 项未读.*2 条笔记.*0 待审批/);
-  assert.match(lines[8], /\/aoa:timer.*\/aoa:inbox.*\/aoa:outbox list.*\/aoa:memory.*\/aoa:permissions/);
+  assert.match(lines[8], /\/aoa:timer.*\/aoa:inbox.*\/aoa:inbox.*\/aoa:memory.*\/aoa:permissions/);
   // Row 3: Dynamic apps (words, news) + Telegram channel card
   assert.match(lines[11], /^│ ● words.*#328 已完成.*│ │ ● news.*#329 已完成.*│ │ ◆ 渠道 · Telegram.*│$/);
   assert.match(lines[12], /504 词 · 484 到期.*0 项调研中 · 1 份未读.*● Telegram 收件与回执已开启/);
@@ -526,7 +526,7 @@ test("4 种应用组合、第三方应用与 >3 应用折叠在全尺寸响应�
         assert.equal(lines.length, 10);
         assert.match(lines[0], /^┌─+┐ ┌─+┐$/);
         assert.match(lines[3], /\/aoa:identity.*\/aoa:goals.*\/aoa:agent.*F2/);
-        assert.match(lines[8], /\/aoa:outbox list/);
+        assert.match(lines[8], /\/aoa:inbox/);
         assert.ok(text.includes("/aoa:app"));
       }
     }
@@ -917,7 +917,7 @@ test("交互式控制台总览覆盖 4 个架构页签并遵守无应用隔离",
   });
 });
 
-test("停用 Words 后，宿主 /aoa:approvals 仍可查看、批准和拒绝待审批任务，News Outbox 展示通知卡片", async (t: TestContext) => {
+test("停用 Words 后，宿主 /aoa:inbox 仍可查看、批准和拒绝待审批任务，News Outbox 展示通知卡片", async (t: TestContext) => {
   const prevCwd = process.cwd();
   const prevEnv = process.env;
   const dir = mkdtempSync(join(tmpdir(), "aoa-host-approvals-"));
@@ -1004,8 +1004,8 @@ test("停用 Words 后，宿主 /aoa:approvals 仍可查看、批准和拒绝待
   await handlers.get("session_start")!({}, ctx);
 
   // Empty approvals when Words is off
-  await commands.get("aoa:approvals")!.handler("");
-  assert.match(log.at(-1)!, /暂无待审批任务/);
+  await commands.get("aoa:inbox")!.handler("");
+  assert.match(log.at(-1)!, /暂无记录/);
 
   // Insert two waiting tasks (one legacy words task, one custom app task)
   const db = new DatabaseSync("context/memory.db");
@@ -1020,20 +1020,20 @@ test("停用 Words 后，宿主 /aoa:approvals 仍可查看、批准和拒绝待
   ).run(action2);
 
   // Completions work without Words enabled
-  const completions = commands.get("aoa:approvals")!.getArgumentCompletions?.("approve ") ?? [];
+  const completions = commands.get("aoa:inbox")!.getArgumentCompletions?.("1 ") ?? [];
   assert.deepEqual(
     completions.map((c) => c.value),
-    ["approve 1", "approve 2"],
+    ["1 approve", "1 deny"],
   );
 
   // Listing shows both tasks
-  await commands.get("aoa:approvals")!.handler("");
-  assert.match(log.at(-1)!, /delete_word.*publish_note/s);
+  await commands.get("aoa:inbox")!.handler("");
+  assert.match(log.at(-1)!, /publish_note.*delete_word/s);
 
   // Approve #1 & deny #2 directly via host
-  await commands.get("aoa:approvals")!.handler("approve 1");
+  await commands.get("aoa:inbox")!.handler("1 approve");
   assert.match(log.at(-1)!, /已批准.*#1/);
-  await commands.get("aoa:approvals")!.handler("deny 2");
+  await commands.get("aoa:inbox")!.handler("2 deny");
   assert.match(log.at(-1)!, /已拒绝.*#2/);
 
   assert.equal(db.prepare("SELECT status FROM inbox WHERE id=1").get()?.status, "pending");
@@ -1050,7 +1050,7 @@ test("停用 Words 后，宿主 /aoa:approvals 仍可查看、批准和拒绝待
   db.prepare(
     "INSERT INTO outbox(app,job_id,kind,body,status,created) VALUES ('news',3,'news','第一行\n第二行\n第三行\n第四行\n第五行','unread',1)",
   ).run();
-  await commands.get("aoa:outbox")!.handler("");
+  await commands.get("aoa:inbox")!.handler("3");
   assert.match(log.at(-1)!, /Outbox 通知.*\/aoa:news open/);
   assert.equal(db.prepare("SELECT status FROM outbox WHERE job_id=3").get()?.status, "read");
   assert.ok(titles.some((t) => t.startsWith("青鸟 · ")));

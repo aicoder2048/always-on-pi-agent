@@ -383,9 +383,14 @@ test("News 独立启动，停用时不消费简报", async (t) => {
   assert.equal(commands.has("aoa:reports"), false);
   await command("news");
   assert.match(c.log.at(-1)!, /0 项调研中.*0 份未读.*0 份简报/);
-  for (const arg of ["open 1", "reports 1", "1", "仓库机器人", "topic 测试", "show 1", "stop 1"]) {
+  for (const arg of ["open 1", "1"]) {
     await command("news", arg);
-    assert.match(c.log.at(-1)!, /\/aoa:news open/);
+    assert.match(c.log.at(-1)!, /没有任务 #1/);
+  }
+  // 内部命令不能当成主题拿去检索。
+  for (const arg of ["reports 1", "show 1", "stop 1", "grant G1"]) {
+    await command("news", arg);
+    assert.match(c.log.at(-1)!, /用法.*\/aoa:news open/);
   }
   assert.equal(db.prepare("SELECT count(*) n FROM news_runs").get()!.n, 0);
   const web = await browser("news");
@@ -471,7 +476,7 @@ test("从 TUI 到两个网页 · 重启后接答，旧标签页无法重交，Ne
   const state = await news.state();
   assert.equal(state.reports.length, 1);
   assert.equal(state.unread, 1);
-  await command("inbox", String(state.runs[0].job_id));
+  await command("inbox", `${state.runs[0].job_id} log`);
   assert.match(c.log.at(-1)!, /模拟检索/);
   assert.match(await (await news.get("archive/1.html")).text(), /抓取十次/);
   assert.equal((await news.state()).unread, 1);

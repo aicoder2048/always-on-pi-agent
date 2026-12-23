@@ -49,8 +49,8 @@ export function advanceSchedules(db: DB, grant: number, time: number) {
 }
 
 const help = `先在本机用 /aoa:goals grant G1 news 7 3 1 flex 授权，自定义时段共享该授权的总轮数。
-/timer [G1] daily 08:00,17:00 · weekdays 08:00-17:00 30m · weekends 10:00 · mon,wed,fri 09:00 · every 2h
-/timer list [页] · pause|resume|remove 编号`;
+news timers [G1] daily 08:00,17:00 · weekdays 08:00-17:00 30m · weekends 10:00 · mon,wed,fri 09:00 · every 2h
+news timers list [页] · pause|resume|remove 编号`;
 
 export function newsTimer(db: DB, input: string, binding: string | undefined, cancel: (id: number) => void) {
   let args = input.replace(/^news(?:\s+|$)/i, "").trim();
@@ -66,7 +66,7 @@ export function newsTimer(db: DB, input: string, binding: string | undefined, ca
       ORDER BY s.id LIMIT 9 OFFSET ?`,
       )
       .all(time, binding ?? null, binding ?? null, (page - 1) * 8);
-    if (!rows.length) return "本页没有自定义时段。/timer help";
+    if (!rows.length) return "本页没有自定义时段。news timers help";
     return (
       rows
         .slice(0, 8)
@@ -79,7 +79,7 @@ export function newsTimer(db: DB, input: string, binding: string | undefined, ca
                 : new Date(Number(s.due)).toLocaleString("zh-CN");
           return `${s.id} · G${s.goal} · ${s.rule} · ${status}${s.binding ? " · Telegram" : ""}`;
         })
-        .join("\n") + (rows.length > 8 ? `\n/timer list ${page + 1}` : "")
+        .join("\n") + (rows.length > 8 ? `\nnews timers list ${page + 1}` : "")
     );
   }
   if (/^(pause|resume|remove|cancel)$/.test(args)) {
@@ -89,7 +89,7 @@ export function newsTimer(db: DB, input: string, binding: string | undefined, ca
       WHERE s.state!='removed' AND a.revoked IS NULL AND a.expires>? AND (? IS NULL OR s.binding=?) LIMIT 2`,
       )
       .all(time, binding ?? null, binding ?? null);
-    if (candidates.length !== 1) return "请用 /timer list 查看并指定时段编号。";
+    if (candidates.length !== 1) return "请用 news timers list 查看并指定时段编号。";
     args += " " + candidates[0].id;
   }
   const action = /^(pause|resume|remove|cancel)\s+0*([1-9]\d{0,14})$/.exec(args);

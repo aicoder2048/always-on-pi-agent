@@ -6,7 +6,7 @@
 - 「练习」用于请求出题、打开题单、逐题作答、跳过、重答、交卷与退出练习。TUI 可继续与青鸟聊天，未交卷的练习进度保留。
 - 「学习进度」查看本册轮次、今日新词、最近批改和错题。`/aoa:memory set words.likes 恐龙` 保存 Words 学习偏好，`/aoa:memory` 查看长期记忆。
 - 「设置」管理定时复习与主动闲聊，可暂停、恢复、调整闲聊触发条件和间隔、立即试聊。TUI 的 `/aoa:timer` 提供全局定时计划概览。
-- `/aoa:permissions` 查看[工具规则](tools/custom.md)。申请删除词条后，回到 TUI 用 `/aoa:approvals` 核对任务和参数，再用 `/aoa:approvals approve 任务号` 或 `/aoa:approvals deny 任务号`。只有批改任务可以记分。
+- `/aoa:permissions` 查看[工具规则](tools/custom.md)。申请删除词条后，回到 TUI 用 `/aoa:inbox` 核对任务和参数，再用 `/aoa:inbox 任务号 approve` 或 `/aoa:inbox 任务号 deny`。只有批改任务可以记分。
 - 停用后保留进度，重新启用即可继续练习。首次启用从旧路径复制词表、发音缓存和最近的提示词，之后使用 `context/apps/words/`。成绩、试验与答题记录由 [database](database/) 管理。
 
 [课堂操作](../../README.md#先试一组题) · [离线验收](../../docs/v2.1.5-quickstart.md)

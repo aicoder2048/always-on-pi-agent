@@ -175,7 +175,7 @@ test("选题后恢复保留原选择，报告回查和重访静默不重复投�
     changes: "分组结果已发布",
     followUp: { ...followUp, question: "低温呢？", needed: "低温数据" },
   });
-  assert.match(command("show 3"), /上份报告 R1.*此前判断.*尚不明确.*分组结果已发布/s);
+  assert.match(command("show 3"), /上份报告 · 任务 #1.*此前判断.*尚不明确.*分组结果已发布/s);
   assert.equal(db.prepare("SELECT previous FROM news_reports WHERE job_id=3").get()?.previous, 1);
   assert.equal(db.prepare("SELECT state FROM news_questions WHERE id=1").get()?.state, "resolved");
   assert.equal(db.prepare("SELECT parent FROM news_questions WHERE id=2").get()?.parent, 1);

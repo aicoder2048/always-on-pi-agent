@@ -88,7 +88,7 @@ export function openRounds(
       }
     });
     return r.gradeId
-      ? "已退出。批改完成后，用 /aoa:words open 或 /aoa:outbox 查看结果。"
+      ? "已退出。批改完成后，用 /aoa:words open 或 /aoa:inbox 查看结果。"
       : "已退出答题模式。";
   }
 

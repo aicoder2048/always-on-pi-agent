@@ -278,7 +278,7 @@ export async function verifyExploration(
               "报告没有写明改变判断的新结果",
             );
             const view = news.command("news", "show 2");
-            assert.ok(view.includes("上份报告 R1 · 任务 #1") && view.includes(e.update.url));
+            assert.ok(view.includes("上份报告 · 任务 #1") && view.includes(e.update.url));
             log("引用 " + source + " · " + e.update.excerpt + " · 简报 " + report.summary);
           });
         } catch (error) {
@@ -297,7 +297,7 @@ export async function verifyExploration(
           const { row } = await round(db, news, "接着转载那一天再次重启", 3, 2);
           assert.equal(row.question_id, next.question);
           assert.equal(row.outcome, "report");
-          assert.match(news.command("news", "show 3"), /上份报告 R1/);
+          assert.match(news.command("news", "show 3"), /上份报告 · 任务 #1/);
           now += 86400000;
           news.poll();
           await news.idle();

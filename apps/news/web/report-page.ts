@@ -118,7 +118,7 @@ export function parseReport(report: Report): ParsedReport {
   say(title);
   const intro = section("概览", "overview", articleTitle ? "概览" : "简报");
   intro.html += paragraph(summary);
-  if (previous) intro.html += `<p class="prev-link"><a href="${previous}.html">上份报告 R${previous}</a></p>`;
+  if (previous) intro.html += `<p class="prev-link"><a href="${previous}.html">上份报告</a></p>`;
   const content = parts.filter(
     (part) =>
       part &&
@@ -743,11 +743,11 @@ export function renderReport(
     <div class="stat-box"><b>${p.links}</b><span>条引用</span></div>
   </div>`;
   const statsMeta = `<div class="meta-list">
-    <div class="meta-row"><span>简报编号</span><strong>R${id} · 任务 #${report.job}</strong></div>
+    <div class="meta-row"><span>简报编号</span><strong>#${report.job}</strong></div>
     <div class="meta-row"><span>来源</span><strong>${escapeHtml(sourceLabel(source))}</strong></div>
     <div class="meta-row"><span>生成时间</span><strong>${escapeHtml(fmtDateTime(new Date(at)))}</strong></div>
     <div class="meta-row"><span>语音</span><strong>${opts.pending ? "合成中" : label}</strong></div>
-    ${report.previous ? `<div class="meta-row"><span>衔接前文</span><a href="${report.previous}.html">上份报告 R${report.previous}</a></div>` : ""}
+    ${report.previous ? `<div class="meta-row"><span>衔接前文</span><a href="${report.previous}.html">上份报告</a></div>` : ""}
   </div>`;
 
   const leftRail = `<aside class="rail-left" aria-label="目录与导航">
@@ -821,7 +821,7 @@ ${bar}
         </div>
         <h1 ${speakable(title) ? 'class="say" data-say="0"' : ""}>${escapeHtml(title)}</h1>
         <div class="brief-meta">
-          <span>R${id}</span>
+          <span>#${report.job}</span>
           <span class="dot">·</span>
           <time datetime="${new Date(at).toISOString()}">${fmtDateTime(new Date(at))}</time>
           <span class="dot">·</span>
@@ -834,7 +834,7 @@ ${bar}
       ${tldr}
       ${sections}
       ${neighborsHtml ? `<nav class="mob-nav" aria-label="相邻简报">${neighborsHtml}</nav>` : ""}
-      <div class="foot"><span>青鸟 · Always-on Agent · 简报 R${id}</span><span>播放中可点击任意段落跳转朗读</span></div>
+      <div class="foot"><span>青鸟 · Always-on Agent · 简报 #${report.job}</span><span>播放中可点击任意段落跳转朗读</span></div>
     </article>
     ${rightRail}
   </div>

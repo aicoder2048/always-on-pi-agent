@@ -325,6 +325,8 @@ export type InboxJobRow = {
   status: string;
   attempts: number;
   error: string | null;
+  pending_action?: string | null;
+  unread?: number;
 };
 
 const inboxStatusMeta: Record<string, { badge: string; tone?: CardTone }> = {
@@ -338,21 +340,57 @@ const inboxStatusMeta: Record<string, { badge: string; tone?: CardTone }> = {
   cancelled: { badge: "✕ 已取消", tone: "muted" },
 };
 
+export const jobStatus = (status: string) => inboxStatusMeta[status]?.badge ?? status;
+
+/** 待审批的动作写成一行。内容不是结构化时原样显示。 */
+function actionText(action: string) {
+  try {
+    const { tool, input } = JSON.parse(action) as { tool?: string; input?: unknown };
+    return tool ? `${tool}  ${JSON.stringify(input ?? {})}` : action;
+  } catch {
+    return action;
+  }
+}
+
+/** 还没有结果的任务，只显示状态和能做的事。 */
+export function jobCard(job: InboxJobRow, title: string): Card {
+  const open = ["pending", "running"].includes(job.status);
+  return {
+    title: `任务 #${job.id} · ${title}`,
+    rows: [
+      { label: "状态", text: `${jobStatus(job.status)} · ${job.origin}`, tone: inboxStatusMeta[job.status]?.tone },
+      ...(job.error ? [{ label: "原因", text: String(job.error), tone: "warning" as const }] : []),
+    ],
+    hint: [
+      open && `/aoa:inbox ${job.id} stop 停止`,
+      job.status === "unknown" && `/aoa:inbox resolve ${job.id} confirm 核对后结束`,
+      `/aoa:inbox ${job.id} log 看模型调用`,
+    ]
+      .filter(Boolean)
+      .join("    "),
+  };
+}
+
 export function inboxListCard(jobs: InboxJobRow[]): Card {
   return {
     title: "Inbox · 任务追踪",
-    badge: `最新 ${jobs.length} 项`,
+    badge: `${jobs.length} 项`,
     badgeTone: "brand",
     rows: jobs.map((job) => {
       const meta = inboxStatusMeta[job.status] ?? { badge: job.status };
       return {
         label: `#${job.id}`,
-        text: `${meta.badge} · ${job.origin} · ${job.kind} · ${job.status} · ${job.attempts} 次`,
-        tone: meta.tone,
-        detail: job.status === "unknown" && job.error ? String(job.error) : undefined,
+        text: `${meta.badge} · ${job.origin} · ${job.kind} · ${job.status} · ${job.attempts} 次${job.unread ? " · 未读" : ""}`,
+        tone: job.unread ? "accent" : meta.tone,
+        detail:
+          job.status === "waiting" && job.pending_action
+            ? actionText(job.pending_action)
+            : job.status === "unknown" && job.error
+              ? String(job.error)
+              : undefined,
       };
     }),
-    hint: "/aoa:inbox 任务号 回查模型、提示词、上下文与工具    /aoa:inbox main 回查主会话",
+    hint: "/aoa:inbox 任务号 看结果    任务号后加 stop 停止、approve 批准、deny 拒绝、log 看模型调用",
   };
 }
 
@@ -454,23 +492,13 @@ export function approvalsCard(jobs: readonly WaitingApprovalRow[]): Card {
     badge: `${jobs.length} 项待审批`,
     badgeTone: "warning",
     rows: jobs.map((job) => {
-      let actionSummary = job.kind;
-      if (job.pending_action) {
-        try {
-          const parsed = JSON.parse(job.pending_action) as { tool?: string; input?: unknown };
-          actionSummary = parsed.tool
-            ? `${parsed.tool}  ${JSON.stringify(parsed.input ?? {})}`
-            : job.pending_action;
-        } catch {
-          actionSummary = job.pending_action;
-        }
-      }
+      const actionSummary = job.pending_action ? actionText(job.pending_action) : job.kind;
       const source = job.app ? `[${job.app}] ` : "";
       return {
         label: `#${job.id}`,
         text: `${source}${actionSummary}`,
         tone: "warning",
-        detail: `/aoa:approvals approve ${job.id} 批准    /aoa:approvals deny ${job.id} 拒绝`,
+        detail: `/aoa:inbox ${job.id} approve 批准    /aoa:inbox ${job.id} deny 拒绝`,
       };
     }),
     hint: "本机逐次核对。批准仅放行本次任务中参数完全相同的动作。",
@@ -488,7 +516,7 @@ export function hostPermissionsCard(params: {
     { label: "主 Agent", text: mainTools, tone: mainTools.includes("无工具") ? "muted" : "accent" },
     {
       label: "待审批队列",
-      text: waitingCount > 0 ? `${waitingCount} 项待审批（/aoa:approvals 核对）` : "0 项待审批",
+      text: waitingCount > 0 ? `${waitingCount} 项待审批（/aoa:inbox 核对）` : "0 项待审批",
       tone: waitingCount > 0 ? "warning" : "success",
     },
   ];
@@ -500,7 +528,7 @@ export function hostPermissionsCard(params: {
     badge: waitingCount > 0 ? `${waitingCount} 项待审批` : "规则生效",
     badgeTone: waitingCount > 0 ? "warning" : "brand",
     rows,
-    hint: "/aoa:approvals 核对待审批动作    /aoa:goals 查看长期授权",
+    hint: "/aoa:inbox 核对待审批动作    /aoa:goals 查看长期授权",
   };
 }
 

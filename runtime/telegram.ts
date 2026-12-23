@@ -11,6 +11,8 @@ import {
 import type { App, AppApi } from "./capabilities.ts";
 import type { Host } from "./bridge.ts";
 import { transaction } from "./db.ts";
+import { inboxItem, inboxItems, type InboxItem } from "./inbox.ts";
+import { jobStatus } from "../channels/tui/views.ts";
 import { heartbeat, state as heartbeatState } from "./heartbeat.ts";
 import { agentName } from "../core/config.ts";
 import { appName } from "./registry.ts";
@@ -289,7 +291,8 @@ function buildCoreActions(): readonly TelegramActionSpec[] {
     id: "core.inbox",
     app: "core",
     slash: "/inbox",
-    menuCommand: { command: "inbox", description: "查看最近 8 条任务记录" },
+    menuCommand: { command: "inbox", description: "任务清单，后面写任务号看结果" },
+    tasks: true,
     scope: "manager",
     risk: "read",
     description: "任务列表 (Inbox)",
@@ -311,7 +314,7 @@ function buildCoreActions(): readonly TelegramActionSpec[] {
     id: "core.outbox",
     app: "core",
     slash: "/outbox",
-    menuCommand: { command: "outbox", description: "只读查看未读输出" },
+    replaced: { "/outbox": "/inbox" },
     scope: "manager",
     risk: "read",
     description: "未读输出清单 (Outbox 只读)",
@@ -333,7 +336,7 @@ function buildCoreActions(): readonly TelegramActionSpec[] {
     id: "core.approvals",
     app: "core",
     slash: "/approvals",
-    menuCommand: { command: "approvals", description: "查看待审批任务编号（只读）" },
+    replaced: { "/approvals": "/inbox" },
     scope: "manager",
     risk: "read",
     description: "查看待审批任务",
@@ -399,6 +402,8 @@ export type ConnectTelegramOptions = {
   classifier?: IntentClassifier;
   confirmMode?: "smart" | "always";
   now?: () => number;
+  /** 停止一项任务，返回回执。 */
+  stop?: (job: number) => string;
 };
 
 function tableExists(db: DatabaseSync, name: string) {
@@ -435,8 +440,10 @@ function buildCoreHostReceiver(
   registry.registerMany(buildCoreActions());
   const byApp = new Map<string, Receiver>();
   const extraHelpLines: string[] = [];
+  const appHelp = new Map<string, string>();
   for (const r of appReceivers) {
     byApp.set(r.app, r);
+    if (r.help) appHelp.set(r.app, r.help);
     if (r.actions?.length) registry.registerMany(r.actions);
     else if (r.help) extraHelpLines.push(r.help);
   }
@@ -533,68 +540,55 @@ function buildCoreHostReceiver(
     return lines.join("\n");
   }
 
+  const jobLine = (job: InboxItem) =>
+    `#${job.id} · ${appName(job.app)} · ${job.kind} · ${jobStatus(job.status)}${job.unread ? " · 未读" : ""}`;
+
   function formatInbox() {
-    if (!tableExists(db, "inbox")) return "Inbox 暂无记录。";
-    const rows = db.prepare("SELECT id,app,kind,status FROM inbox ORDER BY id DESC LIMIT 8").all();
-    return [
-      "Inbox · 最近任务",
-      ...(rows.length
-        ? rows.map((r) => `#${r.id} · ${r.app} · ${r.kind} · ${r.status}`)
-        : ["暂无任务记录。"]),
-    ].join("\n");
+    const jobs = tableExists(db, "inbox") ? inboxItems(db) : [];
+    if (!jobs.length) return "Inbox · 暂无任务。";
+    return ["Inbox · 任务清单", ...jobs.map(jobLine), "发 /inbox 任务号 看结果，后面加 stop 停止。"].join("\n");
   }
 
   function formatOutbox() {
-    if (!tableExists(db, "outbox")) return "Outbox 暂无未读输出。";
-    const rows = db
-      .prepare("SELECT id,app,kind,job_id FROM outbox WHERE status='unread' ORDER BY id LIMIT 10")
-      .all();
+    const rows = tableExists(db, "outbox")
+      ? db.prepare("SELECT app,kind,job_id FROM outbox WHERE status='unread' ORDER BY id LIMIT 10").all()
+      : [];
     if (!rows.length) return "Outbox 暂无未读输出。";
     return [
-      `Outbox · ${rows.length} 项未读（只读预览，不改变本机未读状态）`,
-      ...rows.map((r) => `#${r.id} · ${r.app} · ${r.kind}${r.job_id ? ` · 任务 #${r.job_id}` : ""}`),
-      "发 /outbox open 编号 查看内容，或在本机终端用 /aoa:outbox 打开。",
+      `Outbox · ${rows.length} 项未读（查看不改变本机未读状态）`,
+      ...rows.map((r) => `#${r.job_id} · ${appName(String(r.app))} · ${r.kind}`),
+      "发 /inbox 任务号 查看内容。",
     ].join("\n");
   }
 
   /** 只给看已接入 Telegram 的应用。查看不改变本机未读状态。 */
-  function openOutbox(id: number): AcceptReply {
-    const row =
-      tableExists(db, "outbox") &&
-      db.prepare("SELECT id,app,kind,job_id,body FROM outbox WHERE id=? AND status='unread'").get(id);
-    if (!row) return respond(`没有这项未读输出 #${id}。发 /outbox 查看清单。`);
-    const app = String(row.app);
-    const target = byApp.get(app);
-    if (!target && !options.pushes?.some((push) => push.app === app))
-      return respond(`#${id} 来自 ${app}，它没有接入 Telegram，请在本机终端用 /aoa:outbox open ${id} 查看。`);
-    const job = row.job_id === null ? null : Number(row.job_id);
+  function openTask(id: number): AcceptReply {
+    const job = tableExists(db, "inbox") ? inboxItem(db, id) : undefined;
+    if (!job) return respond(`没有任务 #${id}。发 /inbox 查看清单。`);
+    const target = byApp.get(job.app);
+    if (!target && !options.pushes?.some((push) => push.app === job.app))
+      return respond(`#${id} 来自 ${appName(job.app)}，它没有接入 Telegram，请在本机终端用 /aoa:inbox ${id} 查看。`);
+    if (job.status === "waiting")
+      return respond(`${jobLine(job)}\n🔒 请在本机终端用 /aoa:inbox ${id} 核对，再用 approve 或 deny 审批。`);
     const origin = site && target?.origin?.() === site ? site : undefined;
-    // 应用的完成通知若带阅读按钮，这里一并附上。
-    const notice =
-      origin && job !== null && target?.message({ kind: "done", job, body: "", manager: true, site: origin });
+    // 应用能给出更合适的展示就用它的，例如带阅读按钮的主题清单。
+    const view = target?.message({ kind: "open", job: id, body: "", manager: true, site: origin });
+    const row = db.prepare("SELECT body FROM outbox WHERE app=? AND job_id=? ORDER BY id DESC LIMIT 1").get(job.app, id);
+    const body = row ? String(row.body) : (job.error ?? "还没有结果。");
+    const text = body.length > 3800 ? Array.from(body).slice(0, 3700).join("") + "\n…完整内容请到本机查看。" : body;
     return {
       app: "core",
       managed: true,
       kind: "rich",
       job: null,
-      body: encodeRichMessage({
-        text: `📬 #${id} · ${app} · ${row.kind}${job === null ? "" : ` · 任务 #${job}`}\n\n${row.body}\n\n（未标为已读）`,
-        reply_markup: (notice && notice.reply_markup) || undefined,
-      }),
+      body: encodeRichMessage(view && view.text ? view : { text: `📬 ${jobLine(job)}\n\n${text}` }),
     };
   }
 
   function formatApprovals() {
-    if (!tableExists(db, "inbox")) return "没有待审批任务。";
-    const rows = db
-      .prepare("SELECT id,app,kind FROM inbox WHERE status='waiting' ORDER BY id LIMIT 10")
-      .all();
-    return rows.length
-      ? [
-          "请在本机用 /aoa:approvals 核对并审批",
-          ...rows.map((r) => `#${r.id} · ${r.app} · ${r.kind}`),
-        ].join("\n")
-      : "没有待审批任务。";
+    const rows = tableExists(db, "inbox") ? inboxItems(db).filter((job) => job.status === "waiting") : [];
+    if (!rows.length) return "没有待审批任务。";
+    return ["请在本机用 /aoa:inbox 核对并审批", ...rows.map(jobLine)].join("\n");
   }
 
   function formatTimers() {
@@ -609,12 +603,20 @@ function buildCoreHostReceiver(
     _input: unknown,
     source: IntentSource,
   ): AcceptReply | undefined {
-    const opened = actionId === "core.outbox" && /^open\s+(\d{1,15})$/.exec(args);
-    if (opened) return openOutbox(Number(opened[1]));
+    const stopped = actionId === "core.inbox" && source === "slash" && /^#?([1-9]\d{0,14})\s+stop$/i.exec(args);
+    if (stopped) return respond(options.stop?.(Number(stopped[1])) ?? "请在本机终端停止任务。");
+    // 旧写法用的是输出编号，换成它所属的任务。
+    const output = actionId === "core.outbox" && /^open\s+(\d{1,15})$/.exec(args);
+    if (output) {
+      const row = db.prepare("SELECT job_id FROM outbox WHERE id=?").get(output[1]);
+      return row ? openTask(Number(row.job_id)) : respond(`没有输出 #${output[1]}。发 /inbox 查看清单。`);
+    }
     // 自然语言分类可能带出多余的词，只有明确输入的命令才核对参数。/start 会带平台附加的参数。
     const listing = actionId === "core.outbox" && args === "list";
     if (source === "slash" && args && !listing && actionId !== "core.help") {
-      const usage = actionId === "core.outbox" ? "/outbox 或 /outbox open 编号" : registry.get(actionId)!.slash;
+      const usage = ["core.inbox", "core.outbox", "core.approvals"].includes(actionId)
+        ? "/inbox、/inbox 任务号 或 /inbox 任务号 stop"
+        : registry.get(actionId)!.slash;
       return respond(`不支持参数「${args.slice(0, 80)}」。用法 ${usage}`);
     }
     switch (actionId) {
@@ -625,7 +627,7 @@ function buildCoreHostReceiver(
           kind: "rich",
           job: null,
           body: encodeRichMessage(
-            registry.buildHelpPayload({ hasChat: Boolean(chat), extraHelpLines }),
+            registry.buildHelpPayload({ hasChat: Boolean(chat), extraHelpLines, appHelp }),
           ),
         };
       case "core.status":
@@ -654,6 +656,7 @@ function buildCoreHostReceiver(
     registry,
     appReceivers: byApp,
     coreExecute,
+    openTask,
     chat,
     classifier: options.classifier,
     confirmMode: options.confirmMode,

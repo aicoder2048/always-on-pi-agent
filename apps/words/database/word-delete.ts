@@ -29,7 +29,7 @@ export function requestDelete(db: DatabaseSync, word: string, revision: string) 
     if (rule === "ask") {
       const pending = JSON.stringify(action(task));
       queries.waitApproval(db, pending, null, Date.now(), id);
-      mail(db, id, "approval", `任务 #${id} 等你批准：${pending}\n/aoa:approvals approve ${id} 或 /aoa:approvals deny ${id}`, "words");
+      mail(db, id, "approval", `任务 #${id} 等你批准：${pending}\n/aoa:inbox ${id} approve 或 /aoa:inbox ${id} deny`, "words");
     }
     return { id, waiting: rule === "ask" };
   });

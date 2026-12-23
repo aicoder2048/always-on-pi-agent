@@ -132,6 +132,15 @@ export type AppRuntime = {
   summary?(): AppSummary;
   /** `/aoa:<标识>` 的内容，省略时用摘要。 */
   stats?(): Display;
+  /**
+   * `/aoa:<标识>` 后面的参数，返回回执。不认识时返回 undefined，由宿主说明用法。
+   * 不带参数、`open` 和任务号由宿主处理，不会传进来。
+   */
+  command?(args: string): Display | undefined;
+  /** 用法里列出的参数，例如 `add 机器人`。 */
+  usage?: readonly string[];
+  /** 停止自己的一项任务，返回回执。 */
+  stop?(job: number): string;
   run?(command: string, args: string): Display | void | Promise<Display | void>;
   /** 接在主智能体系统提示词里的片段。占位符由应用自己填好。 */
   prompt?(): string;

@@ -260,7 +260,7 @@ test("只加目录与登记，第三个应用通过宿主命令、任务和 Outb
     () => assert.equal(db.prepare("SELECT status FROM inbox WHERE app='hello'").get()?.status, "done"),
     { timeout: 5000 },
   );
-  assert.match(await h.run("outbox"), /固定回执/);
+  assert.match(await h.run("inbox", "1"), /固定回执/);
   assert.equal(db.prepare("SELECT status FROM outbox").get()?.status, "read");
 });
 
@@ -360,7 +360,7 @@ test("V2.1.1 旧库停用撤权、恢复第二题、交卷一次、重复迁移�
   process.env.AOA_NEWS = "on";
   const news = await boot(t);
   assert.match(await news.run("goals", "G1"), /已撤回/);
-  assert.match(await news.run("outbox", "list"), /简报/);
+  assert.match(await news.run("inbox"), /未读/);
   assert.ok(existsSync("context/apps/news/reports/1.html"));
   assert.equal(readFileSync("context/apps/news/reports/audio/1.mp3", "utf8"), "sample mp3");
   await news.close();
@@ -554,14 +554,14 @@ test("答题时到达简报，控制台输入去向不变，回查任务不消�
   const quiz = enqueue(db, "words", { kind: "quiz", words: reviews(db), source: "command" });
   db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(quiz);
   mail(db, quiz, "quiz", "1 | 中译英 | 苹果 | 水果\n2 | 中译英 | 走 | 动词", "words");
-  await h.run("outbox");
+  await h.run("inbox", String(quiz));
   const before = h.render(80).footer;
   assert.match(h.render(80).dashboard.join(""), new RegExp(`#${quiz}.*已完成`));
   assert.match(before.join(""), /输入 → 聊天/);
   const job = enqueue(db, "news", { kind: "news" });
   db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(job);
   mail(db, job, "news", "简报", "news");
-  await h.run("inbox", String(job));
+  await h.run("inbox", `${job} log`);
   assert.deepEqual(h.render(80).footer, before);
   assert.match(h.render(36, 18).dashboard.join(""), /Outbox 1 项未读/);
   for (const [width, height] of [
@@ -577,7 +577,7 @@ test("答题时到达简报，控制台输入去向不变，回查任务不消�
     assert.match(panel, /已完成/);
     assert.match(panel, /\/aoa:words open/);
     assert.match(panel, /\/aoa:news/);
-    assert.match(panel, /\/aoa:outbox list/);
+    assert.match(panel, /\/aoa:inbox/);
     assert.ok(dashboard.length <= (height < 24 ? 7 : width >= 116 && height >= 30 ? 15 : 10), panel);
     assert.ok(
       [...dashboard, ...footer].every((line) => visibleWidth(line) <= width),
@@ -630,7 +630,7 @@ test("控制台只显示已启用应用的任务，窄屏优先显示审批操�
   for (const width of [36, 64, 80, 110, 160]) {
     const { dashboard, footer } = h.render(width, 18);
     const text = dashboard.join("\n");
-    assert.match(text, /1 项待审批.*\/aoa:approvals/);
+    assert.match(text, /1 项待审批.*\/aoa:inbox/);
     assert.ok(text.includes(`/aoa:inbox ${visible}`));
     assert.doesNotMatch(text, /news|\/app open/);
     assert.ok([...dashboard, ...footer].every((line) => visibleWidth(line) <= width));

@@ -223,10 +223,10 @@ function topicArg(value: unknown) {
 }
 
 function normalizeWebNotice(text: string): string {
-  if (/\/timer\s+(?:help|list|\[G1\])/i.test(text)) {
+  if (/news timers\s+(?:help|list|\[G1\])/i.test(text)) {
     return "定时时段格式或授权状态有误，请在「定时计划」页核对所属 flex 授权和时段表达式。";
   }
-  if (/\/interest\s+(?:add|list|pause)/i.test(text)) {
+  if (/news\s+(?:add|interests)/i.test(text)) {
     return "请先在「兴趣」页添加或恢复活跃兴趣后再操作。";
   }
   return text;

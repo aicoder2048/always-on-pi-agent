@@ -15,7 +15,8 @@ function message(id: number, text: string, chat = 11) {
 function fixture(t: TestContext) {
   const db = new DatabaseSync(":memory:");
   db.exec(`
-    CREATE TABLE news_runs(job_id INTEGER PRIMARY KEY,request_id TEXT UNIQUE,topic TEXT,outcome TEXT,question_id INTEGER,schedule_id INTEGER);
+    CREATE TABLE news_runs(job_id INTEGER PRIMARY KEY,request_id TEXT UNIQUE,topic TEXT,outcome TEXT,question_id INTEGER,schedule_id INTEGER,interest INTEGER);
+    CREATE TABLE news_interests(id INTEGER PRIMARY KEY,name TEXT,state TEXT);
     CREATE TABLE news_schedules(id INTEGER PRIMARY KEY,binding TEXT);
     CREATE TABLE news_questions(id INTEGER PRIMARY KEY,question TEXT);
     CREATE TABLE news_reports(id INTEGER PRIMARY KEY,job_id INTEGER,body TEXT);
@@ -52,8 +53,8 @@ function fixture(t: TestContext) {
           commands.push([name, args, key, ...(binding ? [binding] : [])]);
           if (name === "news") {
             const id = db
-              .prepare("INSERT INTO news_runs(request_id,topic) VALUES(?,?)")
-              .run(key, args.replace(/^topic /, "") || "机器人").lastInsertRowid;
+              .prepare("INSERT INTO news_runs(request_id,topic,interest) VALUES(?,?,?)")
+              .run(key, args.replace(/^topic /, "") || "机器人", /^\d*$/.test(args) ? 1 : null).lastInsertRowid;
             db.prepare("INSERT INTO inbox(id,updated) VALUES(?,?)").run(id, Date.now());
             if (settings.rollback) throw new Error("模拟入队中断");
           }
@@ -103,7 +104,7 @@ test("首次丢弃积压，私聊按权限收件，重启去重，管理端只�
   await poll(
     client,
     direct,
-    message(3, "/news"),
+    message(3, "/news 简报"),
     message(4, "/interest add 机器人"),
     message(5, "/timer G1 daily 08:00"),
     message(6, "/status"),
@@ -138,7 +139,7 @@ test("首次丢弃积压，私聊按权限收件，重启去重，管理端只�
     { ...direct, message_id: 31, via_bot: { id: 42 } },
     { ...direct, message_id: 32, edit_date: 1 },
     { ...direct, message_id: 33, forward_origin: { type: "user" } },
-    ...["/news", "/news 1", "/timer list", "/reports", "/status", "/interest list"].map((m, i) =>
+    ...["/news", "/news 1", "/news add 机器人", "/news open 1", "/timer list", "/reports", "/status", "/interest list"].map((m, i) =>
       message(i + 12, m, 22),
     ),
     ...[
@@ -150,12 +151,12 @@ test("首次丢弃积压，私聊按权限收件，重启去重，管理端只�
       "/news x\n/grant",
       "/goals grant",
       "/news /status",
-      "/news open",
       "/news reports 1",
-    ].map((m, i) => message(i + 18, m)),
+    ].map((m, i) => message(i + 40, m)),
   );
   assert.equal(offsets.at(-1), 8);
   assert.equal(commands.length, 5);
+  // 应用只返回空，由路由器统一向管理者说明，见 tests/commands.test.ts。
   assert.equal(sent.length, 6);
   await client.close();
 });
@@ -184,7 +185,7 @@ test("仅在匹配的私网链接可用时附按钮，等待音频有上限，�
   const { db, start, poll, sent, settings } = fixture(t);
   const client = start();
   await poll(client);
-  await poll(client, message(1, "/news 1"), message(2, "/news robot", 22));
+  await poll(client, message(1, "/news 兴趣 1"), message(2, "/news robot", 22));
   db.exec(`UPDATE news_runs SET outcome='report';
     INSERT INTO news_reports VALUES(10,1,'秘密正文'),(11,2,'秘密正文');
     INSERT INTO news_questions VALUES(7,'机器人学会跑步了吗？');
@@ -208,7 +209,7 @@ test("仅在匹配的私网链接可用时附按钮，等待音频有上限，�
     "UPDATE news_runs SET outcome='report' WHERE job_id=3; INSERT INTO news_reports VALUES(12,3,'secret')",
   );
   await poll(client);
-  assert.match(sent.at(-1)!.text, /本地报告 #12/);
+  assert.match(sent.at(-1)!.text, /全文在本机/);
   assert.doesNotMatch(JSON.stringify(sent.slice(4)), /https|secret/);
   await client.close();
 });

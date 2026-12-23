@@ -283,14 +283,16 @@ test("Telegram 由宿主轮询，两应用都停用仍可查状态，停用和�
   await off.close();
   process.env.AOA_TELEGRAM = "on";
   const on = await boot(t);
-  await t.waitFor(() => assert.equal(sent.length, 4), { timeout: 4000 });
+  await t.waitFor(() => assert.equal(sent.length, 6), { timeout: 4000 });
   await on.command("app");
   assert.match(on.log.at(-1)!, /Telegram 收件与回执已开启/);
   assert.match(sent[0], /\/apps/);
   assert.doesNotMatch(sent[0], /\/news|\/quiz/);
   assert.match(sent[1], /暂无/);
   assert.match(sent[2], /Inbox/);
-  assert.match(sent[3], /审批/);
+  assert.match(sent[3], /不认识.*\/news/);
+  assert.match(sent[4], /不认识.*\/quiz/);
+  assert.match(sent[5], /审批/);
   assert.equal(polls, 2);
   await on.close();
   const db = new DatabaseSync("context/memory.db", { readOnly: true });

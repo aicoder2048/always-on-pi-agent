@@ -171,7 +171,7 @@ function createWordsStubReceiver(onQuiz?: () => number): Receiver {
       app: "words",
       slash: "/words quiz",
       aliases: ["/quiz"],
-      menuCommand: { command: "quiz", description: "发起一次单词出题练习" },
+      replaced: { "/quiz": "/words quiz" },
       scope: "manager",
       risk: "write",
       description: "Words 生成一组测验题",
@@ -247,7 +247,8 @@ function createWordsStubReceiver(onQuiz?: () => number): Receiver {
 
 function createRealNewsReceiver(db: ReturnType<typeof openDb>, site: string) {
   db.exec(`
-    CREATE TABLE IF NOT EXISTS news_runs(job_id INTEGER PRIMARY KEY,request_id TEXT UNIQUE,topic TEXT,outcome TEXT,question_id INTEGER,schedule_id INTEGER);
+    CREATE TABLE IF NOT EXISTS news_runs(job_id INTEGER PRIMARY KEY,request_id TEXT UNIQUE,topic TEXT,outcome TEXT,question_id INTEGER,schedule_id INTEGER,interest INTEGER);
+    CREATE TABLE IF NOT EXISTS news_interests(id INTEGER PRIMARY KEY,name TEXT,state TEXT);
     CREATE TABLE IF NOT EXISTS news_schedules(id INTEGER PRIMARY KEY,binding TEXT);
     CREATE TABLE IF NOT EXISTS news_questions(id INTEGER PRIMARY KEY,question TEXT);
     CREATE TABLE IF NOT EXISTS news_reports(id INTEGER PRIMARY KEY,job_id INTEGER,body TEXT);
@@ -322,9 +323,9 @@ test("青鸟主智能体自然语言与规范斜杠命令共享管线，Outbox �
   assert.match(sent[2].text, /12345678[\s\S]*陪伴长期学习与探索/);
   assert.match(sent[3].text, /G1 · 进行中 · 坚持每天读论文/);
   assert.match(sent[4].text, /暂无启用的应用/);
-  assert.match(sent[5].text, /Inbox · 最近任务[\s\S]*#1/);
-  assert.match(sent[6].text, /Outbox · 1 项未读（只读预览/);
-  assert.match(sent[7].text, /\/aoa:approvals[\s\S]*#1/);
+  assert.match(sent[5].text, /Inbox · 任务清单[\s\S]*#1/);
+  assert.match(sent[6].text, /Outbox · 1 项未读（查看不改变/);
+  assert.match(sent[7].text, /\/aoa:inbox[\s\S]*#1/);
   assert.match(sent[8].text, /News · 调研：每天 08:00/);
 
   // Outbox MUST remain unread after Telegram inspection!
@@ -365,9 +366,10 @@ for (const wordsOn of [false, true])
       const cmdNames = menus[0].commands.map((c) => c.command);
       assert.ok(cmdNames.includes("status"));
       assert.equal(cmdNames.includes("words"), wordsOn);
-      assert.equal(cmdNames.includes("quiz"), wordsOn);
       assert.equal(cmdNames.includes("news"), newsOn);
-      assert.equal(cmdNames.includes("reports"), newsOn);
+      // 旧写法照常能用，但不占菜单。
+      for (const old of ["quiz", "reports", "interest", "timer", "outbox", "approvals"])
+        assert.equal(cmdNames.includes(old), false, old);
 
       // /help strictly reflects active apps only
       assert.equal(/\/words/.test(sent[0].text), wordsOn);
@@ -387,7 +389,7 @@ for (const wordsOn of [false, true])
       // and executes core.inbox directly when both apps are off
       const last = sent.at(-1)!;
       if (!wordsOn && !newsOn) {
-        assert.match(last.text, /Inbox · 最近任务/);
+        assert.match(last.text, /Inbox · 暂无任务/);
       } else {
         assert.match(last.text, /请选择你想执行的操作/);
         assert.ok(last.reply_markup?.inline_keyboard?.length);
@@ -433,9 +435,9 @@ test("Words 与 News 自然语言端到端：出题完成通知、白名单调�
   const newsReplies = sent.slice(beforeNews);
   assert.equal(newsReplies.length, 2);
   assert.equal(newsReplies[0].chat_id, "10");
-  assert.match(newsReplies[0].text, /🧭 \/news 人形机器人[\s\S]*调研请求 #1/);
+  assert.match(newsReplies[0].text, /🧭 \/news 调研 人形机器人[\s\S]*调研请求 #1/);
   assert.equal(newsReplies[1].chat_id, "11");
-  assert.match(newsReplies[1].text, /🧭 \/news solid state batteries[\s\S]*调研请求 #2/);
+  assert.match(newsReplies[1].text, /🧭 \/news 调研 solid state batteries[\s\S]*调研请求 #2/);
 
   // 3. News latest briefing summary: metadata + Tailscale buttons, NEVER raw body!
   db.exec(`
@@ -445,7 +447,7 @@ test("Words 与 News 自然语言端到端：出题完成通知、白名单调�
   const beforeLatest = sent.length;
   await pollMessages(bot, [10, "查看最新简报"]);
   const latestMsg = sent[beforeLatest];
-  assert.match(latestMsg.text, /最新简报[\s\S]*#7 · 人形机器人/);
+  assert.match(latestMsg.text, /最近简报[\s\S]*#1 · 人形机器人/);
   assert.doesNotMatch(latestMsg.text, /绝密报告正文内容不可泄露/);
   assert.ok(JSON.stringify(latestMsg.reply_markup).includes(`https://${site}/7.html`));
 
@@ -453,7 +455,7 @@ test("Words 与 News 自然语言端到端：出题完成通知、白名单调�
   const beforeConfirm = sent.length;
   await pollMessages(bot, [10, "删除兴趣 1"]);
   const confirmPrompt = sent[beforeConfirm];
-  assert.match(confirmPrompt.text, /请确认执行[\s\S]*\/interest remove 1/);
+  assert.match(confirmPrompt.text, /请确认执行[\s\S]*\/news interests remove 1/);
   const confirmCb = confirmPrompt.reply_markup!.inline_keyboard[0][0].callback_data!;
   assert.ok(confirmCb.startsWith("cb:confirm:"));
 
@@ -715,7 +717,7 @@ test("/outbox open 显示单条内容并附阅读按钮，不标为已读，终�
   const job = enqueue(db, "news", { kind: "news" }, now);
   db.prepare("INSERT INTO news_runs(job_id,topic,outcome) VALUES(?,'机器人','report')").run(job);
   db.prepare("INSERT INTO news_reports VALUES(6,?,'秘密正文')").run(job);
-  mail(db, job, "news", "简报 R6 · 控制权确认", "news");
+  mail(db, job, "news", "简报 · 控制权确认", "news");
   mail(db, enqueue(db, "words", { kind: "grade" }, now), "feedback", "第 2 题答对了", "words");
   mail(db, enqueue(db, "hidden", { kind: "x" }, now), "x", "没有获准外发", "hidden");
   const bot = connect({ receivers: [receiver, createWordsStubReceiver()] });
@@ -729,15 +731,15 @@ test("/outbox open 显示单条内容并附阅读按钮，不标为已读，终�
     [10, "/outbox list"],
   );
 
-  assert.match(sent[0].text, /#1 · news[^]*简报 R6 · 控制权确认[^]*未标为已读/);
+  assert.match(sent[0].text, /机器人 · #1/);
   assert.doesNotMatch(sent[0].text, /秘密正文/);
   assert.equal(sent[0].reply_markup?.inline_keyboard[0][0].url, `https://${site}/6.html`);
   assert.match(sent[1].text, /第 2 题答对了/);
   assert.equal(sent[1].reply_markup, undefined);
   assert.doesNotMatch(sent[2].text, /没有获准外发/);
   assert.match(sent[2].text, /本机/);
-  assert.match(sent[3].text, /没有这项未读输出/);
-  assert.match(sent[4].text, /Outbox · 3 项未读[^]*\/outbox open 编号/);
+  assert.match(sent[3].text, /没有输出 #99/);
+  assert.match(sent[4].text, /Outbox · 3 项未读[^]*\/inbox 任务号/);
   assert.equal(db.prepare("SELECT count(*) n FROM outbox WHERE status='unread'").get()?.n, 3);
 
   await pollMessages(bot, [11, "/outbox open 1"]);
@@ -750,14 +752,14 @@ test("宿主命令收到不支持的参数时说明用法，不悄悄忽略", as
   await pollMessages(bot);
   await pollMessages(
     bot,
-    [10, "/inbox 335"],
+    [10, "/inbox 335 now"],
     [10, "/outbox open abc"],
     [10, "/status now"],
     [10, "/start payload"],
     [10, "/inbox"],
   );
   assert.match(sent[0].text, /不支持[^]*335[^]*\/inbox/);
-  assert.match(sent[1].text, /不支持[^]*open abc[^]*\/outbox open 编号/);
+  assert.match(sent[1].text, /不支持[^]*open abc[^]*\/inbox 任务号/);
   assert.match(sent[2].text, /不支持[^]*now/);
   assert.doesNotMatch(sent[3].text, /不支持/);
   assert.match(sent[4].text, /Inbox/);

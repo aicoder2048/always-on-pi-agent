@@ -12,6 +12,7 @@ import {
   evidenceActions,
   forgetGoalApp,
 } from "../core/goals.ts";
+import { inboxItem, inboxItems, taskNumber, type InboxItem } from "./inbox.ts";
 import { heartbeatMs, heartbeatCard, setHeartbeatState } from "./heartbeat.ts";
 import { notes, remember } from "../core/notes.ts";
 import { appName, installed, loadApp } from "./registry.ts";
@@ -48,7 +49,7 @@ import {
   inboxListCard,
   memoryCard,
   parseIdentitySections,
-  type InboxJobRow,
+  jobCard,
   type WaitingApprovalRow,
 } from "../channels/tui/views.ts";
 
@@ -402,6 +403,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
             })),
           timers,
           model: () => host.model(),
+          stop: stopJob,
         });
       }
       if (ctx.mode === "tui" && process.env.AOA_WEB !== "off") {
@@ -649,6 +651,26 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     if (app?.decided) return app.decided(id, approve);
     return approve ? `已批准，任务 #${id} 重新排队。` : `已拒绝，任务 #${id} 不会执行。`;
   }
+  function stopJob(id: number) {
+    const job = inboxItem(db, id);
+    if (!job) return `没有任务 #${id}。`;
+    if (failed.has(job.app)) return `${failure(job.app)}任务 #${id} 暂不处理。`;
+    const app = running.get(job.app);
+    if (!app) return `请先启用 ${job.app}，再停止它的任务。`;
+    return app.stop?.(id) ?? `${appName(job.app)} 的任务不能中途停止。`;
+  }
+  const jobOrigin = (job: InboxItem) => jobLabel(modules.get(job.app) ?? { id: job.app }, job.kind, job.source ?? "");
+  /** 任务号在 inbox 和各应用命令里通用，打开的是同一份结果。 */
+  function openJob(id: number): Display | void {
+    const job = inboxItem(db, id);
+    if (!job) return `没有任务 #${id}。`;
+    if (failed.has(job.app)) return failure(job.app);
+    if (job.status === "waiting") return approvalsCard([job]);
+    const result = host.result(id);
+    return result ? result.view : jobCard({ ...job, origin: jobOrigin(job) }, appName(job.app));
+  }
+  /** 旧命令保留一个版本，照常执行并提示新写法。 */
+  const renamed = (text: string) => ctx.ui.notify(`以后可用 /aoa:${text}`, "info");
   command("permissions", "[机制] 查看主 Agent 与已启用应用的工具权限边界", () => {
     const waitingCount = waitingApprovals().length;
     const appSections = live.flatMap(({ id, permissions }) =>
@@ -692,15 +714,16 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
   );
   command(
     "approvals",
-    "[机制] 宿主待审批操作 · approve 或 deny 任务号",
+    "[旧命令] 已并入 inbox",
     (args) => {
+      renamed("inbox");
       if (!args) {
         const jobs = waitingApprovals();
         if (!jobs.length) return "暂无待审批任务。";
         return approvalsCard(jobs);
       }
       const decision = /^(approve|deny)\s+([1-9]\d{0,14})$/.exec(args);
-      if (!decision) return "用法 /aoa:approvals approve 任务号 或 /aoa:approvals deny 任务号";
+      if (!decision) return "用法 /aoa:inbox 任务号 approve 或 /aoa:inbox 任务号 deny";
       return decideApproval(Number(decision[2]), decision[1] === "approve");
     },
     (prefix) => {
@@ -716,8 +739,11 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
 
   command(
     "outbox",
-    "[机制] 打开下一项输出 · list 只看未读清单",
-    (args) => host.outbox(args),
+    "[旧命令] 已并入 inbox",
+    (args) => {
+      renamed("inbox");
+      return host.outbox(args);
+    },
     (prefix) => (ready ? host.completeOutbox(prefix) : null),
   );
   command("timer", "[机制] 查看所有启用应用的定时计划（只读概览）", (args) => {
@@ -746,7 +772,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
   );
   command(
     "inbox",
-    "[机制] 任务追踪 · 任务号、main 或 E1 回查实际四大基石调用",
+    "[机制] 任务清单 · 任务号 看结果 · stop 停止 · approve 或 deny 审批",
     (args) => {
       const resolve = args.match(/^resolve (\d+) confirm$/);
       if (resolve) {
@@ -756,25 +782,22 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         if (owner && !app) return `请先启用 ${owner}，再核对它的任务。`;
         return app?.resolve?.(Number(resolve[1])) ?? "没有这项待核对的操作。";
       }
-      if (args) return callAuditCard(args, callHistory(db, args));
-      const jobs = db
-        .prepare(
-          `
-        SELECT id, app, kind, json_extract(payload, '$.source') AS source, status, attempts, error
-        FROM inbox ORDER BY id DESC LIMIT 8
-      `,
-        )
-        .all() as (Omit<InboxJobRow, "origin"> & { app: string; source: string | null })[];
+      const id = taskNumber(args);
+      if (id) return openJob(id);
+      const act = /^#?([1-9]\d{0,14})\s+(stop|approve|deny|log)$/i.exec(args);
+      const verb = act?.[2].toLowerCase();
+      if (verb === "stop") return stopJob(Number(act![1]));
+      if (verb === "approve" || verb === "deny") return decideApproval(Number(act![1]), verb === "approve");
+      const audit = verb === "log" ? act![1] : /^(?:main|E\d+)$/i.exec(args)?.[0];
+      if (audit) return callAuditCard(audit, callHistory(db, audit));
+      if (args) return "用法 /aoa:inbox 任务号，后面可加 stop、approve、deny 或 log";
+      const jobs = inboxItems(db);
       if (!jobs.length) return "Inbox 暂无记录。";
-      return inboxListCard(
-        jobs.map((job) => ({ ...job, origin: jobLabel(modules.get(job.app) ?? { id: job.app }, job.kind, job.source ?? "") })),
-      );
+      return inboxListCard(jobs.map((job) => ({ ...job, origin: jobOrigin(job) })));
     },
     (prefix) => {
       if (!ready) return null;
-      const recent = db
-        .prepare("SELECT id, kind, status FROM inbox ORDER BY id DESC LIMIT 8")
-        .all() as { id: number; kind: string; status: string }[];
+      const recent = inboxItems(db);
       const trimmed = prefix.trimStart();
       const items = [
         { value: "main", label: "main", description: "回查主会话实际调用" },
@@ -783,6 +806,11 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
           label: String(job.id),
           description: `${job.kind} · ${job.status}`,
         })),
+        ...recent.flatMap((job) =>
+          (job.status === "waiting" ? ["approve", "deny"] : ["pending", "running"].includes(job.status) ? ["stop"] : []).map(
+            (verb) => ({ value: `${job.id} ${verb}`, label: `${job.id} ${verb}`, description: job.kind }),
+          ),
+        ),
         ...recent
           .filter((job) => job.status === "unknown")
           .map((job) => ({
@@ -808,17 +836,25 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     if (commands[id]) return;
     add(
       id,
-      `[应用] 查看统计 · /aoa:${id} open 打开网页`,
+      `[应用] 查看概况 · /aoa:${id} open 打开网页`,
       (args) => {
         if (failed.has(id)) return failure(id);
         if (args === "open") return openWeb(id);
-        if (args) return `用 /aoa:${id} 看统计。` + (page(id) ? `/aoa:${id} open 打开网页。` : "网页当前不可用。");
+        const job = taskNumber(args);
+        if (job) return openJob(job);
         const app = running.get(id)!;
+        if (args) {
+          const usage = ["", "任务号", ...(page(id) ? ["open"] : []), ...(app.usage ?? [])];
+          return app.command?.(args) ?? "用法 " + usage.map((text) => `/aoa:${id} ${text}`.trim()).join(" · ");
+        }
         const summary = app.summary();
         const view = app.stats?.() ?? (typeof summary === "string" ? summary : summary.text);
         return typeof view === "string" ? appStatsCard(id, view, !!page(id)) : view;
       },
-      (prefix) => (page(id) ? complete(["open"], prefix) : null),
+      (prefix) => {
+        const verbs = (running.get(id)?.usage ?? []).filter((text) => /^[a-z]/.test(text));
+        return complete([...(page(id) ? ["open"] : []), ...verbs.map((text) => text.replace(/\s.*/, " "))], prefix);
+      },
     );
   }
   for (const { id, active } of entries) {

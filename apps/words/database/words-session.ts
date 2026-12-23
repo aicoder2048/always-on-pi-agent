@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   agentName,
   connection,
@@ -210,7 +211,7 @@ export function openPractice(host: AppHost<"words">, { quizUnavailable, approval
     }
     for (const id of newMail) {
       const count = items.filter((item) => item.session === id).length;
-      notify(`会话 ${id} 有 ${count} 项未读。用 /aoa:outbox list 查看。`, "info");
+      notify(`会话 ${id} 有 ${count} 项未读。用 /aoa:inbox 查看。`, "info");
     }
     if (state.busy) return;
     const next = items.find(({ mail, session }) => {
@@ -243,7 +244,8 @@ export function openPractice(host: AppHost<"words">, { quizUnavailable, approval
       app: "words",
       slash: "/words",
       aliases: ["/words status"],
-      menuCommand: { command: "words", description: "查看 Words 学习进度与统计" },
+      tasks: true,
+      menuCommand: { command: "words", description: "学习进度，/words quiz 出题" },
       progress: true,
       scope: "manager",
       risk: "read",
@@ -267,7 +269,7 @@ export function openPractice(host: AppHost<"words">, { quizUnavailable, approval
       app: "words",
       slash: "/words quiz",
       aliases: ["/quiz"],
-      menuCommand: { command: "quiz", description: "发起一次单词出题练习" },
+      replaced: { "/quiz": "/words quiz" },
       scope: "manager",
       risk: "write",
       description: "Words 生成一组测验题",
@@ -330,7 +332,7 @@ export function openPractice(host: AppHost<"words">, { quizUnavailable, approval
   ];
   const telegram: Receiver = {
     app: "words",
-    help: "Words · /words · /words quiz (/quiz) · /words review · /words open",
+    help: "Words · /words · /words quiz · /words 335",
     actions: wordsActions,
     accept({ manager, key, text }) {
       if (!manager) return;
@@ -422,9 +424,22 @@ export function openPractice(host: AppHost<"words">, { quizUnavailable, approval
     activity,
     dispatch,
     runtime: {
+      usage: ["quiz"],
+      command: (args: string) =>
+        args === "quiz" ? (process.env.AOA_WEB === "off" ? webPractice : newQuiz(`command:${randomUUID()}`)) : undefined,
       web,
       telegram,
-      mail: { describe, session: owner, open: (mail) => open(mail, true), deliver },
+      mail: {
+        describe,
+        session: owner,
+        open: (mail) => open(mail, true),
+        // 已看过的输出只重看内容，不再切换会话。
+        card: ({ kind, body, job_id }) =>
+          kind === "feedback"
+            ? feedbackCard(body)
+            : { title: `Words · 任务 #${job_id}`, rows: [{ text: kind === "quiz" ? webPractice : body }] },
+        deliver,
+      },
       created: (event) =>
         db
           .prepare("SELECT job_id FROM coach_dispatches WHERE source_key LIKE ?")

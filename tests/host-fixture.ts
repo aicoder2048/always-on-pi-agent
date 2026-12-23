@@ -120,6 +120,7 @@ export function workspace(
   const updates: { update_id: number }[] = [];
   const sent: string[] = [];
   let limited = 0;
+  let polls = 0;
   const real = globalThis.fetch;
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
@@ -135,6 +136,7 @@ export function workspace(
     }
     if (url.startsWith("https://api.telegram.org/")) {
       const body = JSON.parse(String(init!.body));
+      if (url.endsWith("/getUpdates")) polls++;
       if (url.endsWith("/getUpdates"))
         return Response.json({ ok: true, result: updates.filter((u) => u.update_id >= body.offset) });
       if (url.endsWith("/sendMessage")) {
@@ -164,7 +166,8 @@ export function workspace(
   });
   const tick = (ms = 1000) => t.mock.timers.tick(ms);
 
-  async function boot() {
+  /** `doubles` 按应用标识换掉外部服务。 */
+  async function boot(doubles: Record<string, unknown> = {}) {
     const hooks = new Map<string, (event: unknown, ctx?: unknown) => unknown>();
     type Spec = { handler(args: string): Promise<void>; getArgumentCompletions?(prefix: string): unknown };
     const commands = new Map<string, Spec>();
@@ -185,6 +188,7 @@ export function workspace(
       ? await import(pathToFileURL(resolve("extensions/main.ts")).href)
       : entry;
     mountHost(pi as unknown as ExtensionAPI, {
+      doubles,
       async launch(url: string) {
         opened = new URL(url);
       },
@@ -277,6 +281,8 @@ export function workspace(
       } as { update_id: number });
     },
     updates,
+    /** 已向 Telegram 取过几次消息。 */
+    polled: () => polls,
     /** 按正式的渲染器画出一条显示内容。 */
     render: (data: unknown, width: number) =>
       renderer({ data }, {}, theme).render(width).map((line) => line.trim()).filter(Boolean),

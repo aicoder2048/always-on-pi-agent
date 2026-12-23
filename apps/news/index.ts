@@ -1,7 +1,9 @@
 import type { Provider } from "./types.ts";
 import { outboxCard } from "./ui.ts";
 import { startNews } from "./database/start.ts";
-import { agentStats, timerSummary, type NewsStore } from "./database/access.ts";
+import { agentStats, notices, timerSummary, type NewsStore } from "./database/access.ts";
+import { overview } from "./overview.ts";
+import { parseRequest } from "./request.ts";
 import { loadRetrieval } from "./retrieval.ts";
 import {
   agentName,
@@ -111,6 +113,7 @@ export function start({
     stats() {
       const { active, unread, reports, interests, timers } = runtime.panel();
       return [
+          overview(notices(store)),
           `News · ${active} 项调研中 · ${unread} 份未读 · ${reports} 份简报`,
           `${interests} 个活跃兴趣 · ${timers.active} 个时段运行中 · ${timers.paused} 个暂停`,
           news.adapter.blocked,
@@ -125,10 +128,16 @@ export function start({
         timers,
       };
     },
+    usage: ["机器人", "add 机器人", "remove 机器人"],
+    command(args) {
+      const request = parseRequest(args);
+      if (request !== undefined) return news.command("news", request);
+    },
+    stop: (job) => news.command("news", `stop ${job}`),
     web: runtime.web(delivery.archive, delivery.status),
     mail: {
       describe: ({ job_id }) => ({ text: `News · 简报通知 · 任务 #${job_id}`, tone: "accent" }),
-      card: ({ id, body }) => outboxCard(`News · 简报通知 · 输出 #${id} · /aoa:news open`, body, hasWeb()),
+      card: ({ job_id, body }) => outboxCard(`News · 简报 · 任务 #${job_id} · /aoa:news open`, body, hasWeb()),
     },
     telegram: delivery.telegram,
     channelReady({ tailscaleReports }) {

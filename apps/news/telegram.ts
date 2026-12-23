@@ -2,6 +2,7 @@ import { notices } from "./database/access.ts";
 import type { NewsStore } from "./database/access.ts";
 import type { Receiver, TelegramActionSpec } from "../../runtime/app-api.ts";
 import { accept, type Hooks } from "./telegram/commands.ts";
+import { overview } from "./overview.ts";
 import { completion } from "./telegram/completion.ts";
 
 const RESERVED_TOPIC_WORDS =
@@ -12,7 +13,8 @@ const newsActions: readonly TelegramActionSpec[] = [
     id: "news.research",
     app: "news",
     slash: "/news",
-    menuCommand: { command: "news", description: "调研指定主题或按兴趣出简报" },
+    menuCommand: { command: "news", description: "最近简报和兴趣，后面写主题就出简报或调研" },
+    tasks: true,
     scope: "whitelist",
     risk: "costly",
     description: "News 发起主题调研",
@@ -32,7 +34,8 @@ const newsActions: readonly TelegramActionSpec[] = [
           const raw = (explicit?.[1] ?? newsQuery?.[1] ?? en?.[1] ?? "").trim();
           if (!raw || raw.length > 256 || raw.startsWith("/") || RESERVED_TOPIC_WORDS.test(raw)) return;
           if (!/[\p{L}\p{N}]/u.test(raw)) return;
-          return { args: raw, confidence: 0.93 };
+          // 明说调研就是要深度，即使它是已关注的兴趣。
+          return { args: "调研 " + raw, confidence: 0.93 };
         },
       },
     ],
@@ -55,14 +58,14 @@ const newsActions: readonly TelegramActionSpec[] = [
         },
       },
     ],
-    toSlash: (args) => (args ? `/news ${args}` : "/news"),
+    toSlash: (args) => (args ? `/news 兴趣 ${args}` : "/news 简报"),
   },
   {
     id: "news.interests",
     app: "news",
     slash: "/news interests",
     aliases: ["/interest"],
-    menuCommand: { command: "interest", description: "查看或管理新闻兴趣列表" },
+    replaced: { "/interest": "/news" },
     scope: "manager",
     risk: "write",
     description: "News 兴趣管理",
@@ -89,14 +92,14 @@ const newsActions: readonly TelegramActionSpec[] = [
         },
       },
     ],
-    toSlash: (args) => (args ? `/interest ${args}` : "/interest list"),
+    toSlash: (args) => (args ? `/news interests ${args}` : "/news interests list"),
   },
   {
     id: "news.timers",
     app: "news",
     slash: "/news timers",
     aliases: ["/timer"],
-    menuCommand: { command: "timer", description: "查看或调整新闻定时调研" },
+    replaced: { "/timer": "/news timers" },
     scope: "manager",
     risk: "write",
     description: "News 调研时段管理",
@@ -136,12 +139,14 @@ const newsActions: readonly TelegramActionSpec[] = [
         },
       },
     ],
-    toSlash: (args) => (args ? `/timer ${args}` : "/timer list"),
+    toSlash: (args) => (args ? `/news timers ${args}` : "/news timers list"),
   },
   {
     id: "news.latest",
     app: "news",
     slash: "/news latest",
+    aliases: ["/news reports", "/reports"],
+    replaced: { "/reports": "/news" },
     scope: "manager",
     risk: "read",
     description: "News 最新简报摘要与入口",
@@ -158,17 +163,6 @@ const newsActions: readonly TelegramActionSpec[] = [
         },
       },
     ],
-  },
-  {
-    id: "news.reports",
-    app: "news",
-    slash: "/reports",
-    aliases: ["/news reports"],
-    menuCommand: { command: "reports", description: "查看历史新闻简报链接" },
-    scope: "manager",
-    risk: "read",
-    description: "News 历史简报入口",
-    examples: ["历史简报链接"],
   },
   {
     id: "news.status",
@@ -194,52 +188,33 @@ export function telegramReceiver(db: NewsStore, hooks: Hooks): Receiver {
   const store = notices(db);
   return {
     app: "news",
-    help: "News · /news 主题 · /news interests (/interest) · /news timers (/timer) · /news latest · /reports",
+    help: "News · /news · /news 机器人 · /news 335 · /news add 机器人 · /news remove 机器人",
     actions: newsActions,
     origin: hooks.origin,
     accept: (input) => accept(store, hooks, input),
     finished: store.finished,
     scheduled: store.scheduled,
     message({ kind, job, manager, site, body }) {
+      // 用户点名查看的任务可能很早，不受「只通知本次启动后的任务」限制。
+      if (kind === "open" && job !== null) return completion(store, job, hooks, site, manager, false);
       if (job !== null && !hooks.canNotify(job)) return false;
       if (kind === "done" && job !== null) return completion(store, job, hooks, site, manager);
-      if (kind === "index") {
-        if (site) return { text: `📚 查看历史报告\n${site}/index.html` };
-        const siteHint = hooks.siteError?.()
-          ? "\n⚠️ 私有网页暂未连接（请检查本机 Tailscale 状态及 443 端口）。"
-          : "";
-        return { text: `私有网页暂不可用，请在 Pi 中用 /aoa:news open 查看简报。${siteHint}` };
-      }
-      if (kind === "latest") {
-        const items = store.latestReports(3);
-        if (!items.length) {
+      // index 是升级前排队的旧消息。
+      if (kind === "latest" || kind === "index") {
+        const items = store.latestReports();
+        const lines = [overview(store, items)];
+        if (body) lines.push(body);
+        if (site)
           return {
-            text: site
-              ? `📰 暂无已生成简报\n📚 查看历史报告：${site}/index.html`
-              : "📰 暂无已生成简报。可用 /news <主题> 发起一次调研。",
-          };
-        }
-        const lines = ["📰 最新简报"];
-        for (const item of items) {
-          const cleanTopic = String(item.topic)
-            .replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]+/gu, " ")
-            .trim();
-          const at = new Date(Number(item.updated)).toLocaleString("zh-CN");
-          lines.push(`• #${item.id} · ${cleanTopic}（${at}）`);
-        }
-        if (site) {
-          lines.push(`📚 历史简报：${site}/index.html`);
-          return {
-            text: lines.join("\n"),
+            text: [...lines, `📚 历史简报：${site}/index.html`].join("\n"),
             reply_markup: {
               inline_keyboard: [
-                ...items.map((item) => [{ text: `📖 阅读 #${item.id}`, url: `${site}/${item.id}.html` }]),
+                ...items.map((item) => [{ text: `📖 阅读 #${item.job_id}`, url: `${site}/${item.id}.html` }]),
                 [{ text: "📚 查看全部历史报告", url: `${site}/index.html` }],
               ],
             },
           };
-        }
-        lines.push("📁 请在 Pi 中用 /aoa:news open → 简报 查看全文。");
+        lines.push("📁 全文请在 Pi 中用 /aoa:news open 查看。");
         if (hooks.siteError?.())
           lines.push("⚠️ 私有网页暂未连接（请检查本机 Tailscale 状态及 443 端口）。");
         return { text: lines.join("\n") };

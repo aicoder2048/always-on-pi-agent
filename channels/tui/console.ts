@@ -526,27 +526,21 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
 
   function runtimeCommandHints(): CmdHint[] {
     const hints: CmdHint[] = [];
-    if (d.commands.has("outbox")) {
-      hints.push({
-        text: "/aoa:outbox list",
-        tone: d.unread > 0 ? "amber" : "panelRuntimeDim",
-        bold: d.unread > 0,
-        priority: d.unread > 0 ? 9 : 5,
-      });
-    }
     if (d.commands.has("inbox")) {
       const jobAlert = !!(recentJob && jobNeedsAttention(recentJob.status));
       hints.push({
         text: jobAlert && recentJob ? `/aoa:inbox ${recentJob.id}` : "/aoa:inbox",
         tone: !jobAlert
-          ? "panelRuntimeDim"
+          ? d.unread > 0
+            ? "amber"
+            : "panelRuntimeDim"
           : recentJob!.status === "failed"
             ? "red"
             : recentJob!.status === "running"
               ? "mint"
               : "amber",
         bold: Boolean(jobAlert && recentJob && recentJob.status !== "running"),
-        priority: jobAlert ? 8 : 4,
+        priority: d.unread > 0 ? 9 : jobAlert ? 8 : 5,
       });
     }
     if (d.commands.has("timer")) {
@@ -555,11 +549,12 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
     if (d.commands.has("memory")) {
       hints.push({ text: "/aoa:memory", tone: "panelRuntimeDim", priority: 2 });
     }
-    const approvalName = d.commands.has("approvals")
-      ? "/aoa:approvals"
-      : d.commands.has("permissions")
-        ? "/aoa:permissions"
-        : "";
+    const approvalName =
+      d.inbox.waiting > 0 && d.commands.has("inbox")
+        ? "/aoa:inbox"
+        : d.commands.has("permissions")
+          ? "/aoa:permissions"
+          : "";
     if (approvalName) {
       hints.push({
         text: approvalName,
@@ -1014,8 +1009,8 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
       d.unread > 0
         ? paint(`● ${d.unread} 项未读`, "amber", true)
         : paint("0 项未读", "panelRuntimeDim");
-    const outboxLine3 = d.commands.has("outbox")
-      ? paint("/aoa:outbox list", d.unread > 0 ? "amber" : "panelRuntimeDim", d.unread > 0)
+    const outboxLine3 = d.commands.has("inbox")
+      ? paint("/aoa:inbox", d.unread > 0 ? "amber" : "panelRuntimeDim", d.unread > 0)
       : "";
 
     // Card 7: Memory (Deep Magenta/Rose)
@@ -1033,17 +1028,11 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
         ? paint(`● ${d.inbox.waiting} 待审批`, "amber", true)
         : paint("0 待审批", "panelPermissionsDim");
     const permsCmd =
-      d.inbox.waiting > 0
-        ? d.commands.has("approvals")
-          ? "/aoa:approvals"
-          : d.commands.has("permissions")
-            ? "/aoa:permissions"
-            : ""
+      d.inbox.waiting > 0 && d.commands.has("inbox")
+        ? "/aoa:inbox"
         : d.commands.has("permissions")
           ? "/aoa:permissions"
-          : d.commands.has("approvals")
-            ? "/aoa:approvals"
-            : "";
+          : "";
     const permsLine3 = permsCmd
       ? paint(permsCmd, d.inbox.waiting > 0 ? "amber" : "panelPermissionsDim", d.inbox.waiting > 0)
       : "";
@@ -1322,11 +1311,11 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
     );
 
     const outboxCmd =
-      d.unread > 0 && d.commands.has("outbox") ? paint("/aoa:outbox list", "amber", true) : "";
+      d.unread > 0 && d.commands.has("inbox") ? paint("/aoa:inbox", "amber", true) : "";
     const approvalCmd =
       d.inbox.waiting > 0
-        ? d.commands.has("approvals")
-          ? paint("/aoa:approvals", "amber", true)
+        ? d.commands.has("inbox")
+          ? paint("/aoa:inbox", "amber", true)
           : d.commands.has("permissions")
             ? paint("/aoa:permissions", "amber", true)
             : ""
@@ -1465,8 +1454,8 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
   const runtimeLines: string[] = [];
   const approvalCmd =
     d.inbox.waiting > 0
-      ? d.commands.has("approvals")
-        ? paint("/aoa:approvals", "amber", true)
+      ? d.commands.has("inbox")
+        ? paint("/aoa:inbox", "amber", true)
         : d.commands.has("permissions")
           ? paint("/aoa:permissions", "amber", true)
           : ""
@@ -1478,7 +1467,7 @@ export function renderConsoleDashboard(d: ConsoleSnapshot, theme: Palette, width
   }
 
   const outboxCmd =
-    d.unread > 0 && d.commands.has("outbox") ? paint("/aoa:outbox list", "amber", true) : "";
+    d.unread > 0 && d.commands.has("inbox") ? paint("/aoa:inbox", "amber", true) : "";
   if (outboxCmd) {
     const shortOut = paint(`Outbox ${d.unread} 项未读`, "amber", true);
     const gap = contentW - visibleWidth(shortOut) - visibleWidth(outboxCmd);

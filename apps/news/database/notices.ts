@@ -4,7 +4,13 @@ export type Notices = ReturnType<typeof notices>;
 
 export function notices(db: DB) {
   return {
-    request: (key: string) => db.prepare("SELECT job_id,topic FROM news_runs WHERE request_id=?").get(key),
+    request: (key: string) =>
+      db.prepare("SELECT job_id,topic,interest FROM news_runs WHERE request_id=?").get(key),
+    interests: () =>
+      db
+        .prepare("SELECT name,state FROM news_interests WHERE state!='removed' ORDER BY id LIMIT 30")
+        .all()
+        .map((row) => String(row.name) + (row.state === "paused" ? "（已暂停）" : "")),
     counts: () =>
       db
         .prepare("SELECT count(*) total, count(*) FILTER (WHERE outcome IS NULL) pending FROM news_runs")

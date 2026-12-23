@@ -32,7 +32,7 @@ export const tasks = { greet: () => "固定回执" };
 
 这份示例、完整的[示例应用](../tests/fixtures/atlas/index.ts)和守门测试用 `just verify-plugins` 验证。
 
-重启后在控制台或 `/aoa:app` 查看摘要，输入 `/aoa:hello`，稍等一秒用 `/aoa:outbox` 读取回执。[集成测试](../tests/app-boundaries.test.ts) 会在副本中自动完成这一步，另测重复命令和越权声明。应用启动失败时只停用它自己，用 `/aoa:app` 或 `/aoa:<标识>` 看原因，数据不变，修好后重启。
+重启后在控制台或 `/aoa:app` 查看摘要，输入 `/aoa:hello`，稍等一秒用 `/aoa:inbox 任务号` 读取回执。[集成测试](../tests/app-boundaries.test.ts) 会在副本中自动完成这一步，另测重复命令和越权声明。应用启动失败时只停用它自己，用 `/aoa:app` 或 `/aoa:<标识>` 看原因，数据不变，修好后重启。
 
 控制台接受纯文本摘要，或返回 `{ text, shortcuts, timers }`。例如 `{ text: "问候服务准备就绪", shortcuts: ["/aoa:hello"] }`。快捷命令必须由该应用注册，省略时取前两条。应用自行管理定时器时，可通过 `timers: { active, paused }` 补充宿主未统计的数量。
 
@@ -78,6 +78,8 @@ export function start({ api }: AppHost): AppRuntime {
 | `notes` | `/aoa:memory`。用 `/aoa:memory set hello.tone 活泼` 修改 |
 | `run(command, args)` | `commands` 中只写 `{ description }` 的命令，启动后由它处理 |
 | `stats()` | `/aoa:<标识>`。返回文字或卡片，要自己画时返回 `{ app, view }` 并导出 `render(view, theme, width)` |
+| `command(args)`、`usage` | `/aoa:<标识> 参数`。不认识时返回 undefined，宿主按 `usage` 说明用法。不带参数、`open` 和任务号由宿主处理 |
+| `stop(job)` | `/aoa:inbox 任务号 stop`，省略时提示不能中途停止 |
 | `status()` | 控制台状态与会话清单，用于正在占用用户的长过程，如「网页练习中」 |
 | `poll()`、`close()` | 宿主每次轮询时调用，上一次未结束则跳过，报错只提示。退出时等待 `close()` 收尾 |
 

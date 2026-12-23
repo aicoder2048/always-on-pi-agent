@@ -30,7 +30,7 @@ export function permissionCard(db: WordsStore): Card {
       { label: "主动闲聊", text: "只生成文字，不开放任何工具。" },
       ...toolRules(),
     ],
-    hint: "/aoa:approvals 核对待审批动作    每次批准只对同一任务的同一组参数有效",
+    hint: "/aoa:inbox 核对待审批动作    每次批准只对同一任务的同一组参数有效",
   };
 }
 

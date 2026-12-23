@@ -5,8 +5,8 @@ import { newsTimer, resumeSchedules } from "./schedules.ts";
 import { normalized, showReport } from "./reports.ts";
 import { cancelRuns, enqueueNews, finish, grantDetails, nextManualInterest, nextMorning, revoke } from "./schema.ts";
 
-const interestsUsage =
-  "用法 /interest add 兴趣（最多 256 字） · /interest list [页] · /interest pause|resume|remove 编号";
+const interestsUsage = "用法 news add 兴趣（最多 256 字） · news remove 兴趣。暂停和恢复请到 News 网页。";
+const interestKey = (name: string) => name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 const usage =
   "用法 /aoa:news open 委托调研、查看记录与简报。授权用 /aoa:goals grant G1 news 7 3 1 flex，撤回用 /aoa:goals revoke G1 news。";
 export const validTopic = (text: string) =>
@@ -24,17 +24,17 @@ function interests(db: DB, args: string) {
     const rows = db
       .prepare("SELECT * FROM news_interests WHERE state!='removed' ORDER BY id LIMIT 16 OFFSET ?")
       .all((page - 1) * 15);
-    if (!rows.length) return page === 1 ? "暂无兴趣。用 /interest add 机器人 添加。" : "本页没有兴趣。";
+    if (!rows.length) return page === 1 ? "暂无兴趣。用 news add 机器人 添加。" : "本页没有兴趣。";
     return (
       rows
         .slice(0, 15)
         .map((i) => `${i.id} · ${i.name} · ${i.state === "paused" ? "已暂停" : "活跃"}`)
-        .join("\n") + (rows.length > 15 ? `\n/interest list ${page + 1}` : "")
+        .join("\n") + (rows.length > 15 ? `\nnews interests list ${page + 1}` : "")
     );
   }
   const add = /^add\s+(.+)$/u.exec(args);
   if (add && validTopic(add[1])) {
-    const key = add[1].normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+    const key = interestKey(add[1]);
     db.prepare("INSERT OR IGNORE INTO news_interests(name,normalized) VALUES(?,?)").run(add[1], key);
     const row = db.prepare("SELECT * FROM news_interests WHERE normalized=?").get(key)!;
     return `兴趣 ${row.id} · ${row.name} · ${row.state === "paused" ? "已暂停" : "已保存"}`;
@@ -146,7 +146,7 @@ function manual(db: DB, args: string, request: string, source: string, blocked?:
   let topic = args.replace(/^topic\s+/i, "");
   if (!args) {
     const next = nextManualInterest(db);
-    if (!next) return "没有活跃兴趣。用 /interest add 机器人 添加。";
+    if (!next) return "没有活跃兴趣。用 news add 机器人 添加。";
     interest = next.id;
     topic = next.name;
     db.prepare("UPDATE news_schema SET manual_cursor=?").run(interest);
@@ -179,6 +179,18 @@ export function newsCommand(
   if (name === "interest") return transaction(db, () => interests(db, args));
   const [action, ref, ...extra] = args.split(/\s+/);
   switch (action.toLowerCase()) {
+    case "add":
+    case "remove":
+      return transaction(db, () => {
+        if (action.toLowerCase() === "add") return interests(db, "add " + args.slice(3).trim());
+        const name = args.slice(6).trim();
+        const row = db
+          .prepare("SELECT id,name FROM news_interests WHERE normalized=? AND state!='removed'")
+          .get(interestKey(name));
+        if (!row) return `没有关注「${name.slice(0, 80)}」。`;
+        interests(db, `remove ${row.id}`);
+        return `${row.name} · 已移除`;
+      });
     case "suggestions": {
       if (ref) return usage;
       const rows = db
@@ -267,5 +279,11 @@ export function newsCommand(
     case "topic":
       if (!ref) return usage;
   }
-  return transaction(db, () => manual(db, args, requestId, source, blocked));
+  return transaction(db, () => {
+    // 主题正好是活跃兴趣时出简报，写明 topic 的始终调研。
+    const known = db
+      .prepare("SELECT id FROM news_interests WHERE normalized=? AND state='active'")
+      .get(interestKey(args));
+    return manual(db, known ? String(known.id) : args, requestId, source, blocked);
+  });
 }

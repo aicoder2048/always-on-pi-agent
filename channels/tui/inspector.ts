@@ -120,26 +120,24 @@ export function buildInspectorTab(data: InspectorData, tab: number): {
     if (d.inbox.waiting > 0) {
       items.push({
         label: `核对待审批操作 (${d.inbox.waiting} 项)`,
-        detail: "/aoa:approvals",
-        action: { kind: "run", command: "approvals" },
+        detail: "/aoa:inbox",
+        action: { kind: "run", command: "inbox" },
         alert: true,
       });
     }
     if (d.unread > 0) {
       items.push({
         label: `预览未读输出 (${d.unread} 项)`,
-        detail: "/aoa:outbox list",
-        action: { kind: "run", command: "outbox", args: "list" },
+        detail: "/aoa:inbox",
+        action: { kind: "run", command: "inbox" },
         alert: true,
       });
     }
     items.push(
       { label: "Timer · 定时唤醒计划", detail: "/aoa:timer", action: { kind: "run", command: "timer" } },
-      { label: "Inbox · 任务队列与追踪", detail: "/aoa:inbox", action: { kind: "run", command: "inbox" } },
-      { label: "Outbox · 打开下一项主动投递", detail: "/aoa:outbox", action: { kind: "run", command: "outbox" } },
+      { label: "Inbox · 任务、未读与审批", detail: "/aoa:inbox", action: { kind: "run", command: "inbox" } },
       { label: "Memory · 查看长期记忆", detail: "/aoa:memory", action: { kind: "run", command: "memory" } },
       { label: "Permissions · 查看工具权限边界", detail: "/aoa:permissions", action: { kind: "run", command: "permissions" } },
-      { label: "Approvals · 查看审批列表", detail: "/aoa:approvals", action: { kind: "run", command: "approvals" } },
       ...(d.commands.has("thread")
         ? [{ label: "Thread · 管理聊天会话", detail: "/aoa:thread", action: { kind: "run" as const, command: "thread" } }]
         : []),

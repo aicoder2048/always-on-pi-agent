@@ -253,6 +253,8 @@ export class TelegramActionRegistry {
   buildHelpPayload(options: {
     hasChat: boolean;
     extraHelpLines?: readonly string[];
+    /** 应用自己写的用法，省略时列出全部命令。 */
+    appHelp?: ReadonlyMap<string, string>;
   }): TelegramMessagePayload {
     const byApp = new Map<string, TelegramActionSpec[]>();
     for (const action of this.#actions) {
@@ -263,13 +265,13 @@ export class TelegramActionRegistry {
     }
 
     const lines: string[] = [];
-    lines.push(`🕊️ ${agentName} · /status · /apps · /goals · /inbox · /outbox · /approvals · /timers · /identity`);
+    lines.push(`🕊️ ${agentName} · /status · /inbox · /inbox 335 · /goals · /apps · /timers · /identity`);
 
     for (const [app, actions] of byApp.entries()) {
       if (app === "core") continue;
       const label = appName(app);
       const commands = [...new Set(actions.map((a) => a.slash))].join(" · ");
-      lines.push(`${label} · ${commands}`);
+      lines.push(options.appHelp?.get(app) ?? `${label} · ${commands}`);
     }
 
     if (options.extraHelpLines?.length) {
@@ -286,11 +288,11 @@ export class TelegramActionRegistry {
     }
     lines.push(`💬 可直接用自然语言：${nlExamples.slice(0, 4).join("、")}`);
     if (options.hasChat) lines.push("直接发文字与我聊天（独立远程会话，不开放工具）。");
-    lines.push("🔒 批准/拒绝工具与长期授权仅限本机终端（/aoa:approvals、/aoa:goals）。");
+    lines.push("🔒 批准/拒绝工具与长期授权仅限本机终端（/aoa:inbox、/aoa:goals）。");
 
     const row1: TelegramInlineButton[] = [
       { text: "📊 系统状态", callback_data: "cb:run:core.status" },
-      { text: "📋 任务 / 审批", callback_data: "cb:run:core.approvals" },
+      { text: "📋 任务 / 审批", callback_data: "cb:run:core.inbox" },
     ];
     const row2: TelegramInlineButton[] = [];
     for (const [app, actions] of byApp.entries()) {

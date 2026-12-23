@@ -130,10 +130,11 @@ test("管理者明确开启远程聊天，仅回复原会话，不把未知命�
   assert.deepEqual(received, [["telegram:123:10", "telegram:123:10:5", "你好"]]);
   assert.deepEqual(
     sent.map((r) => r.chat_id),
-    ["10", "10"],
+    ["10", "10", "10"],
   );
-  assert.match(sent[0].text, /本机终端[\s\S]*\/aoa:approvals/);
-  assert.equal(sent[1].text, "会话回复 1");
+  assert.match(sent[0].text, /不认识.*unknowncmd/);
+  assert.match(sent[1].text, /本机终端[\s\S]*\/aoa:inbox/);
+  assert.equal(sent[2].text, "会话回复 1");
   assert.equal(sent.some((r) => /已收到|正在处理/.test(r.text)), false);
   assert.deepEqual(reactions, [
     { chat_id: "10", message_id: 5, reaction: [{ type: "emoji", emoji: "👀" }] },
@@ -181,8 +182,9 @@ test("第三方应用只接收显式授权的专属命令，不获得私聊或�
   assert.equal(api.get("last"), "早上好");
   assert.deepEqual(
     sent.map((r) => r.text),
-    ["收到 早上好"],
+    ["收到 早上好", "不认识「/hello2」。发 /help 查看命令。", "不认识「/news 主题」。发 /help 查看命令。"],
   );
+  sent.splice(1);
   await poll(bot, [10, "/hello 异常"], [10, "/apps"]);
   assert.equal(api.get("last"), "早上好");
   assert.match(sent[1].text, /执行失败/);

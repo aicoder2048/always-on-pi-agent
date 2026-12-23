@@ -23,12 +23,12 @@ export function renderIndex(reports: ReportEntry[]) {
     const when = new Date(r.at);
     const source = sourceLabel(r.source);
     const q = escapeHtml(
-      [`简报 ${r.id}`, `R${r.id}`, r.topic, source, r.source, fmtDateTime(when), r.title, r.body, r.headline, r.excerpt]
+      [`简报 ${r.job}`, `#${r.job}`, r.topic, source, r.source, fmtDateTime(when), r.title, r.body, r.headline, r.excerpt]
         .join(" ")
         .toLowerCase(),
     );
     const tags = [
-      `<span class="tag">R${r.id}</span>`,
+      `<span class="tag">#${r.job}</span>`,
       `<span class="tag">${escapeHtml(source)}</span>`,
       r.links && `<span class="tag">🔗 ${r.links}</span>`,
       r.audio && `<span class="tag audio">🎧 语音</span>`,
@@ -38,8 +38,8 @@ export function renderIndex(reports: ReportEntry[]) {
       .filter(Boolean)
       .join("");
     return `<article class="card${big ? " big" : ""}" data-topic="${escapeHtml(r.topic.toLowerCase())}" data-title="${escapeHtml(r.title)}" data-search="${q}" style="--h:${hue(r.topic)}">
-  <a class="stretch" href="${r.id}.html" aria-label="${escapeHtml(r.title)} · 简报 ${r.id}"></a>
-  <div class="top"><span class="topic">${escapeHtml(r.title)}</span><span class="right">${r.audio ? `<button class="play" type="button" data-audio="${escapeHtml(r.audio)}" title="播放或暂停简报" aria-label="播放或暂停简报 ${r.id}">▶</button>` : ""}<time datetime="${when.toISOString()}">${big ? fmtDateTime(when) : when.toTimeString().slice(0, 5)}</time></span></div>
+  <a class="stretch" href="${r.id}.html" aria-label="${escapeHtml(r.title)} · 简报 ${r.job}"></a>
+  <div class="top"><span class="topic">${escapeHtml(r.title)}</span><span class="right">${r.audio ? `<button class="play" type="button" data-audio="${escapeHtml(r.audio)}" title="播放或暂停简报" aria-label="播放或暂停简报 ${r.job}">▶</button>` : ""}<time datetime="${when.toISOString()}">${big ? fmtDateTime(when) : when.toTimeString().slice(0, 5)}</time></span></div>
   ${r.headline ? `<h3>${escapeHtml(r.headline)}</h3>` : ""}
   ${r.excerpt ? `<p class="excerpt">${escapeHtml(r.excerpt)}</p>` : ""}
   ${r.sinceLast ? `<p class="since">🔄 ${escapeHtml(r.sinceLast)}</p>` : ""}

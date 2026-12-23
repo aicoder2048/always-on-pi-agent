@@ -107,7 +107,7 @@ function agents(store: WordsStore): SubAgentSpec[] {
         { label: "配置", text: "下列规则还须符合任务范围。" },
         ...rules,
       ],
-      toolsHint: "apps/words/tools/builtin.md · apps/words/tools/custom.md    /aoa:approvals 查看待批动作",
+      toolsHint: "apps/words/tools/builtin.md · apps/words/tools/custom.md    /aoa:inbox 查看待批动作",
     },
   ];
 }
@@ -188,7 +188,7 @@ export function start(host: AppHost<"words">): AppRuntime {
     const request = queries.latestApproval(db);
     if (Number(request?.id) > lastApproval) {
       lastApproval = Number(request?.id);
-      notify("✋ 等你批准，输入 /aoa:approvals 查看。", "warning");
+      notify("✋ 等你批准，输入 /aoa:inbox 查看。", "warning");
     }
   }
   function poll() {
@@ -225,7 +225,7 @@ export function start(host: AppHost<"words">): AppRuntime {
     if (quiz && describeOutput(db, "quiz", Number(quiz.job_id), studyPlan(db).words).oldQuiz)
       return "还有旧词表的题。请先到练习页完成或退出旧练习。";
     const { due, available, used, limit } = studyPlan(db);
-    if (due || available) return "上一组还在处理中或等你查看。用 /aoa:inbox 看进度，/aoa:outbox 看输出。";
+    if (due || available) return "上一组还在处理中或等你查看。用 /aoa:inbox 查看。";
     return `暂无到期词。今日全库已学新词 ${used}/${limit}，本册今天没有可加的新词。到学习进度页查看今日记录。`;
   }
   function approvals(): Card | string {
@@ -240,7 +240,7 @@ export function start(host: AppHost<"words">): AppRuntime {
           label: `#${job.id}`,
           text: `${action.tool}  ${JSON.stringify(action.input)}`,
           tone: "warning",
-          detail: `/aoa:approvals approve ${job.id} 批准  /aoa:approvals deny ${job.id} 拒绝`,
+          detail: `/aoa:inbox ${job.id} approve 批准  /aoa:inbox ${job.id} deny 拒绝`,
         };
       }),
       hint: "只批准本次任务中参数完全相同的动作。",

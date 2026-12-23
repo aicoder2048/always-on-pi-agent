@@ -83,6 +83,9 @@ export function start(host: AppHost): AppRuntime {
         for (const mail of sessions.unread()) if (mail.body.includes("加急") && !sessions.activity().busy) this.open!(mail);
       },
     },
+    usage: ["湖边"],
+    command: (args) => (args.startsWith("!") ? undefined : `打算画 ${args}`),
+    stop: (job) => `地图 #${job} 停笔`,
     resolve(job) {
       count("resolved");
       return `地图 #${job} 按没画成处理。`;

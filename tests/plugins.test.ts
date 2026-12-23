@@ -213,7 +213,10 @@ test("接得上 · 示例应用的每个成员都由宿主接通，宿主代码�
   c.db.exec(`INSERT INTO inbox(id,app,kind,payload,status,pending_action,created,updated) VALUES
     (90,'atlas','draw','{}','waiting','{"tool":"burn","input":{}}',1,1),
     (91,'atlas','draw','{}','unknown',NULL,1,1)`);
-  assert.match(await h.command("approvals", "deny 90"), /地图 #90 不画/);
+  assert.match(await h.command("atlas", "湖边"), /打算画 湖边/);
+  assert.match(await h.command("atlas", "!"), /用法.*\/aoa:atlas 湖边/);
+  assert.match(await h.command("inbox", "90 stop"), /地图 #90 停笔/);
+  assert.match(await h.command("inbox", "90 deny"), /地图 #90 不画/);
   assert.match(await h.command("inbox", "resolve 91 confirm"), /地图 #91 按没画成处理/);
   assert.equal(stored("resolved"), "1");
 

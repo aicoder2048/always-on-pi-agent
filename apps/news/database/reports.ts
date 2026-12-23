@@ -92,7 +92,7 @@ export function completeBrief(db: DB, input: Research, brief: Extract<Brief, { k
   const body = [
     `任务 #${job} · ${input.topic}`,
     `标题 · ${brief.title}`,
-    previous && `上份报告 R${previous}`,
+    previous && "接续上份报告",
     `简报 · ${brief.summary}`,
     ...brief.topics.map((topic) =>
       [
@@ -121,7 +121,7 @@ export function completeBrief(db: DB, input: Research, brief: Extract<Brief, { k
   );
   for (const { title, sources } of brief.topics)
     add.run(interest, grant, job, title, sources.join(), newsTime(db), report);
-  mail(db, job, "news", `简报 R${report} · ${brief.summary}\n/aoa:news open → 简报`, "news");
+  mail(db, job, "news", `简报 · ${brief.summary}\n/aoa:news open → 简报`, "news");
   finish(db, job, "report", "本期主题 · " + brief.topics.map((topic) => topic.title).join("、"));
 }
 
@@ -161,7 +161,7 @@ export function completeFinding(db: DB, input: Research, finding: Finding) {
   const body = [
     `任务 #${job} · ${q ? `Q${q.id} · ${q.question}` : input.topic}`,
     article && `标题 · ${article.title}`,
-    previous && `上份报告 R${previous.id} · 任务 #${previous.job_id}`,
+    previous && `上份报告 · 任务 #${previous.job_id}`,
     q?.conclusion && `此前判断 · ${q.conclusion}`,
     q && `需要核实 · ${q.needed}`,
     `简报 · ${summary}`,
@@ -209,7 +209,7 @@ export function completeFinding(db: DB, input: Research, finding: Finding) {
       report,
       summary,
     );
-  mail(db, job, "news", `简报 R${report} · ${summary}\n/aoa:news open → 简报`, "news");
+  mail(db, job, "news", `简报 · ${summary}\n/aoa:news open → 简报`, "news");
   finish(db, job, "report", changes);
 }
 
@@ -231,7 +231,7 @@ export function showReport(db: DB, job: number, exportFile: boolean) {
         .split(/\r?\n/)
         .map((line) => "    " + line)
         .join("\n");
-      writeFileSync(tmp, `# 简报 R${r.report}\n\n${body}\n`, { flag: "wx", mode: 0o600 });
+      writeFileSync(tmp, `# 简报 · 任务 #${job}\n\n${body}\n`, { flag: "wx", mode: 0o600 });
       renameSync(tmp, path);
     } finally {
       rmSync(tmp, { force: true });
@@ -256,7 +256,7 @@ export function showReport(db: DB, job: number, exportFile: boolean) {
     pick && pick.kind !== "wait" && pick.kind !== "terms" && `模型选题依据 · ${pick.why} · ${pick.leads.join("、")}`,
     r.reason,
     r.outcome === "unknown" && `请核对 /aoa:inbox ${job} 后输入 /aoa:inbox resolve ${job} confirm`,
-    r.report && `报告 R${r.report}\n${r.body}`,
+    r.report && `报告\n${r.body}`,
     ...sources.map(
       (s) =>
         `检索 ${s.id}${s.duplicate ? " · 与 #" + s.duplicate + " 所引材料指纹相同" : ""} · ${s.title} · ${s.published || "日期未知"} · ${s.url} · 原始出处 ${s.origin} · 指纹 ${s.fingerprint}\n${s.excerpt}`,

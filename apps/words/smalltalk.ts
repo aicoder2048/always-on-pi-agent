@@ -20,10 +20,10 @@ export function chatBlocker(db: DB, unit: Unit, activity: ChatActivity, deliveri
   const job = queries.busy(db);
   if (job)
     return job.status === "waiting"
-      ? "有待审批任务，请用 /aoa:approvals 查看。"
+      ? "有待审批任务，请用 /aoa:inbox 查看。"
       : "有任务排队或执行中，请稍后再试。";
   const { policy } = chatSettings(db, unit);
   const unread = queries.unreadBlocker(db, deliveringId, policy);
-  if (unread?.kind === "quiz") return "有未读练习。/aoa:outbox 查看，/aoa:words open → 设置 放宽。";
-  if (unread) return "还有未读输出，请先用 /aoa:outbox 查看。";
+  if (unread?.kind === "quiz") return "有未读练习。/aoa:inbox 查看，/aoa:words open → 设置 放宽。";
+  if (unread) return "还有未读输出，请先用 /aoa:inbox 查看。";
 }

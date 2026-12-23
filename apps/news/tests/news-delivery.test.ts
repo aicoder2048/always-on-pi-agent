@@ -237,7 +237,7 @@ test("私有站点按需发布 HTML 避免漏发按钮，且 Tailscale 断线/�
   telegram.poll();
   await telegram.idle();
   const downNotice = sent.at(-1)!;
-  assert.match(downNotice.text, /本地报告 #1/);
+  assert.match(downNotice.text, /全文在本机/);
   assert.match(downNotice.text, /Tailscale/);
   assert.equal(downNotice.reply_markup, undefined);
   assert.doesNotMatch(JSON.stringify(downNotice), /正文机密细节|mac\.private\.ts\.net/);

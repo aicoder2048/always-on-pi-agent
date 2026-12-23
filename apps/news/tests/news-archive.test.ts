@@ -103,7 +103,7 @@ test("纯文本静态归档只链接真实引用，保留未读和手动导出�
   const index = read("index.html");
   assert.match(index, /data-topic=/);
   assert.match(index, /href="2.html"/);
-  assert.match(page, /href="1.html">上份报告 R1/);
+  assert.match(page, /href="1.html">上份报告</);
   assert.match(page, /href="https:\/\/example.org\/news\?a=1&amp;b=2"/);
   assert.match(page, /href="https:\/\/example.net\/demo"/);
   assert.match(page, /稳定吗？/);

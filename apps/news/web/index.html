@@ -3185,7 +3185,7 @@
             (!selectedTopic || r.topic === selectedTopic) &&
             (!audioOnly || r.hasAudio) &&
             (!query ||
-              [r.title, r.topic, r.summary, r.source, "R" + r.id, "#" + r.job_id].some((s) =>
+              [r.title, r.topic, r.summary, r.source, "#" + r.job_id].some((s) =>
                 String(s ?? "")
                   .toLowerCase()
                   .includes(query),
@@ -3206,8 +3206,8 @@
                 String(isSelected) +
                 '"><div class="brief-item-top"><span class="brief-item-badges">' +
                 (isUnread ? '<span class="brief-unread-dot" title="终端未读"></span>' : "") +
-                '<span class="brief-id">R' +
-                r.id +
+                '<span class="brief-id">#' +
+                r.job_id +
                 '</span><span class="brief-topic">' +
                 esc(r.topic) +
                 "</span></span><span>" +
@@ -3509,7 +3509,7 @@
             ? "Edge · " + voiceName
             : "Edge TTS"
           : "浏览器朗读";
-        $("stat-report-id").textContent = "R" + data.id;
+        $("stat-report-id").textContent = "#" + data.job;
         $("stat-read").textContent = data.readingMinutes + " 分钟";
         $("stat-cites").textContent = (data.citations?.length || 0) + " 份";
         $("stat-structure").textContent =
@@ -3598,9 +3598,9 @@
           }
           readerData = data;
           activeReportHasAudio = !!data.audio;
-          $("reader-crumb").textContent = "R" + data.id + " · " + data.title;
+          $("reader-crumb").textContent = "#" + data.job + " · " + data.title;
           $("rd-prev-btn").hidden = !data.previous;
-          if (data.previous) $("rd-prev-btn").textContent = "← 上份 R" + data.previous;
+          if (data.previous) $("rd-prev-btn").textContent = "← 上份报告";
           $("rd-say-btn").disabled = false;
           $("rd-export").disabled = false;
 

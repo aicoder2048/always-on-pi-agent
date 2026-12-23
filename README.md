@@ -89,12 +89,12 @@ Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需�
 | --- | --- |
 | `/aoa:thread`、`/aoa:thread open 12` | 查看列表、切到会话 12。两者都不会调用模型 |
 | `/aoa:thread new`、`/aoa:thread new 标题` | 新建空白话题。标题和 `/name 小明` 设置的昵称分开保存 |
-| `/aoa:outbox list`、`/aoa:outbox open 7` | 查看归属，按输出编号打开。审批卡保持原输入目标，授权仍用任务号 |
+| `/aoa:inbox`、`/aoa:inbox 7` | 查看归属，按任务号打开。审批卡保持原输入目标 |
 | Esc 或 `/aoa:thread stop` | 停止当前会话正在生成的回复。用 `/aoa:thread stop 3` 可以指定会话 |
 | `/aoa:thread resolve 8` | 先打开中断的会话，检查已生成的回复和任务，再按提示用事件编号解除暂停。需要重做时重新输入 |
 | `/aoa:agent main context` | 查看话题和实际模型。Pi 的 `/session` 只统计宿主 |
 
-**编号看出处。** `/aoa:thread open` 用会话号，`/aoa:outbox open` 用输出号，`/aoa:approvals approve` 用任务号，`/aoa:thread resolve` 用中断提示里的事件号。
+**编号就是任务号。** `/aoa:inbox 7`、`/aoa:news 7`、`/aoa:words 7` 打开同一份结果，中间加 `open` 也一样。例外是话题，`/aoa:thread open` 用会话号，`/aoa:thread resolve` 用中断提示里的事件号。
 
 青鸟每次只处理一条聊天输入。后台话题完成时只提示编号，切回后可读回复。全局一次只能有一组练习，在 Words 网页点「退出练习」放弃未交卷的练习，已经交卷的批改会继续。主动闲聊出现时，直接输入会回复那张卡。想继续原话题，用提示中的 `/aoa:thread open 编号` 取消临时目标。
 
@@ -119,7 +119,7 @@ Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需�
 3. 逐题填写答案，点「保存并下一题」，最后一题点「保存并交卷」。不会的题可点「跳过」，用「上一题」重答；点「退出练习」放弃尚未交卷的这一组。
 4. 在网页看交卷任务号和批改结果，在 Pi 用 `/aoa:inbox 任务号` 回查模型、提示词和执行记录。豆芽批卷时仍可以在 TUI 与青鸟聊天。
 5. 点「学习进度」，对照本册轮次、下一次复习时间和上次错误。另开终端运行 `just prompt`，查看最近一次装配的提示词。
-6. 在课堂副本的「词库」页添加临时词 demofox，填写释义“演示用词”并保存。点该词的「删除」，确认申请。切回 Pi 输入 `/aoa:approvals` 核对动作，用 `/aoa:approvals approve 任务号` 批准，或用 `/aoa:approvals deny 任务号` 拒绝。回到网页检查词表和删除记录。
+6. 在课堂副本的「词库」页添加临时词 demofox，填写释义“演示用词”并保存。点该词的「删除」，确认申请。切回 Pi 输入 `/aoa:inbox` 核对动作，用 `/aoa:inbox 任务号 approve` 批准，或用 `/aoa:inbox 任务号 deny` 拒绝。回到网页检查词表和删除记录。
 
 ## 单词朗读
 
@@ -127,7 +127,7 @@ Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需�
 
 ## 两处 Tab 补全
 
-**在 Pi 输入框**，输入 `/aoa:` 按 Tab 查看常驻智能体的命令。输入 `/aoa:agent `，在空格后用 Tab 选择 `main` 或 `worker`，再选 `model`、`prompt`、`context` 或 `tools`。也可以输入 `/aoa:agent wo` 按 Tab，再输入 `to` 按 Tab，回车查看子 Agent 的工具。输入 `/aoa:approvals ` 可补全 `approve` 或 `deny`，再补全等待审批的任务号。
+**在 Pi 输入框**，输入 `/aoa:` 按 Tab 查看常驻智能体的命令。输入 `/aoa:agent `，在空格后用 Tab 选择 `main` 或 `worker`，再选 `model`、`prompt`、`context` 或 `tools`。也可以输入 `/aoa:agent wo` 按 Tab，再输入 `to` 按 Tab，回车查看子 Agent 的工具。输入 `/aoa:inbox ` 可补全任务号，等待审批的任务号后面还可补全 `approve` 或 `deny`。
 
 **在 zsh 终端**，进入仓库根目录，运行 `source just/complete.zsh`。这只影响当前 shell。输入 `just words ` 后按 Tab 选择词表，选好后再加空格按 Tab 补全 `demo`。输入 `just aoa ` 后按 Tab 补全 `demo`。输入 `just main-model ` 或 `just worker-model ` 后按 Tab 可选服务商。无需补全时，直接运行 `just words` 也能查看所有选择。
 
@@ -137,7 +137,7 @@ Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需�
 
 青鸟运行时，可以在 Words 网页的「词库」中选择并切换词表，也可以在另一个终端运行 `just words`。切换后界面会提示新旧书名和词数。网页可查看单词、学习进度与计划，并进入练习页请求出题。切换本身不会请求模型。
 
-Outbox 显示待答题数时，可用 `/aoa:outbox list` 预览清单。如果提示旧题，题目与当前词表不匹配。到网页练习页打开题单，可以照常作答，也可以退出后请求新词表的题。正在批改的题仍按出题时的词表判分。
+Outbox 显示待答题数时，可用 `/aoa:inbox` 预览清单。如果提示旧题，题目与当前词表不匹配。到网页练习页打开题单，可以照常作答，也可以退出后请求新词表的题。正在批改的题仍按出题时的词表判分。
 
 ```sh
 just words grade8       # 初二，上下册
@@ -186,7 +186,7 @@ Words 网页「学习进度」中的「今日新词」能解释当天的数字�
 
 ## Pi 命令
 
-两个应用都启用时，常驻智能体提供以下 14 个 `/aoa:` 命令入口。输入 `/aoa:` 可补全。网页使用见 [V2.1.5 极简验收](docs/v2.1.5-quickstart.md)。
+两个应用都启用时，常驻智能体提供以下 `/aoa:` 命令。输入 `/aoa:` 可补全。Telegram 去掉 `aoa:`，`inbox`、`news`、`words` 的意思相同，其余命令[正在统一](docs/specs/commands.md)。旧命令 `outbox` 和 `approvals` 已并入 `inbox`，暂时还能用。网页使用见 [V2.1.5 极简验收](docs/v2.1.5-quickstart.md)。
 
 | 输入 | 效果 |
 | --- | --- |
@@ -194,16 +194,17 @@ Words 网页「学习进度」中的「今日新词」能解释当天的数字�
 | `/aoa:agent`、`/aoa:agent main`、`/aoa:agent worker tools` | 四大基石的导航、单个 Agent 概览和单项详情。长提示词用 Ctrl+O 展开或收起 |
 | `/aoa:heartbeat` | 查看主进程的心跳快照、运行状态、更新频率和超时规则 |
 | `/aoa:thread`、`/aoa:thread new 标题`、`/aoa:thread open 12` | 查看和切换聊天话题 |
-| `/aoa:inbox`、`/aoa:inbox 42`、`/aoa:inbox main`、`/aoa:inbox E1` | 查看最近 8 个任务，按任务、主会话和规划回查模型、提示词版本、上下文来源及工具结果 |
-| `/aoa:outbox list`、`/aoa:outbox`、`/aoa:outbox open 7` | 预览未读输出、打开下一项或按输出编号查看 |
+| `/aoa:inbox`、`/aoa:inbox 42` | 任务清单，待审批和未读排在前面。加任务号看结果 |
+| `/aoa:inbox 42 stop`、`approve`、`deny` | 停止任务，批准或拒绝待审批的动作 |
+| `/aoa:inbox 42 log`、`/aoa:inbox main`、`/aoa:inbox E1` | 回查任务、主会话和规划用的模型、提示词版本、上下文来源及工具结果 |
 | `/aoa:timer` | 查看所有启用应用的定时计划，调整计划请到相应应用网页 |
 | `/aoa:memory`、`/name 小明`、`/aoa:memory set likes 恐龙`、`/aoa:memory set words.likes 恐龙` | 查看长期记忆，设置共享昵称、全局兴趣与 Words 学习偏好 |
 | `/aoa:goals`、`/aoa:goals G1`、`/aoa:goals history E1` | 管理目标和 News 授权，查看已有反馈。Words 去提示试验已冻结，旧记录仍可查看和撤权。仅创建或采纳目标不会授权 |
 | `/aoa:permissions` | 查看主 Agent 的工具和子 Agent 的放行、待批准、禁用规则 |
-| `/aoa:approvals`、`/aoa:approvals approve 5`、`/aoa:approvals deny 5` | 查看动作、批准或拒绝编号为 5 的任务 |
 | `/aoa:app` | 列出安装状态、已启用的应用与网页入口 |
-| `/aoa:words`、`/aoa:words open` | 查看学习统计，或打开网页管理词库、练习、学习进度和设置 |
-| `/aoa:news`、`/aoa:news open` | 查看调研统计，或打开网页管理兴趣、调研、定时计划、简报和设置 |
+| `/aoa:words`、`/aoa:words quiz`、`/aoa:words open` | 查看学习进度、出题，或打开网页管理词库、练习和设置 |
+| `/aoa:news`、`/aoa:news 机器人`、`/aoa:news open` | 查看最近简报和兴趣。写兴趣名字出简报，写其他主题做调研。打开网页管理定时计划和设置 |
+| `/aoa:news add 机器人`、`/aoa:news remove 机器人` | 添加或移除兴趣 |
 
 News 定时调研的授权在 TUI 完成。例如 `/aoa:goals grant G1 news 7 3 1 flex` 为目标 G1 授权 7 天内最多 3 轮、兴趣编号 1 的自定义时段。用 `/aoa:goals revoke G1 news` 撤权，News 停用期间也可撤权。具体操作见 [News 使用指南](apps/news/README.md)。
 
@@ -213,17 +214,17 @@ News 定时调研的授权在 TUI 完成。例如 `/aoa:goals grant G1 news 7 3 
 
 页眉显示青鸟的身份、心跳、运行时长和目标。页脚显示当前会话、输入去向和主模型。窄屏优先保留输入去向、审批和未读提醒。
 
-**任务追踪** 中的 Inbox 只统计排队和执行中的任务，最新任务完成后仍保留编号和状态。用 `/aoa:inbox 任务号` 查看详情。**待处理** 集中显示审批和未读，`/aoa:outbox list` 只列清单，`/aoa:outbox` 打开下一项。**定时与记忆** 汇总计划和笔记。
+**任务追踪** 中的 Inbox 只统计排队和执行中的任务，最新任务完成后仍保留编号和状态。用 `/aoa:inbox 任务号` 查看结果。**待处理** 集中显示审批和未读，用 `/aoa:inbox` 列出清单。**定时与记忆** 汇总计划和笔记。
 
 **应用入口** 只显示已启用的应用。输入 `/aoa:words open` 或 `/aoa:news open` 打开网页发起任务。宽屏还会显示每个应用的最近任务和可用的网页命令。窄屏可随时用 `/aoa:app` 查看完整入口。
 
 | 机制 | 查看命令 | 可以看到什么 |
 | --- | --- | --- |
-| Inbox | `/aoa:inbox` | 最近 8 个任务的编号、来源、状态、尝试次数和待核对原因 |
+| Inbox | `/aoa:inbox` | 最近任务的编号、来源、状态、尝试次数和待核对原因 |
 | Timer | `/aoa:timer` | Words 的复习与闲聊时间，News 的定时调研计划 |
 | Memory | `/aoa:memory` | 全局笔记和 Words 学习偏好，学习记录见 Words 网页 |
-| 权限 | `/aoa:permissions` | 工具规则和待审批数量。用 `/aoa:approvals` 核对具体参数 |
-| Outbox → 你 | `/aoa:outbox list` | 等待查看的练习、回复、批改和审批通知，按生成时间从早到晚排列。用 `/aoa:outbox` 打开下一项。空闲时可自动显示当前话题的教练回复 |
+| 权限 | `/aoa:permissions` | 工具规则和待审批数量。用 `/aoa:inbox` 核对具体参数 |
+| Outbox → 你 | `/aoa:inbox` | 等待查看的练习、回复、批改和审批通知，在清单里标为未读。用 `/aoa:inbox 任务号` 打开。空闲时可自动显示当前话题的教练回复 |
 
 用户请求、定时器和交卷都能产生 Inbox 任务。子 Agent 每次执行一项。定时器错过多次检查只补一次，正在答题或有未读题目时不重复出题。在 Words 网页等待时，批改结果会自动更新。
 

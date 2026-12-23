@@ -45,6 +45,10 @@ export type TelegramActionSpec = {
   slash: string;
   aliases?: readonly string[];
   menuCommand?: BotCommand;
+  /** 命令后面的编号就是任务号，由宿主打开结果，不交给应用。 */
+  tasks?: true;
+  /** 旧写法和对应的新写法。旧写法照常执行，回复里附上提示。 */
+  replaced?: Readonly<Record<string, string>>;
   /** 能回答笼统的「看看进度」。多个应用都能答时，请用户挑一个。 */
   progress?: true;
   scope: ActionScope;

@@ -285,7 +285,7 @@ export function createWordsWeb(db: DatabaseSync, unit: Unit, practice: Practice)
       if (action === "delete-word") {
         const result = requestDelete(db, objectId, revision);
         return result.waiting
-          ? `删除任务 #${result.id} 等待 TUI 审批，请用 /aoa:approvals 查看。`
+          ? `删除任务 #${result.id} 等待 TUI 审批，请用 /aoa:inbox 查看。`
           : `已提交删除任务 #${result.id}。`;
       }
     }
