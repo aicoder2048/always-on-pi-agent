@@ -5,6 +5,8 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync as DB } from "node:sqlite";
 import { finish, nextMorning } from "./schema.ts";
 import { heatLabel, titleOnly } from "../heat.ts";
+import { briefMarkdown } from "../web/markdown.ts";
+import { citationsOf } from "./publication.ts";
 import type { Brief, Finding, Pick, Research, Terms } from "../types.ts";
 
 export function normalized(text: string) {
@@ -103,7 +105,7 @@ export function completeBrief(db: DB, input: Research, brief: Extract<Brief, { k
         `主题 · ${topic.title}`,
         `发生了什么 · ${topic.what}`,
         topic.views && `大家怎么看 · ${topic.views}`,
-        `为什么值得看 · ${topic.why}`,
+        topic.why && `为什么值得看 · ${topic.why}`,
         topic.sources.map((id) => `[${id}]`).join(" "),
       ]
         .filter(Boolean)
@@ -237,11 +239,15 @@ export function showReport(db: DB, job: number, exportFile: boolean) {
     const tmp = path + "." + randomUUID() + ".tmp";
     try {
       mkdirSync(appPath("news", "reports"), { recursive: true, mode: 0o700 });
-      const body = String(r.body)
-        .split(/\r?\n/)
-        .map((line) => "    " + line)
-        .join("\n");
-      writeFileSync(tmp, `# 简报 · 任务 #${job}\n\n${body}\n`, { flag: "wx", mode: 0o600 });
+      const indented = () =>
+        String(r.body)
+          .split(/\r?\n/)
+          .map((line) => "    " + line)
+          .join("\n");
+      const text =
+        briefMarkdown(String(r.body), citationsOf(db, Number(r.report))) ??
+        `# 简报 · 任务 #${job}\n\n${indented()}\n`;
+      writeFileSync(tmp, text, { flag: "wx", mode: 0o600 });
       renameSync(tmp, path);
     } finally {
       rmSync(tmp, { force: true });

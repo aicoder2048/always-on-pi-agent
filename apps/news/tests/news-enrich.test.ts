@@ -254,7 +254,7 @@ test("没有评论的不去查，读不到评论时原样返回", async (t) => {
   assert.deepEqual(asked.toSorted(), [2, 3, 4]);
 });
 
-test("最多补十条 HN 材料，只有标题的优先，其余按热度，其他来源不动", async (t) => {
+test("摘要和评论各补最热的十条 HN 材料，只有标题的冷帖不挤掉热帖的评论", async (t) => {
   comments(t, {});
   const items = [
     source(50, { url: "https://dev.to/a/b", heat: { reactions: 999 } }),
@@ -268,11 +268,14 @@ test("最多补十条 HN 材料，只有标题的优先，其余按热度，其�
   );
 
   const asked = comments(t, {});
-  const busy = Array.from({ length: 12 }, (_, i) =>
-    source(i + 1, { heat: { points: i + 1, comments: 1 }, ...(i > 1 && { excerpt: "正文" }) }),
+  const busy = Array.from({ length: 22 }, (_, i) =>
+    source(i + 1, { heat: { points: i + 1, comments: 1 }, ...(i > 10 && { excerpt: "正文" }) }),
   );
   await enrich(busy, t.signal, net({}));
-  assert.deepEqual(asked.toSorted((a, b) => a - b), [1, 2, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.deepEqual(
+    asked.toSorted((a, b) => a - b),
+    [13, 14, 15, 16, 17, 18, 19, 20, 21, 22],
+  );
 });
 
 test("一条失败或卡住不影响其他，已拿到的评论仍保留", async (t) => {

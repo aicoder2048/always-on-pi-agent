@@ -10,7 +10,7 @@ import type { Net } from "./enrich.ts";
 import type { Provider, Research, Stage } from "./types.ts";
 
 const newsHelp =
-  "主题及公开标题词发往已选公开数据源，材料和写过的主题发往主模型。简报每轮拓展和撰写各 1 次、每源最多检索 4 次，拓展出的搜索词也会发往数据源。检索后最多挑 10 条 Hacker News 帖子，读取原帖链接的网站自带的摘要和最前面几条评论，这些网站会看到来自本机的访问，不带登录信息。指定主题撰写 1 次、每源检索 1 次。";
+  "主题及公开标题词发往已选公开数据源，材料和写过的主题发往主模型。简报每轮拓展和撰写各 1 次、每源最多检索 4 次，拓展出的搜索词也会发往数据源。检索后读取最热的 Hacker News 帖子，原帖链接的网站自带的摘要和最前面几条评论各最多 10 帖，这些网站会看到来自本机的访问，不带登录信息。指定主题撰写 1 次、每源检索 1 次。";
 
 function perform(provider: Provider, input: Research, stage: Stage, signal: AbortSignal) {
   switch (stage) {

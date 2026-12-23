@@ -112,8 +112,8 @@ export function parseReport(report: Report): ParsedReport {
     const from = cited
       .map((s) => {
         const day = s.published ? fmtDay(new Date(s.published)) : "日期未知";
-        const site = siteName(s.url);
-        return `<li>${link(s.url, `[${s.id}] ${s.title}`)}<br><small>${escapeHtml(site)} · ${day} · ${heatLabel(s.heat)}</small></li>`;
+        const place = siteName(s.url) + (s.origin === s.url ? "" : " 讨论");
+        return `<li>${link(s.origin, `[${s.id}] ${s.title}`)}<br><small>${link(s.url, place)} · ${day} · ${heatLabel(s.heat)}</small></li>`;
       })
       .join("");
     return `<ul class="heat">${from}</ul>`;

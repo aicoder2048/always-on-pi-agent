@@ -44,7 +44,7 @@ const report = Type.Object(
           title: line(60),
           what: line(600),
           views: Type.Optional(line(600)),
-          why: line(400),
+          why: Type.Optional(line(400)),
           sources: Type.Array(Type.String(), { minItems: 1, maxItems: 8, uniqueItems: true }),
         },
         strict,
@@ -95,7 +95,7 @@ export function validateBrief(input: Research, raw: unknown): Brief {
   const names = new Set<string>();
   const groups = new Set<string>();
   const past = new Set(input.history?.topics.map(compact));
-  for (const { title, what, views = "", why, sources } of raw.topics) {
+  for (const { title, what, views = "", why = "", sources } of raw.topics) {
     const cited = sources.map((id) => {
       const found = input.sources.find((s) => s.id === id);
       if (!found) throw new Error("引用的材料编号不属于本轮。");

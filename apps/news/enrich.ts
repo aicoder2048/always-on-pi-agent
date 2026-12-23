@@ -228,12 +228,16 @@ export async function enrich(
   limitMs = ITEM_MS,
 ): Promise<Source[]> {
   signal.throwIfAborted();
-  const chosen = new Set(
-    items
-      .filter((item) => item.url.startsWith(HN))
-      .sort((a, b) => Number(lacksExcerpt(b)) - Number(lacksExcerpt(a)) || heatTotal(b.heat) - heatTotal(a.heat))
-      .slice(0, ITEMS),
-  );
+  const hottest = (wanted: (item: Source) => boolean) =>
+    new Set(
+      items
+        .filter((item) => item.url.startsWith(HN) && wanted(item))
+        .sort((a, b) => heatTotal(b.heat) - heatTotal(a.heat))
+        .slice(0, ITEMS),
+    );
+  // 分开挑，免得只有标题的冷帖占掉热帖读评论的名额。
+  const unread = hottest((item) => lacksExcerpt(item) && item.origin !== item.url);
+  const discussed = hottest((item) => item.heat?.comments !== 0);
   const limit = AbortSignal.any([signal, AbortSignal.timeout(limitMs)]);
   let stop = () => {};
   const stopped = new Promise<never>((_, reject) => {
@@ -244,15 +248,15 @@ export async function enrich(
   // 域名解析不能中止，所以到时间就不再等它。
   const attempt = <T>(work: Promise<T>) => Promise.race([work, stopped]).catch(() => undefined);
   try {
-    // 十条同时补，所以整步的上限也就是单条的上限。
+    // 全部同时补，所以整步的上限也就是单条的上限。
     const result = await Promise.all(
       items.map(async (item) => {
-        if (!chosen.has(item)) return item;
+        if (!unread.has(item) && !discussed.has(item)) return item;
         const [summary, comments] = await Promise.all([
-          lacksExcerpt(item) && item.origin !== item.url
+          unread.has(item)
             ? attempt(readSummary(item.origin, limit, net))
             : undefined,
-          item.heat?.comments !== 0
+          discussed.has(item)
             ? attempt(readComments(Number(item.url.slice(HN.length)), limit))
             : undefined,
         ]);

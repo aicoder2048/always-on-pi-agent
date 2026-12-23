@@ -21,7 +21,7 @@ export type Brief =
       kind: "brief";
       title: string;
       summary: string;
-      topics: { title: string; what: string; views?: string; why: string; sources: string[] }[];
+      topics: { title: string; what: string; views?: string; why?: string; sources: string[] }[];
       coverage: string;
     };
 export type Pick =

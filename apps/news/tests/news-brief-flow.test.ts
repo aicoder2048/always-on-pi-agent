@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -49,7 +49,11 @@ async function setup(t: TestContext) {
   installGoals(db, "bird");
   await goalsCommand(db, "new 了解智能体");
   const seen: { stage: string; input: Research }[] = [];
-  const reply: { brief: Brief; items: number[]; bare: number[] } = { brief: written, items: [1, 2], bare: [] };
+  const reply: { brief: Brief; items: number[]; bare: number[]; title?: string } = {
+    brief: written,
+    items: [1, 2],
+    bare: [],
+  };
   const provider: Provider = {
     name: "mock",
     model: "stub",
@@ -63,6 +67,7 @@ async function setup(t: TestContext) {
         ? [{ ...material(input.sources.length + 1, now), title: "更多", url: "https://dev.to/a/b", fingerprint: "new" }]
         : reply.items.map((n) => ({
             ...material(n, now),
+            ...(reply.title && { title: reply.title }),
             ...(reply.bare.includes(n) && { excerpt: "仅标题 Agent " + n }),
           }));
     },
@@ -187,7 +192,7 @@ test("页面逐个展示主题，热度和日期来自材料，可朗读", async
   const html = parsed.sections.map((s) => s.html).join("");
   assert.match(html, /大家怎么看[^]*看法不一/);
   assert.match(html, /为什么值得看[^]*关系到分工/);
-  assert.match(html, /Hacker News · 12月22日 · 94 分 · 58 评论/);
+  assert.match(html, /https:\/\/example.com\/1"[^>]*>\[S1\] Agent 1<[^]*item\?id=1"[^>]*>Hacker News 讨论<\/a> · 12月22日 · 94 分 · 58 评论/);
   assert.match(html, /热度未知/);
   const spoken = parsed.blocks.map((b) => b.text).join("\n");
   assert.match(spoken, /有人提问/);
@@ -265,6 +270,32 @@ test("材料全部只有标题的主题移到文末快讯，不写看法和为�
     topics.map((x) => x.question),
     ["多智能体工作台", "AI 写代码后的架构"],
   );
+});
+
+test("导出的简报是排好版的 Markdown，每条下面直接有原文和讨论，不带任务号和材料编号", async (t) => {
+  const { news, reply, run } = await setup(t);
+  reply.bare = [2];
+  reply.title = "[点我](https://evil.example) *强调* <b>x</b>";
+  reply.brief = { ...written, topics: [written.topics[0], { ...written.topics[1], sources: ["S2"] }] };
+  news.command("news", "1");
+  await run();
+  const text = readFileSync(news.command("news", "export 1"), "utf8");
+  assert.match(text, /^# 架构还重要吗\n\n最近在聊架构与分工。\n\n## AI 写代码后的架构\n\n\*\*发生了什么\*\*　有人提问。\n\n\*\*大家怎么看\*\*　看法不一。/);
+  assert.match(text, /- \[[^\n]*\]\(<https:\/\/example\.com\/1>\)（\[Hacker News 讨论\]\(<https:\/\/news\.ycombinator\.com\/item\?id=1>\) · 12月22日 · 94 分 · 58 评论）/);
+  assert.match(text, /## 快讯\n\n\*\*多智能体工作台\*\*　新工具公开。/);
+  assert.match(text, /\n> 讨论范围：只看了一个社区。\n$/);
+  assert.doesNotMatch(text, /任务 #|\[S1\]|原帖评论|[^\\]\]\(https:\/\/evil|[^\\]<b>/);
+});
+
+test("说不出看点时可以不写为什么值得看", async (t) => {
+  const { db, news, reply, run } = await setup(t);
+  const { why: _, ...topic } = written.topics[0];
+  reply.brief = { ...written, topics: [topic] };
+  news.command("news", "1");
+  await run();
+  const [report] = readReports(db);
+  assert.doesNotMatch(report.body, /为什么值得看|undefined/);
+  assert.equal(parseReport(report).findings.length, 1);
 });
 
 test("全部只有标题时仍出简报，只有快讯", async (t) => {

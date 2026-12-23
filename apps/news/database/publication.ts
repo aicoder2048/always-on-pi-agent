@@ -3,6 +3,18 @@ import type { Report } from "../web/reports.ts";
 import { sourceRow } from "../heat.ts";
 import type { Source } from "../types.ts";
 
+/** 报告引用的材料，按引用顺序。 */
+export function citationsOf(db: DatabaseSync, report: number): Source[] {
+  return db
+    .prepare(
+      `SELECT s.* FROM news_reports r, json_each(r.sources) ref
+    JOIN news_sources s ON s.job_id=r.job_id AND s.id=ref.value
+    WHERE r.id=? ORDER BY ref.key`,
+    )
+    .all(report)
+    .map(sourceRow);
+}
+
 export function readReports(db: DatabaseSync) {
   const rows = db
     .prepare(
@@ -13,12 +25,7 @@ export function readReports(db: DatabaseSync) {
   `,
     )
     .all() as Omit<Report, "citations">[];
-  const cited = db.prepare(`
-    SELECT s.* FROM news_reports r, json_each(r.sources) ref
-    JOIN news_sources s ON s.job_id=r.job_id AND s.id=ref.value
-    WHERE r.id=? ORDER BY ref.key
-  `);
-  return rows.map((row) => ({ ...row, citations: cited.all(row.id).map(sourceRow) }));
+  return rows.map((row) => ({ ...row, citations: citationsOf(db, row.id) }));
 }
 
 export function published(db: DatabaseSync, id: number) {
