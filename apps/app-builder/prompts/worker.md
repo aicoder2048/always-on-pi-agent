@@ -24,6 +24,7 @@
 - `apps/{{id}}/app.json` 和 `apps/{{id}}/index.ts`，需要时再加别的文件。
 - `apps/{{id}}/tests/*.test.ts`，测用户看得到的行为。不联网，不调用模型，不依赖当前时间。
 - 在 `apps/installed.json` 末尾登记 `{{id}}`，`enabled` 写 `false`，`allow` 与 `app.json` 的 `capabilities` 一致。只申请用到的能力。
+- 到点提醒按 `apps/README.md` 的写法，在 `poll()` 中判断，用 `api.submit()` 提交，加 `deliver` 送达。不要用 `notify`，它一闪而过，看漏了就没了。当天已提醒过记在 `storage` 里。轮询可能晚几秒到几十秒，晚一点也要提醒到。
 - 决策记录写到 `{{decisions}}`，用 show-me-your-work 的 TSV 格式。不做跨模型复核。
 
 交付前运行 `just check`、`just verify-plugins` 和 `node --test apps/{{id}}/tests/*.test.ts`，都要通过。
