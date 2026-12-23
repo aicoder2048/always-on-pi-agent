@@ -30,7 +30,8 @@ Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动�
 | 青鸟宿主 | `/help`（`/start`） | 「你能做什么」「帮助」 | 管理员 · 附快捷内联按钮 |
 | 青鸟宿主 | `/status` | 「状态怎么样」「青鸟在线吗」「心跳正常吗」 | 管理员 · 汇总心跳、任务与已启用应用 |
 | 青鸟宿主 | `/identity`、`/goals`、`/apps` | 「你是谁」「看看长期目标」「有哪些应用」 | 管理员 · 只读 |
-| 青鸟宿主 | `/inbox`、`/outbox`、`/approvals`、`/timers` | 「最近有什么任务」「有未读输出吗」「有什么待审批」「看看定时任务」 | 管理员 · 只读，**不把本机 Outbox 标为已读** |
+| 青鸟宿主 | `/inbox`、`/approvals`、`/timers` | 「最近有什么任务」「有什么待审批」「看看定时任务」 | 管理员 · 只读。收到不支持的参数会回复用法 |
+| 青鸟宿主 | `/outbox`、`/outbox open 编号` | 「有未读输出吗」 | 管理员 · 只读，**不把本机 Outbox 标为已读**。`open` 会把这条输出的内容发到 Telegram，包括 Words 的题目和批改。只限已接入 Telegram 的应用 |
 | Words | `/words`（`/words status`）、`/words review` | 「看看背单词进度」「还有多少单词要复习」 | 管理员 · 仅 Words 启用时可见 |
 | Words | `/words quiz`（`/quiz`）、`/words open` | 「给我出一套单词题」「打开单词网页」 | 管理员 · 网页仅限本机回环访问 |
 | News | `/news <主题>` | 「帮我调研人形机器人最新进展」「research solid state batteries」 | **白名单私聊 & 管理员** · 消耗模型额度 |

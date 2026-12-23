@@ -124,6 +124,7 @@ export type CoreExecutor = (
   actionId: string,
   args: string,
   input: { chat: string; binding: string; key: string; manager: boolean },
+  source: IntentSource,
 ) => AcceptReply | undefined;
 
 export type RemoteChatBridge = {
@@ -282,7 +283,7 @@ export function createTelegramRouter(options: RouterOptions) {
 
     let reply: AcceptReply | undefined;
     if (action.app === "core") {
-      reply = coreExecute(action.id, args.trim(), input);
+      reply = coreExecute(action.id, args.trim(), input, source);
     } else {
       const target = appReceivers.get(action.app);
       if (!target) return undefined;

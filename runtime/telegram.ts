@@ -18,6 +18,7 @@ import {
   decodeRichMessage,
   encodeRichMessage,
   TelegramActionRegistry,
+  type IntentSource,
 } from "./telegram-actions.ts";
 import { createTelegramRouter, type IntentClassifier } from "./telegram-router.ts";
 
@@ -310,7 +311,7 @@ function buildCoreActions(): readonly TelegramActionSpec[] {
     id: "core.outbox",
     app: "core",
     slash: "/outbox",
-    menuCommand: { command: "outbox", description: "只读查看未读输出清单" },
+    menuCommand: { command: "outbox", description: "只读查看未读输出" },
     scope: "manager",
     risk: "read",
     description: "未读输出清单 (Outbox 只读)",
@@ -428,6 +429,7 @@ function buildCoreHostReceiver(
   options: ConnectTelegramOptions,
   appReceivers: Receiver[],
   chat?: Host["remote"],
+  site?: string,
 ): { receiver: Receiver; registry: TelegramActionRegistry } {
   const registry = new TelegramActionRegistry();
   registry.registerMany(buildCoreActions());
@@ -551,8 +553,35 @@ function buildCoreHostReceiver(
     return [
       `Outbox · ${rows.length} 项未读（只读预览，不改变本机未读状态）`,
       ...rows.map((r) => `#${r.id} · ${r.app} · ${r.kind}${r.job_id ? ` · 任务 #${r.job_id}` : ""}`),
-      "请在本机终端使用 /aoa:outbox 打开查看。",
+      "发 /outbox open 编号 查看内容，或在本机终端用 /aoa:outbox 打开。",
     ].join("\n");
+  }
+
+  /** 只给看已接入 Telegram 的应用。查看不改变本机未读状态。 */
+  function openOutbox(id: number): AcceptReply {
+    const row =
+      tableExists(db, "outbox") &&
+      db.prepare("SELECT id,app,kind,job_id,body FROM outbox WHERE id=? AND status='unread'").get(id);
+    if (!row) return respond(`没有这项未读输出 #${id}。发 /outbox 查看清单。`);
+    const app = String(row.app);
+    const target = byApp.get(app);
+    if (!target && !options.pushes?.some((push) => push.app === app))
+      return respond(`#${id} 来自 ${app}，它没有接入 Telegram，请在本机终端用 /aoa:outbox open ${id} 查看。`);
+    const job = row.job_id === null ? null : Number(row.job_id);
+    const origin = site && target?.origin?.() === site ? site : undefined;
+    // 应用的完成通知若带阅读按钮，这里一并附上。
+    const notice =
+      origin && job !== null && target?.message({ kind: "done", job, body: "", manager: true, site: origin });
+    return {
+      app: "core",
+      managed: true,
+      kind: "rich",
+      job: null,
+      body: encodeRichMessage({
+        text: `📬 #${id} · ${app} · ${row.kind}${job === null ? "" : ` · 任务 #${job}`}\n\n${row.body}\n\n（未标为已读）`,
+        reply_markup: (notice && notice.reply_markup) || undefined,
+      }),
+    };
   }
 
   function formatApprovals() {
@@ -574,7 +603,20 @@ function buildCoreHostReceiver(
     return ["⏱️ 定时计划总览（只读）", ...items.map((item) => `• ${item.label}：${item.text}`)].join("\n");
   }
 
-  function coreExecute(actionId: string): AcceptReply | undefined {
+  function coreExecute(
+    actionId: string,
+    args: string,
+    _input: unknown,
+    source: IntentSource,
+  ): AcceptReply | undefined {
+    const opened = actionId === "core.outbox" && /^open\s+(\d{1,15})$/.exec(args);
+    if (opened) return openOutbox(Number(opened[1]));
+    // 自然语言分类可能带出多余的词，只有明确输入的命令才核对参数。/start 会带平台附加的参数。
+    const listing = actionId === "core.outbox" && args === "list";
+    if (source === "slash" && args && !listing && actionId !== "core.help") {
+      const usage = actionId === "core.outbox" ? "/outbox 或 /outbox open 编号" : registry.get(actionId)!.slash;
+      return respond(`不支持参数「${args.slice(0, 80)}」。用法 ${usage}`);
+    }
     switch (actionId) {
       case "core.help":
         return {
@@ -677,7 +719,13 @@ export function connectTelegram(
     const chatEnabled =
       env.AOA_TELEGRAM_CHAT === "on" || (env.AOA_TELEGRAM_CHAT !== "off" && config.chat !== false);
     const chat = chatEnabled ? remote : undefined;
-    const { receiver, registry } = buildCoreHostReceiver(db, options, receivers, chat);
+    const { receiver, registry } = buildCoreHostReceiver(
+      db,
+      options,
+      receivers,
+      chat,
+      config.tailscaleReports && "https://" + config.tailscaleReports,
+    );
     const { pushes = [] } = options;
     const silent = pushes
       .filter(({ app }) => !receivers.some((receiver) => receiver.app === app))

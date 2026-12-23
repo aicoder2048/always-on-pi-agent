@@ -707,3 +707,58 @@ test("第三方应用声明式 telegramActions（自然语言关键词 + 二次�
 
   await bot.close();
 });
+
+test("/outbox open 显示单条内容并附阅读按钮，不标为已读，终端才能看的不外发", async (t) => {
+  const { db, site, sent, connect, pollMessages } = makeFixture(t);
+  const { receiver } = createRealNewsReceiver(db, site);
+  const now = Date.now();
+  const job = enqueue(db, "news", { kind: "news" }, now);
+  db.prepare("INSERT INTO news_runs(job_id,topic,outcome) VALUES(?,'机器人','report')").run(job);
+  db.prepare("INSERT INTO news_reports VALUES(6,?,'秘密正文')").run(job);
+  mail(db, job, "news", "简报 R6 · 控制权确认", "news");
+  mail(db, enqueue(db, "words", { kind: "grade" }, now), "feedback", "第 2 题答对了", "words");
+  mail(db, enqueue(db, "hidden", { kind: "x" }, now), "x", "没有获准外发", "hidden");
+  const bot = connect({ receivers: [receiver, createWordsStubReceiver()] });
+  await pollMessages(bot);
+  await pollMessages(
+    bot,
+    [10, "/outbox open 1"],
+    [10, "/outbox open 2"],
+    [10, "/outbox open 3"],
+    [10, "/outbox open 99"],
+    [10, "/outbox list"],
+  );
+
+  assert.match(sent[0].text, /#1 · news[^]*简报 R6 · 控制权确认[^]*未标为已读/);
+  assert.doesNotMatch(sent[0].text, /秘密正文/);
+  assert.equal(sent[0].reply_markup?.inline_keyboard[0][0].url, `https://${site}/6.html`);
+  assert.match(sent[1].text, /第 2 题答对了/);
+  assert.equal(sent[1].reply_markup, undefined);
+  assert.doesNotMatch(sent[2].text, /没有获准外发/);
+  assert.match(sent[2].text, /本机/);
+  assert.match(sent[3].text, /没有这项未读输出/);
+  assert.match(sent[4].text, /Outbox · 3 项未读[^]*\/outbox open 编号/);
+  assert.equal(db.prepare("SELECT count(*) n FROM outbox WHERE status='unread'").get()?.n, 3);
+
+  await pollMessages(bot, [11, "/outbox open 1"]);
+  assert.equal(sent.length, 5);
+});
+
+test("宿主命令收到不支持的参数时说明用法，不悄悄忽略", async (t) => {
+  const { sent, connect, pollMessages } = makeFixture(t);
+  const bot = connect();
+  await pollMessages(bot);
+  await pollMessages(
+    bot,
+    [10, "/inbox 335"],
+    [10, "/outbox open abc"],
+    [10, "/status now"],
+    [10, "/start payload"],
+    [10, "/inbox"],
+  );
+  assert.match(sent[0].text, /不支持[^]*335[^]*\/inbox/);
+  assert.match(sent[1].text, /不支持[^]*open abc[^]*\/outbox open 编号/);
+  assert.match(sent[2].text, /不支持[^]*now/);
+  assert.doesNotMatch(sent[3].text, /不支持/);
+  assert.match(sent[4].text, /Inbox/);
+});
