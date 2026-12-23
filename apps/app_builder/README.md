@@ -49,13 +49,16 @@ just aoa
 
 ```text
 /app_builder                看进度和最近的结果
+/app_builder change meds 稍后提醒改成 20 分钟    照原话修改，马上开始
 /app_builder suggestions    看等你决定的建议
 /app_builder yes 1          同意，开始修改
 /app_builder no 1           不做
 /app_builder review meds    检查一个应用
 ```
 
-用大白话提新需求和安装都只能在电脑上做。青鸟在 Telegram 私聊里没有工具，装上的代码会直接在青鸟里运行。
+`change` 不会追问，要一次说清。做新应用和安装只能在电脑上做，因为装上的代码会直接在青鸟里运行。
+
+`change` 后面的文字原样交给 worker，而 worker 能联网，也能读你电脑上的大部分文件。能用你绑定的 Telegram 私聊的人，就能让它做事，所以要保管好手机和 Telegram 账号。
 
 建议存在 `context/apps/app_builder/suggestions.json`。
 

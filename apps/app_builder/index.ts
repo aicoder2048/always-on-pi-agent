@@ -135,6 +135,15 @@ function submitChange(api: Submit, request: Change) {
 
 /** 终端和 Telegram 共用。不认识时返回 undefined。 */
 function command(args: string, api: Submit, entry: string): string | undefined {
+  const wish = /^change\s+(\S+)\s+(\S[^]*)$/.exec(args.trim());
+  if (wish) {
+    const [, id, change] = wish;
+    try {
+      return `好，${submitChange(api, { id, change, details: [], constraints: [] })}，照你的原话修改${appName(id)}。做好后会告诉你，装不装由你决定。`;
+    } catch (error) {
+      return (error as Error).message;
+    }
+  }
   const [action, value, ...rest] = args.trim().split(/\s+/);
   if (rest.length) return;
   if (args === "suggestions") {
@@ -184,12 +193,14 @@ function overview() {
     `等你决定的建议　${waiting} 条${waiting ? "，用 /app_builder suggestions 查看" : ""}`,
     ...(list.length ? ["", "最近的结果", ...list] : []),
     "",
-    "做新应用和提修改，请在电脑上跟我说。安装也在电脑上做。",
+    "想改应用，发 /app_builder change 应用标识 要改什么。",
+    `能改的　${changeable().join("、") || "无"}`,
+    "做新应用请在电脑上跟我说，安装也在电脑上做。",
   ].join("\n");
 }
 
 const remote = (action: string) => (args: string, api: AppApi) =>
-  command(`${action} ${args}`.trim(), api, "/app_builder") ?? "用法　/app_builder、suggestions、yes 编号、no 编号、review 应用标识";
+  command(`${action} ${args}`.trim(), api, "/app_builder") ?? "用法　/app_builder、change 应用标识 要改什么、suggestions、yes 编号、no 编号、review 应用标识";
 /** 第一项是命令菜单里的入口。 */
 export const telegramActions: AppTelegramAction[] = [
   {
@@ -201,6 +212,7 @@ export const telegramActions: AppTelegramAction[] = [
     id: "suggestions", subcommand: "suggestions", description: "等你决定的改进建议", risk: "read",
     keywords: ["应用建议", "看看应用建议"], examples: ["应用建议"], run: remote("suggestions"),
   },
+  { id: "change", subcommand: "change", description: "照你的原话修改一个应用", risk: "costly", confirm: true, run: remote("change") },
   { id: "yes", subcommand: "yes", description: "同意一条建议，开始修改", risk: "costly", confirm: true, run: remote("yes") },
   { id: "no", subcommand: "no", description: "不做这条建议", risk: "write", confirm: true, run: remote("no") },
   { id: "review", subcommand: "review", description: "检查一个应用，看有没有要改进的", risk: "costly", confirm: true, run: remote("review") },
@@ -254,7 +266,7 @@ export function start({ api, signal }: AppHost): AppRuntime {
       const made = list.length ? `做过 ${list.length} 次，成功 ${list.filter(({ ok }) => ok).length} 次` : "还没有生成过应用";
       return made + (waiting ? ` · ${waiting} 条建议等你决定` : "");
     },
-    usage: ["list", "suggestions", "yes 建议编号", "no 建议编号", "review 应用标识", "review on|off"],
+    usage: ["list", "change 应用标识 要改什么", "suggestions", "yes 建议编号", "no 建议编号", "review 应用标识", "review on|off"],
     command: (args) => command(args, api, "/aoa:app_builder"),
     permissions: () => [
       { label: "生成", text: "在沙箱里运行 Pi，只写 ~/.cache/always-on-agent/app_builder/ 里的副本，另可更新 Pi 的登录文件" },

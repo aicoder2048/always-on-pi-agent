@@ -533,5 +533,10 @@ test("在 Telegram 里看进度、决定建议，没做成也会收到通知，�
   await c.until(() => assert.match(c.sent.join("\n"), /没有做成 吃药提醒/), 2000);
   await say("/app_builder suggestions", /建议 1/);
   await say("/app_builder install sample_meds", /用法/);
+  await say("/app_builder change sample_meds", /用法/);
+  await say("/app_builder change nobody 改一下", /没有安装应用 nobody/);
+  await say("/app_builder change sample_meds 稍后提醒改成 20 分钟", /任务 #\d+.*原话/);
+  const job = c.db.prepare("SELECT payload FROM inbox WHERE app='app_builder' AND kind='change' ORDER BY id DESC").get()!;
+  assert.equal(JSON.parse(JSON.parse(String(job.payload)).text).change, "稍后提醒改成 20 分钟");
   await h.close();
 });
