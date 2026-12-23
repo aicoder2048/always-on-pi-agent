@@ -25,7 +25,6 @@ import {
 } from "../channels/tui/console.ts";
 import { buildInspectorTab, openInspector, renderInspector } from "../channels/tui/inspector.ts";
 import {
-  appHubCard,
   appStatsCard,
   approvalsCard,
   callAuditCard,
@@ -51,20 +50,7 @@ const lightTheme: Palette = {
   bold: (text) => text,
 };
 
-const baseCommands = new Set([
-  "identity",
-  "agent",
-  "heartbeat",
-  "thread",
-  "inbox",
-  "outbox",
-  "timer",
-  "memory",
-  "goals",
-  "permissions",
-  "approvals",
-  "app",
-]);
+const baseCommands = new Set(["bot", "alwayson", "agent", "help"]);
 
 test("控制台 3+5+(N+1) 异构 Bento 与 2×2/紧凑响应式分层清晰呈现本体、智能体、五大机制与应用渠道（明暗主题与全宽屏）", (t) => {
   const db = openDb(":memory:");
@@ -120,7 +106,7 @@ test("控制台 3+5+(N+1) 异构 Bento 与 2×2/紧凑响应式分层清晰呈�
       assert.match(header.join(" "), /青鸟.*心跳.*运行.*长期目标/);
       // Slim footer: no redundant heartbeat/model/app command clutter
       assert.match(footer.join(" "), /输入 → 聊天.*会话 1 · 日常对话/);
-      assert.doesNotMatch(footer.join(" "), /♥|♡|主模型|\/aoa:goals|\/aoa:agent|\/aoa:app/);
+      assert.doesNotMatch(footer.join(" "), /♥|♡|主模型|\/aoa:bot|\/aoa:agent|\/aoa:help/);
       if (width >= 100) {
         // Standard (24 <= rows < 30): 5-line framed cards × 2 rows = 10 lines
         assert.equal(standardDash.length, 10, `width ${width} expected 10-line standard framed 2x2 grid`);
@@ -147,7 +133,7 @@ test("控制台 3+5+(N+1) 异构 Bento 与 2×2/紧凑响应式分层清晰呈�
             dashboard[1],
             /^│ ◆ 青鸟 · 本体.*│ │ ◆ 主 Agent · 四大基石.*│ │ ◆ 子 Agents · 角色.*纯本体.*│$/,
           );
-          assert.match(dashboard[3], /\/aoa:identity.*\/aoa:goals.*\/aoa:agent main.*\/aoa:agent last/);
+          assert.match(dashboard[3], /bot identity.*bot goal.*agent main.*agent last/);
           assert.match(
             dashboard[6],
             /^│ ◆ Timer · 唤醒.*│ │ ◆ Inbox · 队列.*│ │ ◆ Outbox · 送达.*│ │ ◆ Memory · 记忆.*│ │ ◆ Permissions.*│$/,
@@ -155,11 +141,11 @@ test("控制台 3+5+(N+1) 异构 Bento 与 2×2/紧凑响应式分层清晰呈�
           assert.match(dashboard[7], /0 运行 · 0 暂停.*空闲.*0 项未读.*0 条笔记.*0 待审批/);
           assert.match(
             dashboard[8],
-            /\/aoa:timer.*\/aoa:inbox.*\/aoa:inbox.*\/aoa:memory.*\/aoa:permissions/,
+            /timer.*inbox.*outbox.*memory.*permission/,
           );
           assert.match(dashboard[11], /^│ ◆ 应用 · 纯本体模式.*│ │ ◆ 渠道 · Telegram.*│$/);
           assert.match(dashboard[12], /已停用或未安装应用.*● Telegram (收件与回执)?已开启/);
-          assert.match(dashboard[13], /\/aoa:app.*\/aoa:app.*F2 总览/);
+          assert.match(dashboard[13], /\/aoa:help.*\/aoa:help.*F2 总览/);
         } else {
           // 100 <= width < 116 at rows >= 30 stays on 10-line 2×2 Framed Bento Grid
           assert.equal(dashboard.length, 10, `width ${width} expected 10-line 2x2 framed grid`);
@@ -262,15 +248,15 @@ test("控制台 3+5+3 异构 Bento 呈现独立五大机制卡片、动态应用
   // Row 1: Identity + Main Agent (Four Pillars) + Sub-Agents
   assert.match(lines[1], /^│ ◆ 青鸟 · 本体 · 33333333.*待命.*♥ 3.*│ │ ◆ 主 Agent · 四大基石.*Prompt v84e3d06.*│ │ ◆ 子 Agents · 角色.*2 个活跃.*│$/);
   assert.match(lines[2], /爸爸的孩子.*运行 3.*目标 0.*Model .*Ctx .*Tools .*worker · researcher/);
-  assert.match(lines[3], /\/aoa:identity\s+\/aoa:goals\s+\/aoa:heartbeat.*\/aoa:agent main\s+\/aoa:agent last.*\/aoa:agent\s+\/aoa:agent last\s+F2/);
+  assert.match(lines[3], /bot identity\s+(?:\/aoa:)?bot goal.*\/aoa:agent main\s+\/aoa:agent last.*\/aoa:agent\s+\/aoa:agent last\s+F2/);
   // Row 2: 5 independent Always-On mechanism cards
   assert.match(lines[6], /◆ Timer · 唤醒.*◆ Inbox · 队列.*◆ Outbox · 送达.*◆ Memory · 记忆.*◆ Permissions/);
   assert.match(lines[7], /2 运行 · 0 暂停.*空闲.*#329.*● 5 项未读.*2 条笔记.*0 待审批/);
-  assert.match(lines[8], /\/aoa:timer.*\/aoa:inbox.*\/aoa:inbox.*\/aoa:memory.*\/aoa:permissions/);
+  assert.match(lines[8], /timer.*inbox.*outbox.*memory.*permission/);
   // Row 3: Dynamic apps (words, news) + Telegram channel card
   assert.match(lines[11], /^│ ● words.*#328 已完成.*│ │ ● news.*#329 已完成.*│ │ ◆ 渠道 · Telegram.*│$/);
   assert.match(lines[12], /504 词 · 484 到期.*0 项调研中 · 1 份未读.*● Telegram 收件与回执已开启/);
-  assert.match(lines[13], /\/aoa:words open.*\/aoa:news open.*\/aoa:app\s+·\s+F2 总览/);
+  assert.match(lines[13], /\/aoa:words open.*\/aoa:news open.*\/aoa:help\s+·\s+F2 总览/);
 });
 
 test("paintPanelLine 在嵌套 ANSI 重置与截断下保持面板背景色与精确宽度（明暗真彩色主题）", () => {
@@ -525,9 +511,9 @@ test("4 种应用组合、第三方应用与 >3 应用折叠在全尺寸响应�
       } else if (w >= 100 && h >= 24) {
         assert.equal(lines.length, 10);
         assert.match(lines[0], /^┌─+┐ ┌─+┐$/);
-        assert.match(lines[3], /\/aoa:identity.*\/aoa:goals.*\/aoa:agent.*F2/);
-        assert.match(lines[8], /\/aoa:inbox/);
-        assert.ok(text.includes("/aoa:app"));
+        assert.match(lines[3], /bot identity.*bot goal.*agent.*F2/);
+        assert.match(lines[8], /inbox/);
+        assert.ok(text.includes("/aoa:help"));
       }
     }
   }
@@ -590,7 +576,7 @@ test("结构化视图卡片渲染：身份、目标、调用回查、应用总�
       "长期目标 1 · 自主试验 1 · 暂停 0 · 待采纳 0",
       "G1 · 进行中 · 长期目标 · 学好英语",
       "G2 · 待采纳 · 内部试验 · 父目标 G1 · E1 · 减少例句提示",
-      "/aoa:goals new 目标 · /aoa:goals G1",
+      "/aoa:bot goal new 目标 · /aoa:bot goal G1",
     ].join("\n"),
     "",
   );
@@ -620,27 +606,6 @@ test("结构化视图卡片渲染：身份、目标、调用回查、应用总�
     { id: 5, kind: "news", origin: "News · 调研", status: "running", attempts: 1, error: null },
   ]);
   assert.match(renderCard(inbox, darkTheme, 100).join("\n"), /Inbox · 任务追踪.*#5.*执行中/s);
-
-  const hub = appHubCard({
-    agentName: "青鸟",
-    telegram: "Telegram 已关闭",
-    entries: [
-      { id: "words", available: false, active: false },
-      { id: "hello", available: true, active: true },
-    ],
-    views: new Map([["hello", { id: "hello", summary: "问候服务", actions: ["/aoa:hello"] }]]),
-  });
-  const renderedHub = renderCard(hub, darkTheme, 100).join("\n");
-  assert.match(renderedHub, /应用与渠道总览.*1\/2 已启用/);
-  assert.match(renderedHub, /Words.*不可用 · 未安装/);
-  assert.match(renderedHub, /Hello.*已安装 · 已启用/);
-  const unconfiguredHub = appHubCard({
-    agentName: "青鸟",
-    telegram: "Telegram 未配置",
-    entries: [],
-    views: new Map(),
-  });
-  assert.equal(unconfiguredHub.rows.find((row) => row.label === "渠道")?.tone, "muted");
 
   const perms = hostPermissionsCard({
     mainTools: "主 Agent 无工具。应用工具已停用，原审批保留。",
@@ -917,7 +882,7 @@ test("交互式控制台总览覆盖 4 个架构页签并遵守无应用隔离",
   });
 });
 
-test("停用 Words 后，宿主 /aoa:inbox 仍可查看、批准和拒绝待审批任务，News Outbox 展示通知卡片", async (t: TestContext) => {
+test("停用 Words 后，宿主收件箱仍可查看、批准和拒绝待审批任务，News Outbox 展示通知卡片", async (t: TestContext) => {
   const prevCwd = process.cwd();
   const prevEnv = process.env;
   const dir = mkdtempSync(join(tmpdir(), "aoa-host-approvals-"));
@@ -1004,7 +969,7 @@ test("停用 Words 后，宿主 /aoa:inbox 仍可查看、批准和拒绝待审�
   await handlers.get("session_start")!({}, ctx);
 
   // Empty approvals when Words is off
-  await commands.get("aoa:inbox")!.handler("");
+  await commands.get("aoa:alwayson")!.handler("inbox");
   assert.match(log.at(-1)!, /暂无记录/);
 
   // Insert two waiting tasks (one legacy words task, one custom app task)
@@ -1020,20 +985,20 @@ test("停用 Words 后，宿主 /aoa:inbox 仍可查看、批准和拒绝待审�
   ).run(action2);
 
   // Completions work without Words enabled
-  const completions = commands.get("aoa:inbox")!.getArgumentCompletions?.("1 ") ?? [];
+  const completions = commands.get("aoa:alwayson")!.getArgumentCompletions?.("inbox ") ?? [];
   assert.deepEqual(
     completions.map((c) => c.value),
-    ["1 approve", "1 deny"],
+    ["inbox 2", "inbox 1", "inbox approve 2", "inbox deny 2", "inbox approve 1", "inbox deny 1"],
   );
 
   // Listing shows both tasks
-  await commands.get("aoa:inbox")!.handler("");
+  await commands.get("aoa:alwayson")!.handler("inbox");
   assert.match(log.at(-1)!, /publish_note.*delete_word/s);
 
   // Approve #1 & deny #2 directly via host
-  await commands.get("aoa:inbox")!.handler("1 approve");
+  await commands.get("aoa:alwayson")!.handler("inbox approve 1");
   assert.match(log.at(-1)!, /已批准.*#1/);
-  await commands.get("aoa:inbox")!.handler("2 deny");
+  await commands.get("aoa:alwayson")!.handler("inbox deny 2");
   assert.match(log.at(-1)!, /已拒绝.*#2/);
 
   assert.equal(db.prepare("SELECT status FROM inbox WHERE id=1").get()?.status, "pending");
@@ -1050,7 +1015,7 @@ test("停用 Words 后，宿主 /aoa:inbox 仍可查看、批准和拒绝待审�
   db.prepare(
     "INSERT INTO outbox(app,job_id,kind,body,status,created) VALUES ('news',3,'news','第一行\n第二行\n第三行\n第四行\n第五行','unread',1)",
   ).run();
-  await commands.get("aoa:inbox")!.handler("3");
+  await commands.get("aoa:alwayson")!.handler("inbox 3");
   assert.match(log.at(-1)!, /Outbox 通知.*\/aoa:news open/);
   assert.equal(db.prepare("SELECT status FROM outbox WHERE job_id=3").get()?.status, "read");
   assert.ok(titles.some((t) => t.startsWith("青鸟 · ")));

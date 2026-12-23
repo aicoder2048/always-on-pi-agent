@@ -76,7 +76,7 @@ export function identityCard(params: {
     badgeTone: "brand",
     collapsible: true,
     rows,
-    hint: "/aoa:goals 管理目标与授权    编辑 context/identity.md 重启后生效",
+    hint: "/aoa:bot goal 管理目标与授权    编辑 context/identity.md 重启后生效",
   };
 }
 
@@ -235,15 +235,15 @@ export function formatGoalsCard(raw: string, args: string): Card {
         if (match) return { label: match[1], text: match[2], tone: goalTone(match[2]) };
         return { label: String(index + 1).padStart(2, "0"), text: line, tone: goalTone(line) };
       }),
-      hint: "/aoa:goals 查看全部目标    /aoa:goals G1 查看单项详情",
+      hint: "/aoa:bot goal 查看全部目标    /aoa:bot goal G1 查看单项详情",
     };
   }
 
   if (!trimmed) {
     const summary = lines[0]?.startsWith("长期目标") ? lines[0] : undefined;
     const body = summary ? lines.slice(1) : lines;
-    const usageLines = body.filter((line) => line.startsWith("/aoa:goals"));
-    const goalLines = body.filter((line) => !line.startsWith("/aoa:goals"));
+    const usageLines = body.filter((line) => line.startsWith("/aoa:bot goal"));
+    const goalLines = body.filter((line) => !line.startsWith("/aoa:bot goal"));
     const coreGoals = goalLines.filter((line) => !line.includes("父目标"));
     const childTrials = goalLines.filter((line) => line.includes("父目标"));
     const rows: Row[] = [];
@@ -266,14 +266,14 @@ export function formatGoalsCard(raw: string, args: string): Card {
       }
     }
     if (!rows.length) {
-      rows.push({ label: "目标", text: "暂无目标。用 /aoa:goals new <目标> 创建长期目标。", tone: "muted" });
+      rows.push({ label: "目标", text: "暂无目标。用 /aoa:bot goal new <目标> 创建长期目标。", tone: "muted" });
     }
     return {
       title: "长期目标与授权",
       badge: summary,
       badgeTone: "brand",
       rows,
-      hint: usageLines.join("    ") || "/aoa:goals new 目标    /aoa:goals G1    /aoa:goals history",
+      hint: usageLines.join("    ") || "/aoa:bot goal new 目标    /aoa:bot goal G1    /aoa:bot goal history",
     };
   }
 
@@ -281,7 +281,7 @@ export function formatGoalsCard(raw: string, args: string): Card {
     return {
       title: "目标与授权",
       rows: [{ text: lines[0], tone: goalTone(lines[0]) ?? "accent" }],
-      hint: "/aoa:goals 查看全部目标",
+      hint: "/aoa:bot goal 查看全部目标",
     };
   }
 
@@ -314,7 +314,7 @@ export function formatGoalsCard(raw: string, args: string): Card {
     badge: headerGoal ? undefined : trimmed.split(/\s+/)[0],
     badgeTone: "brand",
     rows,
-    hint: "/aoa:goals pause|resume|cancel G1    /aoa:goals grant|revoke G1 应用    /aoa:goals history",
+    hint: "/aoa:bot goal pause|resume|cancel G1    /aoa:bot goal grant|revoke G1 应用    /aoa:bot goal history",
   };
 }
 
@@ -362,9 +362,9 @@ export function jobCard(job: InboxJobRow, title: string): Card {
       ...(job.error ? [{ label: "原因", text: String(job.error), tone: "warning" as const }] : []),
     ],
     hint: [
-      open && `/aoa:inbox ${job.id} stop 停止`,
-      job.status === "unknown" && `/aoa:inbox resolve ${job.id} confirm 核对后结束`,
-      `/aoa:inbox ${job.id} log 看模型调用`,
+      open && `/aoa:alwayson inbox stop ${job.id} 停止`,
+      job.status === "unknown" && `/aoa:alwayson inbox resolve ${job.id} confirm 核对后结束`,
+      `/aoa:agent log ${job.id} 看模型调用`,
     ]
       .filter(Boolean)
       .join("    "),
@@ -390,7 +390,7 @@ export function inboxListCard(jobs: InboxJobRow[]): Card {
               : undefined,
       };
     }),
-    hint: "/aoa:inbox 任务号 看结果    任务号后加 stop 停止、approve 批准、deny 拒绝、log 看模型调用",
+    hint: "/aoa:alwayson inbox 任务号 看结果    任务号前加 stop 停止、approve 批准、deny 拒绝    /aoa:agent log 任务号 看模型调用",
   };
 }
 
@@ -401,9 +401,9 @@ export function callAuditCard(args: string, raw: string): Card {
     .filter(Boolean);
   if (lines.length <= 1) {
     return {
-      title: `Inbox · 回查 ${args}`,
+      title: `调用回查 · ${args}`,
       rows: [{ text: raw, tone: raw.startsWith("用法") ? "muted" : "warning" }],
-      hint: "/aoa:inbox 查看最近任务    /aoa:inbox main 回查主会话",
+      hint: "/aoa:alwayson inbox 查看最近任务    /aoa:agent log main 回查主会话",
     };
   }
   const rows: Row[] = [];
@@ -433,52 +433,6 @@ export function callAuditCard(args: string, raw: string): Card {
   };
 }
 
-export function appHubCard(params: {
-  agentName: string;
-  telegram: string;
-  entries: readonly { id: string; available: boolean; active: boolean; failure?: string }[];
-  views: ReadonlyMap<string, ConsoleApp>;
-}): Card {
-  const { agentName, telegram, entries, views } = params;
-  const activeCount = entries.filter((e) => e.active && !e.failure).length;
-  const tgOn =
-    telegram !== "Telegram 已关闭" &&
-    telegram !== "Telegram 未配置" &&
-    !telegram.includes("未启动");
-  const rows: Row[] = [
-    { label: agentName, text: "本体对话 · 身份 · 目标 · 多会话 · 心跳", tone: "brand" },
-    { label: "渠道", text: telegram, tone: tgOn ? "success" : "muted" },
-    { divider: true, label: "已登记应用", text: "" },
-    ...entries.map(({ id, available, active, failure }): Row => {
-      const app = views.get(id);
-      const label = appName(id);
-      if (failure) return { label, text: "✕ 启动失败 · 数据未动", tone: "error", detail: failure };
-      const text = !available
-        ? "✕ 不可用 · 未安装"
-        : active
-          ? "● 已安装 · 已启用"
-          : "○ 已安装 · 已停用，数据保留";
-      const tone: CardTone = !available ? "warning" : active ? "success" : "muted";
-      const detail = app
-        ? [
-            typeof app.summary === "string" ? app.summary : app.summary.text,
-            [...app.actions, app.web].filter(Boolean).join("    "),
-          ]
-            .filter(Boolean)
-            .join("\n")
-        : undefined;
-      return { label, text, tone, detail };
-    }),
-  ];
-  return {
-    title: "应用与渠道总览",
-    badge: `${activeCount}/${entries.length} 已启用`,
-    badgeTone: activeCount > 0 ? "success" : "muted",
-    rows,
-    hint: "网页打开用 /aoa:<应用> open    退出后用 just apps add|remove <应用> 增减，历史数据保留。",
-  };
-}
-
 export type WaitingApprovalRow = {
   id: number;
   app: string;
@@ -498,7 +452,7 @@ export function approvalsCard(jobs: readonly WaitingApprovalRow[]): Card {
         label: `#${job.id}`,
         text: `${source}${actionSummary}`,
         tone: "warning",
-        detail: `/aoa:inbox ${job.id} approve 批准    /aoa:inbox ${job.id} deny 拒绝`,
+        detail: `/aoa:alwayson inbox approve ${job.id} 批准    /aoa:alwayson inbox deny ${job.id} 拒绝`,
       };
     }),
     hint: "本机逐次核对。批准仅放行本次任务中参数完全相同的动作。",
@@ -516,7 +470,7 @@ export function hostPermissionsCard(params: {
     { label: "主 Agent", text: mainTools, tone: mainTools.includes("无工具") ? "muted" : "accent" },
     {
       label: "待审批队列",
-      text: waitingCount > 0 ? `${waitingCount} 项待审批（/aoa:inbox 核对）` : "0 项待审批",
+      text: waitingCount > 0 ? `${waitingCount} 项待审批（/aoa:alwayson inbox 核对）` : "0 项待审批",
       tone: waitingCount > 0 ? "warning" : "success",
     },
   ];
@@ -528,7 +482,7 @@ export function hostPermissionsCard(params: {
     badge: waitingCount > 0 ? `${waitingCount} 项待审批` : "规则生效",
     badgeTone: waitingCount > 0 ? "warning" : "brand",
     rows,
-    hint: "/aoa:inbox 核对待审批动作    /aoa:goals 查看长期授权",
+    hint: "/aoa:alwayson inbox 核对待审批动作    /aoa:bot goal 查看长期授权",
   };
 }
 
@@ -549,7 +503,7 @@ export function appStatsCard(id: string, raw: string, hasWeb: boolean): Card {
           tone: index === 0 ? "accent" : undefined,
         }))
       : [{ label: "状态", text: "暂无统计数据。", tone: "muted" }],
-    hint: hasWeb ? `/aoa:${id} open 打开 ${name} 应用网页` : `/aoa:app 查看全部应用与渠道`,
+    hint: hasWeb ? `/aoa:${id} open 打开 ${name} 应用网页` : "/aoa:help 查看全部命令",
   };
 }
 
@@ -574,6 +528,6 @@ export function memoryCard(coreNotes: Record<string, string>, appNotes: { label:
     badge: `${coreRows.length + appNotes.length} 条`,
     badgeTone: "brand",
     rows,
-    hint: "/name 设置共享昵称    /aoa:memory set 键 内容",
+    hint: "/name 设置共享昵称    /aoa:alwayson memory set 名称 内容",
   };
 }

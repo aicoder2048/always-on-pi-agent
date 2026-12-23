@@ -478,7 +478,7 @@
           const confirmed = await confirmModal({
             title: "申请删除单词",
             body: "确认请求删除「" + w.word + "」？",
-            note: "删除操作遵循工具审批规则，可能需要回到青鸟 TUI 用 /aoa:approvals 批准；已有学习成绩会保留。",
+            note: "删除操作遵循工具审批规则，可能需要回到青鸟 TUI 用 /aoa:alwayson inbox 批准；已有学习成绩会保留。",
             confirmLabel: "提交删除申请",
             tone: "danger",
           });
@@ -615,7 +615,7 @@
     if (a.input && typeof a.input === "object") {
       card.append(node("div", JSON.stringify(a.input), "mono muted pre"));
     }
-    const approveCmd = "/aoa:approvals approve " + a.id;
+    const approveCmd = "/aoa:alwayson inbox approve " + a.id;
     const cmdRow = node("div", undefined, "approval-cmd");
     const copyBtn = btn("复制命令", (e) => copyCommand(approveCmd, e.currentTarget), "btn sm");
     copyBtn.style.flexShrink = "0";
@@ -907,9 +907,9 @@
       text(
         "quiz-text",
         waitApproval
-          ? "请在青鸟 TUI 中输入 /aoa:approvals 核对并审批任务 #" + pending.id + "。"
+          ? "请在青鸟 TUI 中输入 /aoa:alwayson inbox 核对并审批任务 #" + pending.id + "。"
           : unknown
-            ? "请在青鸟 TUI 中用 /aoa:inbox " + pending.id + " 核对任务状态。"
+            ? "请在青鸟 TUI 中用 /aoa:alwayson inbox " + pending.id + " 核对任务状态。"
             : "已根据到期词和今日新词额度排队出题，准备好后页面会自动更新。",
       );
     } else {

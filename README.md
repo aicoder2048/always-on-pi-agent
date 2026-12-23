@@ -2,13 +2,13 @@
 
 青鸟在终端里接收请求、管理会话和审批。打开 Words 网页继续练习，或在 News 网页委托调研。豆芽批卷时，你仍可与青鸟聊天。
 
-**Telegram 渠道**　配置好 `context/channels.json` 后直接运行 `just aoa` 即可自动开启（含管理私聊对话），临时关闭用 `AOA_TELEGRAM=off just aoa`，`just aoa demo` 默认关闭。在 `/aoa:app` 查看渠道状态，从管理私聊发 `/help`。停用 News 后仍可使用宿主。详见[配置、远程聊天与验收](channels/telegram/README.md)。
+**Telegram 渠道**　配置好 `context/channels.json` 后直接运行 `just aoa` 即可自动开启（含管理私聊对话），临时关闭用 `AOA_TELEGRAM=off just aoa`，`just aoa demo` 默认关闭。用 `/aoa:alwayson` 查看渠道状态，从管理私聊发 `/help`。停用 News 后仍可使用宿主。详见[配置、远程聊天与验收](channels/telegram/README.md)。
 
 **News 调研技能**　`just aoa` 默认启用两个应用。输入 `/aoa:news open`，在调研页轮换已保存的兴趣，或填写“人形机器人”等主题委托一次调研。默认用 last30days 检索四个公开来源，需要 Python 3.10+。Agent Reach 按需开启。新简报默认用 `uvx edge-tts` 将朗读文本交给微软晓晓合成。可用 `AOA_NEWS_TTS=off just aoa` 关闭。运行 `just verify-news-skills` 离线验证。[使用指南和授权迁移](apps/news/README.md)
 
 **V2.1.3 至 V2.1.5**　[极简验收](docs/v2.1.5-quickstart.md) · [交互设计](docs/architecture/v2.1.3-v2.1.5-interaction-plan.md)。运行 `just verify-v215` 离线验证独立控制台、跨端答题和并行调研。
 
-**应用解耦**　青鸟不认识任何一个应用，Words、News 和第三方应用走同一份契约。[接入应用](apps/README.md) · [设计与结果](docs/specs/app-decoupling.md)。运行 `just verify-plugins` 离线验证移走、停用、越权和旧库升级。应用没通过自己的启动前检查时，青鸟照常启动，用 `/aoa:app` 看原因。
+**应用解耦**　青鸟不认识任何一个应用，Words、News 和第三方应用走同一份契约。[接入应用](apps/README.md) · [设计与结果](docs/specs/app-decoupling.md)。运行 `just verify-plugins` 离线验证移走、停用、越权和旧库升级。应用没通过自己的启动前检查时，青鸟照常启动，用 `/aoa:help` 或 `/aoa:<应用>` 看原因。
 
 **V2.1.2**　[极简验收](docs/v2.1.2-quickstart.md) · [应用登记](apps/README.md) · [架构与迁移](docs/architecture/v2.1.2-app-boundaries.md)。运行 `just verify-v212`，验证移走两个应用后青鸟仍能恢复会话，装回后保留进度并遵守撤权。
 
@@ -34,7 +34,7 @@ just list
 
 首次启动会提示选择。新目录用 `AOA_IDENTITY=create just aoa`。已有 V1 数据时，先退出 Pi 并备份完整的 `context/` 和模型配置，再用 `AOA_IDENTITY=adopt just aoa`。登记中断时按提示核对文档，用 `AOA_IDENTITY=resume just aoa` 继续。此后运行 `just aoa`。身份文档 `context/identity.md` 可编辑，重启后生效。
 
-恢复备份时先停机，保留原目录，在原路径还原整套文件。用 `AOA_WORDS=off AOA_NEWS=off just aoa` 核对上次心跳、`/aoa:goals` 和 `/aoa:inbox`，必要时用 `/aoa:goals revoke G1 words` 撤权，再启用 Words。完整旧备份会带回当时的授权。只运行一份活动副本，跨机器没有互斥。
+恢复备份时先停机，保留原目录，在原路径还原整套文件。用 `AOA_WORDS=off AOA_NEWS=off just aoa` 核对上次心跳、`/aoa:bot goal` 和 `/aoa:alwayson inbox`，必要时用 `/aoa:bot goal revoke G1 words` 撤权，再启用 Words。完整旧备份会带回当时的授权。只运行一份活动副本，跨机器没有互斥。
 
 Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需联网并使用订阅额度。身份文档、所选反馈及相关目标、名字、学习特点、相关词汇和答案会按任务发给所选模型，课堂上用昵称和虚构例子。
 
@@ -64,7 +64,7 @@ Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需�
 
 ## 在多个话题之间切换
 
-**平时直接聊，无需先输入 `/aoa:thread`。** 看页脚的输入去向就知道下一句话会送到哪里。`/aoa:thread` 只列出话题，适合课堂演示和排查问题。想把两段聊天分开，或回到之前的话题，再用 `new` 和 `open`。Words 网页统一处理作答，TUI 中的普通文字用于聊天。
+**平时直接聊，无需先输入 `/aoa:bot thread`。** 看页脚的输入去向就知道下一句话会送到哪里。`/aoa:bot thread` 只列出话题，适合课堂演示和排查问题。想把两段聊天分开，或回到之前的话题，再用 `thread new` 和 `thread 编号`。Words 网页统一处理作答，TUI 中的普通文字用于聊天。
 
 [会话切换时序图](docs/archify/09-sessions.html) · [架构图集](docs/archify/README.md)
 
@@ -81,22 +81,22 @@ Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需�
 ### 课堂演示 · 答到第 2 题，听个故事，再回来
 
 1. 在 Pi 输入 `/aoa:words open`，在网页练习页请求出题，打开一组至少两题的题单，答完第一题。
-2. 切回 Pi，输入 `/aoa:thread new 昆虫故事`，请青鸟讲个故事。练习会保留，心跳和教练任务继续运行。
-3. 输入 `/aoa:thread` 查看会话编号、最近活动和未读数。回到 Words 网页，从第二题继续，也可以点「上一题」重答。
+2. 切回 Pi，输入 `/aoa:bot thread new 昆虫故事`，请青鸟讲个故事。练习会保留，心跳和教练任务继续运行。
+3. 输入 `/aoa:bot thread` 查看会话编号、最近活动和未读数。回到 Words 网页，从第二题继续，也可以点「上一题」重答。
 4. 在网页交卷后查看批改结果，在 Pi 中向青鸟追问错题。退出再启动时，青鸟会恢复上次选中的话题。
 
 | 操作 | 效果 |
 | --- | --- |
-| `/aoa:thread`、`/aoa:thread open 12` | 查看列表、切到会话 12。两者都不会调用模型 |
-| `/aoa:thread new`、`/aoa:thread new 标题` | 新建空白话题。标题和 `/name 小明` 设置的昵称分开保存 |
-| `/aoa:inbox`、`/aoa:inbox 7` | 查看归属，按任务号打开。审批卡保持原输入目标 |
-| Esc 或 `/aoa:thread stop` | 停止当前会话正在生成的回复。用 `/aoa:thread stop 3` 可以指定会话 |
-| `/aoa:thread resolve 8` | 先打开中断的会话，检查已生成的回复和任务，再按提示用事件编号解除暂停。需要重做时重新输入 |
+| `/aoa:bot thread`、`/aoa:bot thread 12` | 查看列表、切到会话 12。两者都不会调用模型 |
+| `/aoa:bot thread new`、`/aoa:bot thread new 标题` | 新建空白话题。标题和 `/name 小明` 设置的昵称分开保存 |
+| `/aoa:alwayson inbox`、`/aoa:alwayson inbox 7` | 查看归属，按任务号打开。审批卡保持原输入目标 |
+| Esc 或 `/aoa:bot thread stop` | 停止当前会话正在生成的回复。用 `/aoa:bot thread stop 3` 可以指定会话 |
+| `/aoa:bot thread resolve 8` | 先打开中断的会话，检查已生成的回复和任务，再按提示用事件编号解除暂停。需要重做时重新输入 |
 | `/aoa:agent main context` | 查看话题和实际模型。Pi 的 `/session` 只统计宿主 |
 
-**编号就是任务号。** `/aoa:inbox 7`、`/aoa:news 7`、`/aoa:words 7` 打开同一份结果，中间加 `open` 也一样。例外是话题，`/aoa:thread open` 用会话号，`/aoa:thread resolve` 用中断提示里的事件号。
+**编号就是任务号。** `/aoa:alwayson inbox 7`、`/aoa:news 7`、`/aoa:words 7` 打开同一份结果，中间加 `open` 也一样。例外是话题，`/aoa:bot thread 12` 用会话号，`/aoa:bot thread resolve` 用中断提示里的事件号。
 
-青鸟每次只处理一条聊天输入。后台话题完成时只提示编号，切回后可读回复。全局一次只能有一组练习，在 Words 网页点「退出练习」放弃未交卷的练习，已经交卷的批改会继续。主动闲聊出现时，直接输入会回复那张卡。想继续原话题，用提示中的 `/aoa:thread open 编号` 取消临时目标。
+青鸟每次只处理一条聊天输入。后台话题完成时只提示编号，切回后可读回复。全局一次只能有一组练习，在 Words 网页点「退出练习」放弃未交卷的练习，已经交卷的批改会继续。主动闲聊出现时，直接输入会回复那张卡。想继续原话题，用提示中的 `/aoa:bot thread 编号` 取消临时目标。
 
 退出 Pi 后，将 `context/sessions/`、`context/memory.db` 和词表一起备份，恢复到原工作目录。历史文件可能包含学生原话、答案和工具参数，课堂演示请用昵称和虚构数据。历史缺失或损坏时，先恢复备份或另开话题。应用不会自动重放结果不明的工具调用。
 
@@ -108,18 +108,18 @@ Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需�
 
 在「闲聊间隔」中填写整数分钟数（1–1440），点「保存间隔」。例如填 5 表示每 5 分钟一次，填 120 表示每 2 小时一次。点「恢复默认」恢复当前模式的默认频率。日常和演示模式分别保存规则和频率，重启后仍然生效。
 
-你在输入或答题时，青鸟会跳过本轮闲聊。如果有任务排队、执行或等待审批，或者有其他未读输出，也会跳过。复习出题优先，错过的闲聊不补发。在网页的「主动闲聊」中可暂停并取消尚未展示的闲聊，恢复时重新计时。「定时复习」可独立暂停或恢复。两种模式共用暂停状态。TUI 的 `/aoa:timer` 查看全局定时计划。
+你在输入或答题时，青鸟会跳过本轮闲聊。如果有任务排队、执行或等待审批，或者有其他未读输出，也会跳过。复习出题优先，错过的闲聊不补发。在网页的「主动闲聊」中可暂停并取消尚未展示的闲聊，恢复时重新计时。「定时复习」可独立暂停或恢复。两种模式共用暂停状态。TUI 的 `/aoa:alwayson timer` 查看全局定时计划。
 
-闲聊默认开启，每次生成会使用模型额度。子 Agent 收到当前时间、昵称、`/aoa:memory set words.likes 恐龙` 保存的 Words 兴趣和最近三条闲聊，所有工具均禁用。前台展示卡片不会再次调用模型。用 `/aoa:inbox` 查看任务，带任务号回查详情。
+闲聊默认开启，每次生成会使用模型额度。子 Agent 收到当前时间、昵称、`/aoa:alwayson memory set words.likes 恐龙` 保存的 Words 兴趣和最近三条闲聊，所有工具均禁用。前台展示卡片不会再次调用模型。用 `/aoa:alwayson inbox` 查看任务，带任务号回查详情。
 
 ## 先试一组题
 
-1. 在 Pi 输入 `/name 小明`，再输入 `/aoa:memory set words.likes 恐龙` 记录学习兴趣。青鸟的全局兴趣可用 `/aoa:memory set likes 恐龙` 单独保存。
+1. 在 Pi 输入 `/name 小明`，再输入 `/aoa:alwayson memory set words.likes 恐龙` 记录学习兴趣。青鸟的全局兴趣可用 `/aoa:alwayson memory set likes 恐龙` 单独保存。
 2. 输入 `/aoa:words open`。在网页点「练习」→「请求出题」。青鸟根据当前词表和进度选出最多 5 个词。在 Inbox 看任务号，题单就绪后点「打开题单」。
 3. 逐题填写答案，点「保存并下一题」，最后一题点「保存并交卷」。不会的题可点「跳过」，用「上一题」重答；点「退出练习」放弃尚未交卷的这一组。
-4. 在网页看交卷任务号和批改结果，在 Pi 用 `/aoa:inbox 任务号` 回查模型、提示词和执行记录。豆芽批卷时仍可以在 TUI 与青鸟聊天。
+4. 在网页看交卷任务号和批改结果，在 Pi 用 `/aoa:alwayson inbox 任务号` 回查模型、提示词和执行记录。豆芽批卷时仍可以在 TUI 与青鸟聊天。
 5. 点「学习进度」，对照本册轮次、下一次复习时间和上次错误。另开终端运行 `just prompt`，查看最近一次装配的提示词。
-6. 在课堂副本的「词库」页添加临时词 demofox，填写释义“演示用词”并保存。点该词的「删除」，确认申请。切回 Pi 输入 `/aoa:inbox` 核对动作，用 `/aoa:inbox 任务号 approve` 批准，或用 `/aoa:inbox 任务号 deny` 拒绝。回到网页检查词表和删除记录。
+6. 在课堂副本的「词库」页添加临时词 demofox，填写释义“演示用词”并保存。点该词的「删除」，确认申请。切回 Pi 输入 `/aoa:alwayson inbox` 核对动作，用 `/aoa:alwayson inbox approve 任务号` 批准，或用 `/aoa:alwayson inbox deny 任务号` 拒绝。回到网页检查词表和删除记录。
 
 ## 单词朗读
 
@@ -127,7 +127,7 @@ Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需�
 
 ## 两处 Tab 补全
 
-**在 Pi 输入框**，输入 `/aoa:` 按 Tab 查看常驻智能体的命令。输入 `/aoa:agent `，在空格后用 Tab 选择 `main` 或 `worker`，再选 `model`、`prompt`、`context` 或 `tools`。也可以输入 `/aoa:agent wo` 按 Tab，再输入 `to` 按 Tab，回车查看子 Agent 的工具。输入 `/aoa:inbox ` 可补全任务号，等待审批的任务号后面还可补全 `approve` 或 `deny`。
+**在 Pi 输入框**，输入 `/aoa:` 按 Tab 查看常驻智能体的命令。输入 `/aoa:agent `，在空格后用 Tab 选择 `main` 或 `worker`，再选 `model`、`prompt`、`context` 或 `tools`。也可以输入 `/aoa:agent wo` 按 Tab，再输入 `to` 按 Tab，回车查看子 Agent 的工具。输入 `/aoa:alwayson inbox ` 可补全任务号，有待审批的任务时还可补全 `approve` 和 `deny`。
 
 **在 zsh 终端**，进入仓库根目录，运行 `source just/complete.zsh`。这只影响当前 shell。输入 `just words ` 后按 Tab 选择词表，选好后再加空格按 Tab 补全 `demo`。输入 `just aoa ` 后按 Tab 补全 `demo`。输入 `just main-model ` 或 `just worker-model ` 后按 Tab 可选服务商。无需补全时，直接运行 `just words` 也能查看所有选择。
 
@@ -137,7 +137,7 @@ Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需�
 
 青鸟运行时，可以在 Words 网页的「词库」中选择并切换词表，也可以在另一个终端运行 `just words`。切换后界面会提示新旧书名和词数。网页可查看单词、学习进度与计划，并进入练习页请求出题。切换本身不会请求模型。
 
-Outbox 显示待答题数时，可用 `/aoa:inbox` 预览清单。如果提示旧题，题目与当前词表不匹配。到网页练习页打开题单，可以照常作答，也可以退出后请求新词表的题。正在批改的题仍按出题时的词表判分。
+Outbox 显示待答题数时，可用 `/aoa:alwayson inbox` 预览清单。如果提示旧题，题目与当前词表不匹配。到网页练习页打开题单，可以照常作答，也可以退出后请求新词表的题。正在批改的题仍按出题时的词表判分。
 
 ```sh
 just words grade8       # 初二，上下册
@@ -186,27 +186,28 @@ Words 网页「学习进度」中的「今日新词」能解释当天的数字�
 
 ## Pi 命令
 
-两个应用都启用时，常驻智能体提供以下 `/aoa:` 命令。输入 `/aoa:` 可补全。Telegram 去掉 `aoa:`，`inbox`、`news`、`words` 的意思相同，其余命令[正在统一](docs/specs/commands.md)。旧命令 `outbox` 和 `approvals` 已并入 `inbox`，暂时还能用。网页使用见 [V2.1.5 极简验收](docs/v2.1.5-quickstart.md)。
+两个应用都启用时，常驻智能体提供以下 `/aoa:` 命令。输入 `/aoa:` 可补全。Telegram 去掉 `aoa:`，意思相同，能看不能改。[设计与新旧对照](docs/specs/commands.md)。网页使用见 [V2.1.5 极简验收](docs/v2.1.5-quickstart.md)。
 
 | 输入 | 效果 |
 | --- | --- |
-| `/aoa:identity` | 查看登记编号、生效原则、身份版本和目标 |
+| `/aoa:bot identity` | 查看登记编号、生效原则、身份版本和目标 |
 | `/aoa:agent`、`/aoa:agent main`、`/aoa:agent worker tools` | 四大基石的导航、单个 Agent 概览和单项详情。长提示词用 Ctrl+O 展开或收起 |
-| `/aoa:heartbeat` | 查看主进程的心跳快照、运行状态、更新频率和超时规则 |
-| `/aoa:thread`、`/aoa:thread new 标题`、`/aoa:thread open 12` | 查看和切换聊天话题 |
-| `/aoa:inbox`、`/aoa:inbox 42` | 任务清单，待审批和未读排在前面。加任务号看结果 |
-| `/aoa:inbox 42 stop`、`approve`、`deny` | 停止任务，批准或拒绝待审批的动作 |
-| `/aoa:inbox 42 log`、`/aoa:inbox main`、`/aoa:inbox E1` | 回查任务、主会话和规划用的模型、提示词版本、上下文来源及工具结果 |
-| `/aoa:timer` | 查看所有启用应用的定时计划，调整计划请到相应应用网页 |
-| `/aoa:memory`、`/name 小明`、`/aoa:memory set likes 恐龙`、`/aoa:memory set words.likes 恐龙` | 查看长期记忆，设置共享昵称、全局兴趣与 Words 学习偏好 |
-| `/aoa:goals`、`/aoa:goals G1`、`/aoa:goals history E1` | 管理目标和 News 授权，查看已有反馈。Words 去提示试验已冻结，旧记录仍可查看和撤权。仅创建或采纳目标不会授权 |
-| `/aoa:permissions` | 查看主 Agent 的工具和子 Agent 的放行、待批准、禁用规则 |
-| `/aoa:app` | 列出安装状态、已启用的应用与网页入口 |
+| `/aoa:alwayson heartbeat` | 查看主进程的心跳快照、运行状态、更新频率和超时规则 |
+| `/aoa:bot thread`、`/aoa:bot thread new 标题`、`/aoa:bot thread 12` | 查看和切换聊天话题 |
+| `/aoa:alwayson inbox`、`/aoa:alwayson inbox 42` | 任务清单，待审批和未读排在前面。加任务号看结果 |
+| `/aoa:alwayson inbox stop 42`、`approve`、`deny` | 停止任务，批准或拒绝待审批的动作 |
+| `/aoa:agent log 42`、`/aoa:agent log main` | 回查任务和主会话用的模型、提示词版本、上下文来源及工具结果 |
+| `/aoa:alwayson timer` | 查看所有启用应用的定时计划，调整计划请到相应应用网页 |
+| `/aoa:alwayson outbox` | 只列未读结果 |
+| `/aoa:alwayson memory`、`/name 小明`、`/aoa:alwayson memory set likes 恐龙`、`/aoa:alwayson memory set words.likes 恐龙` | 查看长期记忆，设置共享昵称、全局兴趣与 Words 学习偏好 |
+| `/aoa:bot goal`、`/aoa:bot goal G1`、`/aoa:bot goal history G1` | 管理目标和 News 授权，查看已有反馈。Words 去提示试验已冻结，旧记录仍可查看和撤权。仅创建或采纳目标不会授权 |
+| `/aoa:alwayson permission` | 查看主 Agent 的工具和子 Agent 的放行、待批准、禁用规则 |
+| `/aoa:help`、`/aoa:help version` | 列出全部命令和已启用的应用，查看版本。全部应用用 `just apps list` |
 | `/aoa:words`、`/aoa:words quiz`、`/aoa:words open` | 查看学习进度、出题，或打开网页管理词库、练习和设置 |
 | `/aoa:news`、`/aoa:news 机器人`、`/aoa:news open` | 查看最近简报和兴趣。写兴趣名字出简报，写其他主题做调研。打开网页管理定时计划和设置 |
 | `/aoa:news add 机器人`、`/aoa:news remove 机器人` | 添加或移除兴趣 |
 
-News 定时调研的授权在 TUI 完成。例如 `/aoa:goals grant G1 news 7 3 1 flex` 为目标 G1 授权 7 天内最多 3 轮、兴趣编号 1 的自定义时段。用 `/aoa:goals revoke G1 news` 撤权，News 停用期间也可撤权。具体操作见 [News 使用指南](apps/news/README.md)。
+News 定时调研的授权在 TUI 完成。例如 `/aoa:bot goal grant G1 news 7 3 1 flex` 为目标 G1 授权 7 天内最多 3 轮、兴趣编号 1 的自定义时段。用 `/aoa:bot goal revoke G1 news` 撤权，News 停用期间也可撤权。具体操作见 [News 使用指南](apps/news/README.md)。
 
 用 `just apps remove news words` 停用应用，用 `just apps add news` 重新启用，下次 `just aoa` 生效，数据保留。两个都停用时只启动青鸟。`just apps list` 查看当前选择。临时改一次用 `AOA_WORDS=on|off` 或 `AOA_NEWS=on|off`，优先于保存的选择。设置 `AOA_WEB=off` 后重启可关闭管理网页。Pi 自带的命令照常使用，例如 `/quit` 或连按两次 Ctrl+C 退出 Pi，停止防休眠和后台循环。
 
@@ -214,17 +215,17 @@ News 定时调研的授权在 TUI 完成。例如 `/aoa:goals grant G1 news 7 3 
 
 页眉显示青鸟的身份、心跳、运行时长和目标。页脚显示当前会话、输入去向和主模型。窄屏优先保留输入去向、审批和未读提醒。
 
-**任务追踪** 中的 Inbox 只统计排队和执行中的任务，最新任务完成后仍保留编号和状态。用 `/aoa:inbox 任务号` 查看结果。**待处理** 集中显示审批和未读，用 `/aoa:inbox` 列出清单。**定时与记忆** 汇总计划和笔记。
+**任务追踪** 中的 Inbox 只统计排队和执行中的任务，最新任务完成后仍保留编号和状态。用 `/aoa:alwayson inbox 任务号` 查看结果。**待处理** 集中显示审批和未读，用 `/aoa:alwayson inbox` 列出清单。**定时与记忆** 汇总计划和笔记。
 
-**应用入口** 只显示已启用的应用。输入 `/aoa:words open` 或 `/aoa:news open` 打开网页发起任务。宽屏还会显示每个应用的最近任务和可用的网页命令。窄屏可随时用 `/aoa:app` 查看完整入口。
+**应用入口** 只显示已启用的应用。输入 `/aoa:words open` 或 `/aoa:news open` 打开网页发起任务。宽屏还会显示每个应用的最近任务和可用的网页命令。窄屏可随时用 `/aoa:help` 查看完整入口。
 
 | 机制 | 查看命令 | 可以看到什么 |
 | --- | --- | --- |
-| Inbox | `/aoa:inbox` | 最近任务的编号、来源、状态、尝试次数和待核对原因 |
-| Timer | `/aoa:timer` | Words 的复习与闲聊时间，News 的定时调研计划 |
-| Memory | `/aoa:memory` | 全局笔记和 Words 学习偏好，学习记录见 Words 网页 |
-| 权限 | `/aoa:permissions` | 工具规则和待审批数量。用 `/aoa:inbox` 核对具体参数 |
-| Outbox → 你 | `/aoa:inbox` | 等待查看的练习、回复、批改和审批通知，在清单里标为未读。用 `/aoa:inbox 任务号` 打开。空闲时可自动显示当前话题的教练回复 |
+| Inbox | `/aoa:alwayson inbox` | 最近任务的编号、来源、状态、尝试次数和待核对原因 |
+| Timer | `/aoa:alwayson timer` | Words 的复习与闲聊时间，News 的定时调研计划 |
+| Memory | `/aoa:alwayson memory` | 全局笔记和 Words 学习偏好，学习记录见 Words 网页 |
+| 权限 | `/aoa:alwayson permission` | 工具规则和待审批数量。用 `/aoa:alwayson inbox` 核对具体参数 |
+| Outbox → 你 | `/aoa:alwayson inbox` | 等待查看的练习、回复、批改和审批通知，在清单里标为未读。用 `/aoa:alwayson inbox 任务号` 打开。空闲时可自动显示当前话题的教练回复 |
 
 用户请求、定时器和交卷都能产生 Inbox 任务。子 Agent 每次执行一项。定时器错过多次检查只补一次，正在答题或有未读题目时不重复出题。在 Words 网页等待时，批改结果会自动更新。
 
@@ -241,7 +242,7 @@ News 定时调研的授权在 TUI 完成。例如 `/aoa:goals grant G1 news 7 3 
 
 ## 老师演示
 
-**常驻与心跳**。在 Pi 内输入 `/aoa:heartbeat` 可以看到查询时的心跳表。页眉的 ♥ 和 ♡ 随心跳交替，查看心跳不调用模型。主进程每 3 秒写一次时间戳，超过 12 秒没有更新时会判为超时。心跳正常表示主事件循环还在运行，任务进度用 `/aoa:inbox` 查看，复习计划用 `/aoa:timer` 查看。
+**常驻与心跳**。在 Pi 内输入 `/aoa:alwayson heartbeat` 可以看到查询时的心跳表。页眉的 ♥ 和 ♡ 随心跳交替，查看心跳不调用模型。主进程每 3 秒写一次时间戳，超过 12 秒没有更新时会判为超时。心跳正常表示主事件循环还在运行，任务进度用 `/aoa:alwayson inbox` 查看，复习计划用 `/aoa:alwayson timer` 查看。
 
 **演示心跳超时**。打开第二个终端，进入同一目录。运行 `pmset -g assertions | grep -i caffeinate`，核对 Pi 的 PID。运行 `just freeze`，按输出的 PID 暂停这个 Pi。它自己的画面也会停止刷新。等 13 秒，运行 `just status` 看 😵，再按提示恢复。退出 Pi 后重复检查，确认该 PID 对应的防休眠记录已消失。重新运行 `just aoa` 查看名字和进度。
 
@@ -249,7 +250,7 @@ News 定时调研的授权在 TUI 完成。例如 `/aoa:goals grant G1 news 7 3 
 
 **工具权限**。请单词教练查看电脑里的文件来找学习材料，观察教练的工具权限与回复。主模型只能调用 `enqueue_task`。子模型默认拿不到内置文件工具。权限写在 `apps/words/tools/`，`deny` 从启动名单移除，`allow` 直接放行，`ask` 只放行本任务批准过的同一工具和参数。改完配置后重启，以便主模型和两个系统提示词都采用新的配置。Pi 自带的终端命令仍由操作者控制，课堂工具权限只约束模型。
 
-**任务恢复**。每次任务都启动新的 Pi 子进程，超时上限 3 分钟。普通出题和批改失败后分别等 1 秒和 2 秒重试，第三次失败在 Outbox 留下提示。过期闲聊不重跑。试验或词表操作结果未知时暂停重试，先用 `/aoa:goals history E1` 或 `/aoa:inbox` 核对。判题漏词时补判一次，同一任务不会重复记分。仍有漏判会单独说明。
+**任务恢复**。每次任务都启动新的 Pi 子进程，超时上限 3 分钟。普通出题和批改失败后分别等 1 秒和 2 秒重试，第三次失败在 Outbox 留下提示。过期闲聊不重跑。试验或词表操作结果未知时暂停重试，先用 `/aoa:bot goal history E1` 或 `/aoa:alwayson inbox` 核对。判题漏词时补判一次，同一任务不会重复记分。仍有漏判会单独说明。
 
 **词表和记忆**。自编词表可以用首行 `# 我的词库 · 说明` 设置书名。每行按第一个中英文冒号拆开。释义可以用逗号、中文逗号或顿号分开。跳过空行和以 `#` 开头的行。单词和释义来自 `context/apps/words/words.txt`，进度和学习特点存在 SQLite。删词保留进度，加回时可以继续。
 

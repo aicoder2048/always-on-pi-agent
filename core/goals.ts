@@ -133,7 +133,7 @@ export function addGrant(
       .prepare("SELECT 1 FROM goal_grants WHERE goal=? AND app=? AND action=? AND revoked IS NULL")
       .get(goal, app, action)
   )
-    throw new Error(`请先用 /aoa:goals revoke G${goal} ${app} 撤回原授权。旧计划不会继承新授权。`);
+    throw new Error(`请先用 /aoa:bot goal revoke G${goal} ${app} 撤回原授权。旧计划不会继承新授权。`);
   db.prepare("INSERT INTO goal_grants(goal,app,action,scope,expires,calls) VALUES(?,?,?,?,?,?)").run(
     goal,
     app,
@@ -271,12 +271,12 @@ export function completeGoal(db: DB, id: number) {
 export function decide(db: DB, g: Goal, action: string, args: string[]) {
   const id = g.id;
   if (action === "cancel" && args.join(" ") !== "confirm")
-    return `取消将永久终止此目标及子目标。确认请输入 /aoa:goals cancel G${id} confirm`;
+    return `取消将永久终止此目标及子目标。确认请输入 /aoa:bot goal cancel G${id} confirm`;
   if (action === "revoke") {
     const app = args[0]?.toLowerCase();
     if (args.length !== 1 || !appId.test(app)) {
-      const choices = grantedApps(db, id).map((name) => `/aoa:goals revoke G${id} ${name}`);
-      throw new Error(["请写明应用，格式 /aoa:goals revoke G1 应用。", ...choices].join("\n"));
+      const choices = grantedApps(db, id).map((name) => `/aoa:bot goal revoke G${id} ${name}`);
+      throw new Error(["请写明应用，格式 /aoa:bot goal revoke G1 应用。", ...choices].join("\n"));
     }
     const changed = db
       .prepare("UPDATE goal_grants SET revoked=? WHERE goal=? AND app=? AND revoked IS NULL")
@@ -403,7 +403,7 @@ export function evidenceActions(db: DB) {
 }
 
 function missingApp(db: DB, kind: "grant" | "feedback", prefix: string) {
-  const choices = goalUsages(db, kind).map(({ app, usage }) => `/aoa:goals ${prefix} ${app} ${usage}`);
+  const choices = goalUsages(db, kind).map(({ app, usage }) => `/aoa:bot goal ${prefix} ${app} ${usage}`);
   const none = `当前没有已启用的应用可以${kind === "grant" ? "授权" : "接收反馈"}。`;
   return new Error(["请写明应用。", ...(choices.length ? choices : [none])].join("\n"));
 }
@@ -439,10 +439,14 @@ function evidenceLine(db: DB, id: number) {
   return `E${id} · G${goal} · ${app} · ${hooks ? hooks.summary(id) : "未启用"}`;
 }
 
+const eventLine = (e: Record<string, unknown>) => `G${e.goal} · ${date(e.created)} · ${e.actor} · ${e.detail}`;
+
 export function history(db: DB, args: string) {
-  if (args) {
+  const target = /^G(\d+)$/i.exec(args)?.[1];
+  if (target) goal(db, Number(target));
+  if (args && !target) {
     const id = Number(/^E(\d+)$/i.exec(args)?.[1] ?? NaN);
-    if (Number.isNaN(id)) throw new Error("用法 /aoa:goals history E1");
+    if (Number.isNaN(id)) throw new Error("用法 /aoa:bot goal history G1");
     const row = evidence(db, id);
     const hooks = apps.get(db)?.get(row.app)?.evidence;
     if (hooks) return hooks.history(id);
@@ -452,36 +456,41 @@ export function history(db: DB, args: string) {
       `启用 ${row.app} 后可查看完整记录。`,
     ].join("\n");
   }
-  const feedbacks = db
-    .prepare("SELECT id FROM goal_evidence ORDER BY id DESC LIMIT 20")
-    .all()
-    .map((row) => evidenceLine(db, Number(row.id)));
-  const events = db
-    .prepare("SELECT * FROM goal_events ORDER BY id DESC LIMIT 20")
-    .all()
-    .map((e) => `G${e.goal} · ${date(e.created)} · ${e.actor} · ${e.detail}`);
+  const rows = (table: "goal_evidence" | "goal_events") =>
+    db.prepare(`SELECT * FROM ${table} WHERE ?1 IS NULL OR goal=?1 ORDER BY id DESC LIMIT 20`).all(target ?? null);
+  const feedbacks = rows("goal_evidence").map((row) => evidenceLine(db, Number(row.id)));
+  const events = rows("goal_events").map(eventLine);
   return [...feedbacks, ...events].join("\n") || "暂无记录。";
 }
 
-const usage = `/aoa:goals new 目标 · /aoa:goals G1 · /aoa:goals pause|resume|accept|reject|cancel G1
-/aoa:goals revoke G1 应用 · /aoa:goals history E1`;
+const usage = `/aoa:bot goal new 目标 · /aoa:bot goal G1 · /aoa:bot goal pause|resume|accept|reject|cancel G1
+/aoa:bot goal revoke G1 应用 · /aoa:bot goal history G1`;
 
 function usages(db: DB) {
   return [
     usage,
-    ...goalUsages(db, "grant").map(({ app, usage }) => `/aoa:goals grant G1 ${app} ${usage}`),
-    ...goalUsages(db, "feedback").map(({ app, usage }) => `/aoa:goals feedback ${app} ${usage}`),
+    ...goalUsages(db, "grant").map(({ app, usage }) => `/aoa:bot goal grant G1 ${app} ${usage}`),
+    ...goalUsages(db, "feedback").map(({ app, usage }) => `/aoa:bot goal feedback ${app} ${usage}`),
     ...[...(apps.get(db)?.values() ?? [])].flatMap((hooks) => hooks.usage ?? []),
   ].join("\n");
 }
 
-export async function goalsCommand(db: DB, args: string): Promise<string> {
-  const [action, ref, ...rest] = args.trim().split(/\s+/);
+/** 只查看，不改动。不是查看时返回 undefined。 */
+export function goalsView(db: DB, args: string): string | undefined {
+  const [action, ref = "", more] = args.trim().split(/\s+/);
+  if (more) return;
   if (!action) {
     const rows = db.prepare("SELECT * FROM goals ORDER BY id").all() as Goal[];
     return [goalSummary(db), ...rows.map(brief), usages(db)].join("\n");
   }
+  if (action === "history") return history(db, ref);
   if (/^G\d+$/i.test(action) && !ref) return details(db, goal(db, Number(action.slice(1))));
+}
+
+export async function goalsCommand(db: DB, args: string): Promise<string> {
+  const view = goalsView(db, args);
+  if (view !== undefined) return view;
+  const [action, ref, ...rest] = args.trim().split(/\s+/);
   if (action === "new" && ref) {
     const objective = [ref, ...rest].join(" ");
     if (!sentence(objective)) throw new Error("请把目标写在一行内，最多 500 字。");

@@ -46,7 +46,7 @@ try {
   mainPrompt(readText("core/prompts/main-agent.system.md"), "同学");
   for (const { id, active } of installed()) {
     if (!active) continue;
-    // 应用自己的问题只停用它，宿主启动后还会在 /aoa:app 说明。提示走 stderr，stdout 只有主模型。
+    // 应用自己的问题只停用它，宿主启动后还会说明，输入应用的命令也能看到原因。提示走 stderr，stdout 只有主模型。
     let problem = "无法加载";
     try {
       const app = loadApp(id);

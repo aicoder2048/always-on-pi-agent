@@ -18,20 +18,20 @@ Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动�
 
 1. 将原来的 `channels.json` 放在项目的 `context/channels.json`，或用 `AOA_CHANNELS` 指定路径。保留原 macOS 钥匙串项目，无需重复录入 Token。
 2. 在项目目录直接执行 `just aoa`：只要配置文件存在且未设置 `"enabled": false`，宿主会自动开启 Telegram 渠道与管理私聊对话（若需本次临时关闭，运行 `AOA_TELEGRAM=off just aoa`；课堂演示 `just aoa demo` 默认设置 `AOA_TELEGRAM=off` 以免争抢线上 Bot 轮询）。
-3. 在终端输入 `/aoa:app`。等渠道显示「Telegram 收件与回执已开启」，宿主会自动同步当前启用能力的 Bot 命令菜单（设置 `AOA_TELEGRAM_MENU=off` 可关闭自动同步）。再从管理私聊发 `/help`、`状态怎么样` 或 `/apps`。首次接入新工作区会跳过积压消息。
-4. 要单独验证宿主，退出 Pi 后运行 `AOA_NEWS=off AOA_WORDS=off just aoa`（若配置里写了 `"enabled": false`，可加 `AOA_TELEGRAM=on` 覆盖）。此时 `/apps` 回复「暂无启用的应用」，`/help` 和 Bot 菜单仅包含宿主功能，已停用应用的自然语言和命令均不可用。
+3. 在终端输入 `/aoa:alwayson`。等渠道显示「Telegram 收件与回执已开启」，宿主会自动同步当前启用能力的 Bot 命令菜单（设置 `AOA_TELEGRAM_MENU=off` 可关闭自动同步）。再从管理私聊发 `/help`、`状态怎么样` 或 `/alwayson`。首次接入新工作区会跳过积压消息。
+4. 要单独验证宿主，退出 Pi 后运行 `AOA_NEWS=off AOA_WORDS=off just aoa`（若配置里写了 `"enabled": false`，可加 `AOA_TELEGRAM=on` 覆盖）。此时 `/help` 和 Bot 菜单仅包含宿主功能，已停用应用的自然语言和命令均不可用。
 
-**管理私聊文字对话**　配置启用后默认开启。管理员发出的明确指令仍优先由规范动作层直接执行，其余自由对话交给主模型并经 Telegram 发回原私聊。本机用 `/aoa:thread` 查找「远程私聊」，再用 `/aoa:thread open 编号` 只读预览，终端继续向原话题发送输入。远程聊天不开放模型工具。若只想保留宿主命令而不开启自由对话，可在 `channels.json` 中设置 `"chat": false` 或运行时加 `AOA_TELEGRAM_CHAT=off`；设了 `"chat": false` 时也可用 `AOA_TELEGRAM_CHAT=on` 临时开启。
+**管理私聊文字对话**　配置启用后默认开启。管理员发出的明确指令仍优先由规范动作层直接执行，其余自由对话交给主模型并经 Telegram 发回原私聊。本机用 `/aoa:bot thread` 查找「远程私聊」，再用 `/aoa:bot thread 编号` 只读预览，终端继续向原话题发送输入。远程聊天不开放模型工具。若只想保留宿主命令而不开启自由对话，可在 `channels.json` 中设置 `"chat": false` 或运行时加 `AOA_TELEGRAM_CHAT=off`；设了 `"chat": false` 时也可用 `AOA_TELEGRAM_CHAT=on` 临时开启。
 
 ## 命令与自然语言示例
 
 | 归属 | 规范斜杠命令（含兼容别名） | 自然语言示例 | 权限与边界 |
 | --- | --- | --- | --- |
 | 青鸟宿主 | `/help`（`/start`） | 「你能做什么」「帮助」 | 管理员 · 附快捷内联按钮 |
-| 青鸟宿主 | `/status` | 「状态怎么样」「青鸟在线吗」「心跳正常吗」 | 管理员 · 汇总心跳、任务与已启用应用 |
-| 青鸟宿主 | `/identity`、`/goals`、`/apps` | 「你是谁」「看看长期目标」「有哪些应用」 | 管理员 · 只读 |
-| 青鸟宿主 | `/inbox`、`/timers` | 「最近有什么任务」「有未读输出吗」「有什么待审批」「看看定时任务」 | 管理员 · 只读。收到不支持的参数会回复用法 |
-| 青鸟宿主 | `/inbox 335`、`/inbox 335 stop` | | 管理员 · 查看任务结果或停止任务，**不改变本机未读状态**。Words 的题目和批改也会发来。只限已接入 Telegram 的应用 |
+| 青鸟宿主 | `/alwayson` | 「状态怎么样」「青鸟在线吗」「心跳正常吗」 | 管理员 · 汇总心跳、任务与已启用应用 |
+| 青鸟宿主 | `/bot identity`、`/bot goal`、`/help` | 「你是谁」「看看长期目标」「有哪些应用」 | 管理员 · 只读 |
+| 青鸟宿主 | `/alwayson inbox`、`outbox`、`timer`、`memory`、`permission` | 「最近有什么任务」「有未读输出吗」「有什么待审批」「看看定时任务」 | 管理员 · 只读。收到不支持的参数会回复用法 |
+| 青鸟宿主 | `/alwayson inbox 335`、`/alwayson inbox stop 335` | | 管理员 · 查看任务结果或停止任务，**不改变本机未读状态**。Words 的题目和批改也会发来。只限已接入 Telegram 的应用 |
 | Words | `/words`（`/words status`）、`/words review` | 「看看背单词进度」「还有多少单词要复习」 | 管理员 · 仅 Words 启用时可见 |
 | Words | `/words quiz`、`/words open` | 「给我出一套单词题」「打开单词网页」 | 管理员 · 网页仅限本机回环访问 |
 | News | `/news 主题` | 「帮我调研人形机器人最新进展」「research solid state batteries」 | **白名单私聊 & 管理员** · 消耗模型额度。管理员写已关注的兴趣名字时出简报，自然语言说「调研」时始终做调研 |
@@ -42,9 +42,9 @@ Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动�
 | News | `/news status` | 「News 状态怎么样」 | 管理员 · 只读 |
 | 第三方应用 | `/<appId> [子命令] [参数]` | 「用 hello 早上好」或应用声明的关键词 | 管理员 · 需显式授权 `telegram` 能力 |
 
-**写法与终端一致**：`inbox`、`news`、`words` 去掉 `aoa:` 就是 Telegram 命令，直接粘贴 `/aoa:news 335` 也能用。`open` 可写可不写。不认识或不能执行的命令会向管理私聊说明，其他账号不回应。旧命令 `/outbox`、`/approvals`、`/interest`、`/timer`、`/reports`、`/quiz` 暂时保留，会提示新写法。
+**写法与终端一致**：终端命令去掉 `aoa:` 就是 Telegram 命令，直接粘贴 `/aoa:news 335` 也能用。`open` 可写可不写。不认识或不能执行的命令会向管理私聊说明，其他账号不回应。旧命令已全部去掉，[新旧对照](../../docs/specs/commands.md#5-旧命令)。
 
-**本机独占安全边界**：批准/拒绝工具调用（`/aoa:inbox 任务号 approve`）、授予或撤回长期授权、取消目标（`/aoa:goals`）均严格限制在本机终端执行。Telegram 发送 `/approve`、`/grant` 或自然语言「帮我批准任务 1」「授权 news 7 天」会被直接拦截并提示回到本机处理。
+**本机独占安全边界**：青鸟自身的内容能看，不能改。批准/拒绝工具调用（`/aoa:alwayson inbox approve 任务号`）、授予或撤回长期授权、修改目标和记忆（`/aoa:bot goal`、`/aoa:alwayson memory set`）、操作话题、查看聊天原文（`/aoa:agent last`、`/aoa:agent log`）均严格限制在本机终端执行。Telegram 发送 `/approve`、`/grant` 或自然语言「帮我批准任务 1」「授权 news 7 天」会被直接拦截并提示回到本机处理。
 
 ## 第三方应用接入
 

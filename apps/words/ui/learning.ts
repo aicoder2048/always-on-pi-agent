@@ -107,6 +107,6 @@ export function feedbackCard(body: string): Card {
     title: `${workerName} · 批改结果`,
     badge: score,
     rows,
-    hint: "进度已更新    /aoa:words open 看学习进度    /aoa:inbox 看判题任务",
+    hint: "进度已更新    /aoa:words open 看学习进度    /aoa:alwayson inbox 看判题任务",
   };
 }

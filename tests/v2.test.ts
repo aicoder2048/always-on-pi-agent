@@ -170,7 +170,7 @@ test("打开试验题后退出，保留已出题事实并结束等待批改", as
   await run();
   const host = await practiceHost(db(), planner);
   try {
-    host.outbox("");
+    host.openNext();
     const quiz = host.web!.snapshot().quiz!;
     assert.equal(quiz.sheet.index, 0);
     host.web!.act({

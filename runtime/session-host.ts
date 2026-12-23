@@ -1,4 +1,6 @@
 import { migrateSessionInputs } from "./migrate.ts";
+import { usageOf } from "./commands.ts";
+import { taskNumber } from "./inbox.ts";
 import { startCall } from "./calls.ts";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
@@ -227,7 +229,7 @@ export async function openSessionHost(opts: HostOptions) {
     if (closed) throw new Error("会话已关闭。");
     // Pi 已先执行注册的命令。剩下的斜杠输入不能交给宿主模型。
     if (text.trimStart().startsWith("/")) {
-      ctx.ui.notify("未识别的命令，请用 /aoa:thread 查看会话。", "warning");
+      ctx.ui.notify("未识别的命令，请用 /aoa:bot thread 查看会话。", "warning");
       return true;
     }
     const before = selected();
@@ -241,7 +243,7 @@ export async function openSessionHost(opts: HostOptions) {
       show(card("你", text));
       opts.paint();
     } catch (error) {
-      ctx.ui.notify(`已保存。请用 /aoa:thread open ${selected()} 重画。\n${error}`, "error");
+      ctx.ui.notify(`已保存。请用 /aoa:bot thread ${selected()} 重画。\n${error}`, "error");
     }
     return true;
   }
@@ -310,31 +312,21 @@ export async function openSessionHost(opts: HostOptions) {
     }
     if (failure) throw failure;
   }
-  function outbox(args: string): Display | void {
+  /** 未读清单。打开由宿主按任务号处理。 */
+  function outbox(): Display {
     if (!mailApps.size) return "Outbox 暂无输出，应用已停用或未安装。";
     const items = unread();
-    const describe = (m: SessionMail) =>
-      appOf(m.app)?.mail?.describe?.(m) ?? { text: `${m.app} · 任务 #${m.job_id}`, tone: "accent" as const };
-    if (!items.length) return "Outbox 暂无新输出。用 /aoa:inbox 查看任务。";
-    if (args === "list") {
-      return {
-        title: "Outbox · 待查看",
-        badge: `${items.length} 项未读`,
-        badgeTone: "warning",
-        rows: items.map((m) => {
-          const { later, ...row } = describe(m);
-          return { label: `#${m.id}`, ...row };
-        }),
-        hint: "/aoa:outbox open 输出编号    /aoa:outbox 打开下一项",
-      };
-    }
-    const number = args.match(/^open\s+(\d+)$/);
-    if (args && !number) return "用法 /aoa:outbox list 或 /aoa:outbox open 输出编号";
-    const mail = number
-      ? items.find((m) => m.id === Number(number[1]))
-      : (items.find((m) => !describe(m).later) ?? items[0]);
-    if (!mail) return "没有这项未读输出。";
-    return readMail(mail);
+    if (!items.length) return "Outbox 暂无新输出。用 /aoa:alwayson inbox 查看任务。";
+    return {
+      title: "Outbox · 待查看",
+      badge: `${items.length} 项未读`,
+      badgeTone: "warning",
+      rows: items.map((m) => ({
+        label: `#${m.job_id}`,
+        ...(appOf(m.app)?.mail?.describe?.(m) ?? { text: `${m.app} · 任务 #${m.job_id}`, tone: "accent" as const }),
+      })),
+      hint: "/aoa:alwayson outbox 任务号 查看内容",
+    };
   }
 
   function threads(): Card {
@@ -357,7 +349,7 @@ export async function openSessionHost(opts: HostOptions) {
               `${unreadCount} 项未读`,
             ];
             if (s.storage === "unavailable") parts.push("历史不可用，请恢复备份或新建会话");
-            if (s.interrupted) parts.push(`中断 · 请检查后 /aoa:thread resolve ${s.interrupted}`);
+            if (s.interrupted) parts.push(`中断 · 请检查后 /aoa:bot thread resolve ${s.interrupted}`);
             for (const { session, detail } of working) if (session === s.id && detail) parts.push(detail);
             if (readOnly.has(s.id)) parts.push(readOnly.get(s.id)!);
             const tone =
@@ -378,21 +370,21 @@ export async function openSessionHost(opts: HostOptions) {
             };
           })
         : [{ text: "输入消息开始聊天。", tone: "muted" }],
-      hint: "/aoa:thread new [标题]    /aoa:thread open 编号    /aoa:thread stop",
+      hint: "/aoa:bot thread 编号 切换    /aoa:bot thread new 标题 新建",
     };
   }
   function status(current = false) {
     const { selectedId, sessions } = sm.snapshot();
     const session = sessions.find((s) => s.id === (current ? selectedId : (target ?? selectedId)));
-    if (!session) return "/aoa:thread new 开始新话题";
+    if (!session) return "/aoa:bot thread new 开始新话题";
     const label = `${session.id} · ${session.title}`;
     if (!current && target)
       return (
         `下一条回复给 ${label}` +
-        (selectedId ? `，继续原话题用 /aoa:thread open ${selectedId}` : "，换话题用 /aoa:thread new")
+        (selectedId ? `，继续原话题用 /aoa:bot thread ${selectedId}` : "，换话题用 /aoa:bot thread new")
       );
-    if (session.storage === "unavailable") return `${label} · 请恢复历史或 /aoa:thread new`;
-    if (session.interrupted) return `${label} · 已暂停，检查后 /aoa:thread resolve ${session.interrupted}`;
+    if (session.storage === "unavailable") return `${label} · 请恢复历史或 /aoa:bot thread new`;
+    if (session.interrupted) return `${label} · 已暂停，检查后 /aoa:bot thread resolve ${session.interrupted}`;
     if (readOnly.has(session.id)) return `${label} · ${readOnly.get(session.id)} · 输入用于聊天`;
     return label;
   }
@@ -419,9 +411,9 @@ export async function openSessionHost(opts: HostOptions) {
       const jobs = live.flatMap((app) => app.created?.(interrupted) ?? []).map((job) => "#" + job);
       // 应用已停用时无从得知它派过什么任务。
       const known = live.some((app) => app.created);
-      const created = jobs.join("、") || (known ? "无" : "请用 /aoa:inbox 核对");
+      const created = jobs.join("、") || (known ? "无" : "请用 /aoa:alwayson inbox 核对");
       show(
-        `运行中断。已创建任务 ${created}。检查后用 /aoa:thread resolve ${interrupted} 继续，需要重做时再输入。`,
+        `运行中断。已创建任务 ${created}。检查后用 /aoa:bot thread resolve ${interrupted} 继续，需要重做时再输入。`,
       );
     }
   }
@@ -453,8 +445,8 @@ export async function openSessionHost(opts: HostOptions) {
       const name = clean(next[1] || "聊天").trim() || "聊天";
       return restore(sm.ensure(`topic:${randomUUID()}`, name));
     }
-    const open = args.match(/^open\s+(\d+)$/);
-    if (open) return restore(Number(open[1]));
+    const id = taskNumber(args);
+    if (id) return restore(id);
     const stop = args.match(/^stop(?:\s+(\d+))?$/);
     if (stop)
       return cancel(stop[1] ? Number(stop[1]) : selected())
@@ -473,7 +465,7 @@ export async function openSessionHost(opts: HostOptions) {
       reviewedRemoteEvent = undefined;
       return "已解除暂停。原请求不会自动重试。";
     }
-    return "用法 /aoa:thread new [标题]、/aoa:thread open 编号、/aoa:thread stop [编号]、/aoa:thread resolve 事件编号";
+    return usageOf("bot thread", "/aoa:");
   }
   const unsubscribe = sm.subscribe((event) => {
     if (closed) return;
@@ -488,13 +480,13 @@ export async function openSessionHost(opts: HostOptions) {
       if (event.sessionId !== selected() || target) {
         const notice =
           event.type === "completed" ? "有新回复" : event.type === "failed" ? "运行失败" : "运行中断";
-        ctx.ui.notify(`会话 ${event.sessionId} ${notice}。/aoa:thread open ${event.sessionId}`, "info");
+        ctx.ui.notify(`会话 ${event.sessionId} ${notice}。/aoa:bot thread ${event.sessionId}`, "info");
       } else if (event.type === "completed") {
         show(card(agentName, event.text));
         sm.seen(event.sessionId, event.eventId);
       } else {
         const tip =
-          event.type === "interrupted" ? ` 用 /aoa:thread open ${event.sessionId} 检查并恢复。` : "";
+          event.type === "interrupted" ? ` 用 /aoa:bot thread ${event.sessionId} 检查并恢复。` : "";
         show(card("运行未完成", event.text + tip));
       }
       opts.paint();
@@ -519,16 +511,15 @@ export async function openSessionHost(opts: HostOptions) {
       return completions(
         [
           "new ",
-          "open ",
           "stop",
-          ...sessions.map((s) => `open ${s.id}`),
+          ...sessions.map((s) => String(s.id)),
           ...sessions.filter((s) => s.interrupted).map((s) => `resolve ${s.interrupted}`),
           ...(running ? [`stop ${running.sessionId}`] : []),
         ],
         prefix,
       );
     },
-    completeOutbox: (prefix: string) => completions(["list", ...unread().map((m) => `open ${m.id}`)], prefix),
+    completeOutbox: (prefix: string) => completions([...new Set(unread().map((m) => String(m.job_id)))], prefix),
     model: () =>
       ctx.model ? `${ctx.model.provider}/${ctx.model.id}:${pi.getThinkingLevel()}` : readModel(),
     start() {

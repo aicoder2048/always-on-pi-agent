@@ -10,6 +10,7 @@ import type {
   TelegramMessagePayload,
 } from "../channels/telegram/index.ts";
 import { transaction } from "./db.ts";
+import { localOnly } from "./commands.ts";
 import { taskNumber } from "./inbox.ts";
 import { installed } from "./registry.ts";
 import {
@@ -153,10 +154,9 @@ const CASUAL_GREETING =
 const CONFIRM_YES = /^(?:\/confirm|确认|确认执行|好的?|是的?|执行|同意执行|yes|y)[!！。.\s]*$/i;
 const CONFIRM_NO = /^(?:\/cancel|取消|算了|不用了?|不要|否|no|n)[!！。.\s]*$/i;
 
-const LOCAL_ONLY_APPROVAL_SLASH =
-  /^\/(?:approve|deny)(?:\s|$)|^\/approvals\s+(?:approve|deny)(?:\s|$)|^\/inbox\s+(?:open\s+)?#?\d+\s+(?:approve|deny)$/i;
-const LOCAL_ONLY_GOAL_SLASH =
-  /^\/(?:grant|revoke)(?:\s|$)|^\/goals\s+(?:grant|revoke|cancel|new|pause|resume|accept|reject)(?:\s|$)/i;
+/** 没有这样的命令，但用意明确，直接说明去哪里做。 */
+const LOCAL_ONLY_APPROVAL_SLASH = /^\/(?:approve|deny)(?:\s|$)/i;
+const LOCAL_ONLY_GOAL_SLASH = /^\/(?:grant|revoke)(?:\s|$)/i;
 
 const LOCAL_ONLY_APPROVAL_NL =
   /(?:帮我|请|立即|直接|马上)?(?:批准|通过|拒绝|驳回)(?:一下)?(?:\s*(?:任务|审批|待审批|请求))?(?:\s*#?\d+|\s*全部|\s*所有)?$/i;
@@ -173,29 +173,36 @@ const localOnlyGrant = () =>
 
 function checkLocalOnlyGuard(text: string, manager: boolean, grant: RegExp): { actionId: string; message: string } | undefined {
   if (!manager) return undefined;
+  const path = localOnly(text);
+  if (path) {
+    return {
+      actionId: path === "alwayson inbox" ? "core.local_only_approval" : path === "bot goal" ? "core.local_only_goal" : "core.local_only",
+      message: `🔒 请在本机使用 /aoa:${text.slice(1, 200)}`,
+    };
+  }
   if (LOCAL_ONLY_APPROVAL_SLASH.test(text)) {
     return {
       actionId: "core.local_only_approval",
-      message: "🔒 审批操作仅限本机终端执行，无法在 Telegram 远程批准或拒绝。\n请回本机用 /aoa:inbox 核对参数，再用 /aoa:inbox 任务号 approve 或 deny。",
+      message: "🔒 审批操作仅限本机终端执行，无法在 Telegram 远程批准或拒绝。\n请回本机用 /aoa:alwayson inbox 核对参数，再用 approve 335 或 deny 335 处理。",
     };
   }
   if (LOCAL_ONLY_GOAL_SLASH.test(text)) {
     return {
       actionId: "core.local_only_goal",
-      message: "🔒 长期目标变更与授权/撤权仅限本机终端执行。\n请回本机使用 /aoa:goals 查看并操作。",
+      message: "🔒 长期目标变更与授权/撤权仅限本机终端执行。\n请回本机使用 /aoa:bot goal 查看并操作。",
     };
   }
   if (!text.startsWith("/")) {
     if (!LOCAL_ONLY_APPROVAL_QUERY.test(text) && LOCAL_ONLY_APPROVAL_NL.test(text.trim())) {
       return {
         actionId: "core.local_only_approval",
-        message: "🔒 审批操作仅限本机终端执行，无法在 Telegram 远程批准或拒绝。\n请回本机用 /aoa:inbox 核对参数，再用 /aoa:inbox 任务号 approve 或 deny。",
+        message: "🔒 审批操作仅限本机终端执行，无法在 Telegram 远程批准或拒绝。\n请回本机用 /aoa:alwayson inbox 核对参数，再用 approve 335 或 deny 335 处理。",
       };
     }
     if (!LOCAL_ONLY_APPROVAL_QUERY.test(text) && grant.test(text.trim())) {
       return {
         actionId: "core.local_only_goal",
-        message: "🔒 长期授权、撤权与目标修改仅限本机终端执行。\n请回本机使用 /aoa:goals 查看并操作。",
+        message: "🔒 长期授权、撤权与目标修改仅限本机终端执行。\n请回本机使用 /aoa:bot goal 查看并操作。",
       };
     }
   }
@@ -211,7 +218,7 @@ function canonicalSlashFor(action: TelegramActionSpec, args: string): string {
 function matchSlash(
   text: string,
   actions: readonly TelegramActionSpec[],
-): { action: TelegramActionSpec; args: string; replaced?: string } | undefined {
+): { action: TelegramActionSpec; args: string } | undefined {
   if (!text.startsWith("/")) return undefined;
   // Reject @botname syntax and multi-line/control tricks (security invariant).
   const firstToken = text.split(/\s+/, 1)[0];
@@ -226,9 +233,8 @@ function matchSlash(
   candidates.sort((a, b) => b.trigger.length - a.trigger.length);
 
   for (const { trigger, action } of candidates) {
-    const replaced = action.replaced?.[trigger];
-    if (text === trigger) return { action, args: "", replaced };
-    if (text.startsWith(trigger + " ")) return { action, args: text.slice(trigger.length + 1).trim(), replaced };
+    if (text === trigger) return { action, args: "" };
+    if (text.startsWith(trigger + " ")) return { action, args: text.slice(trigger.length + 1).trim() };
   }
   return undefined;
 }
@@ -462,15 +468,17 @@ export function createTelegramRouter(options: RouterOptions) {
 
   const say = (body: string): AcceptReply => ({ app: "core", managed: true, kind: "reply", job: null, body });
 
-  /** 命令后面跟任务号时返回它，`/inbox 335` 和 `/inbox open 335` 一样。 */
+  /** 命令后面只写任务号，就由宿主打开结果，`335` 和 `open 335` 一样。 */
   function openedTask(text: string) {
-    const match = /^(\/\S+)\s+(.+)$/.exec(text);
-    const id = match && taskNumber(match[2]);
-    if (id && registry.all().some((action) => action.tasks && action.slash === match[1])) return id;
+    for (const { tasks, slash } of registry.all()) {
+      const id = tasks && text.startsWith(slash + " ") && taskNumber(text.slice(slash.length + 1).trim());
+      if (id) return id;
+    }
   }
 
   function acceptSlash(input: Incoming, text: string): AcceptReply | undefined {
     const { manager } = input;
+    const hit = matchSlash(text, registry.executable(manager));
     const task = manager && openedTask(text);
     if (task) {
       recordAudit(db, {
@@ -484,13 +492,8 @@ export function createTelegramRouter(options: RouterOptions) {
       });
       return options.openTask(task);
     }
-    const hit = matchSlash(text, registry.executable(manager));
     const reply = hit && executeCanonical(hit.action, hit.args, input, "slash");
-    if (reply) {
-      if (hit.replaced && reply.kind !== "rich")
-        reply.body = [reply.body, `💡 以后可用 ${hit.replaced}`].filter(Boolean).join("\n");
-      return reply;
-    }
+    if (reply) return reply;
     // 其他账号不回应，以免试探出有哪些功能。
     if (!manager) return undefined;
     const shown = text.split("\n")[0].slice(0, 80);
@@ -500,8 +503,11 @@ export function createTelegramRouter(options: RouterOptions) {
   }
 
   function accept(message: Incoming): AcceptReply | undefined {
-    // 带 /aoa: 的终端写法直接粘贴过来也能用。
-    const input = { ...message, text: message.text.replace(/^\/aoa:(?=\S)/i, "/") };
+    // 带 /aoa: 的终端写法直接粘贴过来也能用。Telegram 打开私聊时固定发 /start，后面可能带附加参数。
+    const input = {
+      ...message,
+      text: message.text.replace(/^\/aoa:(?=\S)/i, "/").replace(/^\/start(?:\s.*)?$/is, "/help"),
+    };
     const { text, manager } = input;
     if (!text) return undefined;
     const bot = parseBotFromBinding(input.binding);

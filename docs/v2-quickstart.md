@@ -52,5 +52,5 @@ just verify-v2 autonomy holdout      # 10 道留出题，最多调用主模型 2
 ## 在 Pi 里验证
 
 1. 先运行 `just aoa`。新目录按提示用 `AOA_IDENTITY=create just aoa`。已有 V1 数据时，先退出 Pi，备份完整的 `context/` 和模型配置（旧版 `models/`，V2.1.2 起为 `core/models/` 与 `apps/words/models/`），再用 `AOA_IDENTITY=adopt just aoa`。
-2. 输入 `/aoa:identity` 记下编号。用 `/aoa:goals new 真正记住英语单词` 建立目标，再用 `/aoa:goals pause G1` 暂停。下文编号以实际输出为准。
-3. 输入 `/quit`，在终端运行 `AOA_WORDS=off just aoa`。核对 `/aoa:identity` 编号相同、`/aoa:goals G1` 仍暂停、`/aoa:app` 显示 Words 停用。输入 `/aoa:heartbeat` 查看心跳。退出后用 `just aoa` 恢复 Words。
+2. 输入 `/aoa:bot identity` 记下编号。用 `/aoa:bot goal new 真正记住英语单词` 建立目标，再用 `/aoa:bot goal pause G1` 暂停。下文编号以实际输出为准。
+3. 输入 `/quit`，在终端运行 `AOA_WORDS=off just aoa`。核对 `/aoa:bot identity` 编号相同、`/aoa:bot goal G1` 仍暂停、`/aoa:help` 不再列出 Words。输入 `/aoa:alwayson heartbeat` 查看心跳。退出后用 `just aoa` 恢复 Words。

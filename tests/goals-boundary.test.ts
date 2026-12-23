@@ -111,7 +111,8 @@ test("示例应用自行解析授权与反馈，按编号找回所属应用并�
   assert.match(history(h.db, ""), /E1 · G1 · garden · 未启用/);
   await assert.rejects(h.command("plan E9"), /找不到 E9/);
   assert.throws(() => history(h.db, "E9"), /找不到 E9/);
-  assert.throws(() => history(h.db, "G1"), /用法/);
+  assert.match(history(h.db, "G1"), /E1 · G1 · garden · 未启用/);
+  assert.throws(() => history(h.db, "G1 E1"), /用法/);
 });
 
 test("反馈只能挂在进行中的长期目标上，修订只能接着本应用同一目标的反馈", async (t) => {
@@ -139,7 +140,7 @@ test("未启用的应用不能获得授权，旧写法给出新写法，不留�
   await assert.rejects(h.command("feedback words G1 1 launch 猜的"), /words 未启用/);
   garden(h.db).attach();
   registerGoalApp(h.db, "news", { ...news, change: () => {} });
-  await assert.rejects(h.command("grant G1 7 3"), /请写明应用.*\/aoa:goals grant G1 garden 天数/s);
+  await assert.rejects(h.command("grant G1 7 3"), /请写明应用.*\/aoa:bot goal grant G1 garden 天数/s);
   await assert.rejects(h.command("grant G1 news 7 3"), /news 不接受授权/);
   await assert.rejects(h.command("feedback G1 1 launch 猜的"), /请写明应用.*feedback garden G1 观察/s);
   await assert.rejects(h.command("feedback news x"), /news 不接受反馈/);

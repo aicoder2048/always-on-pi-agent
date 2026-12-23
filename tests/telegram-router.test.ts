@@ -93,10 +93,8 @@ function makeFixture(t: TestContext) {
         warn: opts.warn ?? (() => {}),
         onReady: opts.onReady,
         remote: opts.remote,
-        identity: opts.identity,
-        summaries: opts.summaries,
-        timers: opts.timers,
-        model: opts.model,
+        // 内容与终端同源，见 commands.test.ts。这里只核对走到哪条命令。
+        view: opts.view ?? ((path, args) => `${path} 的内容 ${args}`.trim()),
         classifier: opts.classifier,
         confirmMode: opts.confirmMode,
         now: opts.now,
@@ -170,8 +168,6 @@ function createWordsStubReceiver(onQuiz?: () => number): Receiver {
       id: "words.quiz",
       app: "words",
       slash: "/words quiz",
-      aliases: ["/quiz"],
-      replaced: { "/quiz": "/words quiz" },
       scope: "manager",
       risk: "write",
       description: "Words 生成一组测验题",
@@ -230,7 +226,7 @@ function createWordsStubReceiver(onQuiz?: () => number): Receiver {
         return { managed: true, job: null, kind: "reply", body: "🔁 Words 复习状态 · 待复习 4 词" };
       if (text === "/words open")
         return { managed: true, job: null, kind: "reply", body: "🌐 请用 /aoa:words open → 练习。" };
-      if (text === "/quiz" || text === "/words quiz") {
+      if (text === "/words quiz") {
         const job = onQuiz ? onQuiz() : ++quizSeq;
         doneJobs.add(job);
         return { managed: true, job, kind: "reply", body: `出题任务 #${job} 已进入 Inbox。` };
@@ -289,18 +285,7 @@ test("青鸟主智能体自然语言与规范斜杠命令共享管线，Outbox �
   db.prepare("UPDATE inbox SET status='waiting' WHERE id=?").run(jobId);
   mail(db, jobId, "info", "一条本机未读输出", "words");
 
-  const bot = connect({
-    identity: {
-      agentId: "12345678-1234-4123-8123-1234567890ab",
-      name: "青鸟",
-      version: "abc123def456",
-      registeredAt: now,
-      origin: "created",
-      document: "# 青鸟\n\n## 使命\n陪伴长期学习与探索。\n\n## 原则\n透明可靠。\n\n## 称呼与约定\n朋友。",
-    },
-    model: () => "local/test:low",
-    timers: () => [{ label: "News · 调研", text: "每天 08:00" }],
-  });
+  const bot = connect();
 
   await pollMessages(bot);
   await pollMessages(
@@ -317,24 +302,24 @@ test("青鸟主智能体自然语言与规范斜杠命令共享管线，Outbox �
   );
 
   assert.equal(sent.length, 9);
-  assert.match(sent[0].text, /青鸟[\s\S]*\/status[\s\S]*自然语言/);
+  assert.match(sent[0].text, /青鸟[\s\S]*\/alwayson[\s\S]*自然语言/);
   assert.ok(sent[0].reply_markup?.inline_keyboard?.length);
-  assert.match(sent[1].text, /心跳：待命[\s\S]*主模型：local\/test:low[\s\S]*Outbox：1 项未读/);
-  assert.match(sent[2].text, /12345678[\s\S]*陪伴长期学习与探索/);
-  assert.match(sent[3].text, /G1 · 进行中 · 坚持每天读论文/);
-  assert.match(sent[4].text, /暂无启用的应用/);
+  assert.match(sent[1].text, /alwayson 的内容/);
+  assert.match(sent[2].text, /bot identity 的内容/);
+  assert.match(sent[3].text, /bot goal 的内容/);
+  assert.match(sent[4].text, /青鸟 · 命令/);
   assert.match(sent[5].text, /Inbox · 任务清单[\s\S]*#1/);
   assert.match(sent[6].text, /Outbox · 1 项未读（查看不改变/);
-  assert.match(sent[7].text, /\/aoa:inbox[\s\S]*#1/);
-  assert.match(sent[8].text, /News · 调研：每天 08:00/);
+  assert.match(sent[7].text, /Inbox[\s\S]*#1[\s\S]*审批请在本机/);
+  assert.match(sent[8].text, /alwayson timer 的内容/);
 
   // Outbox MUST remain unread after Telegram inspection!
   assert.equal(db.prepare("SELECT status FROM outbox WHERE id=1").get()?.status, "unread");
 
   // Callback button triggers read-only status & answers callback query
-  await pollCallbacks(bot, { chat: 10, data: "cb:run:core.status" });
+  await pollCallbacks(bot, { chat: 10, data: "cb:run:core.alwayson" });
   assert.equal(sent.length, 10);
-  assert.match(sent[9].text, /系统状态/);
+  assert.match(sent[9].text, /alwayson 的内容/);
   assert.equal(acks.length, 1);
 
   // Audit records both nl-rule and callback sources
@@ -344,7 +329,7 @@ test("青鸟主智能体自然语言与规范斜杠命令共享管线，Outbox �
   assert.equal(sources[0].source, "nl-rule");
   assert.equal(sources[0].action_id, "core.help");
   assert.equal(sources.at(-1)?.source, "callback");
-  assert.equal(sources.at(-1)?.action_id, "core.status");
+  assert.equal(sources.at(-1)?.action_id, "core.alwayson");
 
   await bot.close();
 });
@@ -364,13 +349,9 @@ for (const wordsOn of [false, true])
       // BotCommand menu strictly matches enabled apps
       assert.equal(menus.length, 1);
       const cmdNames = menus[0].commands.map((c) => c.command);
-      assert.ok(cmdNames.includes("status"));
+      assert.deepEqual(cmdNames.filter((name) => !["words", "news"].includes(name)).sort(), ["agent", "alwayson", "bot", "help"]);
       assert.equal(cmdNames.includes("words"), wordsOn);
       assert.equal(cmdNames.includes("news"), newsOn);
-      // 旧写法照常能用，但不占菜单。
-      for (const old of ["quiz", "reports", "interest", "timer", "outbox", "approvals"])
-        assert.equal(cmdNames.includes(old), false, old);
-
       // /help strictly reflects active apps only
       assert.equal(/\/words/.test(sent[0].text), wordsOn);
       assert.equal(/\/news/.test(sent[0].text), newsOn);
@@ -501,7 +482,7 @@ test("二级异步模型分类器（mock）：高置信度直行、中置信度�
   const classifier: IntentClassifier = async ({ text, actions }) => {
     seenCatalogs.push(actions.map((a) => a.id));
     if (text === "帮我看下我立过的长期 flag") {
-      return { kind: "action", actionId: "core.goals", args: "", confidence: 0.91 };
+      return { kind: "action", actionId: "core.goal", args: "", confidence: 0.91 };
     }
     if (text === "最近可控核聚变有没有啥大新闻") {
       return { kind: "action", actionId: "news.research", args: "可控核聚变", confidence: 0.78 };
@@ -514,7 +495,7 @@ test("二级异步模型分类器（mock）：高置信度直行、中置信度�
       return {
         kind: "clarify",
         candidates: [
-          { actionId: "core.status", label: "系统状态" },
+          { actionId: "core.alwayson", label: "系统状态" },
           { actionId: "news.latest", label: "最新简报" },
         ],
       };
@@ -535,7 +516,7 @@ test("二级异步模型分类器（mock）：高置信度直行、中置信度�
 
   // 1. High-confidence read action -> executed immediately
   await pollMessages(bot, [10, "帮我看下我立过的长期 flag"]);
-  assert.match(sent.at(-1)!.text, /G1 · 进行中 · 探索聚变能源/);
+  assert.match(sent.at(-1)!.text, /bot goal 的内容/);
   assert.ok(!seenCatalogs[0].includes("words.quiz"));
   assert.ok(!seenCatalogs[0].some((id) => id.includes("local_only")));
 
@@ -572,13 +553,13 @@ test("二级异步模型分类器（mock）：高置信度直行、中置信度�
   // Prompt & parser helper unit checks
   const prompt = buildClassifierPrompt({
     text: "查一下目标",
-    actions: [{ id: "core.goals", app: "core", slash: "/goals", description: "查看目标", risk: "read" }],
+    actions: [{ id: "core.goal", app: "core", slash: "/bot goal", description: "查看目标", risk: "read" }],
   });
   assert.match(prompt, /不能调用任何工具/);
-  assert.match(prompt, /core\.goals/);
+  assert.match(prompt, /core\.goal/);
   assert.deepEqual(
-    parseClassifierResponse('```json\n{"kind":"action","actionId":"core.goals","confidence":0.9}\n```'),
-    { kind: "action", actionId: "core.goals", args: "", confidence: 0.9 },
+    parseClassifierResponse('```json\n{"kind":"action","actionId":"core.goal","confidence":0.9}\n```'),
+    { kind: "action", actionId: "core.goal", args: "", confidence: 0.9 },
   );
   assert.deepEqual(parseClassifierResponse("not json at all"), { kind: "chat" });
 
@@ -606,7 +587,7 @@ test("安全边界：本机独占操作（斜杠与自然语言）硬拦截不�
     [10, "/deny 2"],
     [10, "/grant G1 news 7 3 1"],
     [10, "/revoke G1"],
-    [10, "/goals cancel G1"],
+    [10, "/bot goal cancel G1"],
     [10, "帮我批准任务 1"],
     [10, "拒绝审批 2"],
     [10, "授权 news 7 天"],
@@ -617,7 +598,7 @@ test("安全边界：本机独占操作（斜杠与自然语言）硬拦截不�
   // Zero calls to remote chat! Every single one hard-blocked with TUI guidance!
   assert.equal(remoteCalls.length, 0);
   assert.equal(sent.length, 10);
-  for (const msg of sent) assert.match(msg.text, /仅限本机终端/);
+  for (const msg of sent) assert.match(msg.text, /仅限本机终端|请在本机使用/);
   assert.equal(
     db.prepare("SELECT count(*) n FROM telegram_intent_audit WHERE source='blocked'").get()?.n,
     10,
@@ -627,12 +608,12 @@ test("安全边界：本机独占操作（斜杠与自然语言）硬拦截不�
   const sentBefore = sent.length;
   await pollCallbacks(
     bot,
-    { chat: 10, data: "cb:run:core.status", isBot: true },
-    { chat: 10, data: "cb:run:core.status", chatType: "group" },
-    { chat: 10, from: 11, data: "cb:run:core.status" },
-    { chat: 99, data: "cb:run:core.status" },
-    { chat: 10, data: "cb:run:core.status\nspoof" },
-    { chat: 11, data: "cb:run:core.status" }, // non-manager cannot trigger manager-only action
+    { chat: 10, data: "cb:run:core.alwayson", isBot: true },
+    { chat: 10, data: "cb:run:core.alwayson", chatType: "group" },
+    { chat: 10, from: 11, data: "cb:run:core.alwayson" },
+    { chat: 99, data: "cb:run:core.alwayson" },
+    { chat: 10, data: "cb:run:core.alwayson\nspoof" },
+    { chat: 11, data: "cb:run:core.alwayson" }, // non-manager cannot trigger manager-only action
   );
   assert.equal(sent.length, sentBefore);
   assert.equal(acks.length, 0);
@@ -710,7 +691,7 @@ test("第三方应用声明式 telegramActions（自然语言关键词 + 二次�
   await bot.close();
 });
 
-test("/outbox open 显示单条内容并附阅读按钮，不标为已读，终端才能看的不外发", async (t) => {
+test("任务号显示单条内容并附阅读按钮，不标为已读，终端才能看的不外发", async (t) => {
   const { db, site, sent, connect, pollMessages } = makeFixture(t);
   const { receiver } = createRealNewsReceiver(db, site);
   const now = Date.now();
@@ -724,11 +705,11 @@ test("/outbox open 显示单条内容并附阅读按钮，不标为已读，终�
   await pollMessages(bot);
   await pollMessages(
     bot,
-    [10, "/outbox open 1"],
-    [10, "/outbox open 2"],
-    [10, "/outbox open 3"],
-    [10, "/outbox open 99"],
-    [10, "/outbox list"],
+    [10, "/alwayson outbox 1"],
+    [10, "/alwayson outbox open 2"],
+    [10, "/alwayson inbox 3"],
+    [10, "/alwayson outbox 99"],
+    [10, "/alwayson outbox"],
   );
 
   assert.match(sent[0].text, /机器人 · #1/);
@@ -738,11 +719,11 @@ test("/outbox open 显示单条内容并附阅读按钮，不标为已读，终�
   assert.equal(sent[1].reply_markup, undefined);
   assert.doesNotMatch(sent[2].text, /没有获准外发/);
   assert.match(sent[2].text, /本机/);
-  assert.match(sent[3].text, /没有输出 #99/);
-  assert.match(sent[4].text, /Outbox · 3 项未读[^]*\/inbox 任务号/);
+  assert.match(sent[3].text, /没有任务 #99/);
+  assert.match(sent[4].text, /Outbox · 3 项未读[^]*\/alwayson outbox 335/);
   assert.equal(db.prepare("SELECT count(*) n FROM outbox WHERE status='unread'").get()?.n, 3);
 
-  await pollMessages(bot, [11, "/outbox open 1"]);
+  await pollMessages(bot, [11, "/alwayson outbox 1"]);
   assert.equal(sent.length, 5);
 });
 
@@ -752,15 +733,15 @@ test("宿主命令收到不支持的参数时说明用法，不悄悄忽略", as
   await pollMessages(bot);
   await pollMessages(
     bot,
-    [10, "/inbox 335 now"],
-    [10, "/outbox open abc"],
-    [10, "/status now"],
+    [10, "/alwayson inbox 335 now"],
+    [10, "/alwayson outbox open abc"],
+    [10, "/alwayson heartbeat now"],
     [10, "/start payload"],
-    [10, "/inbox"],
+    [10, "/alwayson inbox"],
   );
-  assert.match(sent[0].text, /不支持[^]*335[^]*\/inbox/);
-  assert.match(sent[1].text, /不支持[^]*open abc[^]*\/inbox 任务号/);
-  assert.match(sent[2].text, /不支持[^]*now/);
-  assert.doesNotMatch(sent[3].text, /不支持/);
+  assert.match(sent[0].text, /无法执行[^]*335 now[^]*\/alwayson inbox/);
+  assert.match(sent[1].text, /无法执行[^]*open abc[^]*\/alwayson outbox 335/);
+  assert.match(sent[2].text, /无法执行[^]*now/);
+  assert.doesNotMatch(sent[3].text, /无法执行/);
   assert.match(sent[4].text, /Inbox/);
 });

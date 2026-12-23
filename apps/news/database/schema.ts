@@ -251,7 +251,7 @@ export function grantDetails(db: DB, goal: number) {
           : g.flex && g.due === g.expires
             ? "未设时段 · /aoa:news open → 定时计划"
             : `下次检查 ${date(g.due)}`),
-      g.revoked === null && `/aoa:goals revoke G${goal} news`,
+      g.revoked === null && `/aoa:bot goal revoke G${goal} news`,
     ]
       .filter(Boolean)
       .join(" · "),

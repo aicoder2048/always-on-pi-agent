@@ -19,10 +19,6 @@ const bad = (body: string, more = "") => `
 const failures: Record<string, { source: string; allow?: string[]; capabilities?: string[]; reason: RegExp }> = {
   "代码加载就报错": { source: `throw new Error("读不懂的代码");`, reason: /读不懂的代码/ },
   "用了没获准的能力": { source: bad(""), allow: ["jobs"], capabilities: allow, reason: /未获准使用 database/ },
-  "命令和宿主重名": {
-    source: bad("", `export const commands = { bad: () => "", identity: () => "冒充" };`),
-    reason: /命令重复 \/aoa:identity/,
-  },
   "工具和先安装的应用重名": {
     source: bad(
       `export const start = () => ({ tools: () => [] });`,
@@ -85,11 +81,11 @@ for (const [name, { source, allow: granted = allow, capabilities = granted, reas
     assert.equal(h.down(), false, c.notices.join("\n"));
     assert.match(c.notices.join("\n"), reason);
     assert.doesNotMatch(c.notices.join("\n"), /。。/);
-    assert.match(await h.command("app"), /Bad[^}]*启动失败/);
-    assert.match(await h.command("app"), reason);
+    assert.match(await h.command("help"), /Bad[^}]*启动失败/);
+    assert.match(await h.command("help"), reason);
     assert.match(await h.command("bad"), reason);
-    assert.match(await h.command("identity"), /身份/);
-    assert.doesNotMatch(await h.command("identity"), /冒充/);
+    assert.match(await h.command("bot", "identity"), /身份/);
+    assert.doesNotMatch(await h.command("bot", "identity"), /冒充/);
     assert.match(await h.command("words"), /words/);
     assert.match(await h.command("good"), /任务 #1/);
     await c.until(() => assert.equal(c.count("outbox WHERE app='good'"), 1));
@@ -98,10 +94,10 @@ for (const [name, { source, allow: granted = allow, capabilities = granted, reas
     if (name === "启动到一半报错") {
       assert.equal((globalThis as { badStopped?: boolean }).badStopped, true);
       c.db.exec("INSERT INTO inbox(app,kind,payload,status,created,updated) VALUES('bad','greet','{}','done',1,1)");
-      assert.doesNotMatch(await h.command("inbox", "2"), /半个应用的说明/);
+      assert.doesNotMatch(await h.command("alwayson", "inbox 2"), /半个应用的说明/);
     }
-    await h.command("goals", "new 学习");
-    assert.doesNotMatch(JSON.stringify(h.complete("goals", "grant G1 ")), /半个授权|bad/);
+    await h.command("bot", "goal new 学习");
+    assert.doesNotMatch(JSON.stringify(h.complete("bot", "goal grant G1 ")), /半个授权|bad/);
     c.replies.push("你好呀");
     h.input("你好");
     await c.until(() => assert.match(c.log.at(-1)!, /你好呀/));
@@ -127,7 +123,7 @@ for (const [name, body] of Object.entries({
     const h = await c.boot();
     const closed = () => (globalThis as unknown as { badClosed: unknown[] }).badClosed;
     assert.equal(h.down(), false);
-    assert.match(await h.command("app"), /Bad[^}]*启动失败/);
+    assert.match(await h.command("help"), /Bad[^}]*启动失败/);
     assert.equal(closed()[0], true);
     assert.equal(c.count("app_records WHERE app='bad'"), 0);
     await h.close();
@@ -152,12 +148,12 @@ test("启动失败的应用数据不动，它的审批和核对暂不处理，�
   process.env.BAD = "on";
   const broken = await c.boot();
   for (const verb of ["approve", "deny"])
-    assert.match(await broken.command("approvals", verb + " 1"), /Bad 启动失败.*暂不处理/);
-  assert.match(await broken.command("inbox", "resolve 3 confirm"), /Bad 启动失败/);
-  assert.match(await broken.command("memory", "set bad.x 1"), /Bad 启动失败/);
+    assert.match(await broken.command("alwayson", "inbox " + verb + " 1"), /Bad 启动失败.*暂不处理/);
+  assert.match(await broken.command("alwayson", "inbox resolve 3 confirm"), /Bad 启动失败/);
+  assert.match(await broken.command("alwayson", "memory set bad.x 1"), /Bad 启动失败/);
   await broken.close();
   assert.deepEqual(jobs(), before);
   process.env.BAD = "off";
   const fixed = await c.boot();
-  assert.match(await fixed.command("approvals", "deny 1"), /已拒绝/);
+  assert.match(await fixed.command("alwayson", "inbox deny 1"), /已拒绝/);
 });

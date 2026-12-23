@@ -40,7 +40,7 @@ const aoa = (() => {
     const {state, message} = await request('state' + (id ? '?request=' + id : ''));
     const next = JSON.stringify(state);
     if (id) {
-      notice(message ?? '上次操作结果待核对，请检查当前状态和 /aoa:inbox。', !!message);
+      notice(message ?? '上次操作结果待核对，请检查当前状态和 /aoa:alwayson inbox。', !!message);
       sessionStorage.removeItem(pending);
     } else if (!connected || (expires && (next !== last || Date.now() >= expires))) {
       notice('已连接青鸟');

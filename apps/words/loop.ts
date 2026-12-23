@@ -43,13 +43,13 @@ export function initialize(db: DB, unit: Unit) {
     for (const row of queries.running(db)) {
       const id = Number(row.id);
       if (plans && row.kind === "quiz" && finishTrial(db, id, "unknown"))
-        hold(db, id, "试验结果未知，请用 /aoa:goals 核对。");
+        hold(db, id, "试验结果未知，请用 /aoa:bot goal 核对。");
       if (row.kind === "word_delete") {
         queries.failChat(db, "删除结果待核对，请查看词表后重新请求。", Date.now(), id);
         mail(db, id, "info", "删除结果待核对，请查看词表后重新请求。");
       }
       if (row.kind === "chat_task")
-        hold(db, id, "操作结果未知，请核对词表后用 /aoa:inbox resolve " + id + " confirm 结束。");
+        hold(db, id, "操作结果未知，请核对词表后用 /aoa:alwayson inbox resolve " + id + " confirm 结束。");
     }
     queries.recover(db, Date.now());
   });
@@ -141,7 +141,7 @@ function finish(db: DB, job: Job, task: Task, result: Awaited<ReturnType<typeof 
       db,
       job.id,
       "approval",
-      `✋ 任务 #${job.id} 等你批准：${action}\n/aoa:inbox ${job.id} approve 或 /aoa:inbox ${job.id} deny`,
+      `✋ 任务 #${job.id} 等你批准：${action}\n/aoa:alwayson inbox approve ${job.id} 或 /aoa:alwayson inbox deny ${job.id}`,
     );
     return;
   }
@@ -160,7 +160,7 @@ function retry(db: DB, job: Job, error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   queries.retry(db, failed ? "failed" : "pending", message, now, now + 1000 * 2 ** job.failures, job.id);
   if (failed) closeFailedGrades(db);
-  if (failed) mail(db, job.id, "info", `任务 #${job.id} 试了 3 次仍失败。请用 /aoa:inbox 查看原因。`);
+  if (failed) mail(db, job.id, "info", `任务 #${job.id} 试了 3 次仍失败。请用 /aoa:alwayson inbox 查看原因。`);
 }
 
 export async function tick(
@@ -247,7 +247,7 @@ export async function runWords(
       transaction(db, () => {
         if (trialActive(db, job.id)) {
           finishTrial(db, job.id, "unknown");
-          hold(db, job.id, "试验结果未知，请用 /aoa:goals 核对。");
+          hold(db, job.id, "试验结果未知，请用 /aoa:bot goal 核对。");
         } else {
           finishTrial(db, job.id, "stopped");
           queries.requeue(db, Date.now(), job.id);
@@ -256,7 +256,7 @@ export async function runWords(
       return;
     }
     if (task.kind === "chat_task") {
-      hold(db, job.id, "操作结果未知，请核对词表后用 /aoa:inbox resolve " + job.id + " confirm 结束。");
+      hold(db, job.id, "操作结果未知，请核对词表后用 /aoa:alwayson inbox resolve " + job.id + " confirm 结束。");
       return;
     }
     if (smalltalk) {

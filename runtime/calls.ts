@@ -132,7 +132,7 @@ export function forgetJobDetails(db: DB, app: string) {
 }
 
 export function callHistory(db: DB, args: string) {
-  if (!/^(?:#?\d+|main|E\d+)$/i.test(args)) return "用法 /aoa:inbox 任务号 · /aoa:inbox main · /aoa:inbox E1";
+  if (!/^(?:#?\d+|main)$/i.test(args)) return "用法 /aoa:agent log 任务号 · /aoa:agent log main";
   const main = args.toLowerCase() === "main";
   const ref = args.replace(/^#/, "").toUpperCase();
   const rows = main

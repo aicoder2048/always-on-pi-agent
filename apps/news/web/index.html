@@ -2658,11 +2658,11 @@
           <div class="callout-box">
             <div>
               <strong>授权边界：</strong>新增授权、扩大兴趣范围或增加轮数请回到青鸟 TUI 执行
-              <code>/aoa:goals grant G1 news 7 3 1 flex</code>，撤回请执行 <code>/aoa:goals revoke G1 news</code>。
+              <code>/aoa:bot goal grant G1 news 7 3 1 flex</code>，撤回请执行 <code>/aoa:bot goal revoke G1 news</code>。
             </div>
             <div class="actions">
-              <button type="button" class="btn sm" data-copy="/aoa:goals grant G1 news 7 3 1 flex">复制授权命令</button>
-              <button type="button" class="btn sm" data-copy="/aoa:goals revoke G1 news">复制撤权命令</button>
+              <button type="button" class="btn sm" data-copy="/aoa:bot goal grant G1 news 7 3 1 flex">复制授权命令</button>
+              <button type="button" class="btn sm" data-copy="/aoa:bot goal revoke G1 news">复制撤权命令</button>
             </div>
           </div>
           <div class="cfg-grid spaced-lg">
@@ -3133,7 +3133,7 @@
               : "每源最多检索 1 次，撰写最多 1 次。") +
             "</dd></div>" +
             "</dl>" +
-            '<p class="muted spaced">确认后将生成独立任务号，可在「调研」页或青鸟 TUI <code>/aoa:inbox</code> 全程核对。</p>',
+            '<p class="muted spaced">确认后将生成独立任务号，可在「调研」页或青鸟 TUI <code>/aoa:alwayson inbox</code> 全程核对。</p>',
         });
       }
       function confirmDanger(title, detail, okText) {
@@ -3998,7 +3998,7 @@
                     esc(r.reason) +
                     "</div>" +
                     (outcome === "unknown"
-                      ? '<button type="button" class="btn sm" data-copy="/aoa:inbox resolve ' +
+                      ? '<button type="button" class="btn sm" data-copy="/aoa:alwayson inbox resolve ' +
                         r.job_id +
                         ' confirm">复制核对命令</button>'
                       : "") +
@@ -4041,7 +4041,7 @@
                   ? '<ul class="trace-list">' + fetches + "</ul>"
                   : '<p class="muted spaced-sm">暂无检索记录。</p>') +
                 (materials ? '<ul class="trace-list">' + materials + "</ul>" : "") +
-                '<p class="muted spaced-sm">TUI 审计命令：<code>/aoa:inbox ' +
+                '<p class="muted spaced-sm">TUI 审计命令：<code>/aoa:agent log ' +
                 r.job_id +
                 "</code></p></details></article>"
               );

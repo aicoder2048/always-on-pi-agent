@@ -1,5 +1,6 @@
 {
   "name": "always-on-agent",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=24.14" },

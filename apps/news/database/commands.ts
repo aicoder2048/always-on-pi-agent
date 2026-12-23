@@ -8,7 +8,7 @@ import { cancelRuns, enqueueNews, finish, grantDetails, nextManualInterest, next
 const interestsUsage = "用法 news add 兴趣（最多 256 字） · news remove 兴趣。暂停和恢复请到 News 网页。";
 const interestKey = (name: string) => name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 const usage =
-  "用法 /aoa:news open 委托调研、查看记录与简报。授权用 /aoa:goals grant G1 news 7 3 1 flex，撤回用 /aoa:goals revoke G1 news。";
+  "用法 /aoa:news open 委托调研、查看记录与简报。授权用 /aoa:bot goal grant G1 news 7 3 1 flex，撤回用 /aoa:bot goal revoke G1 news。";
 export const validTopic = (text: string) =>
   text.length <= 256 && !!normalized(text) && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text);
 /** 主题来自已发布的简报，兴趣暂停后仍可深入。 */
@@ -70,7 +70,7 @@ function grant(db: DB, args: string, source: string, blocked?: string) {
     /^grant\s+G([1-9]\d{0,14})\s+([1-9]\d{0,3})\s+([1-9]\d{0,3})\s+([1-9]\d{0,14}(?:,[1-9]\d{0,14})*)(?:\s+(flex))?$/i.exec(
       args,
     );
-  if (!match) return "用法 /aoa:goals grant G1 news 天数 轮数 兴趣编号列表 [flex]";
+  if (!match) return "用法 /aoa:bot goal grant G1 news 天数 轮数 兴趣编号列表 [flex]";
   const [goal, days, rounds] = match.slice(1, 4).map(Number);
   const ids = JSON.stringify(match[4].split(",").map(Number));
   if (!db.prepare("SELECT 1 FROM goals WHERE id=? AND parent IS NULL AND state='active'").get(goal))
@@ -85,7 +85,7 @@ function grant(db: DB, args: string, source: string, blocked?: string) {
   const now = newsTime(db);
   const old = db.prepare("SELECT * FROM news_grants WHERE goal=? AND revoked IS NULL").get(goal);
   if (old) {
-    if (Number(old.expires) > now) return `已有 News 授权，请先 /aoa:goals revoke G${goal} news`;
+    if (Number(old.expires) > now) return `已有 News 授权，请先 /aoa:bot goal revoke G${goal} news`;
     revoke(db, Number(old.id), "授权已到期");
   }
   db.prepare(
@@ -128,7 +128,7 @@ function status(db: DB) {
 等待 ${q.needed} · 最早 ${new Date(Number(q.earliest)).toLocaleString("zh-CN")} · 任务 #${q.job_id}`);
   }
   for (const u of db.prepare("SELECT job_id FROM news_runs WHERE outcome='unknown'").all())
-    lines.push(`#${u.job_id} 结果未知，请核对 /aoa:inbox ${u.job_id} 后 /aoa:inbox resolve ${u.job_id} confirm`);
+    lines.push(`#${u.job_id} 结果未知，请核对 /aoa:alwayson inbox ${u.job_id} 后 /aoa:alwayson inbox resolve ${u.job_id} confirm`);
   for (const r of db.prepare("SELECT * FROM news_runs ORDER BY job_id DESC LIMIT 10").all())
     lines.push(
       `#${r.job_id} · ${r.topic} · ${r.outcome || r.stage || "等待执行"}${r.reason ? " · " + r.reason : ""}`,

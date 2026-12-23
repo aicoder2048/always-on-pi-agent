@@ -8,6 +8,7 @@ import { test, type TestContext } from "node:test";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { enqueue } from "../runtime/db.ts";
 import { mail } from "../apps/words/database/access.ts";
+import { nextMail } from "./host-fixture.ts";
 import { mountHost } from "../extensions/main.ts";
 import { reviews } from "../apps/words/database/memory.ts";
 import type { Provider } from "../apps/news/types.ts";
@@ -226,7 +227,7 @@ for (const outcome of ["交付", "失败", "停止", "撤权", "关停"]) {
     const { db, input, command, close, browser } = await c.boot();
     const web = await browser("news");
     const practice = await browser("words");
-    await command("thread", "new 聊天");
+    await command("bot", "thread new 聊天");
     const submitWord = async (answer: string) => {
       const { quiz } = await practice.state();
       await practice.act(
@@ -241,14 +242,14 @@ for (const outcome of ["交付", "失败", "停止", "撤权", "关停"]) {
     const owner = identity();
     const selected = () => db.prepare("SELECT selected_id FROM sm_selection").get()!.selected_id;
     const first = c.exercise();
-    await command("outbox");
+    await command("alwayson", nextMail(db));
     await submitWord("apple");
     assert.equal(count("model_calls"), 0);
     assert.equal(c.requests.length, 0);
     if (outcome === "撤权") {
-      await command("goals", "new 了解机器人");
+      await command("bot", "goal new 了解机器人");
       await web.act("interest-add", "new", { topic: "机器人" }, "interest");
-      await command("goals", "grant G1 news 7 3 1");
+      await command("bot", "goal grant G1 news 7 3 1");
       db.prepare("UPDATE news_grants SET due=?").run(Date.now() - 1);
     } else await web.act("research-topic", "new", { topic: "仓库机器人", source: "模拟检索" }, "once");
     c.tick();
@@ -278,9 +279,9 @@ for (const outcome of ["交付", "失败", "停止", "撤权", "关停"]) {
       );
 
     const chat = selected();
-    await command("outbox");
+    await command("alwayson", nextMail(db));
     assert.equal(count("outbox WHERE kind='feedback' AND status='read'"), 1);
-    await command("thread", "open " + chat);
+    await command("bot", "thread " + chat);
     const next = c.exercise();
     const { available } = await practice.state();
     await practice.act("open-quiz", String(available.id), {}, "open-next");
@@ -296,7 +297,7 @@ for (const outcome of ["交付", "失败", "停止", "撤权", "关停"]) {
     const before = foreground();
     assert.notEqual(before.round.session_id, before.selected);
     assert.equal(JSON.parse(String(before.round.sheet)).index, 1);
-    if (outcome === "撤权") await command("goals", "revoke G1 news");
+    if (outcome === "撤权") await command("bot", "goal revoke G1 news");
     if (outcome === "停止") await web.act("research-stop", String(job), {}, "stop");
     const closing = outcome === "关停" ? close() : undefined;
     if (["停止", "撤权", "关停"].includes(outcome)) assert.ok(c.requests[0].aborted);
@@ -322,8 +323,8 @@ for (const outcome of ["交付", "失败", "停止", "撤权", "关停"]) {
     assert.equal(c.written(), 1);
     assert.equal((await web.get("archive/index.html")).status, 200);
     assert.match(readFileSync("context/apps/news/reports/1.html", "utf8"), /抓取十次/);
-    const output = db.prepare("SELECT id FROM outbox WHERE kind='news'").get()!.id;
-    await command("outbox", "list");
+    const output = db.prepare("SELECT job_id FROM outbox WHERE kind='news'").get()!.job_id;
+    await command("alwayson", "outbox");
     assert.match(c.log.at(-1)!, new RegExp(`#${output}.*News`));
     assert.doesNotMatch(c.log.join(""), /抓取十次/);
     assert.equal(unread(), 1);
@@ -347,11 +348,11 @@ for (const outcome of ["交付", "失败", "停止", "撤权", "关停"]) {
     assert.equal(selected(), before.selected);
     assert.equal(unread(), 1);
     c.editor.fail = true;
-    await again.command("outbox", `open ${output}`);
+    await again.command("alwayson", `outbox ${output}`);
     assert.equal(unread(), 1);
     c.editor.fail = false;
     c.editor.text = "重启后的草稿";
-    await again.command("outbox", `open ${output}`);
+    await again.command("alwayson", `outbox ${output}`);
     assert.match(c.log.at(-1)!, /抓取十次/);
     assert.match(c.log.at(-1)!, /\/aoa:news open/);
     assert.equal(c.panels.length, 0);
@@ -361,7 +362,7 @@ for (const outcome of ["交付", "失败", "停止", "撤权", "关停"]) {
     assert.equal(reports(), 1);
     assert.equal(count("outbox WHERE kind='news'"), 1);
     console.log(
-      `放行后 · 会话 ${before.selected} 第 2 题继续收答，重启后打开输出 #${output}。一次委托未用定时授权，1 份报告、1 条投递。`,
+      `放行后 · 会话 ${before.selected} 第 2 题继续收答，重启后打开任务 #${output}。一次委托未用定时授权，1 份报告、1 条投递。`,
     );
   });
 }
@@ -377,8 +378,7 @@ test("News 独立启动，停用时不消费简报", async (t) => {
     rmSync(path);
   const { db, command, commands, close, browser } = await c.boot();
   assert.equal(commands.has("aoa:quiz"), false);
-  assert.equal(commands.has("aoa:outbox"), true);
-  assert.equal(commands.has("aoa:timer"), true);
+  assert.equal(commands.has("aoa:alwayson"), true);
   assert.equal(commands.has("aoa:interest"), false);
   assert.equal(commands.has("aoa:reports"), false);
   await command("news");
@@ -408,9 +408,9 @@ test("News 独立启动，停用时不消费简报", async (t) => {
   await off.close();
   process.env.AOA_NEWS = "on";
   const again = await c.boot();
-  await again.command("outbox", "list");
+  await again.command("alwayson", "outbox");
   assert.match(c.log.at(-1)!, /News/);
-  await again.command("outbox");
+  await again.command("alwayson", nextMail(again.db));
   assert.match(c.log.at(-1)!, /抓取十次/);
   assert.match(c.log.at(-1)!, /\/aoa:news open/);
   assert.equal(c.panels.length, 0);
@@ -421,7 +421,7 @@ test("从 TUI 到两个网页 · 重启后接答，旧标签页无法重交，Ne
   const c = classroom(t);
   const first = await c.boot();
   const id = String(c.exercise());
-  await first.command("outbox");
+  await first.command("alwayson", nextMail(first.db));
   const old = await first.browser("words");
   const initial = await old.state();
   await old.act("answer", id, { revision: initial.quiz.revision, answer: "apple" }, "first");
@@ -430,12 +430,12 @@ test("从 TUI 到两个网页 · 重启后接答，旧标签页无法重交，Ne
   await assert.rejects(old.state);
   process.env.AOA_WORDS = "off";
   const disabled = await c.boot();
-  await disabled.command("app");
-  assert.match(c.log.at(-1)!, /已停用/);
+  await disabled.command("help");
+  assert.doesNotMatch(c.log.at(-1)!, /aoa:words/);
   await disabled.close();
   process.env.AOA_WORDS = "on";
   const { browser, db, command } = await c.boot();
-  await command("thread", "new 聊天");
+  await command("bot", "thread new 聊天");
   const selected = () => db.prepare("SELECT selected_id FROM sm_selection").get()!.selected_id;
   const chat = selected();
   const words = await browser("words");
@@ -476,7 +476,7 @@ test("从 TUI 到两个网页 · 重启后接答，旧标签页无法重交，Ne
   const state = await news.state();
   assert.equal(state.reports.length, 1);
   assert.equal(state.unread, 1);
-  await command("inbox", `${state.runs[0].job_id} log`);
+  await command("agent", `log ${state.runs[0].job_id}`);
   assert.match(c.log.at(-1)!, /模拟检索/);
   assert.match(await (await news.get("archive/1.html")).text(), /抓取十次/);
   assert.equal((await news.state()).unread, 1);

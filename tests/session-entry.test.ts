@@ -94,13 +94,13 @@ test("退出再启动只装配一个输入处理器，保留选中项和学习�
   const first = await boot(t);
   assert.deepEqual(first.tools, []);
   assert.equal(first.handlers.has("before_agent_start"), false);
-  await first.command("thread", "new 昆虫");
+  await first.command("bot", "thread new 昆虫");
   await first.command("agent", "main context");
   assert.match(first.log.at(-1)!, /1 · 昆虫.*local\/test:off/);
   for (const hook of ["session_before_switch", "session_before_fork", "session_before_tree"])
     assert.deepEqual(first.handlers.get(hook)!({}), { cancel: true });
   assert.deepEqual(first.input("/unknown"), { action: "handled" });
-  await first.command("memory", "set words.likes 蜜蜂");
+  await first.command("alwayson", "memory set words.likes 蜜蜂");
   await first.close();
   const next = await boot(t);
   assert.match(next.log.join(""), /1 · 昆虫/);
@@ -157,30 +157,32 @@ test("仅青鸟启动时没有词表、教练配置或权限文件，隐藏 Word
   });
   const alone = await boot(t);
   assert.equal(alone.stopped, false);
-  for (const name of ["quiz", "add", "approve", "words", "progress", "done", "skip"]) {
+  for (const name of ["quiz", "add", "approve", "words", "progress", "done", "skip", "inbox", "goals"]) {
     assert.equal(alone.commands.has("aoa:" + name), false, name);
   }
-  for (const name of ["app", "heartbeat", "permissions"]) {
-    await alone.command(name);
-    assert.match(alone.log.at(-1)!, /Words 已停用|随 Words 停用|已停用/);
+  await alone.command("help");
+  assert.doesNotMatch(alone.log.at(-1)!, /words/i);
+  for (const name of ["heartbeat", "permission"]) {
+    await alone.command("alwayson", name);
+    assert.match(alone.log.at(-1)!, /已停用/);
   }
-  await alone.command("memory", "set hobby 观察蜜蜂");
-  await alone.command("memory");
+  await alone.command("alwayson", "memory set hobby 观察蜜蜂");
+  await alone.command("alwayson", "memory");
   assert.match(alone.log.at(-1)!, /hobby.*观察蜜蜂/);
-  for (const name of ["approvals", "timer", "outbox"]) {
-    await alone.command(name);
+  for (const name of ["inbox", "timer", "outbox"]) {
+    await alone.command("alwayson", name);
     assert.match(alone.log.at(-1)!, /暂无|没有启用/);
   }
   await alone.command("agent", "worker model");
   assert.match(alone.log.at(-1)!, /没有子智能体 worker.*已停用/);
   await alone.command("agent", "main tools");
   assert.doesNotMatch(alone.log.at(-1)!, /enqueue_task/);
-  await alone.command("thread", "new 昆虫");
+  await alone.command("bot", "thread new 昆虫");
   assert.match(alone.log.at(-1)!, /昆虫/);
   await alone.close();
 });
 
-test("青鸟注册 14 个带前缀的主命令，打开应用和读取统计不会新建任务", async (t) => {
+test("青鸟只注册 4 个主命令，每个应用一个入口，打开应用和读取统计不会新建任务", async (t) => {
   workspace(t);
   const previous = process.env.AOA_NEWS;
   process.env.AOA_NEWS = "on";
@@ -189,28 +191,24 @@ test("青鸟注册 14 个带前缀的主命令，打开应用和读取统计不�
     else process.env.AOA_NEWS = previous;
   });
   const ui = await boot(t);
-  const names =
-    "identity agent heartbeat thread inbox outbox timer memory goals permissions approvals app words news";
   assert.deepEqual(
     [...ui.commands.keys()].sort(),
-    names
-      .split(" ")
-      .map((name) => "aoa:" + name)
-      .sort(),
+    ["agent", "alwayson", "bot", "help", "news", "words"].map((name) => "aoa:" + name),
   );
-  for (const name of ["words", "news", "timer", "app", "inbox", "approvals"]) await ui.command(name);
-  assert.match(ui.log.at(-1)!, /暂无待审批/);
-  await ui.command("memory", "set likes 蜜蜂");
-  await ui.command("memory");
+  for (const name of ["words", "news", "help", "bot", "alwayson"]) await ui.command(name);
+  await ui.command("alwayson", "inbox");
+  assert.match(ui.log.at(-1)!, /暂无记录/);
+  await ui.command("alwayson", "memory set likes 蜜蜂");
+  await ui.command("alwayson", "memory");
   assert.match(ui.log.at(-1)!, /likes.*蜜蜂/);
-  await ui.command("memory", "set words.likes 跑步");
-  await ui.command("memory");
+  await ui.command("alwayson", "memory set words.likes 跑步");
+  await ui.command("alwayson", "memory");
   assert.match(ui.log.at(-1)!, /words\.likes.*跑步/);
   assert.match(ui.log.at(-1)!, /蜜蜂/);
-  await ui.command("timer");
+  await ui.command("alwayson", "timer");
   assert.match(ui.log.at(-1)!, /Words · 复习.*Words · 闲聊.*News · 调研/);
-  await ui.command("timer", "pause");
-  assert.match(ui.log.at(-1)!, /网页/);
+  await ui.command("alwayson", "timer pause");
+  assert.match(ui.log.at(-1)!, /用法/);
   const db = new DatabaseSync("context/memory.db", { readOnly: true });
   try {
     assert.equal(db.prepare("SELECT count(*) n FROM inbox").get()?.n, 0);
@@ -238,7 +236,7 @@ test("Telegram 由宿主轮询，两应用都停用仍可查状态，停用和�
   });
   let polls = 0;
   const sent: string[] = [];
-  const batch = ["/help", "/apps", "/inbox", "/news 机器人", "/quiz", "/approvals", "你好"];
+  const batch = ["/help", "/alwayson", "/alwayson inbox", "/news 机器人", "/words quiz", "/approvals", "你好"];
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     if (
       url.endsWith("/setMyCommands") ||
@@ -268,7 +266,7 @@ test("Telegram 由宿主轮询，两应用都停用仍可查状态，停用和�
     });
   });
   const invalid = await boot(t);
-  await invalid.command("app");
+  await invalid.command("alwayson");
   assert.match(invalid.log.at(-1)!, /Telegram 未启动/);
   assert.equal(invalid.stopped, false);
   await invalid.close();
@@ -277,22 +275,22 @@ test("Telegram 由宿主轮询，两应用都停用仍可查状态，停用和�
   process.env.AOA_TELEGRAM = "off";
   process.env.AOA_NEWS_TELEGRAM = "on";
   const off = await boot(t);
-  await off.command("app");
+  await off.command("alwayson");
   assert.match(off.log.at(-1)!, /Telegram 已关闭/);
   assert.equal(polls, 0);
   await off.close();
   process.env.AOA_TELEGRAM = "on";
   const on = await boot(t);
   await t.waitFor(() => assert.equal(sent.length, 6), { timeout: 4000 });
-  await on.command("app");
+  await on.command("alwayson");
   assert.match(on.log.at(-1)!, /Telegram 收件与回执已开启/);
-  assert.match(sent[0], /\/apps/);
-  assert.doesNotMatch(sent[0], /\/news|\/quiz/);
-  assert.match(sent[1], /暂无/);
+  assert.match(sent[0], /\/alwayson/);
+  assert.doesNotMatch(sent[0], /\/news|\/words/);
+  assert.match(sent[1], /心跳/);
   assert.match(sent[2], /Inbox/);
   assert.match(sent[3], /不认识.*\/news/);
-  assert.match(sent[4], /不认识.*\/quiz/);
-  assert.match(sent[5], /审批/);
+  assert.match(sent[4], /不认识.*\/words quiz/);
+  assert.match(sent[5], /不认识/);
   assert.equal(polls, 2);
   await on.close();
   const db = new DatabaseSync("context/memory.db", { readOnly: true });
@@ -335,7 +333,7 @@ test("未设 Telegram 环境变量时，无配置静默未配置，放好 contex
   });
   const unconfigured = await boot(t);
   assert.doesNotMatch(unconfigured.log.join("\n"), /Telegram/);
-  await unconfigured.command("app");
+  await unconfigured.command("alwayson");
   assert.match(unconfigured.log.at(-1)!, /Telegram 未配置/);
   assert.equal(polls, 0);
   await unconfigured.close();
@@ -344,7 +342,7 @@ test("未设 Telegram 环境变量时，无配置静默未配置，放好 contex
   const auto = await boot(t);
   await t.waitFor(
     async () => {
-      await auto.command("app");
+      await auto.command("alwayson");
       assert.match(auto.log.at(-1)!, /Telegram 收件与回执已开启 · 管理私聊已开启/);
     },
     { timeout: 4000 },

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import ts from "typescript";
-import { workspace, type FixtureApp } from "./host-fixture.ts";
+import { nextMail, workspace, type FixtureApp } from "./host-fixture.ts";
 
 // 解耦的完成标准，见 docs/specs/app-decoupling.md 第 9 节。「不点名」「不偷引」在 dependencies.test.ts。
 
@@ -30,7 +30,7 @@ test("删得掉 · 移走全部应用后，青鸟照常启动、聊天和退出"
   rmSync("apps/words", { recursive: true });
   rmSync("apps/news", { recursive: true });
   const h = await c.boot();
-  assert.match(await h.command("app"), /Words[^}]*未安装.*News[^}]*未安装/);
+  assert.match(await h.command("help"), /"\/aoa:agent".*"\/aoa:help"/);
   c.replies.push("你好呀");
   h.input("你好");
   await c.until(() => assert.match(c.log.at(-1)!, /你好呀/));
@@ -87,7 +87,7 @@ for (const [name, { reason, ...sly }] of Object.entries(rejected))
     assert.equal(check.status, 0, check.stderr);
     assert.match(check.stderr, reason);
     const h = await c.boot();
-    assert.match(await h.command("app"), reason);
+    assert.match(await h.command("help"), reason);
     assert.equal(existsSync("executed"), false);
   });
 
@@ -95,7 +95,7 @@ test("越不了权 · 代码自称的能力与清单不符时不启用", async (
   const source = `export const capabilities = ["jobs", "database"]; export const start = () => ({});`;
   const c = workspace(t, { AOA_WORDS: "off" }, { sly: { allow: ["jobs"], source } });
   const h = await c.boot();
-  assert.match(await h.command("app"), /Sly[^}]*启动失败.*capabilities.*app\.json/);
+  assert.match(await h.command("help"), /Sly[^}]*启动失败.*capabilities.*app\.json/);
 });
 
 test("越不了权 · 没有登记的目录不会加载，也不出现在应用清单里", async (t) => {
@@ -103,7 +103,7 @@ test("越不了权 · 没有登记的目录不会加载，也不出现在应用�
   cpSync("apps/sly", "apps/stray", { recursive: true });
   rmSync("apps/sly", { recursive: true });
   const h = await c.boot();
-  assert.doesNotMatch(await h.command("app"), /stray/i);
+  assert.doesNotMatch(await h.command("help"), /stray/i);
   assert.equal(h.commands.has("aoa:stray"), false);
   assert.equal(existsSync("executed"), false);
 });
@@ -112,7 +112,9 @@ test("停用的应用也能从清单读到名称，不必执行代码", async (t
   const manifest = { name: "狡猾花园" };
   const c = workspace(t, { AOA_WORDS: "off", AOA_SLY: "off" }, { sly: { allow: [], manifest, source: traced } });
   const h = await c.boot();
-  assert.match(await h.command("app"), /狡猾花园[^}]*已停用/);
+  assert.doesNotMatch(await h.command("help"), /sly/);
+  c.db.exec("INSERT INTO inbox(app,kind,payload,status,created,updated) VALUES('sly','x','{}','done',1,1)");
+  assert.match(await h.command("alwayson", "inbox 1"), /狡猾花园/);
   assert.equal(existsSync("executed"), false);
 });
 
@@ -167,23 +169,23 @@ test("接得上 · 示例应用的每个成员都由宿主接通，宿主代码�
   const stored = (key: string) =>
     c.db.prepare("SELECT value FROM app_records WHERE app='atlas' AND key=?").get(key)?.value;
   assert.match(c.notices.join("\n"), /站点 mac\.example\.ts\.net/);
-  assert.match(await h.command("app"), /地图册.*地图 0.*\/aoa:pin/);
+  assert.match(await h.command("help"), /地图册.*pin.*route.*湖边/);
   assert.equal(stored("environment"), "atlas true day true 正式");
   await c.until(() => assert.match(c.notices.join("\n"), /比例尺不准/));
 
-  assert.match(await h.command("route", "去山顶"), /route 去山顶 · 模型 1 · Telegram.* · 网页 true/);
+  assert.match(await h.command("atlas", "route 去山顶"), /route 去山顶 · 模型 1 · Telegram.* · 网页 true/);
   assert.match(await h.command("agent"), /cartographer.*制图师/);
-  assert.match(await h.command("timer"), /地图册 · 校准.*\/aoa:atlas open → 校准/);
-  assert.match(await h.command("permissions"), /应用权限 · 地图册.*只画地图/);
-  await h.command("memory", "set atlas.scale 1比100");
-  assert.match(await h.command("memory"), /atlas\.scale.*1比100/);
+  assert.match(await h.command("alwayson", "timer"), /地图册 · 校准.*\/aoa:atlas open → 校准/);
+  assert.match(await h.command("alwayson", "permission"), /应用权限 · 地图册.*只画地图/);
+  await h.command("alwayson", "memory set atlas.scale 1比100");
+  assert.match(await h.command("alwayson", "memory"), /atlas\.scale.*1比100/);
 
   c.replies.push({ tool: "draw_map", args: { place: "加急山顶" } }, "画了");
   h.input("画一张");
   await c.until(() => assert.match(c.log.join("\n"), /新地图.*画好了 加急山顶/));
   assert.match(JSON.stringify(c.requests[0]), /你会画地图/);
   await c.until(() => assert.equal(c.count("inbox WHERE app='atlas' AND status='done'"), 1));
-  assert.match(await h.command("inbox"), /地图册 → 绘图/);
+  assert.match(await h.command("alwayson", "inbox"), /地图册 → 绘图/);
   const stats = await h.command("atlas");
   assert.ok(stats, c.notices.join("\n"));
   assert.deepEqual(c.render(JSON.parse(stats), 60), ["1 张地图 · 宽 60"]);
@@ -191,33 +193,33 @@ test("接得上 · 示例应用的每个成员都由宿主接通，宿主代码�
   assert.deepEqual(await page.state(), { maps: 1 });
   assert.equal(await page.act("archive", 1, {}, "1"), "已archive");
 
-  await h.command("pin", "湖边");
+  await h.command("atlas", "pin 湖边");
   await c.until(() => assert.equal(c.count("outbox WHERE status='unread'"), 1));
-  assert.match(await h.command("outbox", "list"), /新地图.*画好了 湖边/);
+  assert.match(await h.command("alwayson", "outbox"), /新地图.*画好了 湖边/);
   await c.until(() => assert.match(c.sent.join("\n"), /画好了 湖边/));
-  assert.match(await h.command("outbox"), /画好了 湖边/);
+  assert.match(await h.command("alwayson", nextMail(c.db)), /画好了 湖边/);
   assert.equal(c.count("outbox WHERE status='unread'"), 0);
 
-  await h.command("goals", "new 走遍群山");
+  await h.command("bot", "goal new 走遍群山");
   assert.match(c.notices.at(-1)!, /重新核对目标/);
-  assert.match(await h.command("goals", "G1"), /可以为这个目标画图/);
-  assert.match(await h.command("goals", "grant G1 atlas 3"), /G1 准画 3 张/);
-  await h.command("goals", "pause G1");
+  assert.match(await h.command("bot", "goal G1"), /可以为这个目标画图/);
+  assert.match(await h.command("bot", "goal grant G1 atlas 3"), /G1 准画 3 张/);
+  await h.command("bot", "goal pause G1");
   assert.equal(stored("goal-changes"), "1");
 
   c.telegram(5, "/map");
   await c.until(() => assert.ok(c.sent.includes("地图在这里")));
 
   c.db.exec(`INSERT INTO app_records VALUES('atlas','drawing','1')`);
-  assert.match(await h.command("thread"), /第 1 笔/);
+  assert.match(await h.command("bot", "thread"), /第 1 笔/);
   c.db.exec(`INSERT INTO inbox(id,app,kind,payload,status,pending_action,created,updated) VALUES
     (90,'atlas','draw','{}','waiting','{"tool":"burn","input":{}}',1,1),
     (91,'atlas','draw','{}','unknown',NULL,1,1)`);
   assert.match(await h.command("atlas", "湖边"), /打算画 湖边/);
   assert.match(await h.command("atlas", "!"), /用法.*\/aoa:atlas 湖边/);
-  assert.match(await h.command("inbox", "90 stop"), /地图 #90 停笔/);
-  assert.match(await h.command("inbox", "90 deny"), /地图 #90 不画/);
-  assert.match(await h.command("inbox", "resolve 91 confirm"), /地图 #91 按没画成处理/);
+  assert.match(await h.command("alwayson", "inbox stop 90"), /地图 #90 停笔/);
+  assert.match(await h.command("alwayson", "inbox deny 90"), /地图 #90 不画/);
+  assert.match(await h.command("alwayson", "inbox resolve 91 confirm"), /地图 #91 按没画成处理/);
   assert.equal(stored("resolved"), "1");
 
   c.replies.push({ tool: "draw_map", args: { place: "迷路" } }, { hang: true });
@@ -231,7 +233,7 @@ test("接得上 · 示例应用的每个成员都由宿主接通，宿主代码�
   await h.close();
   writeFileSync("context/no-paper", "");
   h = await c.boot();
-  assert.match(await h.command("app"), /地图册[^}]*启动失败.*没有纸了/);
+  assert.match(await h.command("help"), /地图册[^}]*启动失败.*没有纸了/);
 });
 
 test("不丢数据 · V2.1.1 旧库升级、停用再启用后，身份、目标、未读、进度和简报编号不变，News 旧授权只停一次", async (t) => {
@@ -274,10 +276,10 @@ test("不丢数据 · V2.1.1 旧库升级、停用再启用后，身份、目标
     assert.equal(grant.revoked, stopped);
     // News 的旧授权导入公共表一次，此后不重复。
     assert.equal(c.count("goal_grants"), 2);
-    assert.doesNotMatch(await h.command("app"), /启动失败/);
+    assert.doesNotMatch(await h.command("help"), /启动失败/);
     if (apps === "on") {
-      assert.match(await h.command("outbox", "list"), /简报/);
-      assert.match(await h.command("thread"), /第 2\/2 题/);
+      assert.match(await h.command("alwayson", "outbox"), /简报/);
+      assert.match(await h.command("bot", "thread"), /第 2\/2 题/);
     }
     await h.close();
     assert.deepEqual(c.db.prepare("PRAGMA foreign_key_check").all(), []);

@@ -7,7 +7,7 @@ export function decide(db: DB, id: number, approve: boolean, app?: string) {
     const row = db
       .prepare("SELECT app, pending_action, grants FROM inbox WHERE id=? AND status='waiting' AND (? IS NULL OR app=?)")
       .get(id, app ?? null, app ?? null) as { app: string; pending_action: string | null; grants: string } | undefined;
-    if (!row) throw new Error("找不到这个等待批准的任务，请用 /aoa:inbox 查看编号。");
+    if (!row) throw new Error("找不到这个等待批准的任务，请用 /aoa:alwayson inbox 查看编号。");
     const grants: Action[] = JSON.parse(row.grants || "[]");
     if (approve && row.pending_action) {
       try {

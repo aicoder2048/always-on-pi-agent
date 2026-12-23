@@ -195,24 +195,25 @@ for (const words of [false, true])
       const check = spawnSync("node", ["just/preflight.ts"], { encoding: "utf8" });
       assert.equal(check.status, 0, check.stderr);
       const h = await boot(t);
-      const apps = await h.run("app");
-      assert.equal(apps.match(/不可用 · 未安装/g)?.length ?? 0, 2 - Number(words) - Number(news));
+      const apps = await h.run("help");
+      assert.equal(apps.includes("/aoa:words"), words);
+      assert.equal(apps.includes("/aoa:news"), news);
       assert.equal(h.commands.has("aoa:words"), words);
       assert.equal(h.commands.has("aoa:quiz"), false);
       assert.equal(h.commands.has("aoa:news"), news);
       assert.equal(h.commands.has("interest"), false);
-      assert.equal(h.commands.has("aoa:outbox"), true);
-      assert.equal(h.commands.has("aoa:timer"), true);
+      assert.equal(h.commands.has("aoa:bot"), true);
+      assert.equal(h.commands.has("aoa:alwayson"), true);
       if (news) assert.match(await h.run("news"), /0 项调研中/);
       if (words) assert.match(await h.run("words"), /学习概览/);
-      const identity = await h.run("identity");
-      await h.run("goals", "new 观察候鸟");
-      await h.run("thread", "new 昨天的聊天");
+      const identity = await h.run("bot", "identity");
+      await h.run("bot", "goal new 观察候鸟");
+      await h.run("bot", "thread new 昨天的聊天");
       await h.close();
       const again = await boot(t);
-      assert.match(await again.run("thread"), /昨天的聊天/);
-      assert.match(await again.run("goals"), /观察候鸟/);
-      assert.ok((await again.run("identity")).includes(identity.match(/[a-f0-9-]{36}/)![0]));
+      assert.match(await again.run("bot", "thread"), /昨天的聊天/);
+      assert.match(await again.run("bot", "goal"), /观察候鸟/);
+      assert.ok((await again.run("bot", "identity")).includes(identity.match(/[a-f0-9-]{36}/)![0]));
       const db = new DatabaseSync("context/memory.db", { readOnly: true });
       try {
         assert.equal(db.prepare("SELECT count(*) n FROM model_calls").get()?.n, 0);
@@ -228,8 +229,8 @@ for (const words of [false, true])
     });
   }
 
-function addApp(command = "hello", allow = ["jobs", "mail"]) {
-  installApp(".", "hello", {
+function addApp(command = "hello", allow = ["jobs", "mail"], id = "hello") {
+  installApp(".", id, {
     allow,
     manifest: { capabilities: ["jobs", "mail"] },
     source: `
@@ -251,8 +252,8 @@ test("只加目录与登记，第三个应用通过宿主命令、任务和 Outb
   assert.match(bento[11], /● hello.*◆ 渠道 · Telegram/);
   assert.match(bento[12], /问候服务准备就绪/);
   assert.match(bento[13], /\/aoa:hello/);
-  const listing = await h.run("app");
-  assert.match(listing, /问候服务准备就绪.*\/aoa:hello/);
+  const listing = await h.run("help");
+  assert.match(listing, /\/aoa:hello.*应用 · Hello/);
   assert.match(await h.run("hello"), /任务 #1/);
   const db = new DatabaseSync("context/memory.db", { readOnly: true });
   t.after(() => db.close());
@@ -260,7 +261,7 @@ test("只加目录与登记，第三个应用通过宿主命令、任务和 Outb
     () => assert.equal(db.prepare("SELECT status FROM inbox WHERE app='hello'").get()?.status, "done"),
     { timeout: 5000 },
   );
-  assert.match(await h.run("inbox", "1"), /固定回执/);
+  assert.match(await h.run("alwayson", "inbox 1"), /固定回执/);
   assert.equal(db.prepare("SELECT status FROM outbox").get()?.status, "read");
 });
 
@@ -268,12 +269,12 @@ for (const duplicate of [true, false])
   test(duplicate ? "拒绝覆盖已有命令，只停用这个应用" : "安装登记未准许的能力不可用，只停用这个应用", async (t) => {
     copyWorkspace(t);
     process.env.AOA_WORDS = process.env.AOA_NEWS = "off";
-    if (duplicate) addApp("identity");
+    if (duplicate) addApp("bot", undefined, "bot");
     else addApp("hello", ["mail"]);
     const h = await boot(t, "tui", true);
-    assert.match(await h.run("app"), duplicate ? /启动失败.*重复.*identity/ : /启动失败.*未获准.*jobs/);
-    assert.match(await h.run("hello"), /Hello 启动失败/);
-    assert.match(await h.run("identity"), /使命/);
+    assert.match(await h.run("help"), duplicate ? /启动失败.*重复.*bot/ : /启动失败.*未获准.*jobs/);
+    if (!duplicate) assert.match(await h.run("hello"), /Hello 启动失败/);
+    assert.match(await h.run("bot", "identity"), /使命/);
   });
 
 test("同名任务、表、文件、未读和未声明能力互相隔离", async (t) => {
@@ -349,28 +350,28 @@ test("V2.1.1 旧库停用撤权、恢复第二题、交卷一次、重复迁移�
   cpSync("context", "before", { recursive: true });
   process.env.AOA_NEWS = process.env.AOA_WORDS = "off";
   const alone = await boot(t);
-  assert.match(await alone.run("thread"), /Words 已停用 · 只读/);
-  assert.match(await alone.run("goals", "G1"), /已暂停/);
-  await alone.run("goals", "revoke G1 news");
-  await alone.run("goals", "resume G1");
-  assert.match(await alone.run("goals", "history"), /撤回 news/);
-  assert.ok((await alone.run("identity")).includes(identity));
+  assert.match(await alone.run("bot", "thread"), /Words 已停用 · 只读/);
+  assert.match(await alone.run("bot", "goal G1"), /已暂停/);
+  await alone.run("bot", "goal revoke G1 news");
+  await alone.run("bot", "goal resume G1");
+  assert.match(await alone.run("bot", "goal history"), /撤回 news/);
+  assert.ok((await alone.run("bot", "identity")).includes(identity));
   await alone.close();
   assert.equal(existsSync("context/apps"), false);
   process.env.AOA_NEWS = "on";
   const news = await boot(t);
-  assert.match(await news.run("goals", "G1"), /已撤回/);
-  assert.match(await news.run("inbox"), /未读/);
+  assert.match(await news.run("bot", "goal G1"), /已撤回/);
+  assert.match(await news.run("alwayson", "inbox"), /未读/);
   assert.ok(existsSync("context/apps/news/reports/1.html"));
   assert.equal(readFileSync("context/apps/news/reports/audio/1.mp3", "utf8"), "sample mp3");
   await news.close();
   process.env.AOA_NEWS = "off";
   process.env.AOA_WORDS = "on";
   const coach = await boot(t, "tui");
-  assert.match(await coach.run("thread"), /第 2\/2 题/);
+  assert.match(await coach.run("bot", "thread"), /第 2\/2 题/);
   assert.equal(readFileSync("context/apps/words/audio/apple.mp3", "utf8"), "apple audio");
   assert.equal(readFileSync("context/apps/words/last-prompt.md", "utf8"), "旧提示");
-  assert.match(await coach.run("goals", "G1"), /规划剩余 2\/2/);
+  assert.match(await coach.run("bot", "goal G1"), /规划剩余 2\/2/);
   const script = resolve("apps/words/tests/fixtures/pi.mjs");
   writeFileSync("pi", `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o700 });
   process.env.STUB_PI = "grade";
@@ -392,7 +393,7 @@ test("V2.1.1 旧库停用撤权、恢复第二题、交卷一次、重复迁移�
   process.env.AOA_NEWS = "on";
   for (let i = 0; i < 2; i++) {
     const both = await boot(t);
-    assert.ok((await both.run("identity")).includes(identity));
+    assert.ok((await both.run("bot", "identity")).includes(identity));
     await both.close();
     assert.equal(db.prepare("SELECT count(*) n FROM marks").get()?.n, 3);
     assert.equal(db.prepare("SELECT stage FROM progress WHERE word='apple'").get()?.stage, 2);
@@ -427,14 +428,14 @@ test("目标命令按已启用的应用补全，Words 试验已冻结，旧授�
   mkdirSync("context/apps/words", { recursive: true });
   renameSync("context/words.txt", "context/apps/words/words.txt");
   const complete = (host: Awaited<ReturnType<typeof boot>>, prefix: string) => {
-    const spec = host.commands.get("aoa:goals") as unknown as {
+    const spec = host.commands.get("aoa:bot") as unknown as {
       getArgumentCompletions(prefix: string): { value: string }[] | null;
     };
-    return spec.getArgumentCompletions(prefix)?.map((item) => item.value) ?? null;
+    return spec.getArgumentCompletions("goal " + prefix)?.map((item) => item.value.replace(/^goal /, "")) ?? null;
   };
   process.env.AOA_WORDS = process.env.AOA_NEWS = "on";
   const both = await boot(t);
-  await both.run("goals", "new 记住单词");
+  await both.run("bot", "goal new 记住单词");
   assert.deepEqual(complete(both, "grant G1"), ["grant G1 news"]);
   assert.deepEqual(complete(both, "grant G1 n"), ["grant G1 news"]);
   assert.equal(complete(both, "grant G1 news 7"), null);
@@ -452,7 +453,7 @@ test("目标命令按已启用的应用补全，Words 试验已冻结，旧授�
       VALUES(1,1,50,'apple','f',1,'saved');
   `);
   db.close();
-  assert.match(await both.run("goals", "history E1"), /看到水果就猜到了/);
+  assert.match(await both.run("bot", "goal history E1"), /看到水果就猜到了/);
   assert.deepEqual(complete(both, "ret"), ["retract "]);
   assert.equal(complete(both, "plan"), null);
   assert.deepEqual(complete(both, "revoke G1"), ["revoke G1 words"]);
@@ -462,8 +463,8 @@ test("目标命令按已启用的应用补全，Words 试验已冻结，旧授�
   assert.equal(complete(alone, "grant G1"), null);
   assert.deepEqual(complete(alone, "revoke G1"), ["revoke G1 words"]);
   assert.equal(complete(alone, "fe"), null);
-  assert.match(await alone.run("goals", "history E1"), /看到水果就猜到了.*启用 words/s);
-  assert.match(await alone.run("goals", "revoke G1 words"), /已撤回/);
+  assert.match(await alone.run("bot", "goal history E1"), /看到水果就猜到了.*启用 words/s);
+  assert.match(await alone.run("bot", "goal revoke G1 words"), /已撤回/);
 });
 
 test("Pi 扩展加载器与两个应用共享同一份宿主数据库句柄", async (t) => {
@@ -499,7 +500,7 @@ test("Pi 扩展加载器与两个应用共享同一份宿主数据库句柄", as
   });
   for (const start of handlers.get("session_start")!) await start({}, ctx);
   assert.deepEqual(notices, []);
-  for (const name of ["identity", "goals", "app", "news", "words"])
+  for (const name of ["bot", "alwayson", "agent", "help", "news", "words"])
     assert.ok(commands.has("aoa:" + name), name);
   const db = new DatabaseSync("context/memory.db", { readOnly: true });
   try {
@@ -530,16 +531,16 @@ for (const words of [false, true])
         if (!words)
           assert.doesNotMatch([...header, ...dashboard, ...footer].join(""), /Words|单词|教练|复习|\/quiz/);
       }
-      const apps = await h.run("app");
+      const apps = await h.run("help");
       assert.doesNotMatch(apps, /\/quiz|\/aoa:quiz/);
       assert.doesNotMatch(apps, /\/interest|\/reports|\/app open news/);
-      assert.equal(apps.includes("/aoa:words open"), words);
-      assert.equal(apps.includes("/aoa:news open"), news);
+      assert.equal(/aoa:words[^}]*open/.test(apps), words);
+      assert.equal(/aoa:news[^}]*open/.test(apps), news);
       process.env.AOA_WEB = "off";
-      assert.doesNotMatch(await h.run("app"), /words open|news open/);
+      assert.doesNotMatch(await h.run("help"), /· open/);
       if (news) assert.match(await h.run("news", "open"), /已关闭/);
       if (words) assert.match(await h.run("words", "open"), /已关闭/);
-      await h.run("thread", "new 聊天主题");
+      await h.run("bot", "thread new 聊天主题");
       assert.match(h.render(36, 18).footer.join(""), /输入 → 聊天.*聊天主题/);
     });
   }
@@ -554,14 +555,14 @@ test("答题时到达简报，控制台输入去向不变，回查任务不消�
   const quiz = enqueue(db, "words", { kind: "quiz", words: reviews(db), source: "command" });
   db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(quiz);
   mail(db, quiz, "quiz", "1 | 中译英 | 苹果 | 水果\n2 | 中译英 | 走 | 动词", "words");
-  await h.run("inbox", String(quiz));
+  await h.run("alwayson", "inbox " + String(quiz));
   const before = h.render(80).footer;
   assert.match(h.render(80).dashboard.join(""), new RegExp(`#${quiz}.*已完成`));
   assert.match(before.join(""), /输入 → 聊天/);
   const job = enqueue(db, "news", { kind: "news" });
   db.prepare("UPDATE inbox SET status='done' WHERE id=?").run(job);
   mail(db, job, "news", "简报", "news");
-  await h.run("inbox", `${job} log`);
+  await h.run("agent", `log ${job}`);
   assert.deepEqual(h.render(80).footer, before);
   assert.match(h.render(36, 18).dashboard.join(""), /Outbox 1 项未读/);
   for (const [width, height] of [
@@ -577,7 +578,7 @@ test("答题时到达简报，控制台输入去向不变，回查任务不消�
     assert.match(panel, /已完成/);
     assert.match(panel, /\/aoa:words open/);
     assert.match(panel, /\/aoa:news/);
-    assert.match(panel, /\/aoa:inbox/);
+    assert.match(panel, /alwayson inbox/);
     assert.ok(dashboard.length <= (height < 24 ? 7 : width >= 116 && height >= 30 ? 15 : 10), panel);
     assert.ok(
       [...dashboard, ...footer].every((line) => visibleWidth(line) <= width),
@@ -626,12 +627,12 @@ test("控制台只显示已启用应用的任务，窄屏优先显示审批操�
   updateJob(db, "words", visible, "waiting", null, Date.now());
   const hidden = enqueue(db, "news", { kind: "news" });
   updateJob(db, "news", hidden, "done", null, Date.now());
-  await h.run("heartbeat");
+  await h.run("alwayson", "heartbeat");
   for (const width of [36, 64, 80, 110, 160]) {
     const { dashboard, footer } = h.render(width, 18);
     const text = dashboard.join("\n");
-    assert.match(text, /1 项待审批.*\/aoa:inbox/);
-    assert.ok(text.includes(`/aoa:inbox ${visible}`));
+    assert.match(text, /1 项待审批.*alwayson inbox/);
+    assert.ok(text.includes(`inbox ${visible}`), text);
     assert.doesNotMatch(text, /news|\/app open/);
     assert.ok([...dashboard, ...footer].every((line) => visibleWidth(line) <= width));
   }
@@ -669,17 +670,17 @@ for (const words of [false, true])
         ...(words ? ["Words · 复习：每天 19:00", "Words · 闲聊：每 2 小时"] : []),
         ...(news ? ["News · 调研：运行 0 · 暂停 0"] : []),
       ];
-      const timer = await h.run("timer");
+      const timer = await h.run("alwayson", "timer");
       assert.deepEqual(lines(timer), timers.length ? timers : ["暂无启用的计划。"]);
       assert.equal(
         JSON.parse(timer).hint,
         [words && "/aoa:words open → 设置", news && "/aoa:news open → 定时计划"].filter(Boolean).join("    "),
       );
-      const pulse = lines(await h.run("heartbeat"));
+      const pulse = lines(await h.run("alwayson", "heartbeat"));
       for (const row of timers) assert.ok(pulse.includes("应用定时：" + row.replace("：", " · ")), row);
       assert.equal(pulse.some((row) => /应用定时.*已停用/.test(row)), !timers.length);
 
-      const permissions = JSON.parse(await h.run("permissions")) as Card;
+      const permissions = JSON.parse(await h.run("alwayson", "permission")) as Card;
       const labels = permissions.rows.filter((row) => !row.text).map((row) => row.label);
       assert.deepEqual(labels, [
         "本体权限边界",
@@ -688,11 +689,11 @@ for (const words of [false, true])
       ]);
       assert.equal(permissions.rows.some((row) => row.text === "delete_word"), words);
 
-      const saved = await h.run("memory", "set words.likes 大象");
+      const saved = await h.run("alwayson", "memory set words.likes 大象");
       assert.match(saved, words ? /已记住 words\.likes/ : /请先启用 words/);
-      assert.match(await h.run("memory", "set news.topic 蜜蜂"), news ? /没有可设置的偏好/ : /请先启用 news/);
-      await h.run("memory", "set hobby 观察蜜蜂");
-      assert.deepEqual(lines(await h.run("memory")), ["hobby：观察蜜蜂", ...(words ? ["words.likes：大象"] : [])]);
+      assert.match(await h.run("alwayson", "memory set news.topic 蜜蜂"), news ? /没有可设置的偏好/ : /请先启用 news/);
+      await h.run("alwayson", "memory set hobby 观察蜜蜂");
+      assert.deepEqual(lines(await h.run("alwayson", "memory")), ["hobby：观察蜜蜂", ...(words ? ["words.likes：大象"] : [])]);
     });
 
 test("第三方应用按契约提供提示词、子智能体、定时、权限、记忆、任务文案和启动检查，不改宿主", async (t) => {
@@ -739,16 +740,17 @@ test("第三方应用按契约提供提示词、子智能体、定时、权限�
   assert.equal(unreadable.stdout, preflight().stdout);
   writeFileSync("apps/garden/index.ts", code);
   const h = await boot(t, "tui");
-  assert.match(await h.run("app"), /三盆花/);
+  assert.match(await h.run("help"), /garden.*water/);
+  assert.match(await h.run("garden"), /三盆花/);
   assert.match(await h.run("agent"), /gardener.*园丁/);
   assert.match(await h.run("agent", "gardener model"), /rose/);
   assert.match(await h.run("agent", "main prompt"), /你也照看花园。\{植物名字\}/);
-  assert.deepEqual(lines(await h.run("timer")), ["花园 · 浇水：每天 08:00"]);
-  assert.match(await h.run("permissions"), /应用权限 · Garden.*只浇水/);
-  assert.match(await h.run("memory", "set garden.soil 偏酸"), /已记住/);
-  assert.match(await h.run("memory"), /garden\.soil.*偏酸/);
-  assert.match(await h.run("water", "月季"), /water #1/);
-  assert.match(await h.run("inbox"), /花园 → 浇水/);
+  assert.deepEqual(lines(await h.run("alwayson", "timer")), ["花园 · 浇水：每天 08:00"]);
+  assert.match(await h.run("alwayson", "permission"), /应用权限 · Garden.*只浇水/);
+  assert.match(await h.run("alwayson", "memory set garden.soil 偏酸"), /已记住/);
+  assert.match(await h.run("alwayson", "memory"), /garden\.soil.*偏酸/);
+  assert.match(await h.run("garden", "water 月季"), /water #1/);
+  assert.match(await h.run("alwayson", "inbox"), /花园 → 浇水/);
 });
 
 test("应用关闭时直接抛错也以 Promise 返回，不打断其他应用收尾", async (t) => {

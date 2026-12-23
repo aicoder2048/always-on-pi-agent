@@ -1,6 +1,6 @@
 # 安装一个受信任的应用
 
-宿主按 [installed.json](installed.json) 中的 `enabled` 决定默认启动哪些应用。`just apps add|remove <标识>` 把本机选择存入 Git 忽略的 `context/apps.json`，由 `just aoa` 读取。环境变量 `AOA_<大写标识>=on|off` 优先于两者。缺少入口时，`/aoa:app` 显示未安装。退出 Pi 后再停用或移走应用，保留 `context/`。
+宿主按 [installed.json](installed.json) 中的 `enabled` 决定默认启动哪些应用。`just apps add|remove <标识>` 把本机选择存入 Git 忽略的 `context/apps.json`，由 `just aoa` 读取。环境变量 `AOA_<大写标识>=on|off` 优先于两者。缺少入口时，`just apps list` 显示未安装。退出 Pi 后再停用或移走应用，保留 `context/`。
 
 ## 固定回执示例
 
@@ -32,15 +32,15 @@ export const tasks = { greet: () => "固定回执" };
 
 这份示例、完整的[示例应用](../tests/fixtures/atlas/index.ts)和守门测试用 `just verify-plugins` 验证。
 
-重启后在控制台或 `/aoa:app` 查看摘要，输入 `/aoa:hello`，稍等一秒用 `/aoa:inbox 任务号` 读取回执。[集成测试](../tests/app-boundaries.test.ts) 会在副本中自动完成这一步，另测重复命令和越权声明。应用启动失败时只停用它自己，用 `/aoa:app` 或 `/aoa:<标识>` 看原因，数据不变，修好后重启。
+重启后在控制台查看摘要，输入 `/aoa:hello`，稍等一秒用 `/aoa:alwayson inbox 任务号` 读取回执。[集成测试](../tests/app-boundaries.test.ts) 会在副本中自动完成这一步，另测重复命令和越权声明。应用启动失败时只停用它自己，用 `/aoa:help` 或 `/aoa:<标识>` 看原因，数据不变，修好后重启。
 
-控制台接受纯文本摘要，或返回 `{ text, shortcuts, timers }`。例如 `{ text: "问候服务准备就绪", shortcuts: ["/aoa:hello"] }`。快捷命令必须由该应用注册，省略时取前两条。应用自行管理定时器时，可通过 `timers: { active, paused }` 补充宿主未统计的数量。
+控制台接受纯文本摘要，或返回 `{ text, shortcuts, timers }`。例如 `{ text: "问候服务准备就绪", shortcuts: ["/aoa:hello"] }`。快捷命令必须以 `/aoa:<标识>` 开头，省略时取入口和第一个命令。应用自行管理定时器时，可通过 `timers: { active, paused }` 补充宿主未统计的数量。
 
 ## 数据和能力
 
 - `version` 为正整数。普通应用通过 [AppApi](../runtime/capabilities.ts) 使用 `jobs` 的 `submit`、`mail` 的 `take`、`storage` 的 `get/put` 和 `files` 的 `read`。文件路径相对 `context/apps/<id>/`。
 - 可选的 `summary` 返回简短文字，可按已获能力调用 `get` 和 `read`。宿主会在刷新时调用它，避免写入或发起任务。
-- 任务只接收本次输入和取消信号。宿主在任务仍有效时提交结果。命令需声明 `tui`，由宿主统一登记为 `/aoa:` 加上命令名。没有与应用同名的命令时，宿主自动登记 `/aoa:<标识>` 查看统计，加 `open` 打开网页。Telegram 的私聊与管理权限需要专门接入，登记命令不会自动对外开放。
+- 任务只接收本次输入和取消信号。宿主在任务仍有效时提交结果。命令需声明 `tui`。每个应用只有一个入口 `/aoa:<标识>`：不带参数查看统计，加 `open` 打开网页，加任务号打开结果。`commands` 中的其他名字写在标识后面，例如 `/aoa:hello again`。与标识同名的命令自己处理全部参数。标识不能与宿主的 `bot`、`alwayson`、`agent`、`help` 重名。Telegram 的私聊与管理权限需要专门接入，登记命令不会自动对外开放。
 - 能力 `database` 提供限定到本应用的数据库句柄，用来管理自己的表。[Words](words/README.md) 与 [News](news/README.md) 用它完成旧表迁移和事务。所有应用共用一个进程和 `context/memory.db`，只安装受信任的代码。依赖检查和应用接口提供逻辑隔离，无法沙箱化任意 Node.js 代码。
 
 [内置应用的课堂操作](../docs/v2.1.5-quickstart.md)
@@ -73,17 +73,17 @@ export function start({ api }: AppHost): AppRuntime {
 |---|---|
 | `prompt()` | 主智能体的系统提示词。占位符由应用自己填好 |
 | `agents(mainModel)` | `/aoa:agent` 与控制台 |
-| `timers()` | `/aoa:timer`、`/aoa:heartbeat`、Telegram 定时概览。只作展示，计时由应用在 `poll()` 中处理 |
-| `permissions()` | `/aoa:permissions`。省略时列出声明的能力 |
-| `notes` | `/aoa:memory`。用 `/aoa:memory set hello.tone 活泼` 修改 |
+| `timers()` | `/aoa:alwayson timer`、`/aoa:alwayson heartbeat`、Telegram 定时概览。只作展示，计时由应用在 `poll()` 中处理 |
+| `permissions()` | `/aoa:alwayson permission`。省略时列出声明的能力 |
+| `notes` | `/aoa:alwayson memory`。用 `/aoa:alwayson memory set hello.tone 活泼` 修改 |
 | `run(command, args)` | `commands` 中只写 `{ description }` 的命令，启动后由它处理 |
 | `stats()` | `/aoa:<标识>`。返回文字或卡片，要自己画时返回 `{ app, view }` 并导出 `render(view, theme, width)` |
 | `command(args)`、`usage` | `/aoa:<标识> 参数`。不认识时返回 undefined，宿主按 `usage` 说明用法。不带参数、`open` 和任务号由宿主处理 |
-| `stop(job)` | `/aoa:inbox 任务号 stop`，省略时提示不能中途停止 |
+| `stop(job)` | `/aoa:alwayson inbox stop 任务号`，省略时提示不能中途停止 |
 | `status()` | 控制台状态与会话清单，用于正在占用用户的长过程，如「网页练习中」 |
 | `poll()`、`close()` | 宿主每次轮询时调用，上一次未结束则跳过，报错只提示。退出时等待 `close()` 收尾 |
 
-模块还可导出 `jobLabels`（Inbox 中的任务来源，键为 `种类` 或 `种类:来源`）和 `preflight()`（启动前检查，`just aoa` 和宿主各调用一次，此时没有数据库。抛错只停用这个应用，原因写在启动提示和 `/aoa:app`，数据不变）。
+模块还可导出 `jobLabels`（Inbox 中的任务来源，键为 `种类` 或 `种类:来源`）和 `preflight()`（启动前检查，`just aoa` 和宿主各调用一次，此时没有数据库。抛错只停用这个应用，原因写在启动提示和 `/aoa:help`，数据不变）。
 
 应用引用宿主代码只能经过 [app-api.ts](../runtime/app-api.ts)，仅类型引用也一样。`transaction`、`connection` 等数据库函数只能在应用自己的 `database/` 目录里使用。宿主不引用任何应用。这几条由[依赖测试](../tests/dependencies.test.ts)检查。
 
@@ -104,7 +104,7 @@ export function start({ api }: AppHost): AppRuntime {
 | `database` | `host.db`，管理自己的表 |
 | `sessions` | `host.sessions`，把任务和输出归到主会话。它能操作任何会话，只准给确实需要的应用 |
 
-任务要审批时，`decided(job, approve)` 可在批准或拒绝后收尾。结果未知的任务由 `/aoa:inbox resolve` 核对，默认由宿主处理，应用可用 `resolve(job)` 接管。
+任务要审批时，`decided(job, approve)` 可在批准或拒绝后收尾。结果未知的任务由 `/aoa:alwayson inbox resolve` 核对，默认由宿主处理，应用可用 `resolve(job)` 接管。
 
 ### 主动送达
 

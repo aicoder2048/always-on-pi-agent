@@ -84,7 +84,7 @@ export function agents(store: NewsStore, mainModel: string): SubAgentSpec[] {
       contextHint: "联网检索由宿主代码执行；模型仅基于传入材料做受限 JSON 拓展与撰写。",
       toolsSummary: "无（受限 JSON）",
       toolsRows: toolRows,
-      toolsHint: "/aoa:goals 查看 News 授权额度    /aoa:news open 查看调研详情",
+      toolsHint: "/aoa:bot goal 查看 News 授权额度    /aoa:news open 查看调研详情",
     },
   ];
 }

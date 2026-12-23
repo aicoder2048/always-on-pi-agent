@@ -1,9 +1,7 @@
 import { CustomEditor } from "@earendil-works/pi-coding-agent";
 
-const core = String.raw`agent(?: (?:main|worker))?|goals(?: (?:pause|resume|cancel|grant|revoke|accept|reject))?|memory|thread|inbox|approvals(?: (?:approve|deny))?|outbox`;
-
 type EditorOptions = ConstructorParameters<typeof CustomEditor>[3] & {
-  /** 有参数可补全的应用命令，不含 `/aoa:`。 */
+  /** 有参数可补全的一级命令，不含 `/aoa:`。 */
   completing?(): readonly string[];
 };
 
@@ -25,7 +23,8 @@ export class CommandEditor extends CustomEditor {
 
     const text = this.getText();
     if (text === before || this.getCursor().col !== text.length) return;
-    const names = [core, ...this.#completing()].join("|");
-    if (new RegExp(`^/aoa:(?:${names}) $`).test(text)) this["tryTriggerAutocomplete"]();
+    // 每打完一级就列出下一级，最多三级。
+    const names = this.#completing().join("|");
+    if (names && new RegExp(`^/aoa:(?:${names})(?: [\\w-]+){0,2} $`).test(text)) this["tryTriggerAutocomplete"]();
   }
 }

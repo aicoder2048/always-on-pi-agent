@@ -255,7 +255,7 @@ export function showReport(db: DB, job: number, exportFile: boolean) {
     pick?.kind === "terms" && `搜索词 · ${pick.terms.join("、")} · ${pick.why}`,
     pick && pick.kind !== "wait" && pick.kind !== "terms" && `模型选题依据 · ${pick.why} · ${pick.leads.join("、")}`,
     r.reason,
-    r.outcome === "unknown" && `请核对 /aoa:inbox ${job} 后输入 /aoa:inbox resolve ${job} confirm`,
+    r.outcome === "unknown" && `请核对 /aoa:alwayson inbox ${job} 后输入 /aoa:alwayson inbox resolve ${job} confirm`,
     r.report && `报告\n${r.body}`,
     ...sources.map(
       (s) =>

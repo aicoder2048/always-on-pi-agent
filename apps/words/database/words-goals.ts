@@ -147,7 +147,7 @@ function rights(db: DB, id: number) {
 
 function grant(db: DB, id: number, args: string[]) {
   if (args.length !== 2 || !args.every((a) => /^[1-9]\d{0,3}$/.test(a)))
-    throw new Error("用法 /aoa:goals grant G1 words 有效天数 规划次数（均为 1 到 9999 的整数）");
+    throw new Error("用法 /aoa:bot goal grant G1 words 有效天数 规划次数（均为 1 到 9999 的整数）");
   const [days, calls] = args.map(Number);
   const expires = Date.now() + days * 86400000;
   addGrant(db, { goal: id, app: "words", action: "reduceHint", scope: "due-review", expires, calls });
@@ -219,7 +219,7 @@ function revise(db: DB, f: Feedback, correction?: string) {
     decide(db, dependent, "cancel", ["confirm"]);
   log(db, f.goal, "用户", `撤回 E${f.id} 的依据`);
   return next
-    ? `已撤回旧推断。新反馈 E${next} 已保存，/aoa:goals plan E${next} 申请规划。`
+    ? `已撤回旧推断。新反馈 E${next} 已保存，/aoa:bot goal plan E${next} 申请规划。`
     : "已删除反馈原话，停止使用对应推断。";
 }
 
@@ -538,7 +538,7 @@ function details(db: DB, g: Goal, frozen: boolean) {
       `停止条件 · ${p.stop_when}，最多一次`,
     );
     if (p.quiz) lines.push(`出题 #${p.quiz}${p.grade ? " · 批改 #" + p.grade : ""}`);
-    if (p.state === "unknown") lines.push(`核对后 /aoa:goals resolve E${g.source} confirm`);
+    if (p.state === "unknown") lines.push(`核对后 /aoa:bot goal resolve E${g.source} confirm`);
   } else {
     for (const f of feedbacks)
       lines.push(`E${f.id} · 批改 #${f.grade} · ${f.word} · ${phases[f.phase]}`);
@@ -559,7 +559,7 @@ function history(db: DB, id: number, frozen = false) {
   if (f.revision) lines.push(`修订自 E${f.revision}`);
   const next = db.prepare("SELECT id FROM goal_feedback WHERE revision=?").get(f.id);
   if (next) lines.push(`已修订为 E${next.id}`);
-  if (f.phase === "saved" && !frozen) lines.push(`核对授权、目标和 Words 后，用 /aoa:goals plan E${f.id} 规划。`);
+  if (f.phase === "saved" && !frozen) lines.push(`核对授权、目标和 Words 后，用 /aoa:bot goal plan E${f.id} 规划。`);
   const g = db.prepare("SELECT * FROM goals WHERE source=?").get(f.id) as Goal | undefined;
   if (g) lines.push(`智能体推断 · ${brief(g)}`);
   const p = db.prepare("SELECT * FROM goal_plans WHERE child=?").get(g?.id ?? null);
@@ -593,11 +593,11 @@ function history(db: DB, id: number, frozen = false) {
     }
   }
   if (p?.state === "unknown" || f.phase === "unknown")
-    lines.push(`核对后 /aoa:goals resolve E${f.id} confirm，额度按已用计，不会重试。`);
+    lines.push(`核对后 /aoa:bot goal resolve E${f.id} confirm，额度按已用计，不会重试。`);
   return lines.join("\n");
 }
 
-const usage = `/aoa:goals plan E1 · /aoa:goals correct E1 更正内容 · /aoa:goals retract E1 confirm`;
+const usage = `/aoa:bot goal plan E1 · /aoa:bot goal correct E1 更正内容 · /aoa:bot goal retract E1 confirm`;
 
 async function act(db: DB, action: string, id: number, rest: string[], planner?: Planner) {
   const f = feedback(db, id);
@@ -613,7 +613,7 @@ async function act(db: DB, action: string, id: number, rest: string[], planner?:
 async function receive(db: DB, args: string[], planner?: Planner) {
   const [ref, job, ...text] = args;
   if (!/^G\d+$/i.test(ref) || !/^#?\d+$/.test(job) || text.length < 2)
-    throw new Error("用法 /aoa:goals feedback words G1 批改编号 单词 反馈");
+    throw new Error("用法 /aoa:bot goal feedback words G1 批改编号 单词 反馈");
   const grade = Number(job.replace("#", ""));
   const saved = transaction(db, () => save(db, Number(ref.slice(1)), grade, text.join(" ")));
   return plan(db, saved, planner);

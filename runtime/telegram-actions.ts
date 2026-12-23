@@ -7,6 +7,7 @@ import type {
   TelegramMessagePayload,
 } from "../channels/telegram/index.ts";
 import { agentName } from "../core/config.ts";
+import { menu } from "./commands.ts";
 import { appName } from "./registry.ts";
 
 export type IntentSource = "slash" | "nl-rule" | "nl-llm" | "callback" | "confirm" | "chat" | "blocked";
@@ -265,7 +266,9 @@ export class TelegramActionRegistry {
     }
 
     const lines: string[] = [];
-    lines.push(`🕊️ ${agentName} · /status · /inbox · /inbox 335 · /goals · /apps · /timers · /identity`);
+    lines.push(`🕊️ ${agentName} · 命令`);
+    const core = menu().map(({ name, about, next }) => `/${name} ${about}\n    ${next.join(" · ")}`);
+    lines.push(...core.slice(0, -1));
 
     for (const [app, actions] of byApp.entries()) {
       if (app === "core") continue;
@@ -280,6 +283,8 @@ export class TelegramActionRegistry {
       }
     }
 
+    lines.push(core.at(-1)!); // help 放在最后
+
     const nlExamples: string[] = ["「状态怎么样」", "「有什么待审批」"];
     for (const [app, actions] of byApp.entries()) {
       if (app === "core") continue;
@@ -288,10 +293,10 @@ export class TelegramActionRegistry {
     }
     lines.push(`💬 可直接用自然语言：${nlExamples.slice(0, 4).join("、")}`);
     if (options.hasChat) lines.push("直接发文字与我聊天（独立远程会话，不开放工具）。");
-    lines.push("🔒 批准/拒绝工具与长期授权仅限本机终端（/aoa:inbox、/aoa:goals）。");
+    lines.push("🔒 审批、授权、修改目标和记忆、切换话题，请在本机做。");
 
     const row1: TelegramInlineButton[] = [
-      { text: "📊 系统状态", callback_data: "cb:run:core.status" },
+      { text: "📊 系统状态", callback_data: "cb:run:core.alwayson" },
       { text: "📋 任务 / 审批", callback_data: "cb:run:core.inbox" },
     ];
     const row2: TelegramInlineButton[] = [];

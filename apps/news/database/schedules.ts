@@ -48,7 +48,7 @@ export function advanceSchedules(db: DB, grant: number, time: number) {
   return latest;
 }
 
-const help = `先在本机用 /aoa:goals grant G1 news 7 3 1 flex 授权，自定义时段共享该授权的总轮数。
+const help = `先在本机用 /aoa:bot goal grant G1 news 7 3 1 flex 授权，自定义时段共享该授权的总轮数。
 news timers [G1] daily 08:00,17:00 · weekdays 08:00-17:00 30m · weekends 10:00 · mon,wed,fri 09:00 · every 2h
 news timers list [页] · pause|resume|remove 编号`;
 

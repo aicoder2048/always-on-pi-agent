@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { test } from "node:test";
-import { workspace } from "./host-fixture.ts";
+import { nextMail, workspace } from "./host-fixture.ts";
 
 // 一个测试用应用用到契约里的每个接口，宿主代码零改动。
 const garden = {
@@ -59,24 +59,24 @@ test("第三方应用提供统计、网页、未读卡片、目标和 Telegram�
   const h = await c.boot();
   assert.match(c.notices.join("\n"), /站点 mac\.example\.ts\.net/);
   assert.match(await h.command("garden"), /花园统计.*三盆花 · Telegram/);
-  assert.match(await h.command("app"), /三盆花.*\/aoa:garden open/s);
+  assert.match(await h.command("help"), /\/aoa:garden.*open · water/);
   const page = await h.browser("garden");
   assert.deepEqual(await page.state(), { plants: 3 });
   assert.equal(await page.act("prune", "rose", {}, "1"), "做了 prune");
 
-  assert.match(await h.command("water", "月季"), /任务 #1/);
+  assert.match(await h.command("garden", "water 月季"), /任务 #1/);
   await c.until(() => assert.equal(c.count("outbox WHERE status='unread'"), 1));
   for (let i = 0; i < 3; i++) await c.until(() => {});
   assert.equal(c.count("outbox WHERE status='unread'"), 1);
   assert.deepEqual(c.sent, []);
-  assert.match(await h.command("outbox", "list"), /花园日志.*浇了 月季/);
-  assert.match(await h.command("outbox"), /花园 #1.*浇了 月季.*true/);
+  assert.match(await h.command("alwayson", "outbox"), /花园日志.*浇了 月季/);
+  assert.match(await h.command("alwayson", nextMail(c.db)), /花园 #1.*浇了 月季.*true/);
   assert.equal(c.count("outbox WHERE status='unread'"), 0);
 
-  await h.command("goals", "new 种花");
+  await h.command("bot", "goal new 种花");
   assert.match(c.notices.at(-1)!, /目标变了/);
-  assert.match(await h.command("goals", "G1"), /花园随时可以帮忙/);
-  await h.command("goals", "pause G1");
+  assert.match(await h.command("bot", "goal G1"), /花园随时可以帮忙/);
+  await h.command("bot", "goal pause G1");
   const stored = (key: string) =>
     c.db.prepare("SELECT value FROM app_records WHERE app='garden' AND key=?").get(key)?.value;
   assert.equal(stored("goal"), "1pause");
@@ -87,7 +87,7 @@ test("第三方应用提供统计、网页、未读卡片、目标和 Telegram�
   c.telegram(5, "/bloom");
   await c.until(() => assert.deepEqual(c.sent, ["开花了"]));
   c.telegram(6, "看看进度");
-  await c.until(() => assert.match(c.sent[1] ?? "", /1\. 花期（\/bloom）\n2\. .*（\/inbox）/));
+  await c.until(() => assert.match(c.sent[1] ?? "", /1\. 花期（\/bloom）\n2\. .*（\/alwayson inbox）/));
   c.telegram(7, "取消");
   c.telegram(8, "帮我撤回 garden");
   await c.until(() => assert.match(c.sent[3] ?? "", /仅限本机终端执行/));
@@ -96,14 +96,14 @@ test("第三方应用提供统计、网页、未读卡片、目标和 Telegram�
 test("第三方应用的任务中断后结果未知，可由人核对结束", async (t) => {
   const c = workspace(t, { AOA_WORDS: "off" }, { garden });
   const first = await c.boot();
-  await first.command("water", "月季");
+  await first.command("garden", "water 月季");
   await first.close();
   c.db.exec("UPDATE inbox SET status='running'");
   const h = await c.boot();
   assert.equal(c.db.prepare("SELECT status FROM inbox").get()?.status, "unknown");
-  assert.match(await h.command("inbox", "resolve 1 confirm"), /已核对，不再重试/);
-  assert.match(await h.command("inbox", "resolve 1 confirm"), /没有这项待核对的操作/);
-  assert.match(await h.command("inbox", "resolve 9 confirm"), /没有这项待核对的操作/);
+  assert.match(await h.command("alwayson", "inbox resolve 1 confirm"), /已核对，不再重试/);
+  assert.match(await h.command("alwayson", "inbox resolve 1 confirm"), /没有这项待核对的操作/);
+  assert.match(await h.command("alwayson", "inbox resolve 9 confirm"), /没有这项待核对的操作/);
   assert.equal(c.db.prepare("SELECT status FROM inbox").get()?.status, "failed");
 });
 
@@ -150,7 +150,7 @@ const diary = {
           return job ? { text: "写日记中", session: sessions.sm.lookup("job:" + job), detail: "第 1 页" } : undefined;
         },
         mail: {
-          describe: ({ body }) => ({ text: "日记", later: body.includes("草稿") }),
+          describe: ({ body }) => ({ text: "日记", detail: body }),
           session: ({ job_id }) => sessions.sm.lookup("job:" + job_id),
           open(mail) {
             sessions.sm.accept({ id: sessions.sm.lookup("job:" + mail.job_id)!, key: "diary:" + mail.id, kind: "context", text: mail.body });
@@ -171,15 +171,14 @@ const diary = {
 test("第三方应用给主智能体工具、把任务归到会话、接管未读和审批回执，自带统计画面", async (t) => {
   const c = workspace(t, { AOA_WORDS: "off" }, { diary });
   const h = await c.boot();
-  await h.command("thread", "new 日常");
+  await h.command("bot", "thread new 日常");
   c.replies.push({ tool: "write_diary", args: { text: "草稿" } }, { tool: "write_diary", args: { text: "急事" } }, "记下了");
   h.input("写日记");
   await c.until(() => assert.match(c.log.join("\n"), /日记本 · 写好了 急事/));
   assert.deepEqual(c.requests[0].tools?.map((tool) => tool.function.name), ["write_diary"]);
   assert.match(JSON.stringify(c.requests[0]), /你会写日记/);
   assert.match(await h.command("agent", "main tools"), /write_diary.*记一篇日记/);
-  assert.match(await h.command("app"), /day 终端/);
-  const threads = await h.command("thread");
+  const threads = await h.command("bot", "thread");
   assert.match(threads, /日常.*1 项未读 · 第 1 页/);
   const stats = JSON.parse(await h.command("diary"));
   assert.deepEqual(c.render(stats, 60), ["共 2 篇 · 宽 60"]);
@@ -188,21 +187,22 @@ test("第三方应用给主智能体工具、把任务归到会话、接管未�
 
   const late = c.db.prepare("SELECT id FROM outbox WHERE status='unread'").get()!.id;
   c.db.exec(`INSERT INTO inbox(app,kind,payload,status,created,updated) VALUES('diary','page','{}','done',1,1)`);
-  c.db.exec(`INSERT INTO outbox(app,job_id,kind,body,status,created) VALUES('diary',1,'page','后来的','unread',1)`);
-  await h.command("outbox");
+  c.db.exec(`INSERT INTO outbox(app,job_id,kind,body,status,created) VALUES('diary',3,'page','后来的','unread',1)`);
+  c.db.exec("INSERT INTO sm_refs VALUES('job:3',(SELECT session_id FROM sm_refs WHERE ref='job:1'))");
+  await h.command("alwayson", "outbox 3");
   assert.match(c.log.at(-1)!, /后来的/);
   assert.equal(c.db.prepare("SELECT status FROM outbox WHERE id=?").get(late)?.status, "unread");
 
   c.db.exec(`UPDATE inbox SET status='waiting',pending_action='{"tool":"burn","input":{}}' WHERE id IN (1,2)`);
-  assert.match(await h.command("approvals", "approve 1"), /日记 #1 准了/);
-  assert.match(await h.command("approvals", "deny 2"), /日记 #2 不写了/);
+  assert.match(await h.command("alwayson", "inbox approve 1"), /日记 #1 准了/);
+  assert.match(await h.command("alwayson", "inbox deny 2"), /日记 #2 不写了/);
   assert.equal(c.db.prepare("SELECT status FROM inbox WHERE id=2").get()?.status, "denied");
 });
 
 test("应用停用后，它接手过的会话标为只读，中断的运行说明已建任务", async (t) => {
   const c = workspace(t, { AOA_WORDS: "off" }, { diary });
   let h = await c.boot();
-  await h.command("thread", "new 日常");
+  await h.command("bot", "thread new 日常");
   c.replies.push({ tool: "write_diary", args: { text: "一" } }, { hang: true });
   h.input("写日记");
   await c.until(() => assert.equal(c.requests.length, 2));
@@ -213,7 +213,7 @@ test("应用停用后，它接手过的会话标为只读，中断的运行说�
   process.env.AOA_DIARY = "off";
   h = await c.boot();
   assert.match(c.log.join("\n"), /Diary 已停用/);
-  assert.match(await h.command("thread"), /Diary 已停用 · 只读/);
+  assert.match(await h.command("bot", "thread"), /Diary 已停用 · 只读/);
 });
 
 test("实际工具与登记不一致，或提示词读不出，只让这个应用本次缺席，聊天照常", async (t) => {

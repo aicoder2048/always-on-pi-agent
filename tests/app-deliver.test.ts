@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { test, type TestContext } from "node:test";
 import { enqueue, mail } from "../runtime/db.ts";
-import { workspace } from "./host-fixture.ts";
+import { nextMail, workspace } from "./host-fixture.ts";
 
 const source = `
   export const start = () => ({
@@ -73,7 +73,7 @@ test("没有获准主动送达时只增加未读", async (t) => {
   assert.equal(c.shown("该吃药了"), 0);
   assert.equal(c.count("outbox WHERE status='unread'"), 1);
   assert.deepEqual(c.sent, []);
-  assert.match(await h.command("outbox"), /该吃药了/);
+  assert.match(await h.command("alwayson", nextMail(c.db)), /该吃药了/);
 });
 
 test("渠道关掉 notify 时，获准主动送达也不往 Telegram 推", async (t) => {

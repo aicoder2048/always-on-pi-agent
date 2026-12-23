@@ -4,14 +4,15 @@ import type { AppRuntime, AppSessions, HostContext, LiveApp } from "./app-api.ts
 import { openIdentity } from "../core/identity.ts";
 import {
   goalsCommand,
+  goalsView,
   goalSummary,
   goalUsages,
   grantedApps,
-  history,
   installGoals,
   evidenceActions,
   forgetGoalApp,
 } from "../core/goals.ts";
+import { children, displayText, hostCommands, menu, groups, usageOf, versionText } from "./commands.ts";
 import { inboxItem, inboxItems, taskNumber, type InboxItem } from "./inbox.ts";
 import { heartbeatMs, heartbeatCard, setHeartbeatState } from "./heartbeat.ts";
 import { notes, remember } from "../core/notes.ts";
@@ -26,8 +27,8 @@ import { type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-cod
 import { Text } from "@earendil-works/pi-tui";
 import { agentName, checkRetired, configureIdentity } from "../core/config.ts";
 import { CommandEditor } from "../channels/tui/command-editor.ts";
-import { agentCard, completeAgent, inspectCommand, listAgents, toolNames } from "../core/agent.ts";
-import { clean, renderCard, type Card } from "../channels/tui/cards.ts";
+import { agentCard, completeAgent, listAgents, toolNames } from "../core/agent.ts";
+import { clean, renderCard, type Card, type Row } from "../channels/tui/cards.ts";
 import {
   consoleSnapshot,
   renderConsoleHeader,
@@ -37,7 +38,6 @@ import {
 } from "../channels/tui/console.ts";
 import { openInspector } from "../channels/tui/inspector.ts";
 import {
-  appHubCard,
   appStatsCard,
   approvalsCard,
   callAuditCard,
@@ -181,7 +181,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       pillars: {
         model,
         prompt: `身份 v${workspace.identity.version.slice(0, 8)}`,
-        context: session.startsWith("/aoa:thread") ? "新会话待启" : session,
+        context: session.startsWith("/aoa:bot thread") ? "新会话待启" : session,
         tools: toolNames(live) || "无工具",
         roles: agents.map((a) => a.id).join(" + "),
       },
@@ -395,15 +395,8 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
           onReady(config) {
             each((app) => app.channelReady?.(config));
           },
-          identity: workspace.identity,
-          summaries: () =>
-            appViews().map((app) => ({
-              id: app.id,
-              text: typeof app.summary === "string" ? app.summary : app.summary.text,
-            })),
-          timers,
-          model: () => host.model(),
           stop: stopJob,
+          view,
         });
       }
       if (ctx.mode === "tui" && process.env.AOA_WEB !== "off") {
@@ -488,18 +481,12 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     if (ready && event.name && notes(db).name !== event.name) remember(db, "name", event.name);
   });
   function keepHost() {
-    ctx.ui.notify("请用 /aoa:thread new 或 /aoa:thread open 编号 切换会话。", "warning");
+    ctx.ui.notify("请用 /aoa:bot thread new 或 /aoa:bot thread 编号 切换会话。", "warning");
     return { cancel: true };
   }
   pi.on("session_before_switch", keepHost);
   pi.on("session_before_fork", keepHost);
   pi.on("session_before_tree", keepHost);
-  command(
-    "thread",
-    "[机制] 会话管理 · new 新建 · open 切换 · stop 停止 · resolve 确认中断",
-    (args) => host.thread(args),
-    (prefix) => (ready ? host.completeThread(prefix) : null),
-  );
   function input(text: string) {
     if (!ready) return true;
     try {
@@ -539,80 +526,6 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       handler,
     });
   }
-  command("identity", "[本体] 查看本地身份、使命原则、登记版本与目标摘要", () =>
-    identityCard({
-      identity: workspace.identity,
-      lastBeat,
-      goals: goalSummary(db),
-      nickname: notes(db).name,
-      activeGrants: activeGrantsCount(),
-    }),
-  );
-  command(
-    "goals",
-    "[本体] 长期目标与授权 · new / pause / resume / cancel / history · grant G1 应用 / revoke G1 应用",
-    async (args) => {
-      const events = /^history(?:\s+(.+))?$/.exec(args);
-      if (events) return formatGoalsCard(history(db, events[1] ?? ""), args);
-      const work = goalsCommand(db, args);
-      pending.add(work);
-      try {
-        each((app) => app.goalsChanged?.());
-        return formatGoalsCard(await work, args);
-      } finally {
-        pending.delete(work);
-      }
-    },
-    (prefix) => {
-      const rows = ready
-        ? (db.prepare("SELECT id, objective, state FROM goals ORDER BY id DESC LIMIT 12").all() as {
-            id: number;
-            objective: string;
-            state: string;
-          }[])
-        : [];
-      const refVerbs = ["pause", "resume", "cancel", "grant", "revoke", "accept", "reject"];
-      const trimmed = prefix.trimStart();
-      const [firstWord, secondWord, target = "", ...more] = trimmed.split(/\s+/);
-      if (trimmed.includes(" ") && refVerbs.includes(firstWord)) {
-        if (more.length) return null;
-        const argPrefix = (secondWord ?? "").toUpperCase();
-        const usages = firstWord === "grant" ? goalUsages(db, "grant") : [];
-        const items = rows.flatMap((row) => {
-          const ref = "G" + row.id;
-          if (!ref.startsWith(argPrefix)) return [];
-          const targets =
-            firstWord === "grant"
-              ? usages.map(({ app, usage }) => ({ app, text: usage }))
-              : firstWord === "revoke"
-                ? grantedApps(db, row.id).map((app) => ({ app, text: `撤回 ${app} 授权` }))
-                : [{ app: "", text: "" }];
-          return targets.filter(({ app }) => app.startsWith(target.toLowerCase())).map(({ app, text }) => ({
-            value: [firstWord, ref, app].filter(Boolean).join(" "),
-            label: [ref, app].filter(Boolean).join(" "),
-            description: [text, row.objective].filter(Boolean).join(" · "),
-          }));
-        });
-        return items.length ? items : null;
-      }
-      const base = [
-        "new ",
-        "history",
-        ...rows.map((r) => "G" + r.id),
-        "pause ",
-        "resume ",
-        "cancel ",
-        "grant ",
-        "revoke ",
-        "accept ",
-        "reject ",
-        ...(ready ? goalUsages(db, "feedback").map(({ app }) => `feedback ${app} `) : []),
-        ...(ready ? evidenceActions(db).map((action) => action + " ") : []),
-      ];
-      return complete(base, prefix);
-    },
-  );
-  command("heartbeat", "[本体] 心跳概览 · 活性、频率与超时规则", () => heartbeatCard(db, Date.now(), timers()));
   async function openWeb(id: string) {
     const entry = installed().find((entry) => entry.id === id);
     if (!entry?.available) return id + " 未安装。";
@@ -630,15 +543,6 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       return;
     }
   }
-  command("app", "[应用] 查看安装状态、渠道连接、应用统计和网页入口", () => {
-    const views = new Map(appViews().map((app) => [app.id, app]));
-    return appHubCard({
-      agentName,
-      telegram: telegram?.status() ?? "Telegram 已关闭",
-      entries: entryViews(),
-      views,
-    });
-  });
   function waitingApprovals() {
     return db
       .prepare("SELECT id, app, kind, pending_action FROM inbox WHERE status='waiting' ORDER BY id")
@@ -669,200 +573,349 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     const result = host.result(id);
     return result ? result.view : jobCard({ ...job, origin: jobOrigin(job) }, appName(job.app));
   }
-  /** 旧命令保留一个版本，照常执行并提示新写法。 */
-  const renamed = (text: string) => ctx.ui.notify(`以后可用 /aoa:${text}`, "info");
-  command("permissions", "[机制] 查看主 Agent 与已启用应用的工具权限边界", () => {
-    const waitingCount = waitingApprovals().length;
-    const appSections = live.flatMap(({ id, permissions }) =>
-      permissions ? [{ title: "应用权限 · " + appName(id), rows: permissions() }] : [],
-    );
+  function permissions() {
     const tools = toolNames(live);
     return hostPermissionsCard({
       mainTools: tools ? `${tools}（仅派单至 Inbox）` : "主 Agent 无工具。应用工具已停用，原审批保留。",
-      waitingCount,
-      appSections,
+      waitingCount: waitingApprovals().length,
+      appSections: live.flatMap(({ id, permissions }) =>
+        permissions ? [{ title: "应用权限 · " + appName(id), rows: permissions() }] : [],
+      ),
     });
-  });
-  command(
-    "memory",
-    "[机制] 查看长期记忆 · set 键 内容",
-    (args) => {
-      if (args) {
-        const entry = /^set\s+([^\s]{1,80})\s+(.{1,2000})$/u.exec(args);
-        if (!entry) return "用法 /aoa:memory set 键 内容";
-        const [, key, value] = entry;
-        if (key === "name") return "请用 Pi 的 /name 设置昵称。";
-        const owner = entries.find((entry) => key.startsWith(entry.id + "."))?.id;
-        if (owner) {
-          const app = live.find(({ id }) => id === owner);
-          if (failed.has(owner)) return failure(owner);
-          if (!app) return `请先启用 ${owner}，再设置它的偏好。`;
-          if (!app.notes) return `${owner} 没有可设置的偏好。`;
-          app.notes.set(key.slice(owner.length + 1), value);
-        } else {
-          remember(db, key, value);
-        }
-        return `已记住 ${key} = ${value}`;
-      }
-      const coreNotes = notes(db);
-      const appNotes = live.flatMap(({ id, notes }) =>
-        Object.entries(notes?.list() ?? {}).map(([key, text]) => ({ label: `${id}.${key}`, text })),
-      );
-      return memoryCard(coreNotes, appNotes);
-    },
-    (prefix) => complete(["set "], prefix),
-  );
-  command(
-    "approvals",
-    "[旧命令] 已并入 inbox",
-    (args) => {
-      renamed("inbox");
-      if (!args) {
-        const jobs = waitingApprovals();
-        if (!jobs.length) return "暂无待审批任务。";
-        return approvalsCard(jobs);
-      }
-      const decision = /^(approve|deny)\s+([1-9]\d{0,14})$/.exec(args);
-      if (!decision) return "用法 /aoa:inbox 任务号 approve 或 /aoa:inbox 任务号 deny";
-      return decideApproval(Number(decision[2]), decision[1] === "approve");
-    },
-    (prefix) => {
-      if (!ready) return null;
-      const verbs = ["approve ", "deny "];
-      const waiting = waitingApprovals();
-      return complete(
-        prefix.includes(" ") ? verbs.flatMap((verb) => waiting.map((job) => verb + job.id)) : verbs,
-        prefix,
-      );
-    },
-  );
-
-  command(
-    "outbox",
-    "[旧命令] 已并入 inbox",
-    (args) => {
-      renamed("inbox");
-      return host.outbox(args);
-    },
-    (prefix) => (ready ? host.completeOutbox(prefix) : null),
-  );
-  command("timer", "[机制] 查看所有启用应用的定时计划（只读概览）", (args) => {
-    if (args) return "计时器为只读概览，请在应用网页调整时段。";
+  }
+  function timerPlans(): Card {
     const plans = timers();
-    const rows = plans.map(({ label, text }) => ({ label, text }));
     const pages = plans.filter((plan) => plan.page && page(plan.app));
     return {
       title: "Timer · 定时计划",
-      badge: `${rows.length} 项计划`,
-      badgeTone: rows.length ? "brand" : "muted",
-      rows: rows.length ? rows : [{ text: "暂无启用的计划。", tone: "muted" }],
+      badge: `${plans.length} 项计划`,
+      badgeTone: plans.length ? "brand" : "muted",
+      rows: plans.length ? plans.map(({ label, text }) => ({ label, text })) : [{ text: "暂无启用的计划。", tone: "muted" }],
       hint: [...new Set(pages.map((plan) => `/aoa:${plan.app} open → ${plan.page}`))].join("    "),
     };
-  });
-  command(
-    inspectCommand,
-    "[基石] 智能体四大基石与最近 Prompt · 选择角色或 last 查看",
-    (args) => {
-      const card = agentCard(db, host.model(), args, live);
-      if (target && /^main\s+context$/i.test(args))
-        card.rows.unshift({ label: "会话", text: target }, { label: "模型", text: host.model() });
-      return card;
-    },
-    (prefix) => completeAgent(prefix, live),
-  );
-  command(
-    "inbox",
-    "[机制] 任务清单 · 任务号 看结果 · stop 停止 · approve 或 deny 审批",
-    (args) => {
-      const resolve = args.match(/^resolve (\d+) confirm$/);
-      if (resolve) {
-        const owner = db.prepare("SELECT app FROM inbox WHERE id=?").get(resolve[1])?.app;
-        const app = running.get(String(owner));
-        if (failed.has(String(owner))) return `${failure(String(owner))}任务 #${resolve[1]} 暂不处理。`;
-        if (owner && !app) return `请先启用 ${owner}，再核对它的任务。`;
-        return app?.resolve?.(Number(resolve[1])) ?? "没有这项待核对的操作。";
-      }
-      const id = taskNumber(args);
-      if (id) return openJob(id);
-      const act = /^#?([1-9]\d{0,14})\s+(stop|approve|deny|log)$/i.exec(args);
-      const verb = act?.[2].toLowerCase();
-      if (verb === "stop") return stopJob(Number(act![1]));
-      if (verb === "approve" || verb === "deny") return decideApproval(Number(act![1]), verb === "approve");
-      const audit = verb === "log" ? act![1] : /^(?:main|E\d+)$/i.exec(args)?.[0];
-      if (audit) return callAuditCard(audit, callHistory(db, audit));
-      if (args) return "用法 /aoa:inbox 任务号，后面可加 stop、approve、deny 或 log";
+  }
+  function inbox(args: string): Display | void {
+    if (!args) {
       const jobs = inboxItems(db);
       if (!jobs.length) return "Inbox 暂无记录。";
       return inboxListCard(jobs.map((job) => ({ ...job, origin: jobOrigin(job) })));
-    },
-    (prefix) => {
-      if (!ready) return null;
-      const recent = inboxItems(db);
-      const trimmed = prefix.trimStart();
-      const items = [
-        { value: "main", label: "main", description: "回查主会话实际调用" },
-        ...recent.map((job) => ({
-          value: String(job.id),
-          label: String(job.id),
-          description: `${job.kind} · ${job.status}`,
-        })),
-        ...recent.flatMap((job) =>
-          (job.status === "waiting" ? ["approve", "deny"] : ["pending", "running"].includes(job.status) ? ["stop"] : []).map(
-            (verb) => ({ value: `${job.id} ${verb}`, label: `${job.id} ${verb}`, description: job.kind }),
-          ),
-        ),
-        ...recent
-          .filter((job) => job.status === "unknown")
-          .map((job) => ({
-            value: `resolve ${job.id} confirm`,
-            label: `resolve ${job.id} confirm`,
-            description: "核对结果未知的任务",
-          })),
-      ].filter((item) => item.value.startsWith(trimmed) && item.value !== prefix.trim());
-      return items.length ? items : null;
-    },
-  );
-
-  /** 应用命令排在宿主命令之后登记。`/aoa:<标识>` 看统计，`open` 打开网页，应用可用同名命令自行处理。 */
-  function appCommands({ id, channels, commands = {} }: App) {
-    function add(name: string, ...spec: CommandSpec) {
-      command(name, ...spec);
-      if (spec[2]) completing.push(name);
-      appActions.set(id, [...(appActions.get(id) ?? []), "/aoa:" + name]);
     }
+    const id = taskNumber(args);
+    if (id) return openJob(id);
+    const act = /^(?:(stop|approve|deny)\s+#?([1-9]\d{0,14})|resolve\s+#?([1-9]\d{0,14})\s+confirm)$/i.exec(args);
+    if (!act) return usageOf("alwayson inbox", "/aoa:");
+    const verb = act[1]?.toLowerCase();
+    if (verb === "stop") return stopJob(Number(act[2]));
+    if (verb) return decideApproval(Number(act[2]), verb === "approve");
+    const owner = String(db.prepare("SELECT app FROM inbox WHERE id=?").get(act[3])?.app ?? "");
+    if (failed.has(owner)) return `${failure(owner)}任务 #${act[3]} 暂不处理。`;
+    const app = running.get(owner);
+    if (owner && !app) return `请先启用 ${owner}，再核对它的任务。`;
+    return app?.resolve?.(Number(act[3])) ?? "没有这项待核对的操作。";
+  }
+  function completeInbox(prefix: string) {
+    const recent = inboxItems(db);
+    const typed = prefix.trimStart();
+    const items = [
+      ...recent.map((job) => ({ value: String(job.id), description: `${job.kind} · ${job.status}` })),
+      ...recent.flatMap((job) => {
+        const verbs =
+          job.status === "waiting" ? ["approve", "deny"]
+          : job.status === "unknown" ? ["resolve"]
+          : ["pending", "running"].includes(job.status) ? ["stop"]
+          : [];
+        return verbs.map((verb) => ({
+          value: `${verb} ${job.id}${verb === "resolve" ? " confirm" : ""}`,
+          description: verb === "resolve" ? "核对结果未知的任务" : job.kind,
+        }));
+      }),
+    ].filter((item) => item.value.startsWith(typed) && item.value !== prefix.trim());
+    return items.length ? items.map((item) => ({ ...item, label: item.value })) : null;
+  }
+  function memory(args: string): Display {
+    if (args) {
+      const entry = /^set\s+([^\s]{1,80})\s+(.{1,2000})$/u.exec(args);
+      if (!entry) return usageOf("alwayson memory", "/aoa:");
+      const [, key, value] = entry;
+      if (key === "name") return "请用 Pi 的 /name 设置昵称。";
+      const owner = entries.find((entry) => key.startsWith(entry.id + "."))?.id;
+      if (owner) {
+        const app = live.find(({ id }) => id === owner);
+        if (failed.has(owner)) return failure(owner);
+        if (!app) return `请先启用 ${owner}，再设置它的偏好。`;
+        if (!app.notes) return `${owner} 没有可设置的偏好。`;
+        app.notes.set(key.slice(owner.length + 1), value);
+      } else {
+        remember(db, key, value);
+      }
+      return `已记住 ${key} = ${value}`;
+    }
+    const coreNotes = notes(db);
+    const appNotes = live.flatMap(({ id, notes }) =>
+      Object.entries(notes?.list() ?? {}).map(([key, text]) => ({ label: `${id}.${key}`, text })),
+    );
+    return memoryCard(coreNotes, appNotes);
+  }
+  async function changeGoals(args: string) {
+    const work = goalsCommand(db, args);
+    pending.add(work);
+    try {
+      each((app) => app.goalsChanged?.());
+      return formatGoalsCard(await work, args);
+    } finally {
+      pending.delete(work);
+    }
+  }
+  function agents(args: string): Card | string {
+    const log = /^log(?:\s+(.+))?$/i.exec(args);
+    if (log) {
+      const target = log[1] ?? "main";
+      const history = callHistory(db, target);
+      return history.startsWith("用法") ? history : callAuditCard(target, history);
+    }
+    const card = agentCard(db, host.model(), args, live);
+    if (target && /^main\s+context$/i.test(args))
+      card.rows.unshift({ label: "会话", text: target }, { label: "模型", text: host.model() });
+    return card;
+  }
+  /** 本体概况。 */
+  function botCard(): Card {
+    return {
+      title: `本体 · ${agentName}`,
+      rows: [
+        { label: "identity", text: `${agentName} · ${workspace.identity.agentId.slice(0, 8)} · 版本 ${workspace.identity.version}`, tone: "brand" },
+        { label: "goal", text: goalSummary(db) },
+        { label: "thread", text: host.currentSession().replace(/^\/aoa:.*/, "还没有话题") },
+      ],
+      hint: children("bot").map(({ path }) => "/aoa:" + path).join("    "),
+    };
+  }
+  /** 心跳和五大机制，一屏看全。 */
+  function alwaysOnCard(): Card {
+    paint();
+    const { inbox, unread, timers, memory, pulse, status, uptime } = consoleView;
+    const channel = telegram?.status() ?? "Telegram 已关闭";
+    return {
+      title: "常驻 · 心跳与五大机制",
+      rows: [
+        { label: "心跳", text: `${status} · ${pulse} · 已运行 ${uptime}`, tone: consoleView.overdue ? "warning" : "success" },
+        { label: "Timer", text: `${timers.active} 项运行 · ${timers.paused} 项暂停` },
+        {
+          label: "Inbox",
+          text: `执行中 ${inbox.running} · 排队 ${inbox.pending}${inbox.unknown ? ` · 待核对 ${inbox.unknown}` : ""}`,
+          tone: inbox.unknown ? "warning" : undefined,
+        },
+        { label: "Outbox", text: `${unread} 项未读`, tone: unread ? "warning" : undefined },
+        { label: "Memory", text: `${memory} 条笔记` },
+        { label: "Permission", text: `${inbox.waiting} 项待审批`, tone: inbox.waiting ? "warning" : undefined },
+        { label: "渠道", text: channel },
+      ],
+      hint: children("alwayson").map(({ path }) => "/aoa:" + path).join("    "),
+    };
+  }
+  /** 只列已启用的应用。没启动成功的写明原因。 */
+  function helpCard(): Card {
+    const apps = entries
+      .filter((entry) => entry.active && registered.has(entry.id))
+      .map(({ id }): Row =>
+        failed.has(id)
+          ? { label: "/aoa:" + id, text: `应用 · ${appName(id)} 启动失败`, detail: failed.get(id), tone: "error" }
+          : { label: "/aoa:" + id, text: "应用 · " + appName(id), detail: appUsage(id).slice(1).join(" · "), tone: "accent" },
+      );
+    const rows = menu().map(({ name, about, next }): Row => ({
+      label: "/aoa:" + name,
+      text: about,
+      detail: next.join(" · "),
+      tone: "brand",
+    }));
+    rows.splice(-1, 0, ...apps); // help 放在最后
+    return { title: `${agentName} · 命令`, rows, hint: "输入一级命令看概况，后面加二级命令看细节。" };
+  }
+
+  type Section = {
+    run(args: string): Display | void | Promise<Display | void>;
+    complete?(prefix: string): { value: string; label: string; description?: string }[] | null;
+  };
+  /** 每条宿主命令的实现，与 commands.ts 的命令表一一对应。 */
+  const sections: Record<string, Section> = {
+    "bot identity": {
+      run: () =>
+        identityCard({
+          identity: workspace.identity,
+          lastBeat,
+          goals: goalSummary(db),
+          nickname: notes(db).name,
+          activeGrants: activeGrantsCount(),
+        }),
+    },
+    "bot goal": {
+      run(args) {
+        const view = goalsView(db, args);
+        return view === undefined ? changeGoals(args) : formatGoalsCard(view, args);
+      },
+      complete: completeGoals,
+    },
+    "bot thread": { run: (args) => host.thread(args), complete: (prefix) => host.completeThread(prefix) },
+    "alwayson heartbeat": { run: () => heartbeatCard(db, Date.now(), timers()) },
+    "alwayson timer": { run: timerPlans },
+    "alwayson inbox": { run: inbox, complete: completeInbox },
+    "alwayson outbox": {
+      run(args) {
+        const id = taskNumber(args);
+        return id ? openJob(id) : args ? usageOf("alwayson outbox", "/aoa:") : host.outbox();
+      },
+      complete: (prefix) => host.completeOutbox(prefix),
+    },
+    "alwayson memory": { run: memory, complete: (prefix) => complete(["set "], prefix) },
+    "alwayson permission": { run: permissions },
+    agent: { run: agents, complete: completeAgents },
+    help: {
+      run: (args) => (args === "version" ? versionText() : args && args !== "menu" ? usageOf("help", "/aoa:") : helpCard()),
+      complete: (prefix) => complete(["menu", "version"], prefix),
+    },
+  };
+  function completeAgents(prefix: string) {
+    const log = /^log\s+(.*)$/.exec(prefix.trimStart());
+    if (log)
+      return (
+        complete(["main", ...inboxItems(db).map((job) => String(job.id))], log[1])?.map((item) => ({ ...item, value: "log " + item.value })) ?? null
+      );
+    const roles = completeAgent(prefix, live) ?? [];
+    const own = !/\s/.test(prefix.trim()) && "log".startsWith(prefix.trim()) && !prefix.endsWith("log ");
+    const items = own ? [...roles, { value: "log ", label: "log", description: "回查过去的模型调用" }] : roles;
+    return items.length ? items : null;
+  }
+  function completeGoals(prefix: string) {
+    const rows = db.prepare("SELECT id, objective FROM goals ORDER BY id DESC LIMIT 12").all() as {
+      id: number;
+      objective: string;
+    }[];
+    const refVerbs = ["pause", "resume", "cancel", "grant", "revoke", "accept", "reject"];
+    const trimmed = prefix.trimStart();
+    const [firstWord, secondWord, target = "", ...more] = trimmed.split(/\s+/);
+    if (trimmed.includes(" ") && refVerbs.includes(firstWord)) {
+      if (more.length) return null;
+      const argPrefix = (secondWord ?? "").toUpperCase();
+      const usages = firstWord === "grant" ? goalUsages(db, "grant") : [];
+      const items = rows.flatMap((row) => {
+        const ref = "G" + row.id;
+        if (!ref.startsWith(argPrefix)) return [];
+        const targets =
+          firstWord === "grant"
+            ? usages.map(({ app, usage }) => ({ app, text: usage }))
+            : firstWord === "revoke"
+              ? grantedApps(db, row.id).map((app) => ({ app, text: `撤回 ${app} 授权` }))
+              : [{ app: "", text: "" }];
+        return targets.filter(({ app }) => app.startsWith(target.toLowerCase())).map(({ app, text }) => ({
+          value: [firstWord, ref, app].filter(Boolean).join(" "),
+          label: [ref, app].filter(Boolean).join(" "),
+          description: [text, row.objective].filter(Boolean).join(" · "),
+        }));
+      });
+      return items.length ? items : null;
+    }
+    const base = [
+      "new ",
+      "history",
+      ...rows.map((r) => "G" + r.id),
+      "pause ",
+      "resume ",
+      "cancel ",
+      "grant ",
+      "revoke ",
+      "accept ",
+      "reject ",
+      ...goalUsages(db, "feedback").map(({ app }) => `feedback ${app} `),
+      ...evidenceActions(db).map((action) => action + " "),
+    ];
+    return complete(base, prefix);
+  }
+  const overviews: Record<string, () => Card> = { bot: botCard, alwayson: alwaysOnCard };
+  /** 没有参数的命令后面多写了内容时说明用法，不悄悄忽略。 */
+  function runSection(path: string, args: string) {
+    if (args && !hostCommands.find((item) => item.path === path)?.usage) return usageOf(path, "/aoa:");
+    return sections[path].run(args);
+  }
+  function runGroup(group: string, args: string) {
+    if (sections[group]) return runSection(group, args);
+    if (!args) return overviews[group]();
+    const [name] = args.split(/\s+/, 1);
+    const path = `${group} ${name.toLowerCase()}`;
+    return sections[path] ? runSection(path, args.slice(name.length).trim()) : usageOf(group, "/aoa:");
+  }
+  function completeGroup(group: string, prefix: string) {
+    if (!ready) return null;
+    if (sections[group]) return sections[group].complete?.(prefix) ?? null;
+    const typed = prefix.trimStart();
+    const [name] = typed.split(/\s+/, 1);
+    if (/\s/.test(typed)) {
+      const items = sections[`${group} ${name}`]?.complete?.(typed.slice(name.length).trimStart());
+      return items?.map((item) => ({ ...item, value: `${name} ${item.value}` })) ?? null;
+    }
+    const next = children(group).filter((item) => item.name.startsWith(typed) && (item.name !== typed || item.usage));
+    return next.length
+      ? next.map((item) => ({ value: item.name + (item.usage ? " " : ""), label: item.name, description: item.about }))
+      : null;
+  }
+  for (const { name, about } of groups) {
+    command(name, about, (args) => runGroup(name, args), (prefix) => completeGroup(name, prefix));
+    completing.push(name);
+  }
+  /** Telegram 查看宿主内容，与终端走同一份实现。能否查看由命令表决定。 */
+  function view(path: string, args: string) {
+    const result = sections[path] ? runSection(path, args) : runGroup(path, args);
+    if (result === undefined || result instanceof Promise) return "请在本机终端查看。";
+    return displayText(result);
+  }
+
+  /** 应用自己的命令名，写在应用标识后面。与标识同名的命令自己处理全部参数。 */
+  const appVerbs = (id: string) => Object.entries(modules.get(id)?.commands ?? {}).filter(([name]) => name !== id);
+  function appUsage(id: string) {
+    const app = running.get(id);
+    return ["", "任务号", ...(page(id) ? ["open"] : []), ...appVerbs(id).map(([name]) => name), ...(app?.usage ?? [])];
+  }
+  /** 每个应用只有一个入口 `/aoa:<标识>`。不带参数看概况，`open` 打开网页，任务号打开结果。 */
+  function appCommand({ id, channels, commands = {} }: App) {
     if (!channels.includes("tui")) return;
-    for (const [name, spec] of Object.entries(commands))
-      add(name, typeof spec === "function" ? id : spec.description, (args) => running.get(id)?.run(name, args) ?? (failed.has(id) ? failure(id) : undefined));
-    if (commands[id]) return;
-    add(
+    const verbs = appVerbs(id);
+    const [verb] = verbs[0] ?? [];
+    command(
       id,
-      `[应用] 查看概况 · /aoa:${id} open 打开网页`,
+      `[应用] ${appName(id)}`,
       (args) => {
         if (failed.has(id)) return failure(id);
+        const app = running.get(id)!;
+        if (commands[id]) return app.run(id, args);
         if (args === "open") return openWeb(id);
         const job = taskNumber(args);
         if (job) return openJob(job);
-        const app = running.get(id)!;
         if (args) {
-          const usage = ["", "任务号", ...(page(id) ? ["open"] : []), ...(app.usage ?? [])];
-          return app.command?.(args) ?? "用法 " + usage.map((text) => `/aoa:${id} ${text}`.trim()).join(" · ");
+          const [name] = args.split(/\s+/, 1);
+          if (verbs.some(([own]) => own === name)) return app.run(name, args.slice(name.length).trim());
+          return app.command?.(args) ?? "用法 " + appUsage(id).map((text) => `/aoa:${id} ${text}`.trim()).join(" · ");
         }
         const summary = app.summary();
         const view = app.stats?.() ?? (typeof summary === "string" ? summary : summary.text);
         return typeof view === "string" ? appStatsCard(id, view, !!page(id)) : view;
       },
       (prefix) => {
-        const verbs = (running.get(id)?.usage ?? []).filter((text) => /^[a-z]/.test(text));
-        return complete([...(page(id) ? ["open"] : []), ...verbs.map((text) => text.replace(/\s.*/, " "))], prefix);
+        if (commands[id]) return null;
+        const own = (running.get(id)?.usage ?? []).filter((text) => /^[a-z]/.test(text));
+        return complete(
+          [...(page(id) ? ["open"] : []), ...verbs.map(([name]) => name), ...own.map((text) => text.replace(/\s.*/, " "))],
+          prefix,
+        );
       },
     );
+    if (!commands[id]) completing.push(id);
+    appActions.set(id, ["/aoa:" + id, ...(verb ? [`/aoa:${id} ${verb}`] : [])]);
   }
   for (const { id, active } of entries) {
     const app = modules.get(id);
-    // Pi 的命令登记后撤不掉，先查完这个应用的全部命令名再登记。
-    const clash = app?.channels.includes("tui") && [id, ...Object.keys(app.commands ?? {})].find((name) => registered.has(name));
-    if (clash) fail(id, "命令重复 /aoa:" + clash);
-    if (app && !clash) appCommands(app);
-    else if (active && !registered.has(id)) command(id, "[应用] 启动失败，查看原因", () => failure(id));
+    // Pi 的命令登记后撤不掉，先查应用标识是否与宿主命令重名。
+    const clash = registered.has(id);
+    if (clash) fail(id, "命令重复 /aoa:" + id);
+    else if (app) appCommand(app);
+    else if (active) command(id, "[应用] 启动失败，查看原因", () => failure(id));
   }
 }

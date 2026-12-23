@@ -52,6 +52,13 @@ function stream(reply: Exclude<Reply, { hang: true }>) {
 /** `manifest` 省略的项按 `allow`、版本 1 和终端渠道补齐，写成 null 则不放 app.json。 */
 export type FixtureApp = { allow: string[]; source: string; manifest?: Record<string, unknown> | null };
 
+/** 最早一项未读结果的任务号，写成打开它的二级命令。 */
+export function nextMail(db: DatabaseSync) {
+  const mail = db.prepare("SELECT job_id FROM outbox WHERE status='unread' ORDER BY id").get();
+  assert.ok(mail, "没有未读结果");
+  return "outbox " + mail.job_id;
+}
+
 /** 在当前目录装上一个应用。 */
 export function installApp(root: string, id: string, { allow, source, manifest = {} }: FixtureApp) {
   const file = join(root, "apps/installed.json");

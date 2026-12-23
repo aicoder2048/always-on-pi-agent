@@ -40,9 +40,19 @@ export async function openWordsSession({ unit, double, others = [], wrap = (app)
       return (live = [wrap(app), ...others]);
     },
   });
+  /** 打开一项未读结果，按输出编号，省略时为最早的一项。 */
+  function openNext(output?: number) {
+    const mail = output
+      ? options.db.prepare("SELECT job_id FROM outbox WHERE id=? AND status='unread'").get(output)
+      : options.db
+          .prepare("SELECT job_id FROM outbox WHERE status='unread' AND app IN (SELECT value FROM json_each(?)) ORDER BY id")
+          .get(JSON.stringify(live.map(({ id }) => id)));
+    return host.result(Number(mail?.job_id));
+  }
   return {
     ...host,
     live,
+    openNext,
     web: app?.web as ReturnType<typeof createWordsWeb> | undefined,
     telegram: app?.telegram,
     activity: () => ({ ...host.activity(), answering: !!app?.status?.() }),

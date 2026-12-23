@@ -34,7 +34,7 @@
 | V2.1 探索 · 已实现 | 多应用共存，围绕兴趣主动扩展相关主题 | News 把一个兴趣扩展成几个近期热门主题，写成一份简报。调研期间豆芽照常批卷，简报只增加未读。标签 `V2.1` 里的版本是追踪可核实的问题，之后[已改正](../specs/news-briefing.md)。 |
 | V2.1.1 News 功能完整迁移 · 已实现 | 按授权定时调研，多端阅读同一份简报 | 从兴趣选题，打开网页搜索和朗读，管理私聊收到回执，重启后不重复投递。 |
 | [V2.1.2 应用模块化、数据隔离与公共能力抽取](v2.1.2-app-boundaries.md) · 已实现 | 应用可独立移除，主智能体保留身份、目标与记忆 | 拿走 Words 和 News 仍能继续对话。装回应用后保留进度并遵守撤权。接入第三个应用无需修改前两个应用。 |
-| V2.1.3 青鸟控制台 · 已实现 | 独立展示身份、目标、心跳、任务和输入去向 | 输入 `/aoa:app` 查看应用和渠道状态。移走两个应用，重启仍能查看昨天的会话。 |
+| V2.1.3 青鸟控制台 · 已实现 | 独立展示身份、目标、心跳、任务和输入去向 | 输入 `/aoa:help` 查看应用，`/aoa:alwayson` 查看渠道状态。移走两个应用，重启仍能查看昨天的会话。 |
 | V2.1.4 Words 网页 · 已实现 | 在网页完成练习，终端可同时聊天 | 网页答到第二题，切到 TUI 聊天后返回，答题位置不变。两个标签页交卷只记一次分。 |
 | V2.1.5 News 网页 · 已实现 | 手动发起调研，按授权调整时段，阅读或收听简报 | 调研等待中先批卷。网页打开新简报时能立即读到文章，终端仍保留未读。 |
 | [应用解耦](../specs/app-decoupling.md) · 已实现 | 宿主只认一份应用契约，第三方应用与内置应用走同一条路 | 删掉两个应用目录，青鸟照常聊天。装上会报错的应用，只有它自己停用。 |
@@ -61,7 +61,7 @@ just worker-model
 just aoa
 ```
 
-在 Pi 中运行 `/aoa:words open`，在「练习」请求出题并答完第一题。回到终端，用 `/aoa:thread new 昆虫` 聊几句，网页仍在第二题。交卷后在「学习进度」看批改。另开终端，用 `just status` 看心跳，`just prompt` 看最近交给豆芽的提示词。
+在 Pi 中运行 `/aoa:words open`，在「练习」请求出题并答完第一题。回到终端，用 `/aoa:bot thread new 昆虫` 聊几句，网页仍在第二题。交卷后在「学习进度」看批改。另开终端，用 `just status` 看心跳，`just prompt` 看最近交给豆芽的提示词。
 
 日常模式每天当地时间 19 点检查复习计划。`just aoa demo` 把检查和复习间隔改为分钟，仍使用同一份学习数据。演练请用独立副本。保留工作区已有的词表、模型选择和发布素材。
 
@@ -143,7 +143,7 @@ Words 与 News 各有独立执行名额。[并发回归测试](../../tests/news-
 
 | 入口 | 当前职责 |
 |---|---|
-| [青鸟控制台](../../channels/tui/console.ts) · [交互总览](../../channels/tui/inspector.ts) | 四层布局呈现本体身份、四大基石、五大机制与应用/渠道；按 `F2`（或空输入时 `Ctrl+K`）打开交互式总览面板；宿主统一托管 `/aoa:approvals` 与 `/aoa:permissions`；各应用通过 `/aoa:<app>` 呈现对称摘要卡；News 简报输出不再在 TUI 弹阅读浮层，统一引导至 `/aoa:news open` 在网页阅读。 |
+| [青鸟控制台](../../channels/tui/console.ts) · [交互总览](../../channels/tui/inspector.ts) | 四层布局呈现本体身份、四大基石、五大机制与应用/渠道；按 `F2`（或空输入时 `Ctrl+K`）打开交互式总览面板；宿主统一托管 `/aoa:alwayson inbox` 与 `/aoa:alwayson permission`；各应用通过 `/aoa:<app>` 呈现对称摘要卡；News 简报输出不再在 TUI 弹阅读浮层，统一引导至 `/aoa:news open` 在网页阅读。 |
 | [Words 网页](../../apps/words/web/index.html) | `/aoa:words` 看摘要卡，`/aoa:words open` 打开深浅主题对齐的完整网页，支持词库管理、练习出题/交卷/退出、学习进度以及浏览器内完整复习与闲聊偏好设置。 |
 | [News 网页](../../apps/news/web/index.html) | `/aoa:news` 看摘要卡，`/aoa:news open` 打开与 Words 风格统一的 News 工作台，支持 4 阶段调研流水线、可视化定时计划编辑、站内富阅读与晓晓同步字幕，以及独立归档页与导出。 |
 
@@ -160,8 +160,8 @@ Words 与 News 各有独立执行名额。[并发回归测试](../../tests/news-
 `e12817f` 将轮询、白名单、去重和回执从 News 移到[公共渠道](../../channels/telegram/index.ts)，`7c905c2` 与 `02d588d` 在此基础上接入统一意图路由和按配置自动启用。[宿主入口](../../runtime/telegram.ts)、[意图路由器](../../runtime/telegram-router.ts)与[规范动作注册表](../../runtime/telegram-actions.ts)按已启用应用分发命令和自然语言请求。News 保留兴趣、调研、定时绑定与私有简报站点。Words 处理统计和出题，题单就绪后通知原私聊，作答仍在网页完成。[第三方应用](../../apps/README.md#接入-telegram)须显式声明渠道和能力，才能接收命令或声明式动作。
 
 - **统一路由与菜单**　斜杠命令与自然语言统一归入同一套规范动作、权限校验与审计流水。自然语言走两级路由（零延迟确定性规则路由 + 可选无工具模型分类器），模糊请求触发内联按钮消歧，高风险写操作要求二次确认；宿主启动连接后自动调用 `setMyCommands` 同步当前已启用能力的 Bot 菜单。
-- **启用与权限**　配置驱动自动启用：存在 `context/channels.json` 且未设 `"enabled": false` 时，直接运行 `just aoa` 即自动开启 Telegram 渠道与管理私聊对话（`enabled` 与 `chat` 均默认 `true`）。临时关闭可用 `AOA_TELEGRAM=off` 或 `AOA_TELEGRAM_CHAT=off` 覆盖；`just aoa demo` 默认导出 `AOA_TELEGRAM=off`，防止演示实例抢占线上 Bot 轮询。终端用 `/aoa:app` 查看连接，管理私聊用 `/help`、`/status`、`/apps`、`/inbox`、`/approvals` 或自然语言查询。批准、拒绝、长期授权与取消目标仍严格留在本机执行。旧开关 `AOA_NEWS_TELEGRAM` 与 `AOA_NEWS_CHANNELS` 已退役。
-- **会话隔离**　未命中结构化动作的管理员自由对话进入独立远程私聊会话，每个机器人和管理私聊独立保存历史，远程模型没有工具。终端用 `/aoa:thread open` 预览远程私聊后仍向原本地话题发送输入。
+- **启用与权限**　配置驱动自动启用：存在 `context/channels.json` 且未设 `"enabled": false` 时，直接运行 `just aoa` 即自动开启 Telegram 渠道与管理私聊对话（`enabled` 与 `chat` 均默认 `true`）。临时关闭可用 `AOA_TELEGRAM=off` 或 `AOA_TELEGRAM_CHAT=off` 覆盖；`just aoa demo` 默认导出 `AOA_TELEGRAM=off`，防止演示实例抢占线上 Bot 轮询。终端用 `/aoa:alwayson` 查看连接，管理私聊用 `/help`、`/alwayson`、`/alwayson inbox` 或自然语言查询。批准、拒绝、长期授权与取消目标仍严格留在本机执行。旧开关 `AOA_NEWS_TELEGRAM` 与 `AOA_NEWS_CHANNELS` 已退役。
+- **会话隔离**　未命中结构化动作的管理员自由对话进入独立远程私聊会话，每个机器人和管理私聊独立保存历史，远程模型没有工具。终端用 `/aoa:bot thread 编号` 预览远程私聊后仍向原本地话题发送输入。
 - **数据迁移**　配置默认读取 Git 忽略的 `context/channels.json`。复制配置不会导入其他工作区的历史。先停机备份 `context/`。首次成功打开渠道时，在同一事务内迁移本库旧游标和回执。发送结果未知的消息不自动重发。第三方任务已提交但回执被限流时，重启后只重试回执。
 - **待联调**　按[渠道指南](../../channels/telegram/README.md)验证真实私聊、管理者权限和手机阅读。启用真实模型后，再确认远程对话与本地话题互不串入。
 

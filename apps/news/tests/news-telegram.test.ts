@@ -51,7 +51,7 @@ function fixture(t: TestContext) {
       telegramReceiver(db, {
         command(name, args, key, binding) {
           commands.push([name, args, key, ...(binding ? [binding] : [])]);
-          if (name === "news") {
+          if (name === "news" && !args.startsWith("add ")) {
             const id = db
               .prepare("INSERT INTO news_runs(request_id,topic,interest) VALUES(?,?,?)")
               .run(key, args.replace(/^topic /, "") || "机器人", /^\d*$/.test(args) ? 1 : null).lastInsertRowid;
@@ -105,16 +105,16 @@ test("首次丢弃积压，私聊按权限收件，重启去重，管理端只�
     client,
     direct,
     message(3, "/news 简报"),
-    message(4, "/interest add 机器人"),
-    message(5, "/timer G1 daily 08:00"),
-    message(6, "/status"),
-    message(7, "/reports"),
+    message(4, "/news add 机器人"),
+    message(5, "/news timers G1 daily 08:00"),
+    message(6, "/news status"),
+    message(7, "/news latest"),
   );
   assert.deepEqual(offsets, [-1, 2]);
   assert.deepEqual(commands, [
     ["news", "topic robot", "telegram:123:22:2"],
     ["news", "", "telegram:123:11:3"],
-    ["interest", "add 机器人", "telegram:123:11:4"],
+    ["news", "add 机器人", "telegram:123:11:4"],
     ["timer", "G1 daily 08:00", "telegram:123:11:5", "telegram:123:11"],
     ["timer", "list", "telegram:123:11:6", "telegram:123:11"],
   ]);
@@ -128,7 +128,7 @@ test("首次丢弃积压，私聊按权限收件，重启去重，管理端只�
   await poll(
     client,
     direct,
-    message(4, "/interest add 机器人"),
+    message(4, "/news add 机器人"),
     message(8, "/news hello", 33),
     message(34, "/app open news", 22),
     message(35, "/app open words", 22),
@@ -139,13 +139,13 @@ test("首次丢弃积压，私聊按权限收件，重启去重，管理端只�
     { ...direct, message_id: 31, via_bot: { id: 42 } },
     { ...direct, message_id: 32, edit_date: 1 },
     { ...direct, message_id: 33, forward_origin: { type: "user" } },
-    ...["/news", "/news 1", "/news add 机器人", "/news open 1", "/timer list", "/reports", "/status", "/interest list"].map((m, i) =>
+    ...["/news", "/news 1", "/news add 机器人", "/news open 1", "/news timers", "/news latest", "/news status", "/news interests"].map((m, i) =>
       message(i + 12, m, 22),
     ),
     ...[
       "/news grant G1 3 3 1",
       "/news revoke G1",
-      "/timer quiz 1",
+      "/news timers quiz 1",
       "/news stop 1",
       "/news@bot x",
       "/news x\n/grant",
@@ -169,7 +169,7 @@ test("回执与任务同事务，断点重试不漏单，禁用通知时只接�
   await poll(client, message(1, "/news robot"));
   assert.equal(db.prepare("SELECT * FROM news_runs").get(), undefined);
   settings.rollback = false;
-  await poll(client, message(1, "/news robot"), message(2, "/interest list"), message(3, "/news"));
+  await poll(client, message(1, "/news robot"), message(2, "/news interests"), message(3, "/news"));
   assert.deepEqual(offsets, [-1, 0, 0]);
   assert.equal(commands.length, 2);
   assert.equal(sent.length, 0);
@@ -204,7 +204,7 @@ test("仅在匹配的私网链接可用时附按钮，等待音频有上限，�
   assert.ok(JSON.stringify(sent[3]).includes("https://" + site + "/index.html"));
   assert.doesNotMatch(JSON.stringify(sent), /秘密正文/);
   settings.origin = "https://unexpected.invalid";
-  await poll(client, message(3, "/news test"), message(4, "/reports"));
+  await poll(client, message(3, "/news test"), message(4, "/news latest"));
   db.exec(
     "UPDATE news_runs SET outcome='report' WHERE job_id=3; INSERT INTO news_reports VALUES(12,3,'secret')",
   );

@@ -99,7 +99,7 @@ test("已退役的 News 开关和渠道路径不连接任何机器人，提示�
     assert.equal(bot.status(), `Telegram 未启动，${name} 已退役`);
     assert.match(warnings.at(-1)!, /已退役.*context\/channels\.json.*AOA_CHANNELS/);
     await poll(bot); // 首次轮询只跳过积压消息，第二次才会回复
-    await poll(bot, [10, "/apps"]);
+    await poll(bot, [10, "/alwayson outbox"]);
     await bot.close();
   }
   assert.equal(warnings.length, cases.length);
@@ -108,7 +108,7 @@ test("已退役的 News 开关和渠道路径不连接任何机器人，提示�
   assert.match(connect([], { AOA_NEWS_TELEGRAM: "on", AOA_TELEGRAM: "off" }).status(), /已关闭/);
   const bot = connect([], { AOA_TELEGRAM: "on", AOA_CHANNELS: path, AOA_NEWS_CHANNELS: path + ".missing" });
   await poll(bot);
-  await poll(bot, [10, "/apps"]);
+  await poll(bot, [10, "/alwayson outbox"]);
   assert.match(sent.at(-1)!.text, /暂无/);
   assert.equal(readFileSync(path, "utf8"), config);
   assert.equal(warnings.length, cases.length);
@@ -125,7 +125,7 @@ test("管理者明确开启远程聊天，仅回复原会话，不把未知命�
   };
   const bot = connect([], { AOA_TELEGRAM: "on", AOA_CHANNELS: path, AOA_TELEGRAM_CHAT: "on" }, remote);
   await poll(bot);
-  await poll(bot, [11, "你好"], [11, "/inbox"], [10, "/unknowncmd"], [10, "/approve 1"], [10, "你好"]);
+  await poll(bot, [11, "你好"], [11, "/alwayson inbox"], [10, "/unknowncmd"], [10, "/approve 1"], [10, "你好"]);
   await poll(bot);
   assert.deepEqual(received, [["telegram:123:10", "telegram:123:10:5", "你好"]]);
   assert.deepEqual(
@@ -133,7 +133,7 @@ test("管理者明确开启远程聊天，仅回复原会话，不把未知命�
     ["10", "10", "10"],
   );
   assert.match(sent[0].text, /不认识.*unknowncmd/);
-  assert.match(sent[1].text, /本机终端[\s\S]*\/aoa:inbox/);
+  assert.match(sent[1].text, /本机终端[\s\S]*\/aoa:alwayson inbox/);
   assert.equal(sent[2].text, "会话回复 1");
   assert.equal(sent.some((r) => /已收到|正在处理/.test(r.text)), false);
   assert.deepEqual(reactions, [
@@ -141,7 +141,7 @@ test("管理者明确开启远程聊天，仅回复原会话，不把未知命�
   ]);
   assert.deepEqual(actions, [{ chat_id: "10", action: "typing" }]);
   assert.equal(menus.length, 1);
-  assert.ok(menus[0].commands.some((c) => c.command === "status"));
+  assert.ok(menus[0].commands.some((c) => c.command === "alwayson"));
   assert.equal(menus[0].commands.some((c) => c.command === "words" || c.command === "news"), false);
   assert.match(bot.status(), /管理私聊已开启/);
   await bot.close();
@@ -168,7 +168,7 @@ test("第三方应用只接收显式授权的专属命令，不获得私聊或�
   const other = { app: "tea", actions: [{ slash: "/tea brew", aliases: ["/hello"] }] } as unknown as Receiver;
   assert.equal(addonReceiver(db, app, api, [other]), undefined);
   assert.equal(addonReceiver(db, { ...app, id: "tea" }, api, [other]), undefined);
-  assert.equal(addonReceiver(db, { ...app, id: "status" }, api), undefined);
+  assert.equal(addonReceiver(db, { ...app, id: "bot" }, api), undefined);
   const bot = connect([addonReceiver(db, app, api)!], { AOA_TELEGRAM: "on", AOA_CHANNELS: path });
   await poll(bot);
   await poll(
@@ -185,7 +185,7 @@ test("第三方应用只接收显式授权的专属命令，不获得私聊或�
     ["收到 早上好", "不认识「/hello2」。发 /help 查看命令。", "不认识「/news 主题」。发 /help 查看命令。"],
   );
   sent.splice(1);
-  await poll(bot, [10, "/hello 异常"], [10, "/apps"]);
+  await poll(bot, [10, "/hello 异常"], [10, "/help"]);
   assert.equal(api.get("last"), "早上好");
   assert.match(sent[1].text, /执行失败/);
   assert.doesNotMatch(sent[1].text, /private/);
@@ -285,7 +285,7 @@ test("按配置自动启用 Telegram 与管理私聊，并遵守文件字段与�
   // 3. AOA_TELEGRAM_CHAT=off 关闭自由对话，仅保留宿主命令
   const chatOff = connect([], { AOA_CHANNELS: path, AOA_TELEGRAM_CHAT: "off" }, remote);
   assert.match(chatOff.status(), /宿主命令/);
-  await poll(chatOff, [10, "不应进聊天"], [10, "/apps"]);
+  await poll(chatOff, [10, "不应进聊天"], [10, "/alwayson outbox"]);
   assert.equal(received.length, 1);
   assert.match(sent.at(-1)!.text, /暂无/);
   await chatOff.close();

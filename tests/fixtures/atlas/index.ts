@@ -39,7 +39,7 @@ export function start(host: AppHost): AppRuntime {
     async close() {
       show("地图册已收好");
     },
-    summary: () => ({ text: "地图 " + (api.get("maps") ?? 0), shortcuts: ["/aoa:pin"], timers: { active: 1, paused: 0 } }),
+    summary: () => ({ text: "地图 " + (api.get("maps") ?? 0), shortcuts: ["/aoa:atlas pin"], timers: { active: 1, paused: 0 } }),
     stats: () => ({ app: id, view: { maps: Number(api.get("maps") ?? 0) } }),
     run: (command, args) => `${command} ${args} · 模型 ${models.getAvailable().length} · ${channelStatus()} · 网页 ${hasWeb()}`,
     prompt: () => "你会画地图。",

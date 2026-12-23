@@ -96,11 +96,11 @@ test("模拟 Telegram 管理私聊 → 本地授权 → 定时选题 → 网页�
   };
   await poll("/news 过期积压");
   assert.match(delivery.status(), /Telegram 收件与回执已开启/);
-  await poll("/interest add robot", "/news grant G1 7 3 1 flex", "/timer every 2h");
+  await poll("/news add robot", "/news grant G1 7 3 1 flex", "/news timers every 2h");
   assert.equal(db.prepare("SELECT count(*) n FROM news_grants").get()?.n, 0);
   assert.match(sent.at(-1)!, /flex/);
   news.command("news", "grant G1 7 3 1 flex");
-  await poll("/timer every 2h");
+  await poll("/news timers every 2h");
   assert.match(sent.at(-1)!, /2h/);
   now += 7200000;
   news.poll();

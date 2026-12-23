@@ -174,8 +174,8 @@ export type AppRuntime = {
 
 /** 声明能力 `deliver` 后，输出会主动送达：终端空闲时直接展示，Telegram 推给管理私聊。 */
 export type AppMail = {
-  /** 未读清单里的一行。`later` 表示现在不便打开，先开其他的。 */
-  describe?(mail: SessionMail): Pick<Row, "text" | "detail" | "tone"> & { later?: boolean };
+  /** 未读清单里的一行。 */
+  describe?(mail: SessionMail): Pick<Row, "text" | "detail" | "tone">;
   /** 打开时显示的卡片。显示成功后由宿主标为已读。 */
   card?(mail: SessionMail): Card;
   /** 自己处理打开。显示和 `sessions.consume` 都由应用完成。 */

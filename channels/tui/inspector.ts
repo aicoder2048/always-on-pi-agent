@@ -48,15 +48,15 @@ export function buildInspectorTab(data: InspectorData, tab: number): {
         { label: "目标授权", value: `${d.goals}${d.activeGrants ? ` · 有效授权 ${d.activeGrants} 项` : ""}` },
         ...(data.mission ? [{ label: "使命", value: data.mission }] : []),
         ...(data.principles?.length
-          ? [{ label: "原则", value: `${data.principles.length} 条生效准则（查看 /aoa:identity）` }]
+          ? [{ label: "原则", value: `${data.principles.length} 条生效准则（查看 /aoa:bot identity）` }]
           : []),
       ],
       items: [
-        { label: "查看完整本体档案与原则", detail: "/aoa:identity", action: { kind: "run", command: "identity" } },
-        { label: "查看长期目标与授权", detail: "/aoa:goals", action: { kind: "run", command: "goals" } },
-        { label: "新建长期目标…", detail: "预填 /aoa:goals new ", action: { kind: "prefill", text: "/aoa:goals new " } },
-        { label: "查看目标与试验历史", detail: "/aoa:goals history", action: { kind: "run", command: "goals", args: "history" } },
-        { label: "查看心跳快照", detail: "/aoa:heartbeat", action: { kind: "run", command: "heartbeat" } },
+        { label: "查看完整本体档案与原则", detail: "/aoa:bot identity", action: { kind: "run", command: "bot", args: "identity" } },
+        { label: "查看长期目标与授权", detail: "/aoa:bot goal", action: { kind: "run", command: "bot", args: "goal" } },
+        { label: "新建长期目标…", detail: "预填 /aoa:bot goal new ", action: { kind: "prefill", text: "/aoa:bot goal new " } },
+        { label: "查看目标与试验历史", detail: "/aoa:bot goal history", action: { kind: "run", command: "bot", args: "goal history" } },
+        { label: "查看心跳快照", detail: "/aoa:alwayson heartbeat", action: { kind: "run", command: "alwayson", args: "heartbeat" } },
       ],
     };
   }
@@ -109,8 +109,8 @@ export function buildInspectorTab(data: InspectorData, tab: number): {
       },
       {
         label: "调用审计 · 主会话历史记录",
-        detail: "/aoa:inbox main",
-        action: { kind: "run", command: "inbox", args: "main" },
+        detail: "/aoa:agent log main",
+        action: { kind: "run", command: "agent", args: "log main" },
       },
     ];
     return { summary, items };
@@ -120,27 +120,25 @@ export function buildInspectorTab(data: InspectorData, tab: number): {
     if (d.inbox.waiting > 0) {
       items.push({
         label: `核对待审批操作 (${d.inbox.waiting} 项)`,
-        detail: "/aoa:inbox",
-        action: { kind: "run", command: "inbox" },
+        detail: "/aoa:alwayson inbox",
+        action: { kind: "run", command: "alwayson", args: "inbox" },
         alert: true,
       });
     }
     if (d.unread > 0) {
       items.push({
         label: `预览未读输出 (${d.unread} 项)`,
-        detail: "/aoa:inbox",
-        action: { kind: "run", command: "inbox" },
+        detail: "/aoa:alwayson inbox",
+        action: { kind: "run", command: "alwayson", args: "inbox" },
         alert: true,
       });
     }
     items.push(
-      { label: "Timer · 定时唤醒计划", detail: "/aoa:timer", action: { kind: "run", command: "timer" } },
-      { label: "Inbox · 任务、未读与审批", detail: "/aoa:inbox", action: { kind: "run", command: "inbox" } },
-      { label: "Memory · 查看长期记忆", detail: "/aoa:memory", action: { kind: "run", command: "memory" } },
-      { label: "Permissions · 查看工具权限边界", detail: "/aoa:permissions", action: { kind: "run", command: "permissions" } },
-      ...(d.commands.has("thread")
-        ? [{ label: "Thread · 管理聊天会话", detail: "/aoa:thread", action: { kind: "run" as const, command: "thread" } }]
-        : []),
+      { label: "Timer · 定时唤醒计划", detail: "/aoa:alwayson timer", action: { kind: "run", command: "alwayson", args: "timer" } },
+      { label: "Inbox · 任务、未读与审批", detail: "/aoa:alwayson inbox", action: { kind: "run", command: "alwayson", args: "inbox" } },
+      { label: "Memory · 查看长期记忆", detail: "/aoa:alwayson memory", action: { kind: "run", command: "alwayson", args: "memory" } },
+      { label: "Permissions · 查看工具权限边界", detail: "/aoa:alwayson permission", action: { kind: "run", command: "alwayson", args: "permission" } },
+      { label: "Thread · 管理聊天会话", detail: "/aoa:bot thread", action: { kind: "run", command: "bot", args: "thread" } },
     );
     return {
       summary: [
@@ -176,9 +174,9 @@ export function buildInspectorTab(data: InspectorData, tab: number): {
     }
   }
   appItems.push({
-    label: "查看全部应用与渠道状态",
-    detail: "/aoa:app",
-    action: { kind: "run", command: "app" },
+    label: "查看全部命令",
+    detail: "/aoa:help",
+    action: { kind: "run", command: "help" },
   });
   return {
     summary: [

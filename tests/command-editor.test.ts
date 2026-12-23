@@ -27,7 +27,7 @@ function setup() {
       },
     },
     getKeybindings() as KeybindingsManager,
-    { completing: () => ["words", "tea"] },
+    { completing: () => ["agent", "alwayson", "bot", "news", "words", "tea"] },
   );
   editor.setAutocompleteProvider(
     new CombinedAutocompleteProvider(
@@ -35,17 +35,18 @@ function setup() {
         { name: "aoa:" + inspectCommand, getArgumentCompletions: (p) => completeAgent(p, [{ id: "words", agents: () => [worker] }]) },
         { name: "aoa:words", getArgumentCompletions: (p) => complete(["open"], p) },
         { name: "aoa:tea", getArgumentCompletions: (p) => complete(["brew"], p) },
+        { name: "aoa:help" },
         { name: "aoa:news", getArgumentCompletions: (p) => complete(["open"], p) },
-        { name: "aoa:inbox", getArgumentCompletions: (p) => complete(["main", "12", "11"], p) },
+        { name: "aoa:alwayson", getArgumentCompletions: (p) => complete(p.startsWith("inbox ") ? ["inbox 12", "inbox 11"] : ["inbox ", "timer"], p) },
         {
-          name: "aoa:goals",
+          name: "aoa:bot",
           getArgumentCompletions: (p) =>
-            p.startsWith("pause ")
+            p.startsWith("goal pause ")
               ? [
-                  { value: "pause G1", label: "G1", description: "长期目标 1" },
-                  { value: "pause G2", label: "G2", description: "长期目标 2" },
+                  { value: "goal pause G1", label: "G1", description: "长期目标 1" },
+                  { value: "goal pause G2", label: "G2", description: "长期目标 2" },
                 ]
-              : complete(["new ", "pause ", "G1"], p),
+              : complete(p.startsWith("goal ") ? ["goal new ", "goal pause ", "goal G1"] : ["identity", "goal "], p),
         },
       ],
       process.cwd(),
@@ -120,11 +121,15 @@ test("两个应用都只补全 open，手打完整命令时回车执行", async 
   }
 });
 
-test("手打空格自动补全 inbox 和 goals 二级参数", async () => {
+test("手打空格逐级补全，最多三级", async () => {
   const { type } = setup();
-  assert.deepEqual(await type("/aoa:inbox "), ["main", "12", "11"]);
+  assert.deepEqual(await type("/aoa:alwayson "), ["inbox", "timer"]);
+  await type("\x1b");
+  assert.equal((await type("inbox ")).length, 2);
   const second = setup();
-  assert.deepEqual(await second.type("/aoa:goals "), ["new", "pause", "G1"]);
+  assert.deepEqual(await second.type("/aoa:bot "), ["identity", "goal"]);
+  await second.type("\x1b");
+  assert.equal((await second.type("goal ")).length, 3);
   await second.type("\x1b");
   assert.deepEqual(await second.type("pause "), ["G1", "G2"]);
 });
@@ -136,6 +141,6 @@ test("补齐任意应用的命令后立即列出参数，没有参数的命令�
     assert.ok((await type("\t")).includes(option), command);
   }
   const { type } = setup();
-  await type("/aoa:new");
-  assert.equal((await type("\t")).includes("open"), false);
+  await type("/aoa:hel");
+  assert.deepEqual(await type("\t"), []);
 });

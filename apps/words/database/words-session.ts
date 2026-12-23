@@ -186,11 +186,10 @@ export function openPractice(host: AppHost<"words">, { quizUnavailable, approval
 
   function describe(mail: SessionMail) {
     const session = owner(mail);
-    const later = mail.kind === "quiz" && !!active();
-    if (!session) return { text: "历史输出 · 仅供查看", later };
+    if (!session) return { text: "历史输出 · 仅供查看" };
     const book = mail.kind === "quiz" ? reviews(db) : [];
     const desc = describeOutput(db, mail.kind, mail.job_id!, book);
-    return { text: `会话 ${session} · ${desc.name}`, detail: mail.kind === "quiz" ? desc.text : undefined, later };
+    return { text: `会话 ${session} · ${desc.name}`, detail: mail.kind === "quiz" ? desc.text : undefined };
   }
 
   let lastReminder = 0;
@@ -211,7 +210,7 @@ export function openPractice(host: AppHost<"words">, { quizUnavailable, approval
     }
     for (const id of newMail) {
       const count = items.filter((item) => item.session === id).length;
-      notify(`会话 ${id} 有 ${count} 项未读。用 /aoa:inbox 查看。`, "info");
+      notify(`会话 ${id} 有 ${count} 项未读。用 /aoa:alwayson inbox 查看。`, "info");
     }
     if (state.busy) return;
     const next = items.find(({ mail, session }) => {
@@ -268,8 +267,6 @@ export function openPractice(host: AppHost<"words">, { quizUnavailable, approval
       id: "words.quiz",
       app: "words",
       slash: "/words quiz",
-      aliases: ["/quiz"],
-      replaced: { "/quiz": "/words quiz" },
       scope: "manager",
       risk: "write",
       description: "Words 生成一组测验题",
@@ -386,7 +383,7 @@ export function openPractice(host: AppHost<"words">, { quizUnavailable, approval
           body: `🌐 Words 网页仅在本机回环地址运行，无法从 Telegram 远程直连。\n${webPractice}`,
         };
       }
-      if (text !== "/quiz" && text !== "/words quiz") return;
+      if (text !== "/words quiz") return;
       const body = process.env.AOA_WEB === "off" ? webPractice : newQuiz(key);
       const job = db.prepare("SELECT job_id FROM coach_dispatches WHERE source_key=?").get(key)?.job_id;
       return { managed: true, kind: "reply", job: job ? Number(job) : null, body };
