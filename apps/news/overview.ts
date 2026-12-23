@@ -14,3 +14,10 @@ export function overview(store: Notices, reports = store.latestReports()) {
     `⭐ 兴趣：${interests.join("、") || "暂无，用 news add 机器人 添加"}`,
   ].join("\n");
 }
+
+export function unreadPreview(store: Notices, unread: number) {
+  if (!unread) return "";
+  const lines = store.unreadTitles(3).map((title) => `• ${oneLine(title)}`);
+  if (unread > 3) lines.push(`还有 ${unread - 3} 份未读`);
+  return lines.join("\n");
+}

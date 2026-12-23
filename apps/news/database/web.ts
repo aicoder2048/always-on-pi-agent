@@ -6,7 +6,7 @@ import { followable, validTopic } from "./commands.ts";
 import { authorized, cancelRuns, nextManualInterest } from "./schema.ts";
 import { refreshDue } from "./schedules.ts";
 import { panel } from "./panel.ts";
-import { showReport } from "./reports.ts";
+import { reportTitle, showReport } from "./reports.ts";
 import { parseRule } from "../recurrence.ts";
 import { now } from "../clock.ts";
 import { lstatSync, readFileSync } from "node:fs";
@@ -67,11 +67,6 @@ function hasReportAudio(archive: PrivateSite, id: number): boolean {
   } catch {
     return false;
   }
-}
-
-function reportTitle(body: string, question: string | null, topic: string): string {
-  const parts = body.split(/\r?\n\r?\n/);
-  return parts[1]?.match(/^标题 · (.+)$/)?.[1] || question || topic;
 }
 
 function readReportDetail(db: DB, archive: PrivateSite, id: number) {

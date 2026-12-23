@@ -1,4 +1,5 @@
 import type { DatabaseSync as DB } from "node:sqlite";
+import { reportTitle } from "./reports.ts";
 
 export type Notices = ReturnType<typeof notices>;
 
@@ -27,6 +28,17 @@ export function notices(db: DB) {
     },
     finished: (job: number) =>
       !!db.prepare("SELECT 1 FROM news_runs WHERE job_id=? AND outcome IS NOT NULL").get(job),
+    unreadTitles(limit: number) {
+      const rows = db.prepare(`
+        SELECT p.body, q.question, r.topic FROM outbox o
+        JOIN news_reports p ON p.job_id=o.job_id
+        JOIN news_runs r ON r.job_id=p.job_id
+        LEFT JOIN news_questions q ON q.id=p.question_id
+        WHERE o.app='news' AND o.kind='news' AND o.status='unread'
+        ORDER BY p.id DESC LIMIT ?
+      `).all(limit) as { body: string; question: string | null; topic: string }[];
+      return rows.map(({ body, question, topic }) => reportTitle(body, question, topic));
+    },
     latestReports(limit = 3) {
       return db
         .prepare(

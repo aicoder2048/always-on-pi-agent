@@ -2,7 +2,7 @@ import type { Provider } from "./types.ts";
 import { outboxCard } from "./ui.ts";
 import { startNews } from "./database/start.ts";
 import { agentStats, notices, timerSummary, type NewsStore } from "./database/access.ts";
-import { overview } from "./overview.ts";
+import { overview, unreadPreview } from "./overview.ts";
 import { parseRequest } from "./request.ts";
 import { loadRetrieval } from "./retrieval.ts";
 import {
@@ -112,9 +112,11 @@ export function start({
     permissions: () => [...toolRows],
     stats() {
       const { active, unread, reports, interests, timers } = runtime.panel();
+      const reportsStore = notices(store);
       return [
-          overview(notices(store)),
+          overview(reportsStore),
           `News · ${active} 项调研中 · ${unread} 份未读 · ${reports} 份简报`,
+          unreadPreview(reportsStore, unread),
           `${interests} 个活跃兴趣 · ${timers.active} 个时段运行中 · ${timers.paused} 个暂停`,
           news.adapter.blocked,
         ]
@@ -124,7 +126,10 @@ export function start({
     summary() {
       const { active, unread, timers } = runtime.panel();
       return {
-        text: `${active} 项调研中 · ${unread} 份未读${news.adapter.blocked ? " · 配置待核对" : ""}`,
+        text: [
+          `${active} 项调研中 · ${unread} 份未读${news.adapter.blocked ? " · 配置待核对" : ""}`,
+          unreadPreview(notices(store), unread),
+        ].filter(Boolean).join("\n"),
         timers,
       };
     },

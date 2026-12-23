@@ -9,6 +9,11 @@ import { briefMarkdown } from "../web/markdown.ts";
 import { citationsOf } from "./publication.ts";
 import type { Brief, Finding, Pick, Research, Terms } from "../types.ts";
 
+export function reportTitle(body: string, question: string | null, topic: string): string {
+  const parts = body.split(/\r?\n\r?\n/);
+  return parts[1]?.match(/^标题 · (.+)$/)?.[1] || question || topic;
+}
+
 export function normalized(text: string) {
   return text
     .normalize("NFKC")
