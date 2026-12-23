@@ -19,6 +19,7 @@ import type { Call, Request } from "../calls.ts";
 
 export type PiOptions = {
   onRequest?(attempt: Attempt, context: number[], request: Request): Call;
+  now?: () => number;
   cwd: string;
   modelRuntime?: ModelRuntime;
   configure(attempt: Attempt): {
@@ -54,6 +55,22 @@ function attemptOf(data: unknown): Attempt {
   )
     throw new Error("会话运行标记无效。");
   return attempt;
+}
+
+const TIME_PREFIX = /^\[现在 \d{4}-\d{2}-\d{2} [^\]]+\]\r?\n/;
+const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+
+function formatCurrentTime(ms: number): string {
+  const date = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const year = date.getFullYear();
+  const month = pad(date.getMonth() + 1);
+  const day = pad(date.getDate());
+  const weekday = WEEKDAYS[date.getDay()];
+  const hour = pad(date.getHours());
+  const minute = pad(date.getMinutes());
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return `[现在 ${year}-${month}-${day} ${weekday} ${hour}:${minute} ${tz}]`;
 }
 
 // Pi 的宽松读取会跳过坏行。恢复前逐行核对原始条目，压缩过的上下文也要去重。
@@ -100,7 +117,8 @@ function history(path: string, cwd: string, file: FileRef, sessionId?: number): 
     } else if (entry.type === "message" && current) {
       const message = entry.message;
       if (message.role !== "user" && message.role !== "assistant") continue;
-      const text = contentText(message.content);
+      const rawText = contentText(message.content);
+      const text = message.role === "user" ? rawText.replace(TIME_PREFIX, "") : rawText;
       if (text) result.preview.push({ eventId: current.eventId, role: message.role, text });
       if (message.role === "assistant" && message.stopReason === "stop") answer = { entryId: entry.id, text };
     } else if (entry.type === "custom" && entry.customType === "sm_complete") {
@@ -156,6 +174,7 @@ export function createPiRuntime(options: PiOptions): Runtime {
   }
 
   async function run(req: Run) {
+    const startedAt = (options.now ?? Date.now)();
     const { sessionId, eventId, runId, signal } = req;
     const attempt = { sessionId, eventId, runId };
     signal.throwIfAborted();
@@ -243,7 +262,8 @@ export function createPiRuntime(options: PiOptions): Runtime {
       sessionManager.appendCustomEntry("sm_start", attempt);
       const start = sessionManager.getEntryCount();
       try {
-        const userText = formatRunText(req);
+        const timeLine = formatCurrentTime(startedAt);
+        const userText = `${timeLine}\n${formatRunText(req)}`;
         const prompt = req.context.length
           ? [
               ...req.context.map((item) => `[注入上下文 #${item.eventId}]\n${item.text}`),

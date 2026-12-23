@@ -450,12 +450,27 @@ export function openTelegram(
         .run(row.event);
       if (!claimed.changes) continue;
       budget--;
-      const result = await api("sendMessage", {
+      let result = await api("sendMessage", {
         ...message,
         chat_id: chat,
         link_preview_options: { is_disabled: true },
       });
       if (result.ok !== true && result.ok !== false) throw new Error("投递结果未知");
+      if (
+        result.ok === false &&
+        result.error_code === 400 &&
+        "entities" in message &&
+        Array.isArray(message.entities) &&
+        message.entities.length > 0
+      ) {
+        const { entities: _entities, ...plainMessage } = message;
+        result = await api("sendMessage", {
+          ...plainMessage,
+          chat_id: chat,
+          link_preview_options: { is_disabled: true },
+        });
+        if (result.ok !== true && result.ok !== false) throw new Error("投递结果未知");
+      }
       const attempts = Number(row.attempts) + 1;
       const status = result.ok ? "sent" : attempts >= 3 ? "failed" : "pending";
       const delay = Math.max(15 * attempts, Number(result.parameters?.retry_after) || 0);

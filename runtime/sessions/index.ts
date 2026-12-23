@@ -72,7 +72,7 @@ export function openSessionManager({ db, root, runtime }: Options) {
     }
   }
 
-  function settle(attempt: Attempt, status: "interrupted" | "failed", error: string) {
+  function settle(attempt: Attempt, status: "interrupted" | "failed", error: string, recovery = false) {
     let history: History | undefined;
     try {
       history = inspect(attempt.sessionId).history;
@@ -81,7 +81,7 @@ export function openSessionManager({ db, root, runtime }: Options) {
       error = String(cause);
     }
     // 只有文件中的完成标记能确认这次尝试。异常也可能发生在写完标记之后。
-    return store.atomic(() => store.finish(attempt, history, status, error));
+    return store.atomic(() => store.finish(attempt, history, status, error, recovery));
   }
 
   async function execute(
@@ -170,7 +170,7 @@ export function openSessionManager({ db, root, runtime }: Options) {
       // 单个损坏的历史不阻止其他会话恢复。
     }
   }
-  for (const attempt of store.running()) settle(attempt, "interrupted", "上次运行意外结束。");
+  for (const attempt of store.running()) settle(attempt, "interrupted", "上次运行意外结束。", true);
   wake();
 
   return {
@@ -207,6 +207,7 @@ export function openSessionManager({ db, root, runtime }: Options) {
       )?.text;
     },
     isFollower: store.isFollower,
+    wakes: (limit?: number) => store.wakes(limit),
     seen: (id: number, eventId: number) => write(() => store.seen(id, eventId)),
     resolve(eventId: number) {
       write(() => store.resolve(eventId));

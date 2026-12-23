@@ -442,4 +442,84 @@ test("已有 v1 表结构缺少 source 和 batch_id 时幂等升级", async (t) 
   );
   assert.equal(cols.has("source"), true);
   assert.equal(cols.has("batch_id"), true);
+  const tables = new Set(
+    (
+      legacyDb.prepare("SELECT name FROM sqlite_schema WHERE type='table'").all() as {
+        name: string;
+      }[]
+    ).map((t) => t.name),
+  );
+  assert.equal(tables.has("sm_wakes"), true);
+  assert.deepEqual(sm.wakes(), []);
+});
+
+test("sm_wakes 记录完成、失败、取消、崩溃恢复（endedAt=null）与混合来源批次", async (t) => {
+  const { db, runtime, files, sm, open } = fixture(t);
+  const a = sm.ensure("wake:a", "醒睡甲");
+  const normal = runtime.run;
+
+  // 1. 混合来源批次完成
+  sm.accept({ id: a, key: "w1", kind: "input", text: "一", source: "remote" });
+  sm.accept({ id: a, key: "w2", kind: "input", text: "二", source: "job" });
+  sm.accept({ id: a, key: "w3", kind: "input", text: "三", source: "remote" });
+  await setImmediate();
+
+  // 2. 运行失败
+  runtime.run = async () => {
+    throw new Error("boom");
+  };
+  sm.accept({ id: a, key: "w4", kind: "input", text: "会失败", source: "user" });
+  await setImmediate();
+
+  // 3. 用户取消（正常中断，有 endedAt）
+  let cancelRunId = "";
+  runtime.run = async (req) => {
+    cancelRunId = req.runId;
+    await new Promise((_, reject) => req.signal.addEventListener("abort", () => reject(req.signal.reason)));
+    throw new Error();
+  };
+  const held = sm.accept({ id: a, key: "w5", kind: "input", text: "会取消", source: "timer" });
+  await setImmediate();
+  assert.equal(sm.wakes(1)[0].outcome, "running");
+  assert.equal(sm.wakes(1)[0].endedAt, null);
+  sm.cancel(cancelRunId);
+  await setImmediate();
+  sm.resolve(held);
+
+  // 4. 崩溃遗留 running → 重启恢复为 interrupted 且 endedAt 为 null
+  runtime.run = normal;
+  const e6 = sm.accept({ id: a, key: "w6", kind: "input", text: "崩溃", source: "system" });
+  await setImmediate();
+  const row6 = db.prepare("SELECT run_id FROM sm_events WHERE id=?").get(e6) as { run_id: string };
+  db.prepare("UPDATE sm_events SET status='running' WHERE id=?").run(e6);
+  db.prepare("UPDATE sm_wakes SET outcome='running', ended_at=NULL WHERE run_id=?").run(row6.run_id);
+  files.clear();
+  await sm.close();
+
+  const reopened = open();
+  const list = reopened.wakes(10);
+  assert.equal(list.length, 4);
+  // 最新在前
+  assert.equal(list[0].outcome, "interrupted");
+  assert.equal(list[0].endedAt, null);
+  assert.deepEqual(list[0].sources, ["system"]);
+  assert.equal(list[0].count, 1);
+
+  assert.equal(list[1].outcome, "interrupted");
+  assert.notEqual(list[1].endedAt, null);
+  assert.deepEqual(list[1].sources, ["timer"]);
+
+  assert.equal(list[2].outcome, "failed");
+  assert.notEqual(list[2].endedAt, null);
+  assert.deepEqual(list[2].sources, ["user"]);
+
+  assert.equal(list[3].outcome, "completed");
+  assert.notEqual(list[3].endedAt, null);
+  assert.deepEqual(list[3].sources, ["remote", "job"]);
+  assert.equal(list[3].count, 3);
+  assert.equal(list[3].sessionId, a);
+
+  // limit 生效
+  assert.equal(reopened.wakes(2).length, 2);
+  await reopened.close();
 });

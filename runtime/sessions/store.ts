@@ -1,6 +1,16 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import type { Attempt, EventSource, FileRef, History, Message, Snapshot, Summary } from "./types.ts";
+import type {
+  Attempt,
+  EventSource,
+  FileRef,
+  History,
+  Message,
+  Snapshot,
+  Summary,
+  WakeOutcome,
+  WakeRecord,
+} from "./types.ts";
 
 type Session = {
   id: number;
@@ -69,7 +79,73 @@ export function openStore(db: DatabaseSync) {
       db.exec("ALTER TABLE sm_events ADD COLUMN batch_id TEXT");
     }
     db.exec("CREATE INDEX IF NOT EXISTS sm_batch ON sm_events(batch_id)");
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS sm_wakes(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        run_id TEXT UNIQUE NOT NULL,
+        session_id INTEGER NOT NULL,
+        sources TEXT NOT NULL,
+        count INTEGER NOT NULL,
+        started_at INTEGER NOT NULL,
+        ended_at INTEGER,
+        outcome TEXT NOT NULL CHECK(outcome IN ('running','completed','failed','interrupted'))
+      )
+    `);
   });
+
+  function recordWakeStart(runId: string, sessionId: number, sources: EventSource[], count: number) {
+    try {
+      const unique = [...new Set(sources)];
+      db.prepare(
+        `INSERT INTO sm_wakes(run_id, session_id, sources, count, started_at, ended_at, outcome)
+         VALUES (?,?,?,?,?,NULL,'running')
+         ON CONFLICT(run_id) DO NOTHING`,
+      ).run(runId, sessionId, JSON.stringify(unique), count, Date.now());
+    } catch {
+      // 醒睡记录写入失败不得影响主流程
+    }
+  }
+  function recordWakeEnd(
+    runId: string,
+    outcome: "completed" | "failed" | "interrupted",
+    endedAt: number | null,
+  ) {
+    try {
+      db.prepare("UPDATE sm_wakes SET outcome=?, ended_at=? WHERE run_id=?").run(outcome, endedAt, runId);
+    } catch {
+      // 醒睡记录更新失败不得影响主流程
+    }
+  }
+  function wakes(limit = 10): WakeRecord[] {
+    const rows = db
+      .prepare(
+        `SELECT id, run_id AS runId, session_id AS sessionId, sources, count,
+                started_at AS startedAt, ended_at AS endedAt, outcome
+         FROM sm_wakes
+         ORDER BY started_at DESC, id DESC
+         LIMIT ?`,
+      )
+      .all(limit) as {
+      id: number;
+      runId: string;
+      sessionId: number;
+      sources: string;
+      count: number;
+      startedAt: number;
+      endedAt: number | null;
+      outcome: WakeOutcome;
+    }[];
+    return rows.map((r) => ({
+      id: Number(r.id),
+      runId: r.runId,
+      sessionId: Number(r.sessionId),
+      sources: JSON.parse(r.sources) as EventSource[],
+      count: Number(r.count),
+      startedAt: Number(r.startedAt),
+      endedAt: r.endedAt === null ? null : Number(r.endedAt),
+      outcome: r.outcome,
+    }));
+  }
 
   function session(id: number) {
     const row = db.prepare("SELECT * FROM sm_sessions WHERE id=?").get(id) as Session | undefined;
@@ -233,6 +309,12 @@ export function openStore(db: DatabaseSync) {
         source: r.source,
       }));
       const text = rows.length === 1 ? leader.text : rows.map((r) => r.text).join("\n");
+      recordWakeStart(
+        runId,
+        Number(head.sessionId),
+        messages.map((m) => m.source as EventSource),
+        messages.length,
+      );
       return {
         sessionId: Number(head.sessionId),
         eventId: Number(leader.eventId),
@@ -346,6 +428,7 @@ export function openStore(db: DatabaseSync) {
     history: History | undefined,
     status: "interrupted" | "failed",
     error: string,
+    recovery = false,
   ) {
     const { eventId, sessionId, runId } = attempt;
     const reply = history?.completed.find(
@@ -366,6 +449,7 @@ export function openStore(db: DatabaseSync) {
       )
       .run(state, state, reply ? null : error, reply?.entryId ?? null, eventId, runId, runId, sessionId);
     if (!change.changes) throw new Error("运行已失效。");
+    recordWakeEnd(runId, state, recovery ? null : Date.now());
     touch(sessionId);
     return { type: state, text: reply?.text ?? error } as const;
   }
@@ -387,6 +471,7 @@ export function openStore(db: DatabaseSync) {
     pending,
     interrupted,
     isFollower,
+    wakes,
     reserve,
     storage,
     verify,

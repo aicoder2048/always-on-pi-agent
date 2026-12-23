@@ -15,7 +15,7 @@ import { ModelRuntime, type ExtensionAPI, type ExtensionContext } from "@earendi
 import { readMemory } from "../core/memory.ts";
 import { openDb } from "../runtime/db.ts";
 import { getRoute, installRoutes, resolveRemoteSession } from "../runtime/routing.ts";
-import { openSessionHost, type AppSessions } from "../runtime/session-host.ts";
+import { formatWakeLine, openSessionHost, wakesCard, type AppSessions } from "../runtime/session-host.ts";
 import { openSessionManager } from "../runtime/sessions/index.ts";
 import { TelegramActionRegistry } from "../runtime/telegram-actions.ts";
 import { createTelegramRouter } from "../runtime/telegram-router.ts";
@@ -335,4 +335,101 @@ test("remote.submit retry with existing key is idempotent after /new and after i
     c.db.prepare("SELECT session_id FROM sm_events WHERE id=?").get(nextId)!.session_id,
   );
   assert.notEqual(nextSession, s2);
+});
+
+test("formatWakeLine & wakesCard format mixed sources, running, interrupted without endTime, completed duration, and no chat text", async (t) => {
+  const base = new Date(2026, 11, 23, 11, 40, 48).getTime();
+  const prevDay = new Date(2026, 11, 22, 8, 0, 3).getTime();
+
+  const yesterday = formatWakeLine(
+    {
+      id: 0,
+      runId: "r0",
+      sessionId: 17,
+      sources: ["remote"],
+      count: 1,
+      startedAt: prevDay,
+      endedAt: prevDay + 5_000,
+      outcome: "completed",
+    },
+    base,
+  );
+  assert.equal(yesterday, "12-22 08:00:03 醒 · Telegram 1 条 · 会话 17 · 用时 5 秒 · 完成");
+
+  const completed = formatWakeLine(
+    {
+      id: 1,
+      runId: "r1",
+      sessionId: 17,
+      sources: ["remote"],
+      count: 2,
+      startedAt: base,
+      endedAt: base + 12_000,
+      outcome: "completed",
+    },
+    base,
+  );
+  assert.equal(completed, "11:40:48 醒 · Telegram 2 条 · 会话 17 · 用时 12 秒 · 完成");
+
+  const mixed = formatWakeLine(
+    {
+      id: 2,
+      runId: "r2",
+      sessionId: 5,
+      sources: ["user", "job", "timer", "system"],
+      count: 4,
+      startedAt: base,
+      endedAt: base + 3_000,
+      outcome: "failed",
+    },
+    base,
+  );
+  assert.equal(mixed, "11:40:48 醒 · 本机、任务、定时、系统 4 条 · 会话 5 · 用时 3 秒 · 失败");
+
+  const running = formatWakeLine(
+    {
+      id: 3,
+      runId: "r3",
+      sessionId: 9,
+      sources: ["remote"],
+      count: 1,
+      startedAt: base,
+      endedAt: null,
+      outcome: "running",
+    },
+    base,
+  );
+  assert.equal(running, "11:40:48 醒 · Telegram 1 条 · 会话 9 · 还醒着");
+  assert.doesNotMatch(running, /用时/);
+
+  const interrupted = formatWakeLine(
+    {
+      id: 4,
+      runId: "r4",
+      sessionId: 12,
+      sources: ["user"],
+      count: 1,
+      startedAt: base,
+      endedAt: null,
+      outcome: "interrupted",
+    },
+    base,
+  );
+  assert.equal(interrupted, "11:40:48 醒 · 本机 1 条 · 会话 12 · 中断");
+  assert.doesNotMatch(interrupted, /用时/);
+
+  // Empty card
+  const emptyCard = wakesCard([]);
+  assert.match(emptyCard.badge ?? "", /暂无醒睡记录/);
+
+  // Integration: host.wakes() records real wake without leaking chat text
+  const c = await setupHost(t);
+  c.responses(fauxAssistantMessage("保密回复正文"));
+  c.host.remote.submit("telegram:b1:wake", "w1", "保密用户聊天");
+  await c.idle();
+  const card = wakesCard(c.host.wakes(10));
+  const serialized = JSON.stringify(card);
+  assert.match(serialized, /Telegram 1 条/);
+  assert.match(serialized, /完成/);
+  assert.doesNotMatch(serialized, /保密用户聊天|保密回复正文/);
 });

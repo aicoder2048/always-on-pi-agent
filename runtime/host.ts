@@ -20,7 +20,7 @@ import { listMemory } from "../core/memory.ts";
 import { appName, installed, loadApp } from "./registry.ts";
 import { transaction } from "./db.ts";
 import { complete, type Display, type Host } from "./bridge.ts";
-import { openSessionHost } from "./session-host.ts";
+import { openSessionHost, wakesCard } from "./session-host.ts";
 import { checkApp, jobLabel, openApp, type App } from "./capabilities.ts";
 import { callHistory, forgetJobDetails } from "./calls.ts";
 import type { DatabaseSync } from "node:sqlite";
@@ -763,6 +763,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     },
     "bot thread": { run: (args) => host.thread(args), complete: (prefix) => host.completeThread(prefix) },
     "alwayson heartbeat": { run: () => heartbeatCard(db, Date.now(), timers()) },
+    "alwayson wake": { run: () => wakesCard(host.wakes(10)) },
     "alwayson timer": { run: timerPlans },
     "alwayson inbox": { run: inbox, complete: completeInbox },
     "alwayson outbox": {

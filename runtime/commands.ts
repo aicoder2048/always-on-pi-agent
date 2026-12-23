@@ -41,6 +41,7 @@ export const hostCommands: readonly HostCommand[] = [
     local: /^(?:(?:open\s+)?#?\d+|new|stop|resolve)\b/i,
   },
   { path: "alwayson heartbeat", about: "是否在运行、运行多久" },
+  { path: "alwayson wake", about: "最近醒睡记录" },
   { path: "alwayson timer", about: "定时计划，时段在应用网页里改" },
   {
     path: "alwayson inbox",

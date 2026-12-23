@@ -23,6 +23,7 @@ import {
   type IntentSource,
 } from "./telegram-actions.ts";
 import { createTelegramRouter, type IntentClassifier, type RemoteChatBridge } from "./telegram-router.ts";
+import { formatTelegramMarkdown } from "./telegram-format.ts";
 
 export type { IntentClassification, IntentClassifier } from "./telegram-router.ts";
 
@@ -382,9 +383,17 @@ function buildCoreHostReceiver(
       if (!chat || kind !== "done" || job === null) return false;
       const text = chat.result(job);
       if (!text) return false;
+      const formatted = formatTelegramMarkdown(text);
+      if (formatted.text.length > 4000) {
+        const truncated = formatTelegramMarkdown(text, 3900);
+        return {
+          text: truncated.text + "\n…完整回复请到本机查看。",
+          ...(truncated.entities.length ? { entities: truncated.entities } : {}),
+        };
+      }
       return {
-        text:
-          text.length > 4000 ? Array.from(text).slice(0, 3900).join("") + "\n…完整回复请到本机查看。" : text,
+        text: formatted.text,
+        ...(formatted.entities.length ? { entities: formatted.entities } : {}),
       };
     },
   };

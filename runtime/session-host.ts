@@ -24,9 +24,71 @@ import {
   createPiRuntime,
   openSessionManager,
   type Attempt,
+  type EventSource,
   type Runtime,
   type Preview,
+  type WakeOutcome,
+  type WakeRecord,
 } from "./sessions/index.ts";
+
+const WAKE_SOURCE_LABELS: Record<EventSource, string> = {
+  user: "本机",
+  remote: "Telegram",
+  job: "任务",
+  timer: "定时",
+  system: "系统",
+};
+
+const WAKE_OUTCOME_LABELS: Record<WakeOutcome, string> = {
+  running: "还醒着",
+  completed: "完成",
+  failed: "失败",
+  interrupted: "中断",
+};
+
+export function formatWakeLine(wake: WakeRecord, now = Date.now()): string {
+  const d = new Date(wake.startedAt);
+  const current = new Date(now);
+  const sameDay =
+    d.getFullYear() === current.getFullYear() &&
+    d.getMonth() === current.getMonth() &&
+    d.getDate() === current.getDate();
+  const hhmmss = [d.getHours(), d.getMinutes(), d.getSeconds()]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+  const time = sameDay
+    ? hhmmss
+    : `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${hhmmss}`;
+  const sources = wake.sources.length
+    ? wake.sources.map((s) => WAKE_SOURCE_LABELS[s] ?? s).join("、")
+    : "未知";
+  const parts = [`${time} 醒`, `${sources} ${wake.count} 条`, `会话 ${wake.sessionId}`];
+  if (wake.outcome !== "running" && wake.endedAt !== null) {
+    const seconds = Math.max(0, Math.round((wake.endedAt - wake.startedAt) / 1000));
+    parts.push(`用时 ${seconds} 秒`);
+  }
+  parts.push(WAKE_OUTCOME_LABELS[wake.outcome] ?? wake.outcome);
+  return parts.join(" · ");
+}
+
+export function wakesCard(records: readonly WakeRecord[], now = Date.now()): Card {
+  return {
+    title: "醒睡记录 · 最近 10 次",
+    badge: records.length ? `${records.length} 条记录` : "暂无醒睡记录",
+    badgeTone: records.length ? "brand" : "muted",
+    rows: records.length
+      ? records.map((w) => ({
+          text: formatWakeLine(w, now),
+          tone:
+            w.outcome === "running"
+              ? ("accent" as const)
+              : w.outcome === "failed" || w.outcome === "interrupted"
+                ? ("warning" as const)
+                : undefined,
+        }))
+      : [{ text: "暂无醒睡记录。", tone: "muted" as const }],
+  };
+}
 
 export type SessionMail = {
   app: string;
@@ -578,6 +640,7 @@ export async function openSessionHost(opts: HostOptions) {
   return {
     remote,
     wake,
+    wakes: (limit = 10) => sm.wakes(limit),
     destination: () => (target ? status() : undefined),
     currentSession: () => status(true),
     activity,

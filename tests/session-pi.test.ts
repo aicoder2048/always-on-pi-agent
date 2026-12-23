@@ -19,7 +19,10 @@ import { callHistory, startCall } from "../runtime/calls.ts";
 import { createPiRuntime } from "../runtime/sessions/pi-runtime.ts";
 import type { FileRef, Run } from "../runtime/sessions/types.ts";
 
-async function fixture(t: TestContext) {
+async function fixture(
+  t: TestContext,
+  opts: { now?: () => number; contextWindow?: number; maxTokens?: number } = {},
+) {
   const cwd = mkdtempSync(join(tmpdir(), "session-pi-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const root = join(cwd, "sessions");
@@ -29,13 +32,28 @@ async function fixture(t: TestContext) {
     modelsPath: null,
     refreshOnCreate: false,
   });
-  const faux = fauxProvider({ tokenSize: { min: 1, max: 1 } });
+  const faux = fauxProvider({
+    tokenSize: { min: 1, max: 1 },
+    ...(opts.contextWindow
+      ? {
+          models: [
+            {
+              id: "faux-1",
+              name: "Faux Model",
+              contextWindow: opts.contextWindow,
+              maxTokens: opts.maxTokens ?? 16384,
+            },
+          ],
+        }
+      : {}),
+  });
   modelRuntime.registerNativeProvider(faux.provider);
   const files = new Map<number, FileRef>();
   const tasks: string[] = [];
   const db = openDb(":memory:");
   t.after(() => db.close());
   const runtime = createPiRuntime({
+    now: opts.now,
     onRequest: ({ sessionId }, ids, request) =>
       startCall(
         db,
@@ -251,4 +269,142 @@ test("Pi SDK 单条非用户事件带来源标记，多条批次编号拼接，�
   assert.doesNotMatch(userTexts[1], /来源/);
   assert.match(userTexts[2], /\[来源: job\]\\n任务已完成/);
   assert.match(userTexts[3], /1\. 第一条\\n2\. \[timer\] 第二条/);
+});
+
+test("Pi SDK 当前时间行只加在用户输入前且每批一次，跨午夜正确，preview 隐藏且不影响旧会话", async (t) => {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const weekdays = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+  const t1 = new Date(2026, 11, 23, 23, 59, 30);
+  const t2 = new Date(2026, 11, 24, 0, 1, 5);
+  let current = t1.getTime();
+  const { root, files, faux, run, runtime } = await fixture(t, { now: () => current });
+  const captured: { user: string; system: string }[] = [];
+  faux.setResponses(
+    ["r1", "r2"].map((reply) => (req: TranscriptContext) => {
+      const last = req.messages.findLast((m) => m.role === "user");
+      const user =
+        last && typeof last.content === "string" ? last.content : JSON.stringify(last?.content);
+      const system = JSON.stringify(req.messages.filter((m) => m.role === "system"));
+      captured.push({ user, system });
+      return fauxAssistantMessage(reply);
+    }),
+  );
+  await run(1, 1, "第一条\n第二条", {
+    eventIds: [1, 2],
+    messages: [
+      { eventId: 1, text: "第一条", source: "user" },
+      { eventId: 2, text: "第二条", source: "remote" },
+    ],
+  });
+  current = t2.getTime();
+  await run(1, 3, "跨天问题");
+
+  assert.equal(captured.length, 2);
+  const expected1 = `[现在 2026-12-23 ${weekdays[t1.getDay()]} 23:59 ${tz}]`;
+  const expected2 = `[现在 2026-12-24 ${weekdays[t2.getDay()]} 00:01 ${tz}]`;
+  assert.ok(captured[0].user.includes(expected1), `expected ${expected1} in ${captured[0].user}`);
+  assert.equal(captured[0].user.split("[现在 ").length - 1, 1);
+  assert.ok(captured[1].user.includes(expected2), `expected ${expected2} in ${captured[1].user}`);
+  assert.equal(captured[0].system.includes("[现在 "), false);
+  assert.equal(captured[1].system.includes("[现在 "), false);
+
+  const file = files.get(1)!;
+  const sm = SessionManager.open(join(root, file.relativePath), root);
+  sm.appendCustomEntry("sm_start", { sessionId: 1, eventId: 4, runId: "old-run" });
+  sm.appendMessage({ role: "user", content: "旧会话消息", timestamp: 0 });
+  const history = runtime.inspect(root, file)!;
+  const userPreviews = history.preview.filter((p) => p.role === "user").map((p) => p.text);
+  assert.deepEqual(userPreviews, ["1. 第一条\n2. 第二条", "跨天问题", "旧会话消息"]);
+  assert.ok(userPreviews.every((p) => !p.includes("[现在 ")));
+});
+
+test("Pi SDK 上下文接近上限触发自动压缩后可继续回答，旧回复可读，重开可继续对话", async (t) => {
+  // 默认 SettingsManager: reserveTokens=16384, keepRecentTokens=20000
+  // contextWindow=47000 时阈值 = 30616；3 轮各 45000 字符 (~11250 token) 共 ~35000 token 触发 threshold 自动压缩
+  const { root, files, faux, run, runtime } = await fixture(t, { contextWindow: 47000 });
+  const r1 = "a".repeat(45000);
+  const r2 = "b".repeat(45000);
+  const r3 = "c".repeat(45000);
+  faux.setResponses(
+    Array.from({ length: 12 }, () => (req: TranscriptContext) => {
+      const sys = JSON.stringify(req.messages.findLast((m) => m.role === "system"));
+      if (sys.includes("student-1")) return fauxAssistantMessage(r1);
+      if (sys.includes("student-2")) return fauxAssistantMessage(r2);
+      if (sys.includes("student-3")) return fauxAssistantMessage(r3);
+      if (sys.includes("student-4")) return fauxAssistantMessage("压缩后答复");
+      if (sys.includes("student-5")) return fauxAssistantMessage("重开后答复");
+      return fauxAssistantMessage("## Summary\n已保留前序对话要点。");
+    }),
+  );
+
+  assert.equal((await run(1, 1, "第一问")).text, r1);
+  assert.equal((await run(1, 2, "第二问")).text, r2);
+  assert.equal((await run(1, 3, "第三问")).text, r3);
+
+  const file = files.get(1)!;
+  const compactions = SessionManager.open(join(root, file.relativePath), root)
+    .getEntries()
+    .filter((e) => e.type === "compaction");
+  assert.ok(compactions.length >= 1, "expected automatic threshold compaction entry");
+
+  assert.equal((await run(1, 4, "第四问")).text, "压缩后答复");
+
+  const history = runtime.inspect(root, file)!;
+  assert.deepEqual(
+    history.completed.map((c) => c.eventId),
+    [1, 2, 3, 4],
+  );
+  assert.equal(history.completed[0].text, r1);
+  assert.equal(history.completed[3].text, "压缩后答复");
+  assert.ok(history.preview.some((p) => p.role === "assistant" && p.text === r1));
+
+  // 模拟重启后用同一个会话文件继续对话
+  assert.equal((await run(1, 5, "重启后继续")).text, "重开后答复");
+  assert.equal(runtime.inspect(root, file)!.completed.length, 5);
+});
+
+test("Pi SDK 模型报上下文超长时自动压缩并重试，旧回复可读，重开可继续对话", async (t) => {
+  // 默认 contextWindow=128000, keepRecentTokens=20000；先累积 >20000 token 历史，再模拟溢出错误
+  const { root, files, faux, run, runtime } = await fixture(t);
+  const r1 = "a".repeat(45000);
+  const r2 = "b".repeat(45000);
+  faux.setResponses([
+    fauxAssistantMessage(r1),
+    fauxAssistantMessage(r2),
+    // 第三轮模型先报 context overflow 错误，触发 Pi 自动压缩 + 重试
+    fauxAssistantMessage("", {
+      stopReason: "error",
+      errorMessage: "prompt is too long: 210000 tokens > 200000 maximum",
+    }),
+    // 压缩摘要响应
+    fauxAssistantMessage("## Summary\n保留前两轮问答。"),
+    // 重试后的成功回复
+    fauxAssistantMessage("溢出压缩重试后回答"),
+    // 重启后继续对话
+    fauxAssistantMessage("重开后继续回答"),
+  ]);
+
+  assert.equal((await run(2, 1, "问题一")).text, r1);
+  assert.equal((await run(2, 2, "问题二")).text, r2);
+
+  const third = await run(2, 3, "问题三");
+  assert.equal(third.text, "溢出压缩重试后回答");
+
+  const file = files.get(2)!;
+  const compactions = SessionManager.open(join(root, file.relativePath), root)
+    .getEntries()
+    .filter((e) => e.type === "compaction");
+  assert.ok(compactions.length >= 1, "expected automatic overflow compaction entry");
+
+  const history = runtime.inspect(root, file)!;
+  assert.deepEqual(
+    history.completed.map((c) => c.eventId),
+    [1, 2, 3],
+  );
+  assert.equal(history.completed[0].text, r1);
+  assert.equal(history.completed[2].text, "溢出压缩重试后回答");
+  assert.ok(history.preview.some((p) => p.role === "assistant" && p.text === r1));
+
+  assert.equal((await run(2, 4, "重启后再问")).text, "重开后继续回答");
+  assert.equal(runtime.inspect(root, file)!.completed.length, 4);
 });

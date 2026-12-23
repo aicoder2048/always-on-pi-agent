@@ -99,6 +99,8 @@ Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需�
 
 青鸟每次只运行一个会话。同一会话里连发的几条会合并成一次回答，已经开始回答后再发的留到下一次。后台话题完成时只提示编号，切回后可读回复。全局一次只能有一组练习，在 Words 网页点「退出练习」放弃未交卷的练习，已经交卷的批改会继续。主动闲聊出现时，直接输入会回复那张卡。想继续原话题，用提示中的 `/aoa:bot thread 编号` 取消临时目标。
 
+每次运行时，宿主会在用户输入前附一行本机当前时间（日期、星期、时分和时区），同一批合并输入只附一次；终端、`/aoa:bot thread` 预览和 Telegram 均不显示该行。
+
 **长期记忆各话题共用。** 青鸟每次回答前会读到长期指令、记忆索引、笔记和进度的摘要，需要时再用 `memory_read` 看全文。它在本机可以用 `memory_write` 自己记下内容，在 Telegram 里只能读。`/aoa:alwayson memory` 列出这些记忆的摘要，目前还不能在这里看全文或删除。
 
 退出 Pi 后，将 `context/sessions/`、`context/memory.db` 和词表一起备份，恢复到原工作目录。历史文件可能包含学生原话、答案和工具参数，课堂演示请用昵称和虚构数据。历史缺失或损坏时，先恢复备份或另开话题。应用不会自动重放结果不明的工具调用。
@@ -196,6 +198,7 @@ Words 网页「学习进度」中的「今日新词」能解释当天的数字�
 | `/aoa:bot identity` | 查看登记编号、生效原则、身份版本和目标 |
 | `/aoa:agent`、`/aoa:agent main`、`/aoa:agent worker tools` | 四大基石的导航、单个 Agent 概览和单项详情。长提示词用 Ctrl+O 展开或收起 |
 | `/aoa:alwayson heartbeat` | 查看主进程的心跳快照、运行状态、更新频率和超时规则 |
+| `/aoa:alwayson wake` | 查看最近 10 次醒睡记录（唤醒来源、会话、合并条数、用时与结果，不含聊天原文） |
 | `/aoa:bot thread`、`/aoa:bot thread new 标题`、`/aoa:bot thread 12` | 查看和切换聊天话题 |
 | `/aoa:alwayson inbox`、`/aoa:alwayson inbox 42` | 任务清单，待审批和未读排在前面。加任务号看结果 |
 | `/aoa:alwayson inbox stop 42`、`approve`、`deny` | 停止任务，批准或拒绝待审批的动作 |

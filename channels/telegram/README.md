@@ -21,7 +21,7 @@ Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动�
 3. 在终端输入 `/aoa:alwayson`。等渠道显示「Telegram 收件与回执已开启」，宿主会自动同步当前启用能力的 Bot 命令菜单（设置 `AOA_TELEGRAM_MENU=off` 可关闭自动同步）。再从管理私聊发 `/help`、`状态怎么样` 或 `/alwayson`。首次接入新工作区会跳过积压消息。
 4. 要单独验证宿主，退出 Pi 后运行 `AOA_NEWS=off AOA_WORDS=off just aoa`（若配置里写了 `"enabled": false`，可加 `AOA_TELEGRAM=on` 覆盖）。此时 `/help` 和 Bot 菜单仅包含宿主功能，已停用应用的自然语言和命令均不可用。
 
-**管理私聊文字对话**　配置启用后默认开启。管理员发出的明确指令仍优先由规范动作层直接执行，其余自由对话交给主模型并经 Telegram 发回原私聊。本机用 `/aoa:bot thread` 查找「远程私聊」，再用 `/aoa:bot thread 编号` 只读预览，终端继续向原话题发送输入。连发的几条会合并成一次回答，手机只收到一条回复。对话一直接着同一个话题，发 `/bot new [标题]` 才换新的。远程聊天默认只能读长期记忆（`memory_list`、`memory_read`），不能写。应用的工具要在 `app.json` 的 `remoteTools` 中逐个开放，用 `/aoa:alwayson permission` 查看。若只想保留宿主命令而不开启自由对话，可在 `channels.json` 中设置 `"chat": false` 或运行时加 `AOA_TELEGRAM_CHAT=off`；设了 `"chat": false` 时也可用 `AOA_TELEGRAM_CHAT=on` 临时开启。
+**管理私聊文字对话**　配置启用后默认开启。管理员发出的明确指令仍优先由规范动作层直接执行，其余自由对话交给主模型并经 Telegram 发回原私聊。聊天回复会把标题、粗体、行内代码、代码块和 `http`/`https` 链接转成 Telegram `entities` 发送（不使用 `parse_mode`，未配对符号保持原样，解析异常时退回纯文本）；应用推送与命令卡片保持不变。本机用 `/aoa:bot thread` 查找「远程私聊」，再用 `/aoa:bot thread 编号` 只读预览，终端继续向原话题发送输入。连发的几条会合并成一次回答，手机只收到一条回复。对话一直接着同一个话题，发 `/bot new [标题]` 才换新的。远程聊天默认只能读长期记忆（`memory_list`、`memory_read`），不能写。应用的工具要在 `app.json` 的 `remoteTools` 中逐个开放，用 `/aoa:alwayson permission` 查看。若只想保留宿主命令而不开启自由对话，可在 `channels.json` 中设置 `"chat": false` 或运行时加 `AOA_TELEGRAM_CHAT=off`；设了 `"chat": false` 时也可用 `AOA_TELEGRAM_CHAT=on` 临时开启。
 
 ## 命令与自然语言示例
 
@@ -30,7 +30,7 @@ Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动�
 | 青鸟宿主 | `/help`（`/start`） | 「你能做什么」「帮助」 | 管理员 · 附快捷内联按钮 |
 | 青鸟宿主 | `/alwayson` | 「状态怎么样」「青鸟在线吗」「心跳正常吗」 | 管理员 · 汇总心跳、任务与已启用应用 |
 | 青鸟宿主 | `/bot identity`、`/bot goal`、`/help` | 「你是谁」「看看长期目标」「有哪些应用」 | 管理员 · 只读 |
-| 青鸟宿主 | `/alwayson inbox`、`outbox`、`timer`、`memory`、`permission` | 「最近有什么任务」「有未读输出吗」「有什么待审批」「看看定时任务」 | 管理员 · 只读。收到不支持的参数会回复用法 |
+| 青鸟宿主 | `/alwayson inbox`、`outbox`、`timer`、`wake`、`memory`、`permission` | 「最近有什么任务」「有未读输出吗」「有什么待审批」「看看定时任务」 | 管理员 · 只读。`wake` 显示最近 10 次醒睡记录，不含聊天原文。收到不支持的参数会回复用法 |
 | 青鸟宿主 | `/alwayson inbox 335`、`/alwayson inbox stop 335` | | 管理员 · 查看任务结果或停止任务，**不改变本机未读状态**。Words 的题目和批改也会发来。只限已接入 Telegram 的应用 |
 | Words | `/words`（`/words status`）、`/words review` | 「看看背单词进度」「还有多少单词要复习」 | 管理员 · 仅 Words 启用时可见 |
 | Words | `/words quiz`、`/words open` | 「给我出一套单词题」「打开单词网页」 | 管理员 · 网页仅限本机回环访问 |

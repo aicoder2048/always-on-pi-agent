@@ -67,6 +67,7 @@ test("停在任何一级都只是查看，两边看到同样的内容", async (t
     ["bot thread", /昆虫故事/],
     ["alwayson", /心跳.*Timer.*Inbox.*Outbox.*Memory.*Permission.*Telegram/s],
     ["alwayson heartbeat", /PID/],
+    ["alwayson wake", /醒睡|暂无醒睡记录/],
     ["alwayson timer", /定时计划/],
     ["alwayson inbox", /Inbox/],
     ["alwayson outbox", /Outbox/],
@@ -216,7 +217,7 @@ test("输入空格后补全下一级", async (t) => {
   const c = await both(t);
   const names = (name: string, prefix: string) => (c.h.complete(name, prefix) as { value: string }[] | null)?.map((item) => item.value.trim());
   assert.deepEqual(names("bot", ""), ["identity", "goal", "thread"]);
-  assert.deepEqual(names("alwayson", ""), ["heartbeat", "timer", "inbox", "outbox", "memory", "permission"]);
+  assert.deepEqual(names("alwayson", ""), ["heartbeat", "wake", "timer", "inbox", "outbox", "memory", "permission"]);
   assert.deepEqual(names("alwayson", "me"), ["memory"]);
   assert.deepEqual(names("alwayson", "memory "), ["memory set"]);
   await c.local("bot goal new 了解机器人");

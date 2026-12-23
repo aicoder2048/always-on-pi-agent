@@ -1,5 +1,16 @@
 import type { DatabaseSync } from "node:sqlite";
 export type EventSource = "user" | "remote" | "job" | "timer" | "system";
+export type WakeOutcome = "running" | "completed" | "failed" | "interrupted";
+export type WakeRecord = {
+  id: number;
+  runId: string;
+  sessionId: number;
+  sources: EventSource[];
+  count: number;
+  startedAt: number;
+  endedAt: number | null;
+  outcome: WakeOutcome;
+};
 export type FileRef = { piId: string; relativePath: string };
 export type Attempt = { sessionId: number; eventId: number; runId: string };
 export type Message = { eventId: number; text: string };

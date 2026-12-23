@@ -477,3 +477,80 @@ test("ack reply uses best-effort reaction + typing without noisy text bubble, st
   assert.equal(calls.filter((c) => c.method === "sendMessage").length, 0);
   await resumed.close();
 });
+
+test("entities 被 Telegram 400 明确拒绝时去掉 entities 重试一次；超时或未知结果不重试", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  const previous = process.env.TELEGRAM_BOT_TOKEN;
+  process.env.TELEGRAM_BOT_TOKEN = "123:fake";
+  t.after(() => {
+    db.close();
+    if (previous === undefined) delete process.env.TELEGRAM_BOT_TOKEN;
+    else process.env.TELEGRAM_BOT_TOKEN = previous;
+  });
+
+  let counter = 0;
+  let updates: unknown[] = [];
+  let mode: "reject400" | "timeout" = "reject400";
+  const sendCalls: Record<string, unknown>[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    const method = url.split("/").pop()!;
+    const body = JSON.parse(String(init.body));
+    if (method === "getUpdates") return Response.json({ ok: true, result: updates.splice(0) });
+    if (method === "sendMessage") {
+      sendCalls.push(body);
+      if (mode === "reject400" && body.entities) {
+        return Response.json({ ok: false, error_code: 400, description: "Bad Request: can't parse entities" });
+      }
+      if (mode === "timeout") {
+        throw new Error("request timeout");
+      }
+      return Response.json({ ok: true, result: true });
+    }
+    return Response.json({ ok: true, result: true });
+  });
+
+  const receiver: Receiver = {
+    app: "core",
+    accept: (input) => ({ managed: true, job: input.messageId ?? 1, kind: "reply", body: "hello" }),
+    finished: () => false,
+    scheduled: () => [],
+    message: ({ kind, body }) =>
+      kind === "reply" ? { text: body, entities: [{ type: "bold", offset: 0, length: body.length }] } : false,
+  };
+
+  const client = openTelegram(db, parseTelegram(settings), [receiver]);
+  client.poll();
+  await client.idle();
+
+  // Case 1: HTTP 400 with entities -> retries once without entities and succeeds
+  updates = [{ update_id: ++counter, message: message(20, "first") }];
+  client.poll();
+  await client.idle();
+  assert.equal(sendCalls.length, 2);
+  assert.ok(Array.isArray(sendCalls[0].entities));
+  assert.equal("entities" in sendCalls[1], false);
+  assert.equal(sendCalls[1].text, "hello");
+  assert.equal(
+    db.prepare("SELECT state FROM telegram_events WHERE job=20 AND kind='reply'").get()?.state,
+    "sent",
+  );
+
+  // Case 2: Timeout/network error with entities -> does NOT retry, stays unknown ('sending')
+  sendCalls.length = 0;
+  mode = "timeout";
+  updates = [{ update_id: ++counter, message: message(21, "second") }];
+  client.poll();
+  await client.idle();
+  assert.equal(sendCalls.length, 1);
+  assert.equal(
+    db.prepare("SELECT state FROM telegram_events WHERE job=21 AND kind='reply'").get()?.state,
+    "sending",
+  );
+
+  // Subsequent poll must not replay unknown send
+  client.poll();
+  await client.idle();
+  assert.equal(sendCalls.length, 1);
+
+  await client.close();
+});
