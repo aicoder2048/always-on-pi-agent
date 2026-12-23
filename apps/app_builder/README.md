@@ -24,11 +24,12 @@ just aoa
 
 ## 运行目录
 
-每次生成留下 `~/.cache/always-on-agent/app-builder/<标识>-<时间>/`，失败也保留。不会自动清理，用完可以整个删掉。
+每次生成留下 `~/.cache/always-on-agent/app_builder/<标识>-<时间>/`，失败也保留。不会自动清理，用完可以整个删掉。
 
 | 文件 | 内容 |
 |---|---|
-| `app.patch` | 交付物 |
+| `app.patch` | 交付物，验证通过才有 |
+| `unmet.md` | 没做到的需求，有才写，结果里也会列出 |
 | `report.json` | 结果、文件、能力和各项验证 |
 | `decisions.tsv` | worker 的决策记录 |
 | `worker-1.jsonl` | 第 1 轮 worker 的原始输出 |
@@ -44,11 +45,9 @@ worker 和验证都在 `sandbox-exec` 里运行。它们只能写自己的副本
 ## 测试
 
 ```sh
-node --test apps/app-builder/tests/*.test.ts
+node --test apps/app_builder/tests/*.test.ts
 ```
 
 测试用真的 git、just 和 sandbox-exec，Pi 换成脚本，不联网。
 
-[pstack](pstack/README.md) 是固定版本的技能副本，只给 worker 用。目录名是 `app-builder`，而应用标识不能有连字符，所以宿主从 `apps/app_builder/` 加载它，里面只有指向本目录 `app.json` 和各个 `.ts` 的链接。新增 `.ts` 时补一个链接，漏了 `just check` 会报错。
-
-不要把 `apps/app_builder` 整个换成目录链接。宿主测试会复制 `apps/` 并改写副本里的代码，目录链接会让它改到原仓库。
+[pstack](pstack/README.md) 是固定版本的技能副本，只给 worker 用。

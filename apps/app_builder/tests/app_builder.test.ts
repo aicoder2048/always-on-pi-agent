@@ -23,10 +23,14 @@ const git = (dir: string, ...args: string[]) =>
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir, encoding: "utf8" });
 
 mkdirSync(join(formal, "apps"), { recursive: true });
-for (const name of ["runtime", "core", "channels", "services", "just", "package.json", ".gitignore", "apps/installed.json"])
+for (const name of ["runtime", "extensions", "core", "channels", "services", "just", "package.json", "apps/words", "apps/news", "tests/host-fixture.ts", "context/identity.example.md"])
   cpSync(name, join(formal, name), { recursive: true });
 symlinkSync(resolve("node_modules"), join(formal, "node_modules"));
-writeFileSync(join(formal, ".gitignore"), "/node_modules\ncontext/\n*.ignored\n");
+writeFileSync(
+  join(formal, "apps/installed.json"),
+  JSON.stringify(JSON.parse(readFileSync("apps/installed.json", "utf8")).filter(({ id }: { id: string }) => ["words", "news"].includes(id)), null, 2),
+);
+writeFileSync(join(formal, ".gitignore"), "/node_modules\n/context/*\n!/context/identity.example.md\n*.ignored\n");
 writeFileSync(
   join(formal, "justfile"),
   'check:\n    @test ! -e apps/sample_meds/broken\nverify-plugins:\n    @true\napps *args:\n    @node just/apps.ts {{args}}\n',
@@ -34,7 +38,6 @@ writeFileSync(
 git(formal, "init", "-q");
 git(formal, "add", ".");
 git(formal, "commit", "-qm", "init");
-mkdirSync(join(formal, "context"));
 writeFileSync(join(formal, "context/secret.txt"), "私人数据");
 
 // 假的 Pi。需求里的 details 就是要它运行的脚本，脚本能用 app()、prompt 和 round。
@@ -60,7 +63,8 @@ eval(request.details.join("\\n"));
 );
 process.env.HOME = join(root, "home");
 process.env.PATH = join(root, "bin") + ":" + PATH;
-mkdirSync(process.env.HOME);
+delete process.env.PI_CODING_AGENT_DIR;
+mkdirSync(join(process.env.HOME, ".pi/agent"), { recursive: true });
 process.chdir(formal);
 
 after(() => {
@@ -72,7 +76,7 @@ after(() => {
 const request = (...details: string[]) =>
   JSON.stringify({ id: "sample_meds", name: "吃药提醒", goal: "到点提醒吃药", details, channels: ["tui"], constraints: [] });
 
-const runs = join(root, "home/.cache/always-on-agent/app-builder");
+const runs = join(root, "home/.cache/always-on-agent/app_builder");
 function latest() {
   const dir = join(runs, readdirSync(runs).sort().at(-1)!);
   const report: Report = JSON.parse(readFileSync(join(dir, "report.json"), "utf8"));
@@ -94,7 +98,9 @@ async function gone(pids: number[]) {
 }
 
 test("做成后交出 patch，按给出的命令能装上、能启用、能撤销", async () => {
-  const text = await build(request('app(); fs.writeFileSync("apps/sample_meds/x.ignored", "")'), never);
+  const script = 'app(); fs.writeFileSync("apps/sample_meds/x.ignored", ""); fs.writeFileSync(/`([^`]*unmet\\.md)`/.exec(prompt)[1], "不能打电话")';
+  const text = await build(request(script), never);
+  assert.match(text, /没做到的需求\n不能打电话/);
   const { dir, report } = latest();
   assert.equal(report.ok, true);
   assert.deepEqual(report.allow, ["jobs", "mail"]);
@@ -107,7 +113,6 @@ test("做成后交出 patch，按给出的命令能装上、能启用、能撤�
   const clean = join(root, "clean");
   git(root, "clone", "-q", formal, clean);
   symlinkSync(resolve(cwd, "node_modules"), join(clean, "node_modules"));
-  mkdirSync(join(clean, "context"));
   const sh = (command: string) => execFileSync("/bin/sh", ["-c", command.trim()], { cwd: clean, encoding: "utf8" });
   const command = (start: string) => text.split("\n").find((line) => line.startsWith("  " + start))!;
   sh(command("git apply --check"));
@@ -149,12 +154,14 @@ test("没有产物、没有测试、多改文件、放符号链接，都不交�
     ['console.log("没有登录")', /没有生成 apps\/sample_meds\/app\.json[^]*没有登录/],
     ['app(); fs.rmSync("apps/sample_meds/tests", { recursive: true })', /没有测试/],
     ['app(); fs.appendFileSync("apps/sample_meds/index.ts", "export function start() { throw new Error(\\"起不来\\"); }")', /\[smoke\][^]*起不来/],
+    ['app(); fs.appendFileSync("apps/sample_meds/index.ts", "export const start = () => ({ summary() { throw new Error(\\"摘要坏了\\"); } });")', /\[smoke\]/],
     ['app(); fs.writeFileSync("runtime/extra.ts", "")', /以外的文件：runtime\/extra\.ts/],
     ['app(); attempt(() => fs.symlinkSync("/etc/hosts", "apps/sample_meds/hosts"))', /不能有 hosts/],
   ];
   for (const [script, reason] of cases) {
     await assert.rejects(build(request(script), never), reason, script);
     assert.equal(latest().report.ok, false);
+    assert.ok(!existsSync(join(latest().dir, "app.patch")), "没通过就不能留下 patch");
   }
 });
 
@@ -222,7 +229,7 @@ test("标识非法、保留或已存在时拒绝", () => {
   const withId = (id: string) => request().replace('"sample_meds"', JSON.stringify(id));
   assert.equal(parseRequest(withId("sample_meds")).id, "sample_meds");
   for (const id of ["Meds", "吃药", "a-b", "../x", "1a", ""]) assert.throws(() => parseRequest(withId(id)), /需求有误/, id);
-  for (const id of ["bot", "alwayson", "agent", "help"]) assert.throws(() => parseRequest(withId(id)), /保留/, id);
+  for (const id of ["bot", "alwayson", "agent", "help", "atlas"]) assert.throws(() => parseRequest(withId(id)), /保留/, id);
   assert.throws(() => parseRequest(withId("words")), /已经有应用/);
   mkdirSync("apps/draft");
   assert.throws(() => parseRequest(withId("draft")), /已经有应用/);
@@ -234,17 +241,12 @@ async function host(t: Parameters<typeof workspace>[0], mode: "on" | undefined) 
   process.chdir(cwd);
   t.after(() => process.chdir(formal));
   const c = workspace(t, { AOA_WORDS: "off", AOA_APP_BUILDER: mode, PATH: process.env.PATH }, {});
-  // cpSync 把相对链接改成了指向原仓库的绝对链接。
-  for (const file of readdirSync("apps/app_builder")) {
-    rmSync("apps/app_builder/" + file);
-    symlinkSync("../app-builder/" + file, "apps/app_builder/" + file);
-  }
   const others = JSON.parse(readFileSync("apps/installed.json", "utf8")).filter(({ id }: { id: string }) => id !== "app_builder");
   const entry = { id: "app_builder", enabled: false, allow: ["jobs", "mail", "tools"] };
   writeFileSync("apps/installed.json", JSON.stringify([...others, entry]));
-  for (const file of ["justfile", ".gitignore"]) cpSync(join(formal, file), file);
+  for (const file of ["justfile", ".gitignore", "tests"]) cpSync(join(formal, file), file, { recursive: true });
   git(".", "init", "-q");
-  git(".", "add", "justfile", ".gitignore", "package.json", "apps", "runtime", "core", "channels", "services", "just");
+  git(".", "add", "justfile", ".gitignore", "package.json", "apps", "runtime", "extensions", "core", "channels", "services", "just", "tests", "context/identity.example.md");
   git(".", "commit", "-qm", "init");
   return { c, h: await c.boot() };
 }
