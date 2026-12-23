@@ -53,6 +53,8 @@ Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动�
 - **最简方式**：导出 `telegram(args, api): string`，自动注册 `/<id>`、Bot 菜单项以及「用 `<id>` …」自然语言触发。
 - **声明式多动作方式**：导出 `telegramActions: AppTelegramAction[]`，声明子命令、描述、自然语言关键词/示例与是否需要二次确认，无需修改宿主或渠道代码。
 
+两种方式都只有 `/<id>` 一个菜单入口，子命令写在它后面。
+
 ## 新建配置
 
 把 [示例](channels.example.json) 复制到 `context/channels.json`，仅允许本机账户读写。不要提交此文件或把 Token 写入文件。所有编号都用带引号的数字。

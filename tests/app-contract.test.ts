@@ -323,3 +323,26 @@ test("声明了 resume 的任务，重启后重做，做过三次就交给人核
   assert.deepEqual({ ...job() }, { status: "unknown", attempts: 3 });
   await h.close();
 });
+
+test("应用在 Telegram 菜单里只有一个入口，多登记的不进菜单并提示，命令照样能用", async (t) => {
+  const source = `
+    const action = (name, menu) => ({ id: "kiln." + name, app: "kiln", slash: "/kiln" + (name === "look" ? "" : " " + name),
+      scope: "manager", risk: "read", description: name, menuCommand: { command: menu, description: name } });
+    export const start = () => ({ telegram: { app: "kiln", actions: [action("look", "kiln"), action("heat", "kiln_heat")],
+      accept: ({ text }) => ({ managed: true, kind: "reply", job: null, body: "收到 " + text }),
+      finished: () => false, scheduled: () => [], message: ({ body }) => ({ text: body }) } });`;
+  const c = workspace(
+    t,
+    { AOA_WORDS: "off", AOA_TELEGRAM: "on", AOA_TELEGRAM_CHAT: "off", TELEGRAM_BOT_TOKEN: "123:stub" },
+    { kiln: { allow: ["telegram"], manifest: { channels: ["telegram"] }, source } },
+  );
+  writeFileSync("context/channels.json", JSON.stringify({ telegram: { chatIds: ["7"], notify: true } }));
+  const h = await c.boot();
+  c.telegram(1, "/kiln heat");
+  await c.until(() => assert.deepEqual(c.sent, ["收到 /kiln heat"]));
+  const apps = c.menus.at(-1)!.filter((command) => command.startsWith("kiln"));
+  assert.deepEqual(apps, ["kiln"]);
+  assert.match(c.notices.join("\n"), /\/kiln_heat 没有放进 Telegram 菜单/);
+  assert.doesNotMatch(c.notices.join("\n"), /\/kiln 没有放进/);
+  await h.close();
+});

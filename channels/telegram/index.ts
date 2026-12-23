@@ -44,6 +44,7 @@ export type TelegramActionSpec = {
   app: string;
   slash: string;
   aliases?: readonly string[];
+  /** 每个应用只有一个菜单入口，名字就是应用标识。其他功能写成它后面的参数，或做成按钮。 */
   menuCommand?: BotCommand;
   /** 命令后面的编号就是任务号，由宿主打开结果，不交给应用。 */
   tasks?: true;

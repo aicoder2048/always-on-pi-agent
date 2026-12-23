@@ -126,6 +126,8 @@ export function workspace(
   const replies: Reply[] = [];
   const updates: { update_id: number }[] = [];
   const sent: string[] = [];
+  /** 每次同步的 Telegram 命令菜单。 */
+  const menus: string[][] = [];
   let limited = 0;
   let polls = 0;
   const real = globalThis.fetch;
@@ -144,6 +146,7 @@ export function workspace(
     if (url.startsWith("https://api.telegram.org/")) {
       const body = JSON.parse(String(init!.body));
       if (url.endsWith("/getUpdates")) polls++;
+      if (url.endsWith("/setMyCommands")) menus.push(body.commands.map((item: { command: string }) => item.command));
       if (url.endsWith("/getUpdates"))
         return Response.json({ ok: true, result: updates.filter((u) => u.update_id >= body.offset) });
       if (url.endsWith("/sendMessage")) {
@@ -271,6 +274,7 @@ export function workspace(
     requests,
     replies,
     sent,
+    menus,
     /** 让接下来几次发送被 Telegram 限流。 */
     limit(times: number) {
       limited = times;

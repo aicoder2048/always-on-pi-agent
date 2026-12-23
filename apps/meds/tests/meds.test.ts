@@ -291,7 +291,7 @@ test("编辑和恢复按新药名和重复间隔提示，结束日当天仍可�
 
 const query = { manager: true, text: "/meds", chat: "1", binding: "telegram:bot:1", key: "k" };
 
-test("菜单与手输 /meds 都只向管理私聊返回无按钮的查询结果", t => {
+test("菜单与手输 /meds 都只向管理私聊返回查询结果和常用按钮", t => {
   const { telegram, act } = setup(t);
   const action = telegram.actions!.find(a => a.slash === query.text)!;
   assert.equal(action.scope, "manager");
@@ -306,7 +306,10 @@ test("菜单与手输 /meds 都只向管理私聊返回无按钮的查询结果"
   assert.equal(reply.managed, true);
   assert.equal(reply.job, null);
   assert.match(reply.body, /甲\n08:00 · 尚未到点\n下次提醒：08:00/);
-  assert.deepEqual(telegram.message({ ...reply, manager: true }), { text: reply.body });
+  const message = telegram.message({ ...reply, manager: true });
+  assert.ok(message && message.reply_markup);
+  assert.equal(message.text, reply.body);
+  assert.deepEqual(message.reply_markup.inline_keyboard.flat().map(b => b.text), ["记录吃药", "7 天总结", "21 天总结", "历史"]);
   assert.equal(telegram.message({ ...reply, manager: false }), false);
 });
 
@@ -367,14 +370,14 @@ test("轮询前区分过期、错过与到点未发，忽略暂停计划，不�
   assert.match(telegram.accept(query)!.body, /09:00 · 未确认\n12:00 · 待确认\n下次提醒：2026-03-08 08:00/);
 });
 
-test("五个菜单只对管理私聊开放，终端提前记录后，同名同刻另一项仍补发", t => {
+test("五个子命令只对管理私聊开放，不占菜单，旧写法仍能用，终端提前记录后，同名同刻另一项仍补发", t => {
   const { act, state, poll, messages, telegram, command, send } = setup(t);
   act("add", plan);
   act("add", { ...plan, dose: "两片" });
   for (const op of ["log", "backfill", "history", "edit", "undo"]) {
-    const name = `meds_${op}`;
-    const action = telegram.actions!.find(a => a.slash === "/" + name)!;
-    assert.equal(action.menuCommand?.command, name);
+    const action = telegram.actions!.find(a => a.slash === "/meds " + op)!;
+    assert.equal(action.menuCommand, undefined);
+    assert.deepEqual(action.aliases, ["/meds_" + op]);
     assert.equal(action.scope, "manager");
     assert.equal(action.risk, op === "history" ? "read" : "write");
     assert.equal(telegram.accept({ ...query, text: action.slash, manager: false }), undefined);
@@ -384,6 +387,7 @@ test("五个菜单只对管理私聊开放，终端提前记录后，同名同�
   const slot = `${id} 2026-03-07 08:00`;
   assert.ok(send("/meds_history 2026-03-07").includes(slot));
   assert.match(command(`log ${slot}`), /已服用.*实际 2026-03-07 07:00/);
+  assert.match(send(`/meds log ${slot}`), /未重复/);
   assert.match(send(`/meds_log ${slot}`), /未重复/);
   poll("07T08:40");
   assert.equal(messages.length, 1);
@@ -541,12 +545,12 @@ test("重启满两小时只询问，不接受旧催服消息，填写实际时�
   assert.equal(telegram.message({ manager: true, kind: "done", job: 2, body: "" }), false);
   const click = card(true);
   const reply = click("已服用")!;
-  assert.match(reply, /实际服药.*\n\/meds_backfill/);
+  assert.match(reply, /实际服药.*\n\/meds backfill/);
   assert.match(command("history"), /已服 0 次/);
   const fill = reply.split("\n")[1].replace("YYYY-MM-DD HH:mm", "2026-03-07 09:01");
   assert.match(send(fill), /吃了，但晚了.*实际 2026-03-07 09:01/);
   assert.match(click("跳过")!, /已处理/);
-  assert.match(send(fill.split(" ").slice(0, 4).join(" ").replace("backfill", "undo")), /已撤销/);
+  assert.match(send(fill.split(" ").slice(0, 5).join(" ").replace("backfill", "undo")), /已撤销/);
   poll("07T12:00");
   assert.equal(messages.length, 3);
   assert.match(click("跳过")!, /跳过/);
@@ -582,8 +586,8 @@ test("总结菜单和终端只读，按本地计划日及药名合并，旧记�
     old("2026-03-03", "已服用", "甲", "16:00"), old("2026-03-04", "已过期，未确认"),
     old("2026-03-05", "已服用"), old("2026-03-06", "错过", "乙"),
   ] });
-  const action = telegram.actions!.find(a => a.slash === "/meds_summary")!;
-  assert.equal(action.menuCommand?.command, "meds_summary");
+  const action = telegram.actions!.find(a => a.slash === "/meds summary")!;
+  assert.equal(action.menuCommand, undefined);
   assert.equal(action.scope, "manager");
   assert.equal(action.risk, "read");
   assert.equal(telegram.accept({ ...query, text: action.slash, manager: false }), undefined);
@@ -782,4 +786,35 @@ test("网页突出跨日稍后提醒，跳过和撤销后沿用原提醒时刻�
   assert.match(tomorrow.text("nextDrugs"), /甲.*稍后提醒/);
   h.poll("08T00:05");
   assert.equal(h.messages.length, 2);
+});
+
+test("点按钮就能记录和看总结，只列今天没记录的，旧按钮和别人点的都不算", t => {
+  const { act, telegram, poll, at, command, state } = setup(t);
+  const tap = (data: string, manager = true) => telegram.acceptCallback!({ ...query, manager, data, callbackId: "1" });
+  const choices = () => {
+    const reply = tap("meds:log")!;
+    const message = telegram.message({ ...reply, manager: true });
+    return message && message.reply_markup ? message.reply_markup.inline_keyboard.flat() : [];
+  };
+  assert.match(tap("meds:log")!.body, /没有还没记录/);
+  act("add", plan);
+  act("add", { ...plan, name: "乙", time: "20:00" });
+  act("add", { ...plan, name: "明天的", start: "2026-03-08" });
+  assert.deepEqual(choices().map(b => b.text), ["08:00 甲 · 一片", "20:00 乙 · 一片"]);
+  const [first, second] = choices().map(b => b.callback_data!);
+  for (const data of [first, second]) assert.ok(Buffer.byteLength(data) <= 64, data);
+  assert.equal(tap("meds:log", false), undefined);
+  assert.equal(tap(first, false), undefined);
+
+  poll("07T08:00");
+  t.mock.timers.setTime(at("07T08:20"));
+  assert.match(tap(first)!.body, /已记录 甲 · 计划 2026-03-07 08:00 · 已服用 · 实际 2026-03-07 08:20/);
+  assert.match(tap(first)!.body, /未重复/);
+  assert.deepEqual(choices().map(b => b.text), ["20:00 乙 · 一片"]);
+  assert.equal(tap("meds:summary 7")!.body, command("summary 7"));
+  assert.match(tap("meds:history")!.body, /已服 1 次/);
+
+  t.mock.timers.setTime(at("08T07:00"));
+  assert.match(tap(second)!.body, /之前的按钮/);
+  assert.equal(state().history.filter(e => e.state.status === "已服用").length, 1);
 });

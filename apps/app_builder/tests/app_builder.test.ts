@@ -242,6 +242,15 @@ test("超时算失败，进程一并清掉", async () => {
   await gone(pids(dir));
 });
 
+test("在 Telegram 菜单里多登记入口的，自动检查不放行", async () => {
+  const stray = `app();
+fs.writeFileSync("apps/sample_meds/app.json", JSON.stringify({ id: "sample_meds", name: "吃药提醒", version: 1, capabilities: ["jobs", "mail", "telegram"], channels: ["tui", "telegram"] }));
+fs.appendFileSync("apps/sample_meds/index.ts", \`export const start = () => ({ telegram: { app: "sample_meds",
+  actions: [{ id: "sample_meds.log", app: "sample_meds", slash: "/sample_meds log", scope: "manager", risk: "read", description: "记录", menuCommand: { command: "sample_meds_log", description: "记录" } }],
+  accept: () => undefined, finished: () => false, scheduled: () => [], message: () => false } });\\n\`);`;
+  await assert.rejects(build(request(stray), never), /\[smoke\][^]*没有放进 Telegram 菜单/);
+});
+
 test("验证时的临时目录不带应用标识，用完删掉", async () => {
   const left = () => readdirSync(tmpdir()).filter((name) => name.startsWith("aoa-build-")).length;
   const before = left();

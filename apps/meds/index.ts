@@ -217,6 +217,22 @@ function medicationSummary(data: Data, now: number, days: number) {
 }
 
 const queryDescription = "查看今日服药情况和下次提醒时间";
+const more = "更多用法　/meds " + actions.map(([name]) => name).join(" · /meds ");
+const backfillHint = (entry: Entry) =>
+  `${entry.scheduled} ${entry.name} · 已服用请填写实际服药日期和时间后发送：\n/meds backfill ${entry.id} ${entry.scheduled} YYYY-MM-DD HH:mm`;
+
+/** 今天还没记录的各次，提前吃也能记。 */
+function unrecorded({ plans, history }: Data, now: number) {
+  const today = localDay(now);
+  const open = history.filter(e => e.scheduled.startsWith(today + " ")
+    && !["已服用", "跳过", "已取消"].includes(e.state.status));
+  const planned = plans.filter(p => !p.paused && matches(p, today, p.time)
+    && !history.some(e => e.id === p.id && e.scheduled === `${today} ${p.time}`));
+  return [
+    ...open.map(({ id, name, dose, scheduled }) => ({ id, name, dose, scheduled })),
+    ...planned.map(({ id, name, dose, time }) => ({ id, name, dose, scheduled: `${today} ${time}` })),
+  ].sort((a, b) => a.scheduled.localeCompare(b.scheduled));
+}
 
 function dailyReport({ plans, history }: Data, now: number) {
   const today = localDay(now);
@@ -541,14 +557,16 @@ export function start({ api }: { api: Pick<AppApi, "get" | "put" | "submit"> }):
         id: "meds.today", app: "meds", slash: "/meds", scope: "manager", risk: "read",
         description: queryDescription, menuCommand: { command: "meds", description: queryDescription },
       }, ...actions.map(([name, description]) => ({
-        id: `meds.${name}`, app: "meds", slash: `/meds_${name}`, scope: "manager" as const,
+        id: `meds.${name}`, app: "meds", slash: `/meds ${name}`, aliases: [`/meds_${name}`], scope: "manager" as const,
         risk: name === "history" || name === "summary" ? "read" as const : "write" as const,
-        confirmOnNL: name !== "history" && name !== "summary", description, menuCommand: { command: `meds_${name}`, description },
+        confirmOnNL: name !== "history" && name !== "summary", description,
       }))],
       accept({ manager, text }) {
         if (!manager) return;
-        const body = text === "/meds" ? dailyReport(load(), Date.now())
-          : text.startsWith("/meds_") ? command(text.slice(6), "/meds_") : undefined;
+        if (text === "/meds")
+          return { managed: true, kind: "today", job: null, body: `${dailyReport(load(), Date.now())}\n\n${more}` };
+        // 以前的消息里还有 /meds_log 这样的写法，继续认。
+        const body = /^\/meds[ _]/.test(text) ? command(text.slice(6), "/meds ") : undefined;
         if (body) return { managed: true, kind: "reply", job: null, body };
       },
       finished: () => false,
@@ -573,6 +591,21 @@ export function start({ api }: { api: Pick<AppApi, "get" | "put" | "submit"> }):
       message({ manager, kind, job, body }) {
         if (!manager) return false;
         if (kind === "reply") return { text: body };
+        if (kind === "today") return { text: body, reply_markup: { inline_keyboard: [
+          [{ text: "记录吃药", callback_data: "meds:log" }],
+          [
+            { text: "7 天总结", callback_data: "meds:summary 7" },
+            { text: "21 天总结", callback_data: "meds:summary 21" },
+            { text: "历史", callback_data: "meds:history" },
+          ],
+        ] } };
+        // callback_data 最多 64 字节，所以日期时间只留数字。
+        if (kind === "pick") return { text: body, reply_markup: { inline_keyboard: unrecorded(load(), Date.now()).map(
+          ({ id, name, dose, scheduled }) => [{
+            text: `${scheduled.slice(11)} ${name} · ${dose}`,
+            callback_data: `meds:log:${id}:${scheduled.replace(/\D/g, "")}`,
+          }],
+        ) } };
         const entry = load().history.find(e => "job" in e.state && e.state.job === job);
         if (!entry || kind !== "done") return false;
         if (entry.state.status === "未确认") return {
@@ -595,8 +628,25 @@ export function start({ api }: { api: Pick<AppApi, "get" | "put" | "submit"> }):
         };
       },
       acceptCallback({ manager, data: input }) {
+        if (!manager) return;
+        const reply = (body: string, toast?: string) => ({ managed: true, job: null, kind: "reply", body, toast });
+        if (/^meds:(summary (7|21)|history)$/.test(input)) return reply(command(input.slice(5), "/meds ")!);
+        if (input === "meds:log")
+          return unrecorded(load(), Date.now()).length
+            ? { ...reply("现在吃了哪一次？点一下就按当前时间记录。早些时候吃的，用 /meds backfill 填实际时间。"), kind: "pick" }
+            : reply("今天没有还没记录的服药。");
+        const slot = /^meds:log:(.+):(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/.exec(input);
+        if (slot) {
+          const [, id, year, month, date, hour, minutes] = slot;
+          const day = `${year}-${month}-${date}`, scheduled = `${day} ${hour}:${minutes}`;
+          if (day !== localDay(Date.now())) return reply("这是之前的按钮，不能按现在的时间记录。请用 /meds backfill 补记。");
+          const entry = load().history.find(e => e.id === id && e.scheduled === scheduled);
+          if (entry?.state.status === "未确认") return reply(backfillHint(entry));
+          const body = command(`log ${id} ${scheduled}`, "/meds ")!;
+          return reply(body, body.split("\n")[0].slice(0, 190));
+        }
         const match = /^meds:(\d+):(taken|later|skip)$/.exec(input);
-        if (!manager || !match) return;
+        if (!match) return;
         const data = load(), now = Date.now();
         const entry = data.history.find(e => "job" in e.state && e.state.job === Number(match[1]));
         let body = "这次提醒已处理或失效。";
@@ -604,7 +654,7 @@ export function start({ api }: { api: Pick<AppApi, "get" | "put" | "submit"> }):
           const current = data.plans.some(p => p.id === entry.id && p.revision === entry.revision && !p.paused);
           if (match[2] === "later" && expire(entry, now)) save(data);
           if (match[2] === "taken" && entry.state.status === "未确认") {
-            body = `${entry.scheduled} ${entry.name} · 已服用请填写实际服药日期和时间后发送：\n/meds_backfill ${entry.id} ${entry.scheduled} YYYY-MM-DD HH:mm`;
+            body = backfillHint(entry);
           } else if (match[2] === "later" && (entry.state.status === "已过期，未确认" || entry.state.status === "未确认")) {
             body = `${entry.scheduled} ${entry.name} · 已过期，未确认，不能稍后提醒。`;
           } else if (match[2] === "later" && !current) {

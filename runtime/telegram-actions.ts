@@ -224,13 +224,21 @@ export class TelegramActionRegistry {
     return this.permitted(manager).filter((action) => action.risk !== "local_only");
   }
 
+  /** 应用多登记的菜单入口。每个应用只有 `/<标识>` 一个，其余不进菜单。 */
+  strayMenus(): { app: string; command: string }[] {
+    return this.#actions.flatMap(({ app, menuCommand }) =>
+      menuCommand && app !== "core" && menuCommand.command !== app ? [{ app, command: menuCommand.command }] : [],
+    );
+  }
+
   menuCommands(): BotCommand[] {
+    const stray = new Set(this.strayMenus().map(({ command }) => command));
     const seen = new Set<string>();
     const result: BotCommand[] = [];
     for (const action of this.#actions) {
       const cmd = action.menuCommand;
       if (!cmd) continue;
-      if (!/^[a-z0-9_]{1,32}$/.test(cmd.command) || seen.has(cmd.command)) continue;
+      if (!/^[a-z0-9_]{1,32}$/.test(cmd.command) || seen.has(cmd.command) || stray.has(cmd.command)) continue;
       seen.add(cmd.command);
       result.push({
         command: cmd.command,

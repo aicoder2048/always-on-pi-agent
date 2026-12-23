@@ -417,6 +417,8 @@ export function connectTelegram(
       chat,
       config.tailscaleReports && "https://" + config.tailscaleReports,
     );
+    for (const { app, command } of registry.strayMenus())
+      warn(`/${command} 没有放进 Telegram 菜单。每个应用只有一个入口，请改成 /${app} 后面的参数。`);
     const { pushes = [] } = options;
     const silent = pushes
       .filter(({ app }) => !receivers.some((receiver) => receiver.app === app))
