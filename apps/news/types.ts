@@ -10,6 +10,8 @@ export type Source = {
   fingerprint: string;
   fetched: number;
   heat?: Heat | null;
+  /** 页面上最前面的几条评论，只有简报会补。 */
+  comments?: string[];
 };
 /** 简报先把兴趣拓展成几组搜索词。 */
 export type Terms = { kind: "terms"; terms: string[]; why: string };

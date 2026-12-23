@@ -1,3 +1,5 @@
+import type { Source } from "./types.ts";
+
 /** 读者的反应。各来源单位不同，只能在同一来源内比较。没有数据是 null，与零不同。 */
 const units = { points: "分", reactions: "赞", likes: "赞", replies: "回复", comments: "评论" } as const;
 type Unit = keyof typeof units;
@@ -11,9 +13,13 @@ export function parseHeat(value: unknown): Heat | null {
   return known.length ? Object.fromEntries(known) : null;
 }
 
-/** 库里存 JSON 文本，空值表示未知。 */
-export function withHeat<T extends { heat?: unknown }>(row: T) {
-  return { ...row, heat: typeof row.heat === "string" ? parseHeat(JSON.parse(row.heat)) : null };
+/** 库里的热度和评论存 JSON 文本。热度空值表示未知，评论只有补过才有。 */
+export function sourceRow({ comments, heat, ...row }: Record<string, unknown>) {
+  return {
+    ...row,
+    heat: typeof heat === "string" ? parseHeat(JSON.parse(heat)) : null,
+    ...(typeof comments === "string" && { comments: JSON.parse(comments) }),
+  } as Source;
 }
 
 export function heatTotal(heat: Heat | null | undefined) {

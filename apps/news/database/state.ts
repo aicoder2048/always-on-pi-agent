@@ -5,7 +5,7 @@ import { advanceSchedules } from "./schedules.ts";
 import { claim, transaction } from "../../../runtime/app-api.ts";
 import { authorized, enqueueNews, finish, nextMorning, revoke, rotate } from "./schema.ts";
 import { completeBrief, completeFinding, savePick } from "./reports.ts";
-import { withHeat } from "../heat.ts";
+import { sourceRow } from "../heat.ts";
 import type { Brief, Finding, Pick, Question, Research, Source, Stage, Terms } from "../types.ts";
 export { installNews } from "./schema.ts";
 export { newsCommand } from "./commands.ts";
@@ -158,14 +158,14 @@ export function claimNews(db: DB, source?: string, briefing = false): Research |
       ORDER BY p.id DESC LIMIT 80`,
           )
           .all(interest, Number(brief), r.grant_id)
-          .map(withHeat) as Source[])
+          .map(sourceRow))
       : [];
     const sources = db
       .prepare(
         "SELECT id,title,url,origin,published,excerpt,fingerprint,fetched,heat FROM news_sources WHERE job_id=? ORDER BY rowid",
       )
       .all(b.id)
-      .map(withHeat) as Source[];
+      .map(sourceRow);
     return {
       job: b.id,
       attempt: b.attempts,

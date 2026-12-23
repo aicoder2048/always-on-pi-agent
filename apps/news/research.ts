@@ -60,7 +60,7 @@ function query(input: Research) {
 type Candidate = Omit<Source, "id">;
 class SourceError extends Error {}
 
-async function readBody(response: Response) {
+export async function readBody(response: Response) {
   if (!response.ok || !response.body) {
     await response.body?.cancel();
     throw new SourceError("检索失败，HTTP " + response.status);
