@@ -138,7 +138,8 @@ function reference(input: Research, id: string) {
   const s = input.sources.find((s) => s.id === id);
   if (!s) throw new Error("来源不在本轮材料中。");
   const heat = s.heat ? " · " + heatLabel(s.heat) : "";
-  return `[${id}] ${s.title} · ${s.published || "日期未知"}${heat}\n${s.url} · 原始出处 ${s.origin}\n${s.excerpt}`;
+  const comments = (s.comments ?? []).map((text) => "\n原帖评论 · " + text).join("");
+  return `[${id}] ${s.title} · ${s.published || "日期未知"}${heat}\n${s.url} · 原始出处 ${s.origin}\n${s.excerpt}${comments}`;
 }
 
 export function completeFinding(db: DB, input: Research, finding: Finding) {

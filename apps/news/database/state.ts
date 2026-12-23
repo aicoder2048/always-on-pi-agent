@@ -153,7 +153,7 @@ export function claimNews(db: DB, source?: string, briefing = false): Research |
     const previous = interest
       ? (db
           .prepare(
-            `SELECT s.id,s.title,s.url,s.origin,s.published,s.excerpt,s.fingerprint,s.fetched,s.heat FROM news_sources s JOIN news_reports p USING(job_id) JOIN news_runs n USING(job_id)
+            `SELECT s.id,s.title,s.url,s.origin,s.published,s.excerpt,s.fingerprint,s.fetched,s.heat,s.comments FROM news_sources s JOIN news_reports p USING(job_id) JOIN news_runs n USING(job_id)
       WHERE n.interest=? AND (? OR n.grant_id IS ?) AND s.id IN (SELECT value FROM json_each(p.sources))
       ORDER BY p.id DESC LIMIT 80`,
           )
@@ -162,7 +162,7 @@ export function claimNews(db: DB, source?: string, briefing = false): Research |
       : [];
     const sources = db
       .prepare(
-        "SELECT id,title,url,origin,published,excerpt,fingerprint,fetched,heat FROM news_sources WHERE job_id=? ORDER BY rowid",
+        "SELECT id,title,url,origin,published,excerpt,fingerprint,fetched,heat,comments FROM news_sources WHERE job_id=? ORDER BY rowid",
       )
       .all(b.id)
       .map(sourceRow);
@@ -215,7 +215,7 @@ export function saveStage(db: DB, input: Research, stage: Stage, result: Source[
     if (Array.isArray(result)) {
       if (stage !== "search" && stage !== "check") throw new Error("检索阶段错误。");
       const insert = db.prepare(
-        "INSERT INTO news_sources(job_id,id,title,url,origin,published,excerpt,fingerprint,fetched,heat) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO news_sources(job_id,id,title,url,origin,published,excerpt,fingerprint,fetched,heat,comments) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
       );
       for (const s of result)
         insert.run(
@@ -229,6 +229,7 @@ export function saveStage(db: DB, input: Research, stage: Stage, result: Source[
           s.fingerprint,
           s.fetched,
           s.heat ? JSON.stringify(s.heat) : null,
+          s.comments?.length ? JSON.stringify(s.comments) : null,
         );
       next = stage === "search" && !input.direct && !input.terms ? "pick" : "write";
     } else if (result.kind === "terms") {

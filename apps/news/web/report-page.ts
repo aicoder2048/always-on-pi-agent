@@ -211,9 +211,12 @@ export function parseReport(report: Report): ParsedReport {
     const support = section("引用材料", "references", articleTitle ? "" : "引用材料");
     for (const s of citations) {
       const origin = s.origin === s.url ? "" : " · " + link(s.origin, "原始出处");
+      const comments = s.comments
+        ? `<p>原帖评论</p><ul>${s.comments.map((text) => `<li>${escapeHtml(text)}</li>`).join("")}</ul>`
+        : "";
       support.html += `<details><summary><span ${articleTitle ? "" : say(s.title)}>[${escapeHtml(s.id)}] ${escapeHtml(s.title)}</span></summary>
         <p>${escapeHtml(s.published || "日期未知")} · ${link(s.url, "查看讨论")}${origin}</p>
-        ${articleTitle ? "<p>" + escapeHtml(s.excerpt) + "</p>" : paragraph(s.excerpt)}</details>`;
+        ${articleTitle ? "<p>" + escapeHtml(s.excerpt) + "</p>" : paragraph(s.excerpt)}${comments}</details>`;
     }
   }
   if (follow) section("后续建议", "follow").html += paragraph(follow);

@@ -192,7 +192,7 @@ export async function readSummary(raw: string, signal: AbortSignal, net: Net = i
 }
 
 async function readItem(id: number, signal: AbortSignal) {
-  const response = await fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, {
+  const response = await fetch(new URL(`https://hacker-news.firebaseio.com/v0/item/${id}.json`), {
     credentials: "omit",
     redirect: "error",
     signal,

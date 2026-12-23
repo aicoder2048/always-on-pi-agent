@@ -106,10 +106,11 @@ test("V2.1 原地升级保留兴趣游标，旧授权停下等重新授权，恢
     DROP TABLE news_schedules;
     DROP TABLE news_fetches;
     ALTER TABLE news_sources DROP COLUMN heat;
+    ALTER TABLE news_sources DROP COLUMN comments;
     UPDATE news_schema SET version=1,manual_cursor=1;`);
   installNews(db);
   installNews(db);
-  assert.deepEqual({ ...db.prepare("SELECT * FROM news_schema").get() }, { version: 3, manual_cursor: 1 });
+  assert.deepEqual({ ...db.prepare("SELECT * FROM news_schema").get() }, { version: 4, manual_cursor: 1 });
   const old = db.prepare("SELECT flex,revoked,skip FROM news_grants").get()!;
   assert.equal(old.flex, 0);
   assert.ok(old.revoked);

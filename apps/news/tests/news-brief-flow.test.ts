@@ -281,20 +281,59 @@ test("全部只有标题时仍出简报，只有快讯", async (t) => {
   assert.equal(reason, "快讯 · AI 写代码后的架构、多智能体工作台");
 });
 
-test("旧库升级后内容不变，旧授权因检索范围变大而停下，重复升级不再动它", async (t) => {
+test("补到的评论随材料入库，重启后仍交给模型，并在引用材料里展示", async (t) => {
+  const { db, news } = await setup(t);
+  const comments = ["第一条 <b>评论</b>", "第二条评论"];
+  news.command("news", "1");
+  const claimed = claimNews(db, "mock", true)!;
+  beginStage(db, claimed, "expand");
+  saveStage(db, claimed, "expand", { kind: "terms", terms: ["a1", "b1", "c1"], why: "x" });
+  beginStage(db, claimed, "search");
+  saveStage(db, claimed, "search", [{ ...material(1, Date.now()), comments }, material(2, Date.now())]);
+  db.exec("UPDATE inbox SET status='pending' WHERE status='running'");
+  const again = claimNews(db, "mock", true)!;
+  assert.deepEqual(
+    again.sources.map((s) => s.comments),
+    [comments, undefined],
+  );
+  saveStage(db, again, "write", (beginStage(db, again, "write"), written));
+  const [report] = readReports(db);
+  assert.deepEqual(report.citations[0].comments, comments);
+  assert.match(report.body, /原帖评论 · 第一条 <b>评论<\/b>\n原帖评论 · 第二条评论/);
+  const parsed = parseReport(report);
+  const support = parsed.sections.find((s) => s.heading === "引用材料")!.html;
+  assert.match(support, /原帖评论[^]*第一条 &lt;b&gt;评论&lt;\/b&gt;[^]*第二条评论/);
+  assert.equal(support.match(/原帖评论/g)!.length, 1);
+  assert.doesNotMatch(parsed.blocks.map((b) => b.text).join(), /第二条评论/);
+  assert.match(news.command("news", "show 1"), /第二条评论/);
+});
+
+test("旧库升级后内容不变，旧授权因联网范围变大而停下，重复升级不再动它", async (t) => {
+  for (const [version, undo] of [
+    [2, "ALTER TABLE news_sources DROP COLUMN heat; ALTER TABLE news_sources DROP COLUMN comments"],
+    [3, "ALTER TABLE news_sources DROP COLUMN comments"],
+  ])
+    await t.test("从版本 " + version, (t) => upgrade(t, Number(version), String(undo)));
+});
+
+async function upgrade(t: TestContext, version: number, undo: string) {
   const { db, news, run } = await setup(t);
   news.command("news", "topic 旧主题");
   await run();
   news.command("news", "grant G1 7 3 1");
   const before = JSON.stringify(db.prepare("SELECT * FROM news_reports").all());
-  db.exec("ALTER TABLE news_sources DROP COLUMN heat; UPDATE news_schema SET version=2");
+  const sources = db.prepare("SELECT id,title,excerpt,fingerprint FROM news_sources").all();
+  db.exec(`${undo}; UPDATE news_schema SET version=${version}`);
   installNews(db);
-  assert.equal(db.prepare("SELECT version FROM news_schema").get()!.version, 3);
+  assert.equal(db.prepare("SELECT version FROM news_schema").get()!.version, 4);
+  assert.deepEqual(db.prepare("SELECT id,title,excerpt,fingerprint FROM news_sources").all(), sources);
   assert.equal(JSON.stringify(db.prepare("SELECT * FROM news_reports").all()), before);
-  assert.equal(db.prepare("SELECT heat FROM news_sources").get()!.heat, null);
-  assert.match(news.command("news", "status"), /已撤回[^]*检索范围/);
+  if (version === 2) assert.equal(db.prepare("SELECT heat FROM news_sources").get()!.heat, null);
+  assert.equal(db.prepare("SELECT comments FROM news_sources").get()!.comments, null);
+  assert.match(news.command("news", "status"), /已撤回[^]*帖子链接到的网站[^]*重新授权/);
   assert.match(news.command("news", "grant G1 7 3 1"), /授权 N2/);
   installNews(db);
   assert.equal(db.prepare("SELECT revoked FROM news_grants WHERE id=2").get()!.revoked, null);
-  assert.equal(readReports(db)[0].citations[0].heat ?? null, null);
-});
+  assert.equal(readReports(db)[0].citations[0].comments, undefined);
+  assert.match(renderReport(readReports(db)[0], parseReport(readReports(db)[0]), {}), /深入结果/);
+}

@@ -15,7 +15,7 @@ export const validTopic = (text: string) =>
 export const followable =
   "(q.state='topic' OR (q.state='suggested' AND (q.interest IS NULL OR i.state='active')))";
 const idPattern = /^0*[1-9]\d{0,14}$/;
-const limits = "每轮最多拓展 1 次、撰写 1 次、每源检索 4 次";
+const limits = "每轮最多拓展 1 次、撰写 1 次、每源检索 4 次，并读取原帖链接的摘要和评论";
 
 function interests(db: DB, args: string) {
   const list = /^(?:list(?:\s+([1-9]\d{0,5}))?)?$/.exec(args);

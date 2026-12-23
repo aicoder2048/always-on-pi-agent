@@ -54,7 +54,10 @@ async function workspace(t: TestContext) {
   installGoals(db, "bird");
   let now = end * 1000;
   setNewsClock(db, () => now);
-  const start = () => createNews(db, "test", undefined, registry);
+  const start = () => createNews(db, "test", undefined, registry, {
+      resolve: async () => [],
+      open: async () => assert.fail("不该连接"),
+    });
   const brief = () =>
     faux.setResponses(
       [

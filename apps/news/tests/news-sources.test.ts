@@ -6,6 +6,7 @@ import { ModelRuntime, ModelRegistry } from "@earendil-works/pi-coding-agent";
 import { openDb } from "../../../runtime/db.ts";
 import { goalsCommand, installGoals } from "../../../core/goals.ts";
 import { createNews } from "../engine.ts";
+import type { Net } from "../enrich.ts";
 import { parseSources, searchSources } from "../research.ts";
 import type { Research } from "../types.ts";
 
@@ -175,12 +176,21 @@ async function setup(t: TestContext, raw: string) {
   await runtime.refresh({ allowNetwork: false });
   const registry = new ModelRegistry(runtime);
   t.mock.method(registry, "find", () => faux.getModel());
-  const news = createNews(db, "v123", undefined, registry);
-  return { db, news, faux, registry };
+  const opened: string[] = [];
+  const net: Net = {
+    resolve: async () => ["93.184.215.14"],
+    async open(url) {
+      opened.push(url.href);
+      const page = `<meta name="description" content="原文摘要 ${url.pathname}">`;
+      return { status: 200, type: "text/html", body: [Buffer.from(page)] as never, close() {} };
+    },
+  };
+  const news = createNews(db, "v123", undefined, registry, net);
+  return { db, news, faux, registry, opened };
 }
 
 test("部分失败仍能引用其余材料，状态保留每个来源的结果", async (t) => {
-  const { db, news, faux } = await setup(t, "devto,hn,hn");
+  const { db, news, faux, opened } = await setup(t, "devto,hn,hn");
   const fetcher = t.mock.method(globalThis, "fetch", async (url: URL) =>
     url.hostname === "dev.to" ? Response.json([dev(1)]) : new Response("private", { status: 429 }),
   );
@@ -199,6 +209,7 @@ test("部分失败仍能引用其余材料，状态保留每个来源的结果",
   news.poll();
   await news.idle();
   assert.equal(fetcher.mock.callCount(), 2);
+  assert.deepEqual(opened, []);
   const run = db.prepare("SELECT * FROM news_runs").get()!;
   assert.equal(run.source, "hn,devto");
   assert.equal(run.outcome, "report");
@@ -258,10 +269,15 @@ test("重启后变更来源不能扩大发送范围，缺少来源不能发起�
   assert.equal(fetcher.mock.callCount(), 0);
 });
 
-test("授权轮每组搜索词只访问每个已授权来源一次，目标不外发", async (t) => {
-  const { db, news, faux } = await setup(t, "v2ex,hn,v2ex");
+test("授权轮每组搜索词只访问每个已授权来源一次，再补原文摘要和评论，目标不外发", async (t) => {
+  const { db, news, faux, opened } = await setup(t, "v2ex,hn,v2ex");
+  const items: string[] = [];
   const asked: string[] = [];
   t.mock.method(globalThis, "fetch", async (url: URL) => {
+    if (url.hostname === "hacker-news.firebaseio.com") {
+      items.push(url.pathname);
+      return Response.json(url.pathname.endsWith("/99.json") ? { text: "抓取很稳" } : { kids: [99] });
+    }
     const term = url.searchParams.get("q") ?? url.searchParams.get("query")!;
     asked.push(url.hostname + " " + term);
     assert.doesNotMatch(url.href, /private|%E7%9B%AE%E6%A0%87/);
@@ -302,4 +318,13 @@ test("授权轮每组搜索词只访问每个已授权来源一次，目标不�
       ["v2ex", "search", "done"],
     ],
   );
+  const saved = db.prepare("SELECT url,origin,excerpt,comments FROM news_sources WHERE url LIKE '%ycombinator%'").all();
+  assert.equal(saved.length, 3);
+  for (const s of saved) {
+    assert.equal(s.excerpt, "原文摘要 " + new URL(String(s.origin)).pathname);
+    assert.equal(s.comments, '["抓取很稳"]');
+  }
+  assert.deepEqual(opened.toSorted(), saved.map((s) => s.origin).toSorted());
+  assert.equal(items.length, 6);
+  assert.match(news.command("news", "help"), /原帖链接的网站/);
 });

@@ -6,12 +6,13 @@ import { providerStore } from "./database/access.ts";
 import { modelInput, validateFinding, validatePick } from "./planner.ts";
 
 import { briefInput, expandInput, validateBrief, validateTerms } from "./brief.ts";
+import { enrich, type Net } from "./enrich.ts";
 import { routes, searchRoutes, searchTerms } from "./research.ts";
 import { loadRetrieval } from "./retrieval.ts";
 import type { Provider, Research } from "./types.ts";
 export { validatePick, validateFinding } from "./planner.ts";
 
-type Options = { registry?: ModelRegistry; fixtures?: boolean };
+type Options = { registry?: ModelRegistry; fixtures?: boolean; net?: Net };
 
 async function localRegistry(signal: AbortSignal) {
   const { ModelRuntime, ModelRegistry } = await import("@earendil-works/pi-coding-agent");
@@ -162,7 +163,7 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
       store.endFetch(input, stage, batches);
       const errors = batches.map((b) => b.error).filter(Boolean);
       if (!items.length && errors.length) throw new Error(errors.join(" · "));
-      return items;
+      return input.terms ? enrich(items, signal, options.net) : items;
     },
     expand: (input, signal) => ask("expand", input, signal, (_, raw) => validateTerms(raw)),
     brief: (input, signal) => ask("brief", input, signal, validateBrief),
