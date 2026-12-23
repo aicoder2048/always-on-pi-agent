@@ -163,7 +163,9 @@ function summaryOf(html: string) {
     const name = (fields.name ?? fields.property ?? "").toLowerCase();
     if (["description", "og:description"].includes(name)) found[name] ||= text(fields.content ?? "", 800);
   }
-  return found.description || found["og:description"] || "";
+  // 有的网站把标题写进 description，真正的摘要在另一处，所以取长的。
+  const { description = "", "og:description": social = "" } = found;
+  return social.length > description.length ? social : description;
 }
 
 /** 读网页自带的摘要，不读正文。不带登录信息，网站拒绝就放弃。 */
@@ -200,7 +202,11 @@ async function readItem(id: number, signal: AbortSignal) {
   return JSON.parse(await readBody(response)) as Record<string, unknown> | null;
 }
 
-/** HN 不公开评论分数，只能按页面显示顺序取最前面的。多取一倍，补上已删除的空缺。 */
+/** 「Gift link: …」这类评论只贴链接，没有看法。 */
+const onlyLink = (comment: string) =>
+  /https?:\/\//.test(comment) && comment.replace(/https?:\/\/\S+/g, "").trim().length < 40;
+
+/** HN 不公开评论分数，只能按页面显示顺序取最前面的。多取一倍，补上已删除和只贴链接的空缺。 */
 async function readComments(id: number, signal: AbortSignal) {
   const kids = (await readItem(id, signal))?.kids;
   if (!Array.isArray(kids)) return [];
@@ -210,7 +216,7 @@ async function readComments(id: number, signal: AbortSignal) {
     .map((result) => (result.status === "fulfilled" ? result.value : null))
     .filter((item) => item && !item.deleted && !item.dead && typeof item.text === "string")
     .map((item) => text(item!.text as string, 300))
-    .filter(Boolean)
+    .filter((comment) => comment && !onlyLink(comment))
     .slice(0, COMMENTS);
 }
 

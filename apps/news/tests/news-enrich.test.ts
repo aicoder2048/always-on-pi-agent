@@ -87,6 +87,7 @@ test("摘要的几种写法都能读到，没有就是空", async (t) => {
     [`<meta content='单引号 it"s' name='description'>`, `单引号 it"s`],
     [`<META PROPERTY="og:description" CONTENT="社交摘要">`, "社交摘要"],
     [`<meta property="og:description" content="社交摘要"><meta name="description" content="页面摘要">`, "页面摘要"],
+    [`<meta name="description" content="论文页面"><meta property="og:description" content="更长的那个才是论文摘要">`, "更长的那个才是论文摘要"],
     [`<meta name="description" content=""><meta property="og:description" content="社交摘要">`, "社交摘要"],
     [`<meta name="twitter:description" content="不读">`, ""],
     [`<title>没有摘要</title>`, ""],
@@ -228,6 +229,20 @@ test("评论按页面顺序取前三条，跳过已删除和空的，每条最�
   const [item] = await enrich([source(1, { excerpt: "正文", heat: { points: 1, comments: 9 } })], t.signal, net({}));
   assert.deepEqual(item.comments, ["First it's ok", "长".repeat(300), "第三条"]);
   assert.ok(asked.length <= 9);
+});
+
+test("只贴链接的评论不占名额，带看法的链接保留", async (t) => {
+  const link = '<a href="https://x.example/a">https:&#x2F;&#x2F;x.example&#x2F;a</a>';
+  const opinion = "The report says otherwise, and the numbers do not add up at all: ";
+  comments(t, {
+    1: { id: 1, kids: [11, 12, 13, 14] },
+    11: { id: 11, text: "Gift link: " + link },
+    12: { id: 12, text: opinion + link },
+    13: { id: 13, text: "Nice." },
+    14: { id: 14, text: link },
+  });
+  const [item] = await enrich([source(1, { excerpt: "正文", heat: { points: 1, comments: 4 } })], t.signal, net({}));
+  assert.deepEqual(item.comments, [opinion + "https://x.example/a", "Nice."]);
 });
 
 test("没有评论的不去查，读不到评论时原样返回", async (t) => {
