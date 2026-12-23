@@ -9,7 +9,7 @@ import type { ResearchStore } from "./database/research.ts";
 import type { Provider, Research, Stage } from "./types.ts";
 
 const newsHelp =
-  "主题及公开标题词发往已选公开数据源，目标和材料发往主模型。简报每轮拓展和撰写各 1 次、每源最多检索 4 次，拓展出的搜索词也会发往数据源。指定主题撰写 1 次、每源检索 1 次。";
+  "主题及公开标题词发往已选公开数据源，材料和写过的主题发往主模型。简报每轮拓展和撰写各 1 次、每源最多检索 4 次，拓展出的搜索词也会发往数据源。指定主题撰写 1 次、每源检索 1 次。";
 
 function perform(provider: Provider, input: Research, stage: Stage, signal: AbortSignal) {
   switch (stage) {
