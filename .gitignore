@@ -12,3 +12,5 @@ context/channels.json
 context/apps/
 context/apps.json
 context-backup-*/
+.codegraph/
+wechat/
