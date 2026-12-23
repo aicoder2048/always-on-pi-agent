@@ -2,7 +2,7 @@ import { lookup } from "node:dns/promises";
 import { request } from "node:https";
 import { BlockList, isIP } from "node:net";
 import { stripVTControlCharacters } from "node:util";
-import { heatTotal } from "./heat.ts";
+import { heatTotal, lacksExcerpt } from "./heat.ts";
 import { normalize, readBody } from "./research.ts";
 import type { Source } from "./types.ts";
 
@@ -11,7 +11,6 @@ const COMMENTS = 3;
 const ITEM_MS = 5_000;
 const PAGE_BYTES = 512 * 1024;
 const JUMPS = 3;
-const TITLE_ONLY = "仅标题 ";
 const HN = "https://news.ycombinator.com/item?id=";
 
 export type Reply = {
@@ -223,11 +222,10 @@ export async function enrich(
   limitMs = ITEM_MS,
 ): Promise<Source[]> {
   signal.throwIfAborted();
-  const titleOnly = (item: Source) => item.excerpt.startsWith(TITLE_ONLY);
   const chosen = new Set(
     items
       .filter((item) => item.url.startsWith(HN))
-      .sort((a, b) => Number(titleOnly(b)) - Number(titleOnly(a)) || heatTotal(b.heat) - heatTotal(a.heat))
+      .sort((a, b) => Number(lacksExcerpt(b)) - Number(lacksExcerpt(a)) || heatTotal(b.heat) - heatTotal(a.heat))
       .slice(0, ITEMS),
   );
   const limit = AbortSignal.any([signal, AbortSignal.timeout(limitMs)]);
@@ -245,7 +243,7 @@ export async function enrich(
       items.map(async (item) => {
         if (!chosen.has(item)) return item;
         const [summary, comments] = await Promise.all([
-          titleOnly(item) && item.origin !== item.url
+          lacksExcerpt(item) && item.origin !== item.url
             ? attempt(readSummary(item.origin, limit, net))
             : undefined,
           item.heat?.comments !== 0

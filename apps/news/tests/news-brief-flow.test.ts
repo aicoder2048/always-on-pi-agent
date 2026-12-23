@@ -49,7 +49,7 @@ async function setup(t: TestContext) {
   installGoals(db, "bird");
   await goalsCommand(db, "new 了解智能体");
   const seen: { stage: string; input: Research }[] = [];
-  const reply: { brief: Brief; items: number[] } = { brief: written, items: [1, 2] };
+  const reply: { brief: Brief; items: number[]; bare: number[] } = { brief: written, items: [1, 2], bare: [] };
   const provider: Provider = {
     name: "mock",
     model: "stub",
@@ -61,7 +61,10 @@ async function setup(t: TestContext) {
       seen.push({ stage: "search", input: structuredClone(input) });
       return input.direct
         ? [{ ...material(input.sources.length + 1, now), title: "更多", url: "https://dev.to/a/b", fingerprint: "new" }]
-        : reply.items.map((n) => material(n, now));
+        : reply.items.map((n) => ({
+            ...material(n, now),
+            ...(reply.bare.includes(n) && { excerpt: "仅标题 Agent " + n }),
+          }));
     },
     async brief(input) {
       seen.push({ stage: "brief", input: structuredClone(input) });
@@ -232,6 +235,50 @@ test("Telegram 完成通知列出本期主题", async (t) => {
   assert.ok(message);
   assert.match(message.text, /Software Factory[^]*• AI 写代码后的架构\n• 多智能体工作台/);
   assert.doesNotMatch(message.text, /有人提问/);
+});
+
+test("材料全部只有标题的主题移到文末快讯，不写看法和为什么值得看", async (t) => {
+  const { db, news, reply, run, web } = await setup(t);
+  reply.bare = [1];
+  news.command("news", "1");
+  await run();
+  const [report] = readReports(db);
+  const parsed = parseReport(report);
+  assert.deepEqual(
+    parsed.sections.map((s) => s.heading),
+    ["概览", "本期主题", "快讯", "讨论范围", "引用材料"],
+  );
+  assert.deepEqual(
+    parsed.findings.map((f) => f.lead),
+    ["多智能体工作台"],
+  );
+  const flash = parsed.sections.find((s) => s.heading === "快讯")!.html;
+  assert.match(flash, /AI 写代码后的架构[^]*有人提问[^]*item\?id=1"/);
+  assert.doesNotMatch(report.body + flash, /看法不一|关系到分工/);
+  assert.match(parsed.blocks.map((b) => b.text).join("\n"), /快讯\nAI 写代码后的架构。有人提问/);
+  const hooks = { command: () => "", canNotify: () => true, origin: () => undefined, audioPending: () => false };
+  const message = completion(notices(db), 1, hooks, undefined, true);
+  assert.ok(message);
+  assert.match(message.text, /• 多智能体工作台\n快讯 · AI 写代码后的架构/);
+  const { topics } = web.read("report", "1") as { topics: { question: string }[] };
+  assert.deepEqual(
+    topics.map((x) => x.question),
+    ["多智能体工作台", "AI 写代码后的架构"],
+  );
+});
+
+test("全部只有标题时仍出简报，只有快讯", async (t) => {
+  const { db, news, reply, run } = await setup(t);
+  reply.bare = [1, 2];
+  news.command("news", "1");
+  await run();
+  const parsed = parseReport(readReports(db)[0]);
+  assert.ok(!parsed.sections.some((s) => s.heading === "本期主题"));
+  assert.equal(parsed.sections.filter((s) => s.heading === "快讯").length, 1);
+  assert.equal(parsed.headline, "最近在聊架构与分工。");
+  assert.equal(parsed.excerpt, "有人提问。");
+  const { reason } = db.prepare("SELECT reason FROM news_runs").get()!;
+  assert.equal(reason, "快讯 · AI 写代码后的架构、多智能体工作台");
 });
 
 test("旧库升级后内容不变，旧授权因检索范围变大而停下，重复升级不再动它", async (t) => {

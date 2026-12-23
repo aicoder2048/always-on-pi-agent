@@ -309,6 +309,9 @@ test("热度数字由页面填写，正文自写的会被拒绝，材料里本�
     assert.throws(() => says(text), /热度数字/);
   assert.ok(says("评审时间减少 40%，GPT-6.3 也在用。"));
   assert.ok(says("作者整理了 500 条评论。", [source(1, { excerpt: "We read 500 comments." })]));
+  const discussed = [source(1, { comments: ["I got 700 upvotes for this."] })];
+  assert.ok(says("有评论称自己拿过 700 赞。", discussed));
+  assert.throws(() => says("有 3 条评论认为太贵。", discussed), /热度数字/);
 });
 
 test("不出简报只有两种理由，无法核实不在其中", () => {
@@ -338,6 +341,20 @@ test("写稿时只给模型相对热度和新旧，不给目标、链接和热�
     ],
   );
   assert.doesNotMatch(JSON.stringify(seen), /绝密|https:|99|points/);
+});
+
+test("评论交给模型，有评论的材料不算只有标题", () => {
+  const bare = { excerpt: "仅标题 Agent" };
+  const sources = [source(1, { ...bare, comments: ["太贵了"] }), source(2, bare), source(3)];
+  const seen = JSON.parse(briefInput({ ...research, sources }));
+  assert.deepEqual(
+    seen.sources.map((s: Record<string, unknown>) => [s.titleOnly, s.comments]),
+    [
+      [false, ["太贵了"]],
+      [true, undefined],
+      [false, undefined],
+    ],
+  );
 });
 
 test("限流的来源在两组词之间稍等，取消时立即停止等待", async (t) => {

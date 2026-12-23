@@ -4,7 +4,7 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync as DB } from "node:sqlite";
 import { finish, nextMorning } from "./schema.ts";
-import { heatLabel } from "../heat.ts";
+import { heatLabel, titleOnly } from "../heat.ts";
 import type { Brief, Finding, Pick, Research, Terms } from "../types.ts";
 
 export function normalized(text: string) {
@@ -81,10 +81,14 @@ export function savePick(db: DB, input: Research, pick: Exclude<Pick, { kind: "w
   );
 }
 
-/** 每个主题存成一行，状态为 topic，needed 记它引用的材料编号，点「深入调研」时用。 */
+/** 引用材料全部只有标题的主题放进快讯，只留一句话和链接。每个主题存成一行，状态为 topic，needed 记它引用的材料编号，点「深入调研」时用。 */
 export function completeBrief(db: DB, input: Research, brief: Extract<Brief, { kind: "brief" }>) {
   const { job, interest = null, grant = null } = input;
-  const cited = [...new Set(brief.topics.flatMap((topic) => topic.sources))];
+  const bare = new Set(input.sources.filter(titleOnly).map((s) => s.id));
+  const isFlash = ({ sources }: { sources: string[] }) => sources.every((id) => bare.has(id));
+  const flashes = brief.topics.filter(isFlash);
+  const main = brief.topics.filter((topic) => !isFlash(topic));
+  const cited = [...new Set([...main, ...flashes].flatMap((topic) => topic.sources))];
   const references = cited.map((id) => reference(input, id));
   const previous = db
     .prepare("SELECT max(p.id) id FROM news_reports p JOIN news_runs r USING(job_id) WHERE r.interest=?")
@@ -94,7 +98,7 @@ export function completeBrief(db: DB, input: Research, brief: Extract<Brief, { k
     `标题 · ${brief.title}`,
     previous && "接续上份报告",
     `简报 · ${brief.summary}`,
-    ...brief.topics.map((topic) =>
+    ...main.map((topic) =>
       [
         `主题 · ${topic.title}`,
         `发生了什么 · ${topic.what}`,
@@ -104,6 +108,9 @@ export function completeBrief(db: DB, input: Research, brief: Extract<Brief, { k
       ]
         .filter(Boolean)
         .join("\n"),
+    ),
+    ...flashes.map(
+      (topic) => `快讯 · ${topic.title}\n${topic.what}\n${topic.sources.map((id) => `[${id}]`).join(" ")}`,
     ),
     `讨论范围 · ${brief.coverage}`,
     ...references,
@@ -119,10 +126,12 @@ export function completeBrief(db: DB, input: Research, brief: Extract<Brief, { k
     `INSERT INTO news_questions(interest,grant_id,job_id,question,needed,earliest,state,origin_report)
     VALUES(?,?,?,?,?,?,'topic',?)`,
   );
-  for (const { title, sources } of brief.topics)
+  for (const { title, sources } of [...main, ...flashes])
     add.run(interest, grant, job, title, sources.join(), newsTime(db), report);
   mail(db, job, "news", `简报 · ${brief.summary}\n/aoa:news open → 简报`, "news");
-  finish(db, job, "report", "本期主题 · " + brief.topics.map((topic) => topic.title).join("、"));
+  const names = (label: string, topics: typeof main) =>
+    topics.length ? [label + " · " + topics.map((topic) => topic.title).join("、")] : [];
+  finish(db, job, "report", [...names("本期主题", main), ...names("快讯", flashes)].join("；"));
 }
 
 function reference(input: Research, id: string) {

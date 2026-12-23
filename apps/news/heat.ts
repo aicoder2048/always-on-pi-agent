@@ -22,6 +22,11 @@ export function sourceRow({ comments, heat, ...row }: Record<string, unknown>) {
   } as Source;
 }
 
+export const TITLE_ONLY = "仅标题 ";
+export const lacksExcerpt = ({ excerpt }: Pick<Source, "excerpt">) => excerpt.startsWith(TITLE_ONLY);
+/** 没有正文，也没有评论，只能照标题说。 */
+export const titleOnly = (s: Source) => lacksExcerpt(s) && !s.comments?.length;
+
 export function heatTotal(heat: Heat | null | undefined) {
   return heat ? Object.values(heat).reduce((sum, n) => sum + n, 0) : -1;
 }

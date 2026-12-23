@@ -104,6 +104,11 @@ export function parseReport(report: Report): ParsedReport {
     const text = lines
       .map(([label, value]) => `<p ${say(value)}><b>${escapeHtml(label)}</b>　${escapeHtml(value)}</p>`)
       .join("");
+    part.html += `<article class="finding" id="${id}"><span class="num">${String(findings.length).padStart(2, "0")}</span>
+      <div><h3 ${heading}>${escapeHtml(lead)}</h3>${text}${sourceList(cited)}</div></article>`;
+  }
+
+  function sourceList(cited: Report["citations"]) {
     const from = cited
       .map((s) => {
         const day = s.published ? fmtDay(new Date(s.published)) : "日期未知";
@@ -111,8 +116,7 @@ export function parseReport(report: Report): ParsedReport {
         return `<li>${link(s.url, `[${s.id}] ${s.title}`)}<br><small>${escapeHtml(site)} · ${day} · ${heatLabel(s.heat)}</small></li>`;
       })
       .join("");
-    part.html += `<article class="finding" id="${id}"><span class="num">${String(findings.length).padStart(2, "0")}</span>
-      <div><h3 ${heading}>${escapeHtml(lead)}</h3>${text}<ul class="heat">${from}</ul></div></article>`;
+    return `<ul class="heat">${from}</ul>`;
   }
 
   say(title);
@@ -173,6 +177,17 @@ export function parseReport(report: Report): ParsedReport {
         const [lead, ...rest] = lines.map((text) => text.slice(text.indexOf(" · ") + 3));
         topic(group, lead, lines.slice(1).map((text, i) => [text.split(" · ")[0], rest[i]]), citations.filter((s) => ids.has(`[${s.id}]`)));
         excerpt ||= rest[0];
+      }
+    }
+    const flashes = content.filter((p) => p.startsWith("快讯 · "));
+    if (flashes.length) {
+      const group = section("快讯", "flash");
+      for (const item of flashes) {
+        const [lead, text, refs] = item.slice("快讯 · ".length).split(/\r?\n/);
+        const ids = new Set(refs.split(" "));
+        group.html += `<p ${say(lead + "。" + text)}><b>${escapeHtml(lead)}</b>　${escapeHtml(text)}</p>`;
+        group.html += sourceList(citations.filter((s) => ids.has(`[${s.id}]`)));
+        excerpt ||= text;
       }
     }
     const coverage = content.find((part) => part.startsWith("讨论范围 · "));
@@ -397,8 +412,8 @@ h1 {
 .finding h3 { font-family: var(--font-head); font-size: 18px; line-height: 1.45; margin: 1px 0 6px; font-weight: 600; }
 .finding p { margin: 0; color: var(--muted); }
 .finding p + p { margin-top: 8px; }
-.finding .heat { margin: 10px 0 0; padding: 0; list-style: none; font-size: .86em; color: var(--muted); }
-.finding .heat li + li { margin-top: 6px; }
+.heat { margin: 10px 0 0; padding: 0; list-style: none; font-size: .86em; color: var(--muted); }
+.heat li + li { margin-top: 6px; }
 .finding sup { font-size: .78em; white-space: normal; }
 .finding sup a { display: inline-block; padding: 1px 5px; border-radius: 5px; font-weight: 600; }
 
@@ -410,8 +425,8 @@ h1 {
 .prev-link { margin-top: 8px; font-size: 14px; }
 .content details { margin: .65em 0; font-size: 14.5px; color: var(--muted); }
 .content summary { cursor: pointer; color: var(--accent); font-weight: 500; padding: 4px 0; }
-.sec-coverage, .sec-references, .sec-follow { font-size: 14.5px; }
-.content .sec-coverage h2, .content .sec-references h2, .content .sec-follow h2 { font-size: 18px; margin-top: 28px; }
+.sec-flash, .sec-coverage, .sec-references, .sec-follow { font-size: 14.5px; }
+.content .sec-flash h2, .content .sec-coverage h2, .content .sec-references h2, .content .sec-follow h2 { font-size: 18px; margin-top: 28px; }
 .sec-references details { border-bottom: 1px solid var(--line-soft); padding: 8px 0 11px; }
 .content > section > p { color: var(--muted); }
 .sec-overview strong { color: var(--fg); margin-right: .3em; }

@@ -4,7 +4,7 @@ import { stripVTControlCharacters } from "node:util";
 import { hits, request, type Hit, type SourceName } from "./sources.ts";
 import { last30days } from "./skills/last30days/index.ts";
 import { agentReach, ReachError } from "./skills/agent-reach/index.ts";
-import { heatTotal } from "./heat.ts";
+import { heatTotal, TITLE_ONLY } from "./heat.ts";
 import type { Retrieval } from "./retrieval.ts";
 import type { Research, Source } from "./types.ts";
 export { parseSources } from "./sources.ts";
@@ -148,7 +148,7 @@ function materials(route: Route, results: Hit[], end: number, days = 30) {
     if (route.source && new URL(url).origin !== "https://" + domains[route.source])
       throw new SourceError("返回了未经允许的站点。");
     if (hit.at !== null && (hit.at < end - days * 86400 || hit.at > end)) continue;
-    const excerpt = plain(hit.text, 800) || "仅标题 " + title;
+    const excerpt = plain(hit.text, 800) || TITLE_ONLY + title;
     items.push({
       title,
       url,

@@ -1,5 +1,6 @@
 import { Type } from "typebox";
 import { Value } from "typebox/value";
+import { lacksExcerpt } from "./heat.ts";
 import { normalize } from "./research.ts";
 import type { Finding, Pick, Research, Source } from "./types.ts";
 
@@ -87,7 +88,7 @@ function duplicate(s: Source, previous: Source[]) {
     (p) =>
       p.fingerprint === s.fingerprint ||
       normalize(p.excerpt) === normalize(s.excerpt) ||
-      (s.excerpt.startsWith("仅标题 ") &&
+      (lacksExcerpt(s) &&
         (p.origin === s.origin || p.url === s.url || normalize(p.title) === normalize(s.title))),
   );
 }

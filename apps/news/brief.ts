@@ -1,6 +1,6 @@
 import { Type } from "typebox";
 import { Value } from "typebox/value";
-import { heatLevels, heatTotal } from "./heat.ts";
+import { heatLevels, heatTotal, titleOnly } from "./heat.ts";
 import { normalize } from "./research.ts";
 import type { Brief, Research, Source, Terms } from "./types.ts";
 
@@ -61,7 +61,7 @@ const reactions =
 
 /** 读者反应的数量由页面按来源数据显示。正文只能提到材料里本来就写着的数字。 */
 function inventsHeat(text: string, sources: Source[]) {
-  const known = sources.map((s) => s.title + " " + s.excerpt).join(" ").replaceAll(",", "");
+  const known = sources.flatMap((s) => [s.title, s.excerpt, ...(s.comments ?? [])]).join(" ").replaceAll(",", "");
   return [...text.matchAll(reactions)].some(([, n]) => !known.includes(n.replaceAll(",", "")));
 }
 
@@ -123,15 +123,16 @@ export function briefInput({ now, topic, history, sources }: Research) {
     interest: topic,
     otherInterests: history?.interests ?? [],
     recentTopics: history?.topics ?? [],
-    sources: sources.map(({ id, title, url, published, excerpt }, i) => ({
-      id,
-      title,
-      site: URL.parse(url)?.host,
-      published,
-      recent: !!published && now - Date.parse(published) <= 3 * 86_400_000,
+    sources: sources.map((s, i) => ({
+      id: s.id,
+      title: s.title,
+      site: URL.parse(s.url)?.host,
+      published: s.published,
+      recent: !!s.published && now - Date.parse(s.published) <= 3 * 86_400_000,
       heat: levels[i],
-      titleOnly: excerpt.startsWith("仅标题 "),
-      excerpt,
+      titleOnly: titleOnly(s),
+      excerpt: s.excerpt,
+      comments: s.comments,
     })),
   });
 }

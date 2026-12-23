@@ -41,6 +41,8 @@ export function completion(
   );
   const title = `${topic} · #${job}`;
   const topics = [...body.matchAll(/(?:^|\n\n)主题 · (.+)/g)].map(([, name]) => "• " + name);
+  const flashes = [...body.matchAll(/(?:^|\n\n)快讯 · (.+)/g)].map(([, name]) => name);
+  if (flashes.length) topics.push("快讯 · " + flashes.join("、"));
   const lines = [
     `📰 ${title}`,
     "",
