@@ -33,7 +33,7 @@ export async function last30days(
       encoding: "utf8",
     });
     const result: unknown = JSON.parse(stdout);
-    if (!Array.isArray(result) || result.length > 8) throw new Error();
+    if (!Array.isArray(result) || result.length > (days === 30 ? 8 : 20)) throw new Error();
     return result.map((hit) => {
       if (
         !hit ||

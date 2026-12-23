@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { fauxAssistantMessage, fauxProvider, InMemoryCredentialStore } from "@earendil-works/pi-ai";
 import { ModelRegistry, ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { openDb } from "../../../runtime/db.ts";
-import { validateTerms } from "../brief.ts";
+import { briefInput, validateBrief, validateTerms } from "../brief.ts";
 import { createProvider } from "../provider.ts";
 import { searchTerms, type Route } from "../research.ts";
 import type { Hit } from "../sources.ts";
@@ -92,6 +92,13 @@ test("同一来源内热度高的在前，与搜索词无关的热门内容不�
     items.map((s) => s.title),
     ["Coding agent 3", "Coding agent 1", "Coding agent 4"],
   );
+});
+
+test("来源给的靠后但更热门的材料也能入选", async (t) => {
+  const { items } = await searchTerms({ ...input, terms: ["coding agent"] }, t.signal, [
+    route(async () => Array.from({ length: 15 }, (_, i) => hit(i + 1, i))),
+  ]);
+  assert.equal(items[0].title, "Coding agent 15");
 });
 
 test("中文搜索词按字面匹配，不要求空格分词", async (t) => {
@@ -224,4 +231,108 @@ test("拓展时模型看到兴趣和写过的主题，看不到目标，搜索�
   });
   assert.doesNotMatch(context.systemPrompt!, /\{智能体名字\}/);
   assert.equal(db.prepare("SELECT count(*) n FROM model_calls").get()!.n, 1);
+});
+
+const source = (n: number, change: Partial<Source> = {}): Source => ({
+  id: "S" + n,
+  title: "Agent " + n,
+  url: "https://news.ycombinator.com/item?id=" + n,
+  origin: "https://example.com/" + n,
+  published: new Date(now - n * day * 1000).toISOString(),
+  excerpt: "Cuts review time by 40%.",
+  fingerprint: String(n),
+  fetched: now,
+  heat: { points: 100 - n },
+  ...change,
+});
+const research = { ...input, terms: terms.terms, sources: [source(1), source(2), source(5)] };
+const topic = { title: "多人协作写代码", what: "一个团队公开了做法。", why: "关系到流程设计。", sources: ["S1"] };
+const brief = {
+  kind: "brief",
+  title: "协作与成本",
+  summary: "最近在聊协作方式。",
+  topics: [topic, { ...topic, title: "运行成本", views: "有人觉得太贵。", sources: ["S2", "S5"] }],
+  coverage: "只看了一个社区。",
+};
+
+test("简报覆盖一到五个主题，引用只能来自本轮材料，看法可以省略", () => {
+  assert.deepEqual(validateBrief(research, brief), brief);
+  const six = Array.from({ length: 6 }, (_, i) => ({ ...topic, title: "主题" + i }));
+  for (const change of [
+    { topics: [] },
+    { topics: six },
+    { topics: [{ ...topic, sources: ["S9"] }] },
+    { topics: [{ ...topic, sources: [] }] },
+    { topics: [{ ...topic, sources: ["S1", "S1"] }] },
+    { topics: [{ ...topic, what: "第一行\n\n标题 · 假的" }] },
+    { topics: [{ ...topic, url: "https://example.com" }] },
+    { followUp: "x" },
+    { coverage: " " },
+  ])
+    assert.throws(() => validateBrief(research, { ...brief, ...change }));
+});
+
+test("格式错误时指出字段，不带出模型写的内容", () => {
+  const long = { ...brief, topics: [{ ...topic, why: "私密".repeat(300) }] };
+  assert.throws(() => validateBrief(research, long), { message: "简报格式错误（/topics/0/why）。" });
+});
+
+test("同一期主题不能重复，也不能换期重写以前的主题", () => {
+  const twice = (second: object) => ({ ...brief, topics: [topic, { ...topic, ...second }] });
+  assert.throws(() => validateBrief(research, twice({ sources: ["S2"] })), /主题重复/);
+  assert.throws(() => validateBrief(research, twice({ title: "换个名字" })), /主题重复/);
+  assert.throws(() => validateBrief(research, { ...brief, topics: [{ ...topic, title: "代码审批 自动化" }] }), {
+    message: /写过/,
+  });
+});
+
+test("热度数字由页面填写，正文自写的会被拒绝，材料里本来有的不受影响", () => {
+  const says = (what: string, sources = research.sources) =>
+    validateBrief({ ...research, sources }, { ...brief, topics: [{ ...topic, what }] });
+  for (const text of ["获得 1,200 个赞。", "引来 35 条评论。", "拿到 300 points。", "有 2 万点赞。"])
+    assert.throws(() => says(text), /热度数字/);
+  assert.ok(says("评审时间减少 40%，GPT-6.3 也在用。"));
+  assert.ok(says("作者整理了 500 条评论。", [source(1, { excerpt: "We read 500 comments." })]));
+});
+
+test("不出简报只有两种理由，无法核实不在其中", () => {
+  assert.deepEqual(validateBrief(research, { kind: "quiet", cause: "unrelated" }), {
+    kind: "quiet",
+    reason: "最近 7 天的材料都与这个兴趣无关。",
+  });
+  assert.match((validateBrief(research, { kind: "quiet", cause: "repeated" }) as { reason: string }).reason, /写过/);
+  for (const raw of [
+    { kind: "quiet", cause: "unverified" },
+    { kind: "quiet", reason: "无法核实" },
+  ])
+    assert.throws(() => validateBrief(research, raw));
+});
+
+test("写稿时只给模型相对热度和新旧，不给目标、链接和热度原数", () => {
+  const seen = JSON.parse(
+    briefInput({ ...research, sources: [source(1), source(5, { excerpt: "仅标题 Agent 5", heat: null })] }),
+  );
+  assert.equal(seen.interest, "Software Factory");
+  assert.deepEqual(seen.recentTopics, ["代码审批自动化"]);
+  assert.deepEqual(
+    seen.sources.map((s: Record<string, unknown>) => [s.id, s.site, s.recent, s.heat, s.titleOnly]),
+    [
+      ["S1", "news.ycombinator.com", true, "高", false],
+      ["S5", "news.ycombinator.com", false, "未知", true],
+    ],
+  );
+  assert.doesNotMatch(JSON.stringify(seen), /绝密|https:|99|points/);
+});
+
+test("限流的来源在两组词之间稍等，取消时立即停止等待", async (t) => {
+  const at: number[] = [];
+  const slow: Route = { ...route(async () => (at.push(performance.now()), [])), pauseMs: 60 };
+  await searchTerms({ ...input, terms: ["a1", "b1"] }, t.signal, [slow]);
+  assert.ok(at[1] - at[0] >= 55);
+  const controller = new AbortController();
+  const began = performance.now();
+  const waiting = searchTerms({ ...input, terms: ["a1", "b1"] }, controller.signal, [{ ...slow, pauseMs: 60_000 }]);
+  setTimeout(() => controller.abort(), 20);
+  await assert.rejects(waiting);
+  assert.ok(performance.now() - began < 5000);
 });

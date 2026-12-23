@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
 import { hits, request, type Hit, type SourceName } from "./sources.ts";
 import { last30days } from "./skills/last30days/index.ts";
@@ -107,6 +108,8 @@ async function nativeSearch(
 export type Route = {
   name: string;
   source?: SourceName;
+  /** 连续查询之间的间隔，给会限流的来源用。 */
+  pauseMs?: number;
   search(term: string, end: number, signal: AbortSignal, days?: number): Promise<Hit[]>;
 };
 
@@ -115,6 +118,7 @@ export function routes(config: Retrieval): Route[] {
   const targets: Route[] = config.sources.map((source) => ({
     name: skill ? "last30days/" + source : source,
     source,
+    ...(source === "devto" && { pauseMs: 1000 }),
     search: (term, end, signal, days) =>
       (skill ? last30days : nativeSearch)(source, term, end, signal, days),
   }));
@@ -131,7 +135,7 @@ const domains = {
 
 function materials(route: Route, results: Hit[], end: number, days = 30) {
   const items: Candidate[] = [];
-  for (const hit of results.slice(0, 8)) {
+  for (const hit of results.slice(0, days === 30 ? 8 : 20)) {
     const title = plain(hit.title, 200);
     const url = origin(hit.url, "");
     if (
@@ -202,8 +206,9 @@ export async function searchTerms(input: Research, signal: AbortSignal, targets:
     targets.map(async (route) => {
       const groups: Candidate[][] = [];
       const errors: string[] = [];
-      for (const term of terms) {
+      for (const [i, term] of terms.entries()) {
         signal.throwIfAborted();
+        if (i && route.pauseMs) await sleep(route.pauseMs, undefined, { signal });
         try {
           const hits = await route.search(term, end, signal, FRESH_DAYS);
           groups.push(

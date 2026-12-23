@@ -5,7 +5,7 @@ import { agentName, fillTemplate, readModel, readText } from "../../runtime/app-
 import { providerStore } from "./database/access.ts";
 import { modelInput, validateFinding, validatePick } from "./planner.ts";
 
-import { expandInput, validateTerms } from "./brief.ts";
+import { briefInput, expandInput, validateBrief, validateTerms } from "./brief.ts";
 import { routes, searchRoutes, searchTerms } from "./research.ts";
 import { loadRetrieval } from "./retrieval.ts";
 import type { Provider, Research } from "./types.ts";
@@ -26,7 +26,7 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
   let targets: ReturnType<typeof routes> = [];
   let registry = options.registry;
   let model = "";
-  const templates = { expand: "", pick: "", write: "" };
+  const templates = { expand: "", brief: "", pick: "", write: "" };
 
   function resolve(models: ModelRegistry) {
     const [path, level] = model.split(":");
@@ -41,7 +41,7 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
   try {
     if (!options.fixtures) targets = routes(loadRetrieval());
     model = readModel();
-    for (const stage of ["expand", "pick", "write"] as const) {
+    for (const stage of ["expand", "brief", "pick", "write"] as const) {
       const path = `apps/news/prompts/${stage}.md`;
       templates[stage] = fillTemplate(
         readText(path).trim(),
@@ -73,7 +73,7 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
   ) {
     const { models, target, reasoning } = await ready(input, signal);
     signal.throwIfAborted();
-    const prompt = stage === "expand" ? expandInput(input) : modelInput(input);
+    const prompt = (stage === "expand" ? expandInput : stage === "brief" ? briefInput : modelInput)(input);
     const systemPrompt = templates[stage];
     const call = store.startCall(
       {
@@ -84,7 +84,7 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
         identity,
         context:
           "News · " +
-          { expand: "拓展", pick: "选题", write: "撰写" }[stage] +
+          { expand: "拓展", brief: "简报", pick: "选题", write: "撰写" }[stage] +
           " · 材料 " +
           input.sources.map((s) => s.id).join(","),
       },
@@ -165,6 +165,7 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
       return items;
     },
     expand: (input, signal) => ask("expand", input, signal, (_, raw) => validateTerms(raw)),
+    brief: (input, signal) => ask("brief", input, signal, validateBrief),
     pick: (input, signal) => ask("pick", input, signal, validatePick),
     write: (input, signal) =>
       ask("write", input, signal, (research, raw) => {

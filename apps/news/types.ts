@@ -13,6 +13,15 @@ export type Source = {
 };
 /** 简报先把兴趣拓展成几组搜索词。 */
 export type Terms = { kind: "terms"; terms: string[]; why: string };
+export type Brief =
+  | { kind: "quiet"; reason: string }
+  | {
+      kind: "brief";
+      title: string;
+      summary: string;
+      topics: { title: string; what: string; views?: string; why: string; sources: string[] }[];
+      coverage: string;
+    };
 export type Pick =
   | { kind: "wait"; reason: string }
   | { kind: "new"; question: string; why: string; leads: string[]; needed: string }
@@ -61,6 +70,7 @@ export type Provider = {
   blocked?: string;
   /** 有它才按简报处理兴趣，没有时沿用已停用的问题追踪流程。 */
   expand?(input: Research, signal: AbortSignal): Promise<Terms>;
+  brief?(input: Research, signal: AbortSignal): Promise<Brief>;
   search(input: Research, signal: AbortSignal): Promise<Source[]>;
   pick(input: Research, signal: AbortSignal): Promise<Pick>;
   write(input: Research, signal: AbortSignal): Promise<Finding>;

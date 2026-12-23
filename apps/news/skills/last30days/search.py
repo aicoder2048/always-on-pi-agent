@@ -67,7 +67,8 @@ def search(source, term, end, days=30):
         if origin:
             hit["origin"] = origin
         hits.append(hit)
-    return hits[:8]
+    # 简报要先比热度再取舍，多留一些。
+    return hits[: 8 if days == 30 else 20]
 
 
 def main():

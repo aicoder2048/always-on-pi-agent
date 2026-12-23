@@ -1,7 +1,8 @@
 import { Type } from "typebox";
 import { Value } from "typebox/value";
+import { heatLevels } from "./heat.ts";
 import { normalize } from "./research.ts";
-import type { Research, Terms } from "./types.ts";
+import type { Brief, Research, Source, Terms } from "./types.ts";
 
 const line = (maxLength: number) =>
   Type.String({ maxLength, pattern: "^(?!.*[\\p{C}\\p{Zl}\\p{Zp}])(?=.*[\\p{L}\\p{N}]).+$" });
@@ -24,5 +25,97 @@ export function expandInput({ now, topic, history }: Research) {
     recentTopics: history?.topics ?? [],
     recentTerms: history?.terms ?? [],
     otherInterests: history?.interests ?? [],
+  });
+}
+
+const strict = { additionalProperties: false };
+const quiet = Type.Object(
+  { kind: Type.Literal("quiet"), cause: Type.Union([Type.Literal("unrelated"), Type.Literal("repeated")]) },
+  strict,
+);
+const report = Type.Object(
+  {
+    kind: Type.Literal("brief"),
+    title: line(80),
+    summary: line(400),
+    topics: Type.Array(
+      Type.Object(
+        {
+          title: line(60),
+          what: line(600),
+          views: Type.Optional(line(600)),
+          why: line(400),
+          sources: Type.Array(Type.String(), { minItems: 1, maxItems: 8, uniqueItems: true }),
+        },
+        strict,
+      ),
+      { minItems: 1, maxItems: 5 },
+    ),
+    coverage: line(400),
+  },
+  strict,
+);
+
+const reactions =
+  /(\d[\d,.]*)\s*[万千k]?\s*多?\s*[个条次人]?\s*(?:点赞|赞|评论|回复|points?\b|upvotes?\b|likes?\b|comments?\b|replies\b)/giu;
+
+/** 读者反应的数量由页面按来源数据显示。正文只能提到材料里本来就写着的数字。 */
+function inventsHeat(text: string, sources: Source[]) {
+  const known = sources.map((s) => s.title + " " + s.excerpt).join(" ").replaceAll(",", "");
+  return [...text.matchAll(reactions)].some(([, n]) => !known.includes(n.replaceAll(",", "")));
+}
+
+export function validateBrief(input: Research, raw: unknown): Brief {
+  if (Value.Check(quiet, raw))
+    return {
+      kind: "quiet",
+      reason:
+        raw.cause === "repeated" ? "最近 7 天的内容以前都写过了。" : "最近 7 天的材料都与这个兴趣无关。",
+    };
+  if (!Value.Check(report, raw)) {
+    const [problem] = Value.Errors(report, raw);
+    throw new Error(`简报格式错误（${problem?.instancePath || "整体"}）。`);
+  }
+  const names = new Set<string>();
+  const groups = new Set<string>();
+  const past = new Set(input.history?.topics.map(compact));
+  for (const { title, what, views = "", why, sources } of raw.topics) {
+    const cited = sources.map((id) => {
+      const found = input.sources.find((s) => s.id === id);
+      if (!found) throw new Error("引用的材料编号不属于本轮。");
+      return found;
+    });
+    const name = compact(title);
+    const group = sources.toSorted().join();
+    if (past.has(name)) throw new Error("主题以前写过。");
+    if (names.has(name) || groups.has(group)) throw new Error("本期主题重复。");
+    names.add(name);
+    groups.add(group);
+    if (inventsHeat([title, what, views, why].join(" "), cited)) throw new Error("正文写了材料里没有的热度数字。");
+  }
+  if (inventsHeat([raw.title, raw.summary, raw.coverage].join(" "), input.sources))
+    throw new Error("正文写了材料里没有的热度数字。");
+  return raw;
+}
+
+const compact = (text: string) => normalize(text).replaceAll(" ", "");
+
+export function briefInput({ now, topic, history, sources }: Research) {
+  const levels = heatLevels(sources);
+  return JSON.stringify({
+    now: new Date(now).toISOString(),
+    interest: topic,
+    otherInterests: history?.interests ?? [],
+    recentTopics: history?.topics ?? [],
+    sources: sources.map(({ id, title, url, published, excerpt }, i) => ({
+      id,
+      title,
+      site: URL.parse(url)?.host,
+      published,
+      recent: !!published && now - Date.parse(published) <= 3 * 86_400_000,
+      heat: levels[i],
+      titleOnly: excerpt.startsWith("仅标题 "),
+      excerpt,
+    })),
   });
 }

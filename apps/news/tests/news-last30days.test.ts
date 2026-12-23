@@ -59,6 +59,17 @@ test("实际 last30days 四源搜索和解析，精确 30 日范围及单次请�
   }
 });
 
+test("近期检索保留全部结果再比热度，三十天检索仍是八条", async (t) => {
+  const replies = validReplies();
+  const [sample] = (replies.hn.json as { hits: object[] }).hits;
+  replies.hn.json = {
+    hits: Array.from({ length: 15 }, (_, i) => ({ ...sample, objectID: String(i + 1), created_at_i: end, points: 10 + i })),
+  };
+  fixture(t, replies);
+  assert.equal((await last30days("hn", "robot", end, t.signal, 7)).length, 15);
+  assert.equal((await last30days("hn", "robot", end, t.signal)).length, 8);
+});
+
 test("响应无效、跳转、超限和接口错误均抛出已脱敏错误", async (t) => {
   const requests = fixture(t, {
     hn: { raw: "{private" },
