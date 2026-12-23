@@ -264,7 +264,9 @@ test("明确拒绝时重试，发送中断后不自动重发，状态不含令�
   await client.close();
   const next = start();
   await poll(next);
-  assert.equal(sent.length, 2);
+  assert.equal(sent.filter((s) => s.text !== "有 1 条回复可能没送到。发 /bot resend 重看。").length, 2);
+  assert.equal(sent.filter((s) => s.text === "有 1 条回复可能没送到。发 /bot resend 重看。").length, 1);
+  assert.doesNotMatch(next.status(), /123:fake/);
   assert.match(next.status(), /1 条投递失败或结果未知/);
   await next.close();
 });

@@ -6,6 +6,7 @@ import {
   type AcceptReply,
   type NLRule,
   type Receiver,
+  type ResendResult,
   type TelegramActionSpec,
 } from "../channels/telegram/index.ts";
 import type { App, AppApi } from "./capabilities.ts";
@@ -256,9 +257,20 @@ function buildCoreHostReceiver(
   appReceivers: Receiver[],
   chat?: RemoteChatBridge,
   site?: string,
+  resend?: (chat: string, limit?: number, key?: string) => ResendResult,
 ): { receiver: Receiver; registry: TelegramActionRegistry } {
   const registry = new TelegramActionRegistry();
   registry.registerMany(buildCoreActions());
+  if (!registry.get("core.resend")) {
+    registry.register({
+      id: "core.resend",
+      app: "core",
+      slash: "/bot resend",
+      scope: "manager",
+      risk: "write",
+      description: "重发最近未送达的回复",
+    });
+  }
   if (chat?.newTopic) {
     registry.register({
       id: "core.bot_new",
@@ -333,13 +345,24 @@ function buildCoreHostReceiver(
   }
 
   /** 只能在本机做的参数已由路由器拦下，这里只放行命令表写明的写法。 */
-  function coreExecute(actionId: string, given: string, _input: unknown, source: IntentSource): AcceptReply {
+  function coreExecute(
+    actionId: string,
+    given: string,
+    input: { chat: string; binding: string; key: string; manager: boolean },
+    source: IntentSource,
+  ): AcceptReply {
     const path = registry.get(actionId)!.slash.slice(1);
     // 自然语言分类可能带出多余的词，只有明确输入的命令才核对参数。
     const args = source === "slash" ? given : "";
     const command = hostCommands.find((item) => item.path === path);
     if (args && !command?.remote?.test(args))
       return respond(`无法执行「/${path} ${args.slice(0, 80)}」。${usageOf(path, "/")}`);
+    if (path === "bot resend") {
+      if (!input.manager) return respond("无法执行「/bot resend」。");
+      const result = resend?.(input.chat, 5, input.key);
+      if (!result || result.resent === 0) return respond("没有需要重发的回复");
+      return { app: "core", managed: true, kind: "ack", job: null, body: "" };
+    }
     if (path === "alwayson inbox") {
       const job = /^stop\s+#?(\d+)$/i.exec(args);
       return respond(job ? (options.stop?.(Number(job[1])) ?? "请在本机终端停止任务。") : formatInbox());
@@ -437,12 +460,15 @@ export function connectTelegram(
     const chatEnabled =
       env.AOA_TELEGRAM_CHAT === "on" || (env.AOA_TELEGRAM_CHAT !== "off" && config.chat !== false);
     const chat = chatEnabled ? remote : undefined;
+    let resendImpl: ((chat: string, limit?: number, key?: string) => ResendResult) | undefined;
     const { receiver, registry } = buildCoreHostReceiver(
       db,
       options,
       receivers,
       chat,
       config.tailscaleReports && "https://" + config.tailscaleReports,
+      (targetChat, limit, key) =>
+        resendImpl ? resendImpl(targetChat, limit, key) : { resent: 0, message: "没有需要重发的回复" },
     );
     for (const { app, command } of registry.strayMenus())
       warn(`/${command} 没有放进 Telegram 菜单。每个应用只有一个入口，请改成 /${app} 后面的参数。`);
@@ -458,9 +484,28 @@ export function connectTelegram(
       }));
     const channel = openTelegram(db, config, [receiver, ...receivers, ...silent], {
       pushes,
+      warn,
       syncMenu: env.AOA_TELEGRAM_MENU !== "off",
       menuCommands: registry.menuCommands(),
+      refreshMarkup: ({ kind, payload }) => {
+        if (kind !== "rich" || !payload.reply_markup) return payload;
+        const rows = payload.reply_markup.inline_keyboard
+          .map((row) =>
+            row.filter(
+              (btn) =>
+                !btn.callback_data ||
+                (!btn.callback_data.startsWith("cb:confirm:") &&
+                  !btn.callback_data.startsWith("cb:pick:") &&
+                  !btn.callback_data.startsWith("cb:chat:")),
+            ),
+          )
+          .filter((row) => row.length > 0);
+        if (rows.length) return { ...payload, reply_markup: { inline_keyboard: rows } };
+        const { reply_markup: _markup, ...rest } = payload;
+        return rest;
+      },
     });
+    resendImpl = channel.enqueueResends;
     if (config.notify) options.onReady?.({ tailscaleReports: config.tailscaleReports });
     const scope =
       chat && config.notify && (config.interestChatId || config.chatIds.length === 1)

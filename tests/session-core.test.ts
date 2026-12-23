@@ -164,20 +164,14 @@ test("取消只影响对应尝试，迟到的增量无效，其他会话仍可�
     notices.some((n) => n.text === "迟到"),
     false,
   );
-  assert.equal(notices.find((n) => n.eventId === held && n.type === "interrupted")?.sessionId, a);
+  assert.equal(notices.find((n) => n.eventId === held && n.type === "stopped")?.sessionId, a);
   assert.deepEqual(
     runs.map((r) => r.text),
-    ["hold", "other"],
+    ["hold", "next", "other"],
   );
   await sm.close();
   const reopened = open();
-  assert.equal(reopened.preview(a)[0].text, "hold");
-  reopened.resolve(held);
-  await setImmediate();
-  assert.deepEqual(
-    runs.map((r) => r.text),
-    ["hold", "other", "next"],
-  );
+  assert.equal(reopened.snapshot().sessions.find((s) => s.id === a)?.interrupted, undefined);
   await reopened.close();
 });
 
@@ -484,7 +478,7 @@ test("sm_wakes 记录完成、失败、取消、崩溃恢复（endedAt=null）�
   assert.equal(sm.wakes(1)[0].endedAt, null);
   sm.cancel(cancelRunId);
   await setImmediate();
-  sm.resolve(held);
+  assert.equal(held > 0, true);
 
   // 4. 崩溃遗留 running → 重启恢复为 interrupted 且 endedAt 为 null
   runtime.run = normal;
@@ -505,7 +499,7 @@ test("sm_wakes 记录完成、失败、取消、崩溃恢复（endedAt=null）�
   assert.deepEqual(list[0].sources, ["system"]);
   assert.equal(list[0].count, 1);
 
-  assert.equal(list[1].outcome, "interrupted");
+  assert.equal(list[1].outcome, "stopped");
   assert.notEqual(list[1].endedAt, null);
   assert.deepEqual(list[1].sources, ["timer"]);
 
@@ -521,5 +515,175 @@ test("sm_wakes 记录完成、失败、取消、崩溃恢复（endedAt=null）�
 
   // limit 生效
   assert.equal(reopened.wakes(2).length, 2);
+  await reopened.close();
+});
+
+test("S1: 未调工具时用户停止结算为 stopped 且不暂停，调过工具或崩溃仍暂停，旧 sm_wakes/sm_events 幂等升级", async (t) => {
+  const { db, runtime, files, notices, sm, open } = fixture(t);
+  const a = sm.ensure("s1:notool", "无工具停止");
+  const normal = runtime.run;
+
+  let stopRunId = "";
+  runtime.run = async (req) => {
+    if (req.text === "cancel-no-tool\ncancel-no-tool-2" || req.text === "cancel-no-tool") {
+      stopRunId = req.runId;
+      await new Promise((_, reject) => req.signal.addEventListener("abort", () => reject(req.signal.reason)));
+      throw new Error();
+    }
+    return normal(req);
+  };
+  const e1 = sm.accept({ id: a, key: "s1-1", kind: "input", text: "cancel-no-tool", source: "user" });
+  const e2 = sm.accept({ id: a, key: "s1-2", kind: "input", text: "cancel-no-tool-2", source: "user" });
+  await setImmediate();
+  sm.cancel(stopRunId);
+  await setImmediate();
+
+  // 会话不应暂停
+  assert.equal(sm.snapshot().sessions.find((s) => s.id === a)?.interrupted, undefined);
+  assert.equal(notices.find((n) => n.eventId === e1)?.type, "start");
+  assert.equal(notices.findLast((n) => n.eventId === e1)?.type, "stopped");
+  const rows = db.prepare("SELECT status, payload FROM sm_events WHERE id IN (?,?) ORDER BY id").all(e1, e2) as {
+    status: string;
+    payload: string | null;
+  }[];
+  assert.deepEqual(
+    rows.map((r) => [r.status, r.payload]),
+    [
+      ["stopped", null],
+      ["stopped", null],
+    ],
+  );
+  const wake1 = sm.wakes(1)[0];
+  assert.equal(wake1.outcome, "stopped");
+  assert.notEqual(wake1.endedAt, null);
+
+  // 后续消息正常继续
+  const e3 = sm.accept({ id: a, key: "s1-3", kind: "input", text: "继续聊", source: "user" });
+  await setImmediate();
+  assert.equal(sm.reply(a, e3), "答 继续聊");
+
+  // 调过工具（history.toolUsedRuns 包含 runId）后停止 → 仍暂停
+  const b = sm.ensure("s1:tool", "有工具停止");
+  runtime.run = async (req) => {
+    stopRunId = req.runId;
+    const piId = req.file?.piId ?? String(req.sessionId);
+    if (!req.file) req.reserve({ piId, relativePath: piId });
+    const h = files.get(piId) ?? ({ applied: [], completed: [], preview: [], toolUsedRuns: [] } as History);
+    files.set(piId, h);
+    h.toolUsedRuns = [...(h.toolUsedRuns ?? []), req.runId];
+    await new Promise((_, reject) => req.signal.addEventListener("abort", () => reject(req.signal.reason)));
+    throw new Error();
+  };
+  const bt = sm.accept({ id: b, key: "s1-t", kind: "input", text: "tool-run", source: "user" });
+  await setImmediate();
+  sm.cancel(stopRunId);
+  await setImmediate();
+  assert.equal(sm.snapshot().sessions.find((s) => s.id === b)?.interrupted, bt);
+  assert.equal(sm.wakes(1)[0].outcome, "interrupted");
+
+  // 重启后 stopped 状态仍保留，a 会话不暂停，b 会话仍暂停
+  await sm.close();
+  runtime.run = normal;
+  const reopened = open();
+  assert.equal(reopened.snapshot().sessions.find((s) => s.id === a)?.interrupted, undefined);
+  assert.equal(reopened.snapshot().sessions.find((s) => s.id === b)?.interrupted, bt);
+  assert.equal(reopened.wakes(10).find((w) => w.sessionId === a && w.outcome === "stopped")?.endedAt != null, true);
+  await reopened.close();
+});
+
+test("S1: 旧版 sm_events 与 sm_wakes 表缺少 stopped CHECK 时幂等升级并保留全部记录", async (t) => {
+  const { root, runtime } = fixture(t);
+  const legacyDb = new DatabaseSync(join(root, "legacy-s1.db"));
+  t.after(() => legacyDb.close());
+  legacyDb.exec(`
+    CREATE TABLE sm_schema(version INTEGER PRIMARY KEY);
+    INSERT INTO sm_schema VALUES (1);
+    CREATE TABLE sm_sessions(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL, kind TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+      last_seen_event_id INTEGER NOT NULL DEFAULT 0,
+      pi_id TEXT UNIQUE, pi_file TEXT UNIQUE,
+      storage_state TEXT NOT NULL DEFAULT 'draft'
+        CHECK(storage_state IN ('draft','reserved','ready','unavailable'))
+    );
+    CREATE TABLE sm_selection(id INTEGER PRIMARY KEY CHECK(id=1), selected_id INTEGER REFERENCES sm_sessions(id));
+    INSERT INTO sm_selection VALUES (1,NULL);
+    CREATE TABLE sm_refs(ref TEXT PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES sm_sessions(id));
+    CREATE TABLE sm_events(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL REFERENCES sm_sessions(id),
+      source_key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, payload TEXT, digest TEXT NOT NULL,
+      status TEXT NOT NULL, run_id TEXT UNIQUE, created_at INTEGER NOT NULL, error TEXT, entry_id TEXT,
+      source TEXT NOT NULL DEFAULT 'user', batch_id TEXT,
+      CHECK((kind='input' AND status IN ('queued','running','completed','interrupted','resolved','failed'))
+        OR (kind='context' AND status IN ('pending','applied')))
+    );
+    CREATE TABLE sm_wakes(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      run_id TEXT UNIQUE NOT NULL,
+      session_id INTEGER NOT NULL,
+      sources TEXT NOT NULL,
+      count INTEGER NOT NULL,
+      started_at INTEGER NOT NULL,
+      ended_at INTEGER,
+      outcome TEXT NOT NULL CHECK(outcome IN ('running','completed','failed','interrupted'))
+    );
+    INSERT INTO sm_sessions(title,kind,created_at,updated_at) VALUES ('旧会话','chat',1,1);
+    INSERT INTO sm_events(session_id,source_key,kind,payload,digest,status,run_id,created_at,source)
+      VALUES (1,'old-k','input','旧消息','d1','completed','r-old',1,'user');
+    INSERT INTO sm_wakes(run_id,session_id,sources,count,started_at,ended_at,outcome)
+      VALUES ('r-old',1,'["user"]',1,1,2,'completed');
+  `);
+  const sm = openSessionManager({ db: legacyDb, root, runtime });
+  t.after(() => sm.close());
+  assert.equal(sm.wakes().length, 1);
+  assert.equal(sm.wakes()[0].runId, "r-old");
+  assert.equal(
+    (legacyDb.prepare("SELECT payload FROM sm_events WHERE source_key='old-k'").get() as { payload: string }).payload,
+    "旧消息",
+  );
+  // 升级后允许写入 stopped
+  const id = sm.ensure("new", "新");
+  const e = sm.accept({ id, key: "k-stop", kind: "input", text: "stop" });
+  legacyDb.prepare("UPDATE sm_events SET status='stopped' WHERE id=?").run(e);
+  legacyDb
+    .prepare(
+      "INSERT INTO sm_wakes(run_id,session_id,sources,count,started_at,ended_at,outcome) VALUES ('r-stop',1,'[\"user\"]',1,10,11,'stopped')",
+    )
+    .run();
+  assert.equal(sm.wakes(1)[0].outcome, "stopped");
+});
+
+test("S1: close() 中途退出中止未调工具的运行时仍结算为 interrupted 并保留 payload", async (t) => {
+  const { db, runtime, sm, open } = fixture(t);
+  const a = sm.ensure("s1:close", "退出中断");
+  const normal = runtime.run;
+  let started!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  runtime.run = async (req) => {
+    started();
+    await new Promise((_, reject) => req.signal.addEventListener("abort", () => reject(req.signal.reason)));
+    throw new Error();
+  };
+  const e = sm.accept({ id: a, key: "s1-close-1", kind: "input", text: "退出前消息", source: "user" });
+  await ready;
+  await sm.close();
+
+  const row = db.prepare("SELECT status, payload FROM sm_events WHERE id=?").get(e) as {
+    status: string;
+    payload: string | null;
+  };
+  assert.equal(row.status, "interrupted");
+  assert.equal(row.payload, "退出前消息");
+
+  runtime.run = normal;
+  const reopened = open();
+  assert.equal(reopened.snapshot().sessions.find((s) => s.id === a)?.interrupted, e);
+  assert.equal(reopened.wakes(1)[0].outcome, "interrupted");
+  assert.deepEqual(
+    reopened.preview(a).map((m) => [m.eventId, m.text]),
+    [[e, "退出前消息"]],
+  );
   await reopened.close();
 });

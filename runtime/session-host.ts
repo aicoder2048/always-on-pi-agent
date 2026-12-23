@@ -19,7 +19,15 @@ import { transaction } from "./db.ts";
 import type { Display, LiveApp } from "./app-api.ts";
 import { createMemoryTools } from "./memory-tools.ts";
 import { appName } from "./registry.ts";
-import { DEFAULT_REMOTE_IDLE_MS, installRoutes, resolveRemoteSession } from "./routing.ts";
+import {
+  activeRemoteRoutes,
+  claimPauseNotice,
+  installRoutes,
+  isRemoteSessionOwnedBy,
+  listRemoteSessions,
+  resolveRemoteSession,
+  setRoute,
+} from "./routing.ts";
 import {
   createPiRuntime,
   openSessionManager,
@@ -39,11 +47,12 @@ const WAKE_SOURCE_LABELS: Record<EventSource, string> = {
   system: "系统",
 };
 
-const WAKE_OUTCOME_LABELS: Record<WakeOutcome, string> = {
+const WAKE_OUTCOME_LABELS: Record<string, string> = {
   running: "还醒着",
   completed: "完成",
   failed: "失败",
   interrupted: "中断",
+  stopped: "已停止",
 };
 
 export function formatWakeLine(wake: WakeRecord, now = Date.now()): string {
@@ -294,6 +303,49 @@ export async function openSessionHost(opts: HostOptions) {
         }),
       );
     },
+    listTopics(binding: string) {
+      return listRemoteSessions(db, binding);
+    },
+    switchTopic(binding: string, sessionId: number) {
+      if (!isRemoteSessionOwnedBy(db, binding, sessionId)) {
+        return { ok: false as const, message: "找不到这个会话" };
+      }
+      const session = sm.snapshot().sessions.find((s) => s.id === sessionId);
+      if (!session) return { ok: false as const, message: "找不到这个会话" };
+      if (session.storage === "unavailable") {
+        return {
+          ok: false as const,
+          message: `会话 #${sessionId} 的历史文件不可用，未切换。请先在本机检查。`,
+        };
+      }
+      try {
+        sm.preview(sessionId);
+      } catch {
+        return {
+          ok: false as const,
+          message: `会话 #${sessionId} 的历史文件不可用，未切换。请先在本机检查。`,
+        };
+      }
+      setRoute(db, "remote:" + binding, sessionId, now());
+      return {
+        ok: true as const,
+        sessionId: session.id,
+        title: session.title,
+        updatedAt: session.updatedAt,
+        interrupted: session.interrupted,
+      };
+    },
+    pausedNotice(binding: string, eventId: number): string | undefined {
+      const row = db
+        .prepare("SELECT session_id FROM sm_events WHERE id=?")
+        .get(eventId);
+      const sessionId = row ? Number(row.session_id) : undefined;
+      if (!sessionId || !isRemoteSessionOwnedBy(db, binding, sessionId)) return undefined;
+      const interrupted = sm.snapshot().sessions.find((s) => s.id === sessionId)?.interrupted;
+      if (!interrupted) return undefined;
+      if (!claimPauseNotice(db, sessionId, interrupted, now())) return undefined;
+      return `当前会话 #${sessionId} 已暂停（事件 ${interrupted}），你的话已排队。请回本机终端检查后用 /aoa:bot thread resolve ${interrupted} 继续，或发 /bot new 开新话题。`;
+    },
     finished(event: number) {
       const row = remoteEvent(event);
       return !!row && !["queued", "running"].includes(String(row.status));
@@ -366,14 +418,29 @@ export async function openSessionHost(opts: HostOptions) {
       return true;
     }
     const before = selected();
+    let activeId = before;
     transaction(db, () => {
       const id = target ?? before ?? sm.ensure(`topic:${randomUUID()}`, "聊天");
+      activeId = id;
       if (before !== id) sm.select(id);
       sm.accept({ id, key: `input:${randomUUID()}`, kind: "input", text });
     });
     try {
       if (selected() !== before) divider();
       show(card("你", text));
+      if (activeId !== undefined) {
+        const interrupted = sm.snapshot().sessions.find((s) => s.id === activeId)?.interrupted;
+        if (interrupted) {
+          const queuedCount = Number(
+            db
+              .prepare("SELECT count(*) AS n FROM sm_events WHERE session_id=? AND kind='input' AND status='queued'")
+              .get(activeId)?.n ?? 0,
+          );
+          show(
+            `会话 ${activeId} 已暂停，你的话已排队（共 ${queuedCount} 条）。检查后用 /aoa:bot thread resolve ${interrupted} 继续，或用 /aoa:bot thread new 开新会话。`,
+          );
+        }
+      }
       opts.paint();
     } catch (error) {
       ctx.ui.notify(`已保存。请用 /aoa:bot thread ${selected()} 重画。\n${error}`, "error");
@@ -469,9 +536,13 @@ export async function openSessionHost(opts: HostOptions) {
       if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
     }
     const { selectedId, sessions } = sm.snapshot();
+    const phoneCurrent = activeRemoteRoutes(db);
+    const remoteIds = new Set(
+      db.prepare("SELECT id FROM sm_sessions WHERE kind='remote'").all().map((r) => Number(r.id)),
+    );
     const working = live.flatMap((app) => app.status?.() ?? []);
     return {
-      title: "会话 · ▶ 当前",
+      title: "会话 · ▶ 终端当前 · 📱 手机当前",
       badge: sessions.length ? `${sessions.length} 个会话` : "暂无会话",
       badgeTone: "brand",
       rows: sessions.length
@@ -484,6 +555,9 @@ export async function openSessionHost(opts: HostOptions) {
             if (s.storage === "unavailable") parts.push("历史不可用，请恢复备份或新建会话");
             if (s.interrupted) parts.push(`中断 · 请检查后 /aoa:bot thread resolve ${s.interrupted}`);
             for (const { session, detail } of working) if (session === s.id && detail) parts.push(detail);
+            if (s.id === selectedId) parts.push("终端当前");
+            if (phoneCurrent.has(s.id)) parts.push("手机当前");
+            else if (remoteIds.has(s.id)) parts.push("手机");
             if (readOnly.has(s.id)) parts.push(readOnly.get(s.id)!);
             const tone =
               s.storage === "unavailable"
@@ -495,15 +569,16 @@ export async function openSessionHost(opts: HostOptions) {
                     : unreadCount > 0
                       ? ("accent" as const)
                       : undefined;
+            const prefix = `${s.id === selectedId ? "▶ " : ""}${phoneCurrent.has(s.id) ? "📱 " : ""}`;
             return {
-              label: `${s.id === selectedId ? "▶ " : ""}${s.id}`,
+              label: `${prefix}${s.id}`,
               text: s.title,
               tone,
               detail: parts.join(" · "),
             };
           })
         : [{ text: "输入消息开始聊天。", tone: "muted" }],
-      hint: "/aoa:bot thread 编号 切换    /aoa:bot thread new 标题 新建",
+      hint: "/aoa:bot thread 编号 切换（手机会话只读查看）    /aoa:bot thread new 标题 新建",
     };
   }
   function status(current = false) {
@@ -555,7 +630,11 @@ export async function openSessionHost(opts: HostOptions) {
     const preview = sm.preview(id);
     reviewedRemoteEvent = undefined;
     if (remoteSession(id)) {
-      show("远程私聊 #" + id + " · 只读预览，终端输入仍发往原话题。");
+      const localId = selected();
+      const phoneIds = [...activeRemoteRoutes(db)];
+      const localLabel = localId ? `${localId} 号` : "无";
+      const phoneLabel = phoneIds.length ? `${phoneIds.join("、")} 号` : "无";
+      show(`只是查看 ${id} 号，没有切换。终端仍在 ${localLabel}，手机现在用的是 ${phoneLabel}。`);
       displayHistory(id, preview);
       reviewedRemoteEvent = sm.snapshot().sessions.find((s) => s.id === id)?.interrupted;
       return;
@@ -622,11 +701,19 @@ export async function openSessionHost(opts: HostOptions) {
       }
       if (event.sessionId !== selected() || target) {
         const notice =
-          event.type === "completed" ? "有新回复" : event.type === "failed" ? "运行失败" : "运行中断";
+          event.type === "completed"
+            ? "有新回复"
+            : event.type === "failed"
+              ? "运行失败"
+              : (event.type as string) === "stopped"
+                ? "已停止"
+                : "运行中断";
         ctx.ui.notify(`会话 ${event.sessionId} ${notice}。/aoa:bot thread ${event.sessionId}`, "info");
       } else if (event.type === "completed") {
         show(card(agentName, event.text));
         sm.seen(event.sessionId, seenEventId);
+      } else if ((event.type as string) === "stopped") {
+        show(card("已停止", event.text));
       } else {
         const tip =
           event.type === "interrupted" ? ` 用 /aoa:bot thread ${event.sessionId} 检查并恢复。` : "";

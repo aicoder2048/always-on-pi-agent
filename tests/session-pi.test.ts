@@ -408,3 +408,32 @@ test("Pi SDK 模型报上下文超长时自动压缩并重试，旧回复可读�
   assert.equal((await run(2, 4, "重启后再问")).text, "重开后继续回答");
   assert.equal(runtime.inspect(root, file)!.completed.length, 4);
 });
+
+test("S1: history() 从 JSONL 条目识别工具调用（toolCall / toolResult），无工具调用的 runId 不在 toolUsedRuns 中", async (t) => {
+  const { root, files, faux, run, runtime } = await fixture(t);
+  faux.setResponses([
+    fauxAssistantMessage("纯文字回答"),
+    fauxAssistantMessage(fauxToolCall("enqueue_task", { request: "read" }, { id: "call-s1" }), {
+      stopReason: "toolUse",
+    }),
+    fauxAssistantMessage("工具完成后的回答"),
+  ]);
+  await run(1, 1, "不调工具");
+  await run(1, 2, "调工具");
+  const file = files.get(1)!;
+  const h = runtime.inspect(root, file)!;
+  assert.deepEqual(h.toolUsedRuns, ["run-2"]);
+  assert.equal(h.toolUsedRuns?.includes("run-1"), false);
+  // 模拟工具发起但未返回 result 的中断场景（只有 assistant toolCall）
+  const sm = SessionManager.open(join(root, file.relativePath), root);
+  sm.appendCustomEntry("sm_start", { sessionId: 1, eventId: 3, runId: "run-3" });
+  sm.appendMessage(
+    fauxAssistantMessage(fauxToolCall("enqueue_task", { request: "mid" }, { id: "call-mid" }), {
+      stopReason: "toolUse",
+    }),
+  );
+  const h2 = runtime.inspect(root, file)!;
+  assert.ok(h2.toolUsedRuns?.includes("run-2"));
+  assert.ok(h2.toolUsedRuns?.includes("run-3"));
+  assert.equal(h2.toolUsedRuns?.includes("run-1"), false);
+});

@@ -90,7 +90,8 @@ function history(path: string, cwd: string, file: FileRef, sessionId?: number): 
   )
     throw new Error("会话文件头与登记信息不符。");
 
-  const result: History = { applied: [], completed: [], preview: [] };
+  const result: History = { applied: [], completed: [], preview: [], toolUsedRuns: [] };
+  const toolUsedRuns = new Set<string>();
   const ids = new Set<string>();
   let current: Attempt | undefined;
   let answer: Reply | undefined;
@@ -116,6 +117,14 @@ function history(path: string, cwd: string, file: FileRef, sessionId?: number): 
       answer = undefined;
     } else if (entry.type === "message" && current) {
       const message = entry.message;
+      if (
+        message.role === "toolResult" ||
+        (message.role === "assistant" &&
+          Array.isArray(message.content) &&
+          message.content.some((part) => part && typeof part === "object" && "type" in part && part.type === "toolCall"))
+      ) {
+        toolUsedRuns.add(current.runId);
+      }
       if (message.role !== "user" && message.role !== "assistant") continue;
       const rawText = contentText(message.content);
       const text = message.role === "user" ? rawText.replace(TIME_PREFIX, "") : rawText;
@@ -136,6 +145,7 @@ function history(path: string, cwd: string, file: FileRef, sessionId?: number): 
       current = undefined;
     }
   }
+  result.toolUsedRuns = [...toolUsedRuns];
   return result;
 }
 

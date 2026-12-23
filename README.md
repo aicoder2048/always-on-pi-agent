@@ -87,12 +87,14 @@ Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需�
 
 | 操作 | 效果 |
 | --- | --- |
-| `/aoa:bot thread`、`/aoa:bot thread 12` | 查看列表、切到会话 12。两者都不会调用模型 |
+| `/aoa:bot thread`、`/aoa:bot thread 12` | 查看列表（同时标出 `▶ 终端当前` 和 `📱 手机当前`）、切到本机会话 12。打开手机的会话时只读查看，不改变当前选中。两者都不会调用模型 |
 | Telegram 里发 `/bot new`、`/bot new 标题` | 给手机上的对话换一个新话题。不发就一直接着原来的话题，隔多久都一样 |
+| Telegram 里发 `/bot thread`、`/bot thread 12` | 只列出这个聊天自己的会话，并可切回自己的旧会话（仅限管理员；本机会话和其他聊天不可见） |
+| Telegram 里发 `/bot resend` | 重发这个聊天里结果未知的回复，从旧到新，每次最多 5 条，不调用模型（仅限管理员） |
 | `/aoa:bot thread new`、`/aoa:bot thread new 标题` | 新建空白话题。标题和 `/name 小明` 设置的昵称分开保存 |
 | `/aoa:alwayson inbox`、`/aoa:alwayson inbox 7` | 查看归属，按任务号打开。审批卡保持原输入目标 |
-| Esc 或 `/aoa:bot thread stop` | 停止当前会话正在生成的回复。用 `/aoa:bot thread stop 3` 可以指定会话 |
-| `/aoa:bot thread resolve 8` | 先打开中断的会话，检查已生成的回复和任务，再按提示用事件编号解除暂停。需要重做时重新输入 |
+| Esc 或 `/aoa:bot thread stop` | 停止当前会话正在生成的回复。没发起过工具调用时直接记为「已停止」，不暂停；用过工具、崩溃重启或无法确认时仍会暂停。用 `/aoa:bot thread stop 3` 可以指定会话 |
+| `/aoa:bot thread resolve 8` | 先打开中断的会话，检查已生成的回复和任务，再按提示用事件编号解除暂停。往暂停的会话发话时会立刻提示排队条数和恢复方法。需要重做时重新输入 |
 | `/aoa:agent main context` | 查看话题和实际模型。Pi 的 `/session` 只统计宿主 |
 
 **编号就是任务号。** `/aoa:alwayson inbox 7`、`/aoa:news 7`、`/aoa:words 7` 打开同一份结果，中间加 `open` 也一样。例外是话题，`/aoa:bot thread 12` 用会话号，`/aoa:bot thread resolve` 用中断提示里的事件号。
@@ -199,7 +201,7 @@ Words 网页「学习进度」中的「今日新词」能解释当天的数字�
 | `/aoa:agent`、`/aoa:agent main`、`/aoa:agent worker tools` | 四大基石的导航、单个 Agent 概览和单项详情。长提示词用 Ctrl+O 展开或收起 |
 | `/aoa:alwayson heartbeat` | 查看主进程的心跳快照、运行状态、更新频率和超时规则 |
 | `/aoa:alwayson wake` | 查看最近 10 次醒睡记录（唤醒来源、会话、合并条数、用时与结果，不含聊天原文） |
-| `/aoa:bot thread`、`/aoa:bot thread new 标题`、`/aoa:bot thread 12` | 查看和切换聊天话题 |
+| `/aoa:bot thread`、`/aoa:bot thread new 标题`、`/aoa:bot thread 12` | 查看和切换聊天话题（列表标出 `▶ 终端当前` 和 `📱 手机当前`；手机会话在终端只读查看） |
 | `/aoa:alwayson inbox`、`/aoa:alwayson inbox 42` | 任务清单，待审批和未读排在前面。加任务号看结果 |
 | `/aoa:alwayson inbox stop 42`、`approve`、`deny` | 停止任务，批准或拒绝待审批的动作 |
 | `/aoa:agent log 42`、`/aoa:agent log main` | 回查任务和主会话用的模型、提示词版本、上下文来源及工具结果 |

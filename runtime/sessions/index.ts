@@ -10,7 +10,7 @@ export async function createPiRuntime(options: import("./pi-runtime.ts").PiOptio
 export function openSessionManager({ db, root, runtime }: Options) {
   const store = openStore(db);
   const listeners = new Set<(notice: Notice) => void>();
-  let active: { attempt: Attempt; controller: AbortController } | undefined;
+  let active: { attempt: Attempt; controller: AbortController; userCancelled: boolean } | undefined;
   let draining: Promise<void> | undefined;
   let closing: Promise<void> | undefined;
   let requested = false;
@@ -72,13 +72,26 @@ export function openSessionManager({ db, root, runtime }: Options) {
     }
   }
 
-  function settle(attempt: Attempt, status: "interrupted" | "failed", error: string, recovery = false) {
+  function settle(
+    attempt: Attempt,
+    status: "interrupted" | "failed" | "stopped",
+    error: string,
+    recovery = false,
+    userAborted = false,
+  ) {
     let history: History | undefined;
+    let inspectFailed = false;
     try {
       history = inspect(attempt.sessionId).history;
     } catch (cause) {
+      inspectFailed = true;
       status = "interrupted";
       error = String(cause);
+    }
+    if (!recovery && userAborted && !inspectFailed) {
+      const toolUsed = history?.toolUsedRuns?.includes(attempt.runId) ?? false;
+      status = toolUsed ? "interrupted" : "stopped";
+      if (status === "stopped") error = "已停止。";
     }
     // 只有文件中的完成标记能确认这次尝试。异常也可能发生在写完标记之后。
     return store.atomic(() => store.finish(attempt, history, status, error, recovery));
@@ -93,7 +106,8 @@ export function openSessionManager({ db, root, runtime }: Options) {
     const { sessionId, eventId } = attempt;
     const controller = new AbortController();
     const { signal } = controller;
-    active = { attempt, controller };
+    const runState = { attempt, controller, userCancelled: false };
+    active = runState;
     const valid = () => !signal.aborted && active?.attempt === attempt;
     const ids = eventIds ? { eventIds } : {};
     let status: "interrupted" | "failed" = "interrupted";
@@ -128,7 +142,8 @@ export function openSessionManager({ db, root, runtime }: Options) {
       active = undefined;
     }
     try {
-      notify({ ...attempt, ...ids, ...settle(attempt, status, error) });
+      const userAborted = runState.userCancelled && !closing;
+      notify({ ...attempt, ...ids, ...settle(attempt, status, error, false, userAborted) });
     } catch (cause) {
       // 确认失败时保留 running，重启核对标记，不能重试工具。
       notify({ ...attempt, ...ids, type: "interrupted", text: `保存失败，请重启。 ${cause}` });
@@ -221,7 +236,10 @@ export function openSessionManager({ db, root, runtime }: Options) {
       };
     },
     cancel(runId: string) {
-      if (active?.attempt.runId === runId) active.controller.abort();
+      if (active?.attempt.runId === runId) {
+        active.userCancelled = true;
+        active.controller.abort();
+      }
     },
     close() {
       if (!closing) {

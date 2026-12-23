@@ -859,7 +859,9 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       const items = sections[`${group} ${name}`]?.complete?.(typed.slice(name.length).trimStart());
       return items?.map((item) => ({ ...item, value: `${name} ${item.value}` })) ?? null;
     }
-    const next = children(group).filter((item) => item.name.startsWith(typed) && (item.name !== typed || item.usage));
+    const next = children(group).filter(
+      (item) => !item.telegramOnly && item.name.startsWith(typed) && (item.name !== typed || item.usage),
+    );
     return next.length
       ? next.map((item) => ({ value: item.name + (item.usage ? " " : ""), label: item.name, description: item.about }))
       : null;

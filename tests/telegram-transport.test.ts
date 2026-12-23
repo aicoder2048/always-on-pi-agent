@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { parseTelegram } from "../channels/telegram/config.ts";
 import { openTelegram, type Receiver } from "../channels/telegram/index.ts";
+import { start as startMeds, tasks as medsTasks } from "../apps/meds/index.ts";
 
 const settings = { chatIds: ["11", "22"], interestChatId: "11", notify: true };
 
@@ -122,7 +123,7 @@ test("migration preserves legacy cursor, event identity, unknown sends and retry
   const calls: string[] = [];
   const news = receiver("news", { accept(input) { calls.push(input.text); return undefined; } });
   const client = start([news]);
-  assert.deepEqual(db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all().map((r) => r.name), ["telegram_events", "telegram_offsets"]);
+  assert.deepEqual(db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all().map((r) => r.name), ["telegram_events", "telegram_offsets", "telegram_resends"]);
   assert.equal(db.prepare("SELECT cursor FROM telegram_offsets WHERE bot='456'").get()!.cursor, 78);
   const migrated = db.prepare("SELECT app,state,attempts,due FROM telegram_events WHERE event='done:1'").get()!;
   assert.deepEqual({ ...migrated }, { app: "news", state: "sending", attempts: 2, due: 123 });
@@ -288,7 +289,10 @@ test("a receiver cannot create a managed reply for an ordinary chat", async (t) 
 
 test("rejected sends retry, closing during a send leaves its result unknown and prevents replay", async (t) => {
   const { db, start, poll, sent, behavior } = fixture(t);
-  const route = receiver("app", { finished: () => false });
+  const route = receiver("app", {
+    accept: (input) => (input.text === "/app" ? { managed: false, job: input.messageId ?? null, kind: "reply", body: "app" } : undefined),
+    finished: () => false,
+  });
   const client = start([route]);
   await poll(client);
   behavior.send = async () => Response.json({ ok: false, error_code: 429, parameters: { retry_after: 60 } });
@@ -309,9 +313,11 @@ test("rejected sends retry, closing during a send leaves its result unknown and 
   client.poll();
   await client.idle();
   assert.doesNotMatch(client.status(), /123:fake/);
+  behavior.send = async () => Response.json({ ok: true });
   const next = start([route]);
   await poll(next);
-  assert.equal(sent.length, 2);
+  assert.equal(sent.filter((s) => s.text === "app").length, 2);
+  assert.equal(sent.filter((s) => s.text === "有 1 条回复可能没送到。发 /bot resend 重看。").length, 1);
   assert.match(next.status(), /1 条投递失败或结果未知/);
   await next.close();
 });
@@ -547,10 +553,545 @@ test("entities 被 Telegram 400 明确拒绝时去掉 entities 重试一次；�
     "sending",
   );
 
-  // Subsequent poll must not replay unknown send
+  // Subsequent poll must not replay unknown send; emits one recovery notice after Telegram recovers
   client.poll();
   await client.idle();
-  assert.equal(sendCalls.length, 1);
+  assert.equal(sendCalls.length, 2);
+  assert.equal(sendCalls[0].text, "hello");
+  assert.equal(sendCalls[1].text, "有 1 条回复可能没送到。发 /bot resend 重看。");
 
+  // Third poll does not emit duplicate notice
+  client.poll();
+  await client.idle();
+  assert.equal(sendCalls.length, 2);
+
+  await client.close();
+});
+
+test("S5: pre-connection errors auto-retry and deliver exactly once with no unknown notice", async (t) => {
+  const { db, start, poll, sent, behavior } = fixture(t);
+  const warnings: string[] = [];
+  const route = receiver("app", {
+    accept: (input) => (input.text === "/app" ? { managed: false, job: input.messageId ?? null, kind: "reply", body: "app" } : undefined),
+    finished: () => false,
+  });
+  const client = openTelegram(db, parseTelegram(settings), [route], { warn: (m) => warnings.push(m) });
+  await poll(client);
+
+  const codes = [
+    "ENOTFOUND",
+    "EAI_AGAIN",
+    "ECONNREFUSED",
+    "ENETUNREACH",
+    "EHOSTUNREACH",
+    "UND_ERR_CONNECT_TIMEOUT",
+  ];
+  for (let i = 0; i < codes.length; i++) {
+    const code = codes[i];
+    const useCause = i % 2 === 1;
+    let failedOnce = false;
+    behavior.send = async () => {
+      if (!failedOnce) {
+        failedOnce = true;
+        const err = Object.assign(new Error(`connect failed https://api.telegram.org/bot123:fake/${code}`), useCause ? { cause: { code } } : { code });
+        throw err;
+      }
+      return Response.json({ ok: true });
+    };
+    await poll(client, message(100 + i, "/app"));
+    const row = db.prepare("SELECT state, error_kind, error_at FROM telegram_events ORDER BY rowid DESC LIMIT 1").get()!;
+    assert.equal(row.state, "pending");
+    assert.equal(row.error_kind, "connect");
+    assert.equal(typeof row.error_at, "number");
+    db.exec("UPDATE telegram_events SET due=0");
+    await poll(client);
+    const done = db.prepare("SELECT state FROM telegram_events ORDER BY rowid DESC LIMIT 1").get()!;
+    assert.equal(done.state, "sent");
+  }
+  // Each of the 6 connect errors retried once (12 fetch attempts, 6 rows sent, 0 recovery notices)
+  assert.equal(sent.length, codes.length * 2);
+  assert.equal(db.prepare("SELECT count(*) n FROM telegram_events WHERE state='sent'").get()!.n, codes.length);
+  assert.equal(db.prepare("SELECT count(*) n FROM telegram_events WHERE kind='notice'").get()!.n, 0);
+  assert.ok(sent.every((s) => s.text === "app"));
+  assert.equal(warnings.length, 0);
+  await client.close();
+});
+
+test("S5: unknown errors (timeout, ECONNRESET, bad JSON, unclassified) never auto-retry, merge notice, and never notify on failed notice", async (t) => {
+  const { db, start, poll, sent, behavior } = fixture(t);
+  const warnings: string[] = [];
+  const route = receiver("app", {
+    accept: (input) =>
+      input.text.startsWith("/app")
+        ? { managed: false, job: input.messageId ?? null, kind: "reply", body: `secret-body-${input.messageId}` }
+        : undefined,
+    finished: () => false,
+  });
+  const client = openTelegram(db, parseTelegram(settings), [route], { warn: (m) => warnings.push(m) });
+  await poll(client);
+
+  let mode: "fail" | "unknown" | "ok" = "fail";
+  let seq = 0;
+  behavior.send = async () => {
+    seq++;
+    if (mode === "ok") return Response.json({ ok: true });
+    if (seq <= 2) {
+      const err = new Error("timed out calling https://api.telegram.org/bot123:fake/sendMessage");
+      err.name = "TimeoutError";
+      throw err;
+    }
+    if (seq === 3) {
+      throw Object.assign(new Error("socket hang up"), { cause: { code: "ECONNRESET" } });
+    }
+    if (seq === 4) {
+      return new Response("not-json-at-all", { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    throw new Error("mystery 123:fake secret-body-5");
+  };
+
+  await poll(
+    client,
+    message(1, "/app"),
+    message(2, "/app"),
+    message(3, "/app"),
+    message(4, "/app"),
+    message(5, "/app"),
+  );
+  const beforeRecover = db.prepare("SELECT event, state, error_kind, error_at FROM telegram_events WHERE kind='reply' ORDER BY rowid").all();
+  assert.equal(beforeRecover.length, 5);
+  assert.ok(beforeRecover.every((r) => r.state === "sending" && typeof r.error_at === "number"));
+  // Privacy: error_kind must only be short category
+  for (const r of beforeRecover) {
+    assert.match(String(r.error_kind), /^(timeout|connect|bad_response|interrupted|unknown)$/);
+  }
+  assert.equal(beforeRecover[0].error_kind, "timeout");
+  assert.equal(beforeRecover[1].error_kind, "timeout");
+  assert.equal(beforeRecover[2].error_kind, "unknown");
+  assert.equal(beforeRecover[3].error_kind, "bad_response");
+  assert.equal(beforeRecover[4].error_kind, "unknown");
+
+  // Now recover: notice should be merged for all 5 unknown rows (not 5 separate notices)
+  mode = "ok";
+  sent.length = 0;
+  await poll(client);
+  assert.deepEqual(sent.map((s) => s.text), ["有 5 条回复可能没送到。发 /bot resend 重看。"]);
+  assert.equal(warnings.length, 1);
+  assert.doesNotMatch(warnings[0], /123:fake|api\.telegram\.org|secret-body/);
+
+  // Even if a notice itself times out, it MUST NOT trigger another notice about itself
+  mode = "unknown";
+  await poll(client, message(6, "/app"));
+  // Next poll: notice for job 6 is created and fails with timeout
+  sent.length = 0;
+  await poll(client);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].text, "有 1 条回复可能没送到。发 /bot resend 重看。");
+  // Recovery after failed notice: NO new notice generated!
+  mode = "ok";
+  sent.length = 0;
+  await poll(client);
+  assert.equal(sent.length, 0);
+  await client.close();
+});
+
+test("S5: legacy pre-upgrade telegram_events rows never trigger notice or resend", async (t) => {
+  const { db, poll, sent } = fixture(t);
+  db.exec(`
+    CREATE TABLE telegram_offsets(bot TEXT PRIMARY KEY, cursor INTEGER NOT NULL);
+    INSERT INTO telegram_offsets VALUES('123', 10);
+    CREATE TABLE telegram_events(
+      event TEXT PRIMARY KEY, app TEXT NOT NULL, bot TEXT NOT NULL, chat TEXT NOT NULL, managed INTEGER NOT NULL,
+      job INTEGER, kind TEXT NOT NULL, body TEXT NOT NULL DEFAULT '',
+      state TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL DEFAULT 0
+    );
+    INSERT INTO telegram_events VALUES('legacy:1','app','123','11',1,1,'reply','old secret','sending',1,0);
+  `);
+  const route = receiver("app", {
+    accept: (input) => (input.text === "/app" ? { managed: false, job: input.messageId ?? null, kind: "reply", body: "app" } : undefined),
+    finished: () => false,
+  });
+  const client = openTelegram(db, parseTelegram(settings), [route]);
+  // Re-opening is idempotent
+  await client.close();
+  const second = openTelegram(db, parseTelegram(settings), [route]);
+  await poll(second);
+  assert.equal(sent.length, 0);
+  const res = second.enqueueResends("11", 5, "resend-key-1");
+  assert.equal(res.resent, 0);
+  assert.equal(res.message, "没有需要重发的回复");
+  await second.close();
+});
+
+test("S5: enqueueResends is oldest-first, max 5, chat-scoped, idempotent, shifts entities, and refreshes markup", async (t) => {
+  const { db, poll, sent, behavior } = fixture(t);
+  let handled = false;
+  const route = receiver("app", {
+    accept: (input) =>
+      input.text.startsWith("/app")
+        ? { managed: false, job: input.messageId ?? null, kind: "reply", body: `msg-${input.messageId}` }
+        : undefined,
+    finished: () => false,
+    message: ({ body, resend }) => ({
+      text: body,
+      entities: [{ type: "bold", offset: 0, length: body.length }],
+      ...(resend && handled ? {} : { reply_markup: { inline_keyboard: [[{ text: "处理", callback_data: "act" }]] } }),
+    }),
+  });
+  const client = openTelegram(db, parseTelegram(settings), [route], {
+    refreshMarkup: ({ payload }) =>
+      handled ? { text: payload.text, entities: payload.entities } : payload,
+  });
+  await poll(client);
+
+  // Create 6 unknown messages in chat 11 and 1 in chat 22
+  behavior.send = async () => {
+    const err = new Error("timeout");
+    err.name = "TimeoutError";
+    throw err;
+  };
+  await poll(
+    client,
+    message(1, "/app", 11),
+    message(2, "/app", 11),
+    message(3, "/app", 11),
+    message(4, "/app", 11),
+    message(5, "/app", 11),
+    message(6, "/app", 11),
+    message(7, "/app", 22),
+  );
+
+  // Other chat cannot see chat 11's messages
+  behavior.send = async () => Response.json({ ok: true });
+  handled = true;
+  sent.length = 0;
+
+  const first = client.enqueueResends("11", 5, "cmd-1");
+  assert.equal(first.resent, 5);
+  // Duplicate command key is idempotent
+  const dup = client.enqueueResends("11", 5, "cmd-1");
+  assert.equal(dup.resent, 0);
+
+  await poll(client);
+  const resentMsgs = sent.filter((s) => s.text.startsWith("重发\n"));
+  assert.deepEqual(
+    resentMsgs.map((s) => s.text),
+    ["重发\nmsg-1", "重发\nmsg-2", "重发\nmsg-3", "重发\nmsg-4", "重发\nmsg-5"],
+  );
+  // Entities shifted by "重发\n".length === 3
+  assert.deepEqual((resentMsgs[0] as unknown as { entities: unknown[] }).entities, [
+    { type: "bold", offset: 3, length: "msg-1".length },
+  ]);
+  // Stale buttons dropped when handled=true
+  assert.equal("reply_markup" in resentMsgs[0], false);
+
+  // Second call gets the 6th message only (does not repeat 1-5)
+  const second = client.enqueueResends("11", 5, "cmd-2");
+  assert.equal(second.resent, 1);
+  // Third call finds nothing left
+  const third = client.enqueueResends("11", 5, "cmd-3");
+  assert.equal(third.resent, 0);
+  assert.equal(third.message, "没有需要重发的回复");
+  await client.close();
+});
+
+test("S5: resend timeout or 3 connect failures notifies once again and re-resend keeps single prefix, un-doubled entities, and refreshes markup", async (t) => {
+  const { db, poll, sent, behavior } = fixture(t);
+  let handled = false;
+  const warnings: string[] = [];
+  const route = receiver("app", {
+    accept: (input) =>
+      input.text.startsWith("/app")
+        ? { managed: false, job: input.messageId ?? null, kind: "reply", body: `msg-${input.messageId}` }
+        : undefined,
+    finished: () => false,
+    message: ({ body }) => ({
+      text: body,
+      entities: [{ type: "bold", offset: 0, length: body.length }],
+      reply_markup: { inline_keyboard: [[{ text: "处理", callback_data: "act" }]] },
+    }),
+  });
+  const client = openTelegram(db, parseTelegram(settings), [route], {
+    warn: (m) => warnings.push(m),
+    refreshMarkup: ({ payload }) =>
+      handled ? { text: payload.text, entities: payload.entities } : payload,
+  });
+  await poll(client);
+
+  // Confirm unused resendUnknown helper is removed
+  assert.equal("resendUnknown" in client, false);
+
+  // 1. Original send times out (unknown)
+  behavior.send = async () => {
+    const err = new Error("timeout");
+    err.name = "TimeoutError";
+    throw err;
+  };
+  await poll(client, message(1, "/app", 11));
+
+  // Recover -> notice #1
+  behavior.send = async () => Response.json({ ok: true });
+  sent.length = 0;
+  await poll(client);
+  assert.deepEqual(sent.map((s) => s.text), ["有 1 条回复可能没送到。发 /bot resend 重看。"]);
+
+  // 2. First resend times out (unknown)
+  behavior.send = async () => {
+    const err = new Error("timeout on resend");
+    err.name = "TimeoutError";
+    throw err;
+  };
+  assert.equal(client.enqueueResends("11", 5, "r-1").resent, 1);
+  // Duplicate command key does not re-send
+  assert.equal(client.enqueueResends("11", 5, "r-1").resent, 0);
+  await poll(client);
+  const resendRow = db.prepare("SELECT state, track_unknown, error_kind FROM telegram_events WHERE kind='resend'").get()!;
+  assert.equal(resendRow.track_unknown, 1);
+  assert.equal(resendRow.state, "sending");
+  assert.equal(resendRow.error_kind, "timeout");
+
+  // Recover -> notice #2 for the timed-out resend
+  behavior.send = async () => Response.json({ ok: true });
+  sent.length = 0;
+  await poll(client);
+  assert.deepEqual(sent.map((s) => s.text), ["有 1 条回复可能没送到。发 /bot resend 重看。"]);
+
+  // 3. Second resend (new key) succeeds with single 重发\n, un-doubled entities, and markup refreshed
+  handled = true;
+  sent.length = 0;
+  assert.equal(client.enqueueResends("11", 5, "r-2").resent, 1);
+  await poll(client);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].text, "重发\nmsg-1");
+  assert.deepEqual((sent[0] as unknown as { entities: unknown[] }).entities, [
+    { type: "bold", offset: 3, length: "msg-1".length },
+  ]);
+  assert.equal("reply_markup" in sent[0], false);
+
+  // 4. Resend that fails after 3 connect retries (state='failed') notifies and can be re-resent
+  behavior.send = async () => {
+    const err = new Error("timeout");
+    err.name = "TimeoutError";
+    throw err;
+  };
+  await poll(client, message(2, "/app", 11));
+  behavior.send = async () => {
+    throw Object.assign(new Error("refused"), { code: "ECONNREFUSED" });
+  };
+  assert.equal(client.enqueueResends("11", 5, "r-3").resent, 1);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    db.exec("UPDATE telegram_events SET due=0 WHERE kind='resend'");
+    await poll(client);
+  }
+  const failedResend = db.prepare("SELECT state, body FROM telegram_events WHERE kind='resend' ORDER BY rowid DESC LIMIT 1").get()!;
+  assert.equal(failedResend.state, "failed");
+  assert.ok(String(failedResend.body).length > 0);
+
+  // Recover -> notice for failed resend (and msg-2's own notice if not yet notified)
+  behavior.send = async () => Response.json({ ok: true });
+  sent.length = 0;
+  await poll(client);
+  assert.ok(sent.some((s) => /有 \d+ 条回复可能没送到。发 \/bot resend 重看。/.test(s.text)));
+
+  // Re-resend succeeds with single prefix
+  sent.length = 0;
+  assert.equal(client.enqueueResends("11", 5, "r-4").resent, 1);
+  await poll(client);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].text, "重发\nmsg-2");
+
+  // 5. Notice failure still never spawns another notice
+  behavior.send = async () => {
+    const err = new Error("timeout");
+    err.name = "TimeoutError";
+    throw err;
+  };
+  await poll(client, message(3, "/app", 11));
+  // Next poll sends notice for msg-3, which times out
+  sent.length = 0;
+  await poll(client);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].text, "有 1 条回复可能没送到。发 /bot resend 重看。");
+  // Recover: NO new notice generated about the failed notice
+  behavior.send = async () => Response.json({ ok: true });
+  sent.length = 0;
+  await poll(client);
+  assert.equal(sent.length, 0);
+
+  await client.close();
+});
+
+function createMedsReceiver() {
+  const records = new Map<string, string>();
+  const host = {
+    api: {
+      get: (k: string) => records.get(k),
+      put: (k: string, v: string) => {
+        records.set(k, v);
+      },
+      submit(kind: string, text: string) {
+        assert.equal(kind, "remind");
+        medsTasks.remind(text);
+        return 1;
+      },
+    },
+  };
+  const app = startMeds(host);
+  const plan = { name: "DemoMed", dose: "1 unit", notes: "test", time: "08:00", start: "2026-03-07", every: 1 };
+  app.web!.act({ action: "add", objectId: "new", args: plan, requestId: "r1" });
+  const planId = (app.web!.snapshot() as { plans: { id: string }[] }).plans[0].id;
+  return {
+    receiver: app.telegram!,
+    trigger: () => app.poll!(),
+    markTaken: (job: number) => {
+      const reply = app.telegram!.acceptCallback!({
+        manager: true,
+        data: `meds:${job}:taken`,
+        callbackId: "cb-take",
+        chat: "11",
+        binding: "telegram:123:11",
+        key: "cb-take-key",
+      });
+      assert.ok(reply);
+    },
+    planId,
+  };
+}
+
+test("S5 round2 test 1: real meds reminder times out -> resend times out -> mark taken -> second resend does NOT send", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-03-07T07:55:00") });
+  const { db, poll, sent, behavior } = fixture(t);
+  const meds = createMedsReceiver();
+  const client = openTelegram(db, parseTelegram(settings), [meds.receiver]);
+  await poll(client);
+
+  // Advance past 08:00 and trigger real meds reminder; send times out
+  t.mock.timers.setTime(Date.parse("2026-03-07T08:05:00"));
+  meds.trigger();
+  behavior.send = async () => {
+    const err = new Error("timeout");
+    err.name = "TimeoutError";
+    throw err;
+  };
+  await poll(client);
+  assert.equal(sent.length, 1);
+
+  // Recover -> notice #1
+  behavior.send = async () => Response.json({ ok: true });
+  sent.length = 0;
+  await poll(client);
+  assert.deepEqual(sent.map((s) => s.text), ["有 1 条回复可能没送到。发 /bot resend 重看。"]);
+
+  // First resend times out
+  behavior.send = async () => {
+    const err = new Error("timeout on resend");
+    err.name = "TimeoutError";
+    throw err;
+  };
+  assert.equal(client.enqueueResends("11", 5, "m-1").resent, 1);
+  await poll(client);
+
+  // Mark dose taken in real meds BEFORE second resend
+  meds.markTaken(1);
+
+  // Recover -> notice (Wait: reminder is no longer retrievable, so second resend must NOT send it!)
+  behavior.send = async () => Response.json({ ok: true });
+  sent.length = 0;
+  await poll(client);
+
+  // Second resend must NOT send the taken meds reminder
+  sent.length = 0;
+  const second = client.enqueueResends("11", 5, "m-2");
+  await poll(client);
+  assert.equal(second.resent, 0);
+  assert.equal(sent.length, 0);
+  await client.close();
+});
+
+test("S5 round2 test 2: real meds reminder times out -> resend waiting for connect retry -> mark taken -> network recovers -> NOT sent", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-03-07T07:55:00") });
+  const { db, poll, sent, behavior } = fixture(t);
+  const meds = createMedsReceiver();
+  const client = openTelegram(db, parseTelegram(settings), [meds.receiver]);
+  await poll(client);
+
+  // Advance past 08:00 and trigger original meds reminder; times out
+  t.mock.timers.setTime(Date.parse("2026-03-07T08:05:00"));
+  meds.trigger();
+  behavior.send = async () => {
+    const err = new Error("timeout");
+    err.name = "TimeoutError";
+    throw err;
+  };
+  await poll(client);
+
+  // Queue resend while network has a pre-connect error (stays pending for auto-retry)
+  behavior.send = async () => {
+    throw Object.assign(new Error("connect refused"), { code: "ECONNREFUSED" });
+  };
+  assert.equal(client.enqueueResends("11", 5, "m-retry-1").resent, 1);
+  await poll(client);
+  const pendingResend = db.prepare("SELECT state FROM telegram_events WHERE kind='resend'").get()!;
+  assert.equal(pendingResend.state, "pending");
+
+  // Mark dose taken in real meds while resend is waiting to retry
+  meds.markTaken(1);
+
+  // Network recovers -> deliver() re-checks receiver.message(), sees false, does NOT send!
+  behavior.send = async () => Response.json({ ok: true });
+  db.exec("UPDATE telegram_events SET due=0 WHERE kind='resend'");
+  sent.length = 0;
+  await poll(client);
+  assert.equal(sent.filter((s) => s.text.includes("DemoMed")).length, 0);
+  assert.equal(db.prepare("SELECT state FROM telegram_events WHERE kind='resend'").get()!.state, "silent");
+  await client.close();
+});
+
+test("S5 round2 test 3: resend rejected with ok:false 3 times -> recovers -> notifies once -> /bot resend retrieves original text", async (t) => {
+  const { db, poll, sent, behavior } = fixture(t);
+  const route = receiver("app", {
+    accept: (input) =>
+      input.text === "/app" ? { managed: false, job: input.messageId ?? null, kind: "reply", body: "original-reply" } : undefined,
+    finished: () => false,
+  });
+  const client = openTelegram(db, parseTelegram(settings), [route]);
+  await poll(client);
+
+  // Original send times out
+  behavior.send = async () => {
+    const err = new Error("timeout");
+    err.name = "TimeoutError";
+    throw err;
+  };
+  await poll(client, message(1, "/app", 11));
+
+  // Recover -> notice #1
+  behavior.send = async () => Response.json({ ok: true });
+  sent.length = 0;
+  await poll(client);
+  assert.deepEqual(sent.map((s) => s.text), ["有 1 条回复可能没送到。发 /bot resend 重看。"]);
+
+  // Resend is rejected with ok:false 3 times -> state='failed'
+  behavior.send = async () => Response.json({ ok: false, error_code: 500, description: "Internal error" });
+  assert.equal(client.enqueueResends("11", 5, "rej-1").resent, 1);
+  for (let i = 0; i < 3; i++) {
+    db.exec("UPDATE telegram_events SET due=0 WHERE kind='resend'");
+    await poll(client);
+  }
+  const failedRow = db.prepare("SELECT state, body FROM telegram_events WHERE kind='resend'").get()!;
+  assert.equal(failedRow.state, "failed");
+  assert.ok(String(failedRow.body).length > 0);
+
+  // Recover -> notice once
+  behavior.send = async () => Response.json({ ok: true });
+  sent.length = 0;
+  await poll(client);
+  assert.deepEqual(sent.map((s) => s.text), ["有 1 条回复可能没送到。发 /bot resend 重看。"]);
+
+  // /bot resend retrieves original text with single 重发\n prefix
+  sent.length = 0;
+  assert.equal(client.enqueueResends("11", 5, "rej-2").resent, 1);
+  await poll(client);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].text, "重发\noriginal-reply");
   await client.close();
 });

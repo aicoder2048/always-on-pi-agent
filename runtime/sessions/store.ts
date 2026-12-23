@@ -59,7 +59,7 @@ export function openStore(db: DatabaseSync) {
           source_key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, payload TEXT, digest TEXT NOT NULL,
           status TEXT NOT NULL, run_id TEXT UNIQUE, created_at INTEGER NOT NULL, error TEXT, entry_id TEXT,
           source TEXT NOT NULL DEFAULT 'user', batch_id TEXT,
-          CHECK((kind='input' AND status IN ('queued','running','completed','interrupted','resolved','failed'))
+          CHECK((kind='input' AND status IN ('queued','running','completed','interrupted','resolved','failed','stopped'))
             OR (kind='context' AND status IN ('pending','applied')))
         );
         CREATE INDEX sm_queue ON sm_events(status,id);
@@ -79,6 +79,30 @@ export function openStore(db: DatabaseSync) {
       db.exec("ALTER TABLE sm_events ADD COLUMN batch_id TEXT");
     }
     db.exec("CREATE INDEX IF NOT EXISTS sm_batch ON sm_events(batch_id)");
+    const eventsSql = (
+      db.prepare("SELECT sql FROM sqlite_schema WHERE type='table' AND name='sm_events'").get() as
+        | { sql: string }
+        | undefined
+    )?.sql;
+    if (eventsSql && !eventsSql.includes("'stopped'")) {
+      db.exec(`
+        CREATE TABLE sm_events_new(
+          id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL REFERENCES sm_sessions(id),
+          source_key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, payload TEXT, digest TEXT NOT NULL,
+          status TEXT NOT NULL, run_id TEXT UNIQUE, created_at INTEGER NOT NULL, error TEXT, entry_id TEXT,
+          source TEXT NOT NULL DEFAULT 'user', batch_id TEXT,
+          CHECK((kind='input' AND status IN ('queued','running','completed','interrupted','resolved','failed','stopped'))
+            OR (kind='context' AND status IN ('pending','applied')))
+        );
+        INSERT INTO sm_events_new(id,session_id,source_key,kind,payload,digest,status,run_id,created_at,error,entry_id,source,batch_id)
+          SELECT id,session_id,source_key,kind,payload,digest,status,run_id,created_at,error,entry_id,source,batch_id FROM sm_events;
+        DROP TABLE sm_events;
+        ALTER TABLE sm_events_new RENAME TO sm_events;
+        CREATE INDEX sm_queue ON sm_events(status,id);
+        CREATE INDEX sm_history ON sm_events(session_id,status,id);
+        CREATE INDEX sm_batch ON sm_events(batch_id);
+      `);
+    }
     db.exec(`
       CREATE TABLE IF NOT EXISTS sm_wakes(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -88,9 +112,32 @@ export function openStore(db: DatabaseSync) {
         count INTEGER NOT NULL,
         started_at INTEGER NOT NULL,
         ended_at INTEGER,
-        outcome TEXT NOT NULL CHECK(outcome IN ('running','completed','failed','interrupted'))
+        outcome TEXT NOT NULL CHECK(outcome IN ('running','completed','failed','interrupted','stopped'))
       )
     `);
+    const wakesSql = (
+      db.prepare("SELECT sql FROM sqlite_schema WHERE type='table' AND name='sm_wakes'").get() as
+        | { sql: string }
+        | undefined
+    )?.sql;
+    if (wakesSql && !wakesSql.includes("'stopped'")) {
+      db.exec(`
+        CREATE TABLE sm_wakes_new(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          run_id TEXT UNIQUE NOT NULL,
+          session_id INTEGER NOT NULL,
+          sources TEXT NOT NULL,
+          count INTEGER NOT NULL,
+          started_at INTEGER NOT NULL,
+          ended_at INTEGER,
+          outcome TEXT NOT NULL CHECK(outcome IN ('running','completed','failed','interrupted','stopped'))
+        );
+        INSERT INTO sm_wakes_new(id,run_id,session_id,sources,count,started_at,ended_at,outcome)
+          SELECT id,run_id,session_id,sources,count,started_at,ended_at,outcome FROM sm_wakes;
+        DROP TABLE sm_wakes;
+        ALTER TABLE sm_wakes_new RENAME TO sm_wakes;
+      `);
+    }
   });
 
   function recordWakeStart(runId: string, sessionId: number, sources: EventSource[], count: number) {
@@ -107,7 +154,7 @@ export function openStore(db: DatabaseSync) {
   }
   function recordWakeEnd(
     runId: string,
-    outcome: "completed" | "failed" | "interrupted",
+    outcome: "completed" | "failed" | "interrupted" | "stopped",
     endedAt: number | null,
   ) {
     try {
@@ -426,7 +473,7 @@ export function openStore(db: DatabaseSync) {
   function finish(
     attempt: Attempt,
     history: History | undefined,
-    status: "interrupted" | "failed",
+    status: "interrupted" | "failed" | "stopped",
     error: string,
     recovery = false,
   ) {

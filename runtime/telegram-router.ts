@@ -129,11 +129,28 @@ export type CoreExecutor = (
   source: IntentSource,
 ) => AcceptReply | undefined;
 
+export type RemoteTopicSummary = {
+  id: number;
+  title: string;
+  updatedAt: number;
+  active: boolean;
+  interrupted?: number;
+  storage: string;
+};
+
+export type RemoteSwitchResult =
+  | { ok: true; sessionId: number; title: string; updatedAt: number; interrupted?: number }
+  | { ok: false; message: string };
+
 export type RemoteChatBridge = {
   submit(binding: string, key: string, text: string): number;
   finished(event: number): boolean;
   result(event: number): string | undefined;
   newTopic?(binding: string, title?: string): number;
+  listTopics?(binding: string): RemoteTopicSummary[];
+  switchTopic?(binding: string, sessionId: number): RemoteSwitchResult;
+  pausedNotice?(binding: string, eventId: number): string | undefined;
+  resend?(binding: string, chat: string, limit?: number, key?: string): string;
 };
 
 export type RouterOptions = {
@@ -343,6 +360,10 @@ export function createTelegramRouter(options: RouterOptions) {
         canonicalText: text,
         now: now(),
       });
+      const paused = chat.pausedNotice?.(input.binding, event);
+      if (paused) {
+        return { app: "core", managed: true, kind: "reply", job: event, body: paused };
+      }
       return { app: "core", managed: true, kind: "ack", job: event, body: "", react: "👀", typing: true };
     } catch {
       return { app: "core", managed: true, kind: "reply", job: null, body: "无法接收对话，请在本机检查远程私聊。" };
@@ -497,6 +518,64 @@ export function createTelegramRouter(options: RouterOptions) {
       } catch {
         return say("无法创建新话题，请在本机检查远程私聊。");
       }
+    }
+    if (manager && chat?.listTopics && /^\/bot\s+thread$/.test(text)) {
+      const topics = chat.listTopics(input.binding);
+      recordAudit(db, {
+        eventKey: input.key,
+        bot: parseBotFromBinding(input.binding),
+        chat: input.chat,
+        source: "slash",
+        actionId: "core.thread",
+        canonicalText: text,
+        now: now(),
+      });
+      if (!topics.length) return say("还没有远程话题。直接发文字开始聊天，或发 /bot new 标题 新建。");
+      const lines = topics.map((t) => {
+        const mark = t.active ? "▶ " : "";
+        const flags = [
+          t.active ? "当前" : "",
+          t.interrupted ? "已暂停" : "",
+          t.storage === "unavailable" ? "不可用" : "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        const when = new Date(t.updatedAt).toLocaleString("zh-CN");
+        return `${mark}#${t.id} · ${t.title}${flags ? `（${flags}）` : ""} · ${when}`;
+      });
+      return say(["📱 你的话题（发 /bot thread 编号 切换，发 /bot new 标题 新建）", ...lines].join("\n"));
+    }
+    const switchMatch = manager && chat?.switchTopic ? /^\/bot\s+thread\s+#?([1-9]\d{0,14})$/.exec(text) : null;
+    if (switchMatch) {
+      const sessionId = Number(switchMatch[1]);
+      const result = chat!.switchTopic!(input.binding, sessionId);
+      recordAudit(db, {
+        eventKey: input.key,
+        bot: parseBotFromBinding(input.binding),
+        chat: input.chat,
+        source: "slash",
+        actionId: "core.thread",
+        canonicalText: text,
+        now: now(),
+      });
+      if (!result.ok) return say(result.message);
+      const when = new Date(result.updatedAt).toLocaleString("zh-CN");
+      const pauseLine = result.interrupted
+        ? `\n⚠️ 该会话已暂停（事件 ${result.interrupted}），请回本机终端检查后用 /aoa:bot thread resolve ${result.interrupted} 继续，或发 /bot new 开新话题。`
+        : "";
+      return say(`已切换到会话 #${result.sessionId}「${result.title}」（最近活动 ${when}）。${pauseLine}`);
+    }
+    if (manager && chat?.resend && /^\/bot\s+resend$/.test(text)) {
+      recordAudit(db, {
+        eventKey: input.key,
+        bot: parseBotFromBinding(input.binding),
+        chat: input.chat,
+        source: "slash",
+        actionId: "core.resend",
+        canonicalText: text,
+        now: now(),
+      });
+      return say(chat.resend(input.binding, input.chat, 5, input.key));
     }
     const hit = matchSlash(text, registry.executable(manager));
     const task = manager && openedTask(text);

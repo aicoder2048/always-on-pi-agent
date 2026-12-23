@@ -83,6 +83,63 @@ export type AcceptReply = {
   typing?: boolean;
 };
 
+export type SendErrorKind = "connect" | "timeout" | "bad_response" | "interrupted" | "unknown";
+
+export type ResendResult = {
+  resent: number;
+  message: string;
+};
+
+const PRE_CONNECT_CODES = new Set([
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ECONNREFUSED",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+
+function errorCodeOf(err: unknown): string | undefined {
+  if (!err || typeof err !== "object") return undefined;
+  const record = err as { code?: unknown; cause?: unknown };
+  if (typeof record.code === "string") return record.code;
+  if (record.cause && typeof record.cause === "object") {
+    const causeCode = (record.cause as { code?: unknown }).code;
+    if (typeof causeCode === "string") return causeCode;
+  }
+  return undefined;
+}
+
+class BadResponseError extends Error {
+  constructor() {
+    super("bad_response");
+    this.name = "BadResponseError";
+  }
+}
+
+export function classifySendError(err: unknown, abortedByClose = false): SendErrorKind {
+  if (abortedByClose) return "interrupted";
+  if (err instanceof BadResponseError) return "bad_response";
+  const code = errorCodeOf(err);
+  if (code && PRE_CONNECT_CODES.has(code)) return "connect";
+  if (err && typeof err === "object") {
+    const name = (err as { name?: unknown }).name;
+    if (name === "TimeoutError" || name === "AbortError") return "timeout";
+    if (err instanceof SyntaxError) return "bad_response";
+  }
+  return "unknown";
+}
+
+function shiftEntities(entities: unknown[] | undefined, prefixLength: number): unknown[] | undefined {
+  if (!entities?.length) return undefined;
+  return entities.map((entity) => {
+    if (!entity || typeof entity !== "object") return entity;
+    const item = entity as Record<string, unknown>;
+    if (typeof item.offset === "number") return { ...item, offset: item.offset + prefixLength };
+    return entity;
+  });
+}
+
 export type Receiver = {
   app: string;
   help?: string;
@@ -99,6 +156,7 @@ export type Receiver = {
     body: string;
     manager: boolean;
     site?: string;
+    resend?: true;
   }): TelegramMessagePayload | false | undefined;
 };
 
@@ -107,7 +165,40 @@ export type OpenTelegramOptions = {
   menuCommands?: readonly BotCommand[];
   /** 这些应用的输出主动推给管理私聊，每条一次。 */
   pushes?: readonly { app: string; title: string }[];
+  /** 终端提示回调（不得包含 URL、token 或消息正文）。 */
+  warn?: (message: string) => void;
+  /** 重发时刷新或去掉已过期的按钮。 */
+  refreshMarkup?: (input: {
+    app: string;
+    job: number | null;
+    kind: string;
+    chat: string;
+    payload: TelegramMessagePayload;
+  }) => TelegramMessagePayload;
 };
+
+function ensureTelegramEventColumns(db: DB) {
+  const existing = new Set(
+    db
+      .prepare("SELECT name FROM pragma_table_info('telegram_events')")
+      .all()
+      .map((row) => String(row.name)),
+  );
+  const additions: Array<[string, string]> = [
+    ["track_unknown", "INTEGER NOT NULL DEFAULT 0"],
+    ["error_at", "INTEGER"],
+    ["error_kind", "TEXT"],
+    ["unknown_notified", "INTEGER"],
+    ["resent_at", "INTEGER"],
+    ["notice_for", "INTEGER"],
+    ["resend_of", "TEXT"],
+  ];
+  for (const [name, definition] of additions) {
+    if (!existing.has(name)) {
+      db.exec(`ALTER TABLE telegram_events ADD COLUMN ${name} ${definition}`);
+    }
+  }
+}
 
 function install(db: DB) {
   db.exec(`
@@ -120,6 +211,9 @@ function install(db: DB) {
     CREATE INDEX IF NOT EXISTS telegram_events_pending ON telegram_events(bot,state,due);
     CREATE UNIQUE INDEX IF NOT EXISTS telegram_events_notice ON telegram_events(app,bot,chat,job,kind)
       WHERE job IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS telegram_resends(
+      key TEXT PRIMARY KEY, bot TEXT NOT NULL, chat TEXT NOT NULL, created INTEGER NOT NULL
+    );
   `);
   if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='news_telegram'").get()) {
     const app = db.prepare("SELECT 1 FROM pragma_table_info('news_telegram') WHERE name='app'").get()
@@ -136,6 +230,7 @@ function install(db: DB) {
       INSERT INTO telegram_offsets(bot,cursor) SELECT bot,cursor FROM news_telegram_offsets;
       DROP TABLE news_telegram_offsets;
     `);
+  ensureTelegramEventColumns(db);
 }
 
 export function openTelegram(
@@ -158,9 +253,14 @@ export function openTelegram(
   let state = "等待首次轮询";
   transaction(db, () => {
     install(db);
+    db.prepare(
+      `UPDATE telegram_events SET error_kind='interrupted', error_at=?
+      WHERE bot=? AND state='sending' AND track_unknown=1 AND error_kind IS NULL
+        AND kind!='notice' AND notice_for IS NULL`,
+    ).run(Date.now(), bot);
     const suppress = db.prepare(
       `UPDATE telegram_events SET state='silent', body=''
-      WHERE app=? AND bot=? AND job IS NULL AND kind NOT IN ('receipt','mail') AND state='pending'`,
+      WHERE app=? AND bot=? AND job IS NULL AND kind NOT IN ('receipt','mail','notice','resend') AND state='pending'`,
     );
     for (const app of routes.keys()) suppress.run(app, bot);
     if (!options.pushes?.length) return;
@@ -188,7 +288,7 @@ export function openTelegram(
     if (!routes.has(targetApp)) throw new Error("未知的 Telegram 应用路由。");
     const nextState = eventState(kind);
     db.prepare(
-      "INSERT INTO telegram_events(event,app,bot,chat,managed,job,kind,body,state) VALUES (?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO telegram_events(event,app,bot,chat,managed,job,kind,body,state,track_unknown) VALUES (?,?,?,?,?,?,?,?,?,1)",
     ).run(
       eventKey,
       targetApp,
@@ -273,8 +373,8 @@ export function openTelegram(
       if (cursor === last) continue;
       if (cursor !== undefined)
         db.prepare(
-          `INSERT OR IGNORE INTO telegram_events(event,app,bot,chat,managed,job,kind,body)
-          SELECT 'mail:'||app||':'||?||':'||id,app,?,?,1,NULL,'mail',substr(?||char(10)||body,1,4000) FROM outbox
+          `INSERT OR IGNORE INTO telegram_events(event,app,bot,chat,managed,job,kind,body,track_unknown)
+          SELECT 'mail:'||app||':'||?||':'||id,app,?,?,1,NULL,'mail',substr(?||char(10)||body,1,4000),1 FROM outbox
           WHERE app=? AND id>? AND (?=0 OR (status='unread' AND created>?)) ORDER BY id`,
         ).run(bot, bot, manager, title, app, cursor, Number(connecting), Date.now() - 86_400_000);
       db.prepare("INSERT OR REPLACE INTO telegram_pushes VALUES(?,?,?)").run(bot, app, last);
@@ -284,7 +384,7 @@ export function openTelegram(
   function queueResults() {
     queuePushes();
     const insert = db.prepare(
-      "INSERT OR IGNORE INTO telegram_events(event,app,bot,chat,managed,job,kind) VALUES (?,?,?,?,?,?,'done')",
+      "INSERT OR IGNORE INTO telegram_events(event,app,bot,chat,managed,job,kind,track_unknown) VALUES (?,?,?,?,?,?,'done',1)",
     );
     function queue(app: string, chat: string, managed: boolean, job: number) {
       insert.run(`done:${app}:${bot}:${chat}:${job}`, app, bot, chat, Number(managed), job);
@@ -327,9 +427,16 @@ export function openTelegram(
       body: JSON.stringify(body),
       signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
     });
-    const data = await response.json();
+    let data: unknown;
+    try {
+      data = await response.json();
+    } catch {
+      signal.throwIfAborted();
+      throw new BadResponseError();
+    }
     signal.throwIfAborted();
-    return data;
+    if (!data || typeof data !== "object") throw new BadResponseError();
+    return data as Record<string, any>;
   }
 
   async function syncMenu() {
@@ -350,7 +457,7 @@ export function openTelegram(
       if (!routes.has(entry.app)) throw new Error("未知的 Telegram 应用路由。");
       const nextState = eventState(entry.kind);
       db.prepare(
-        "INSERT OR IGNORE INTO telegram_events(event,app,bot,chat,managed,job,kind,body,state) VALUES (?,?,?,?,?,?,?,?,?)",
+        "INSERT OR IGNORE INTO telegram_events(event,app,bot,chat,managed,job,kind,body,state,track_unknown) VALUES (?,?,?,?,?,?,?,?,?,1)",
       ).run(
         entry.key,
         entry.app,
@@ -411,30 +518,253 @@ export function openTelegram(
     }
   }
 
+  const RESEND_PREFIX = "重发\n";
+  const RESEND_ELIGIBLE_SQL = `track_unknown=1
+    AND kind!='notice' AND notice_for IS NULL
+    AND (
+      (state='sending' AND (error_kind IS NULL OR error_kind != 'connect'))
+      OR (kind='resend' AND state='failed')
+    )`;
+
+  type EventRow = {
+    event?: unknown;
+    app: unknown;
+    chat: unknown;
+    managed: unknown;
+    job: unknown;
+    kind: unknown;
+    body: unknown;
+    resend_of?: unknown;
+  };
+
+  function withResendPrefix(payload: TelegramMessagePayload): TelegramMessagePayload {
+    if (payload.text.startsWith(RESEND_PREFIX)) return payload;
+    return {
+      ...payload,
+      text: RESEND_PREFIX + payload.text,
+      ...(payload.entities?.length
+        ? { entities: shiftEntities(payload.entities, RESEND_PREFIX.length) }
+        : {}),
+    };
+  }
+
+  function rootRowOf(row: EventRow): EventRow | undefined {
+    if (String(row.kind) !== "resend" || !row.resend_of) return row;
+    return db
+      .prepare("SELECT event, app, chat, managed, job, kind, body, resend_of FROM telegram_events WHERE event=?")
+      .get(String(row.resend_of)) as EventRow | undefined;
+  }
+
+  function buildPayload(row: EventRow, resend = false): TelegramMessagePayload | false | undefined {
+    const kind = String(row.kind);
+    if (kind === "notice") return { text: String(row.body) };
+    const isResend = kind === "resend";
+    const source = isResend ? rootRowOf(row) : row;
+    if (isResend && row.resend_of && !source) return false;
+    let payload: TelegramMessagePayload | false | undefined;
+    if (source && String(source.kind) === "mail") {
+      payload = { text: String(source.body) };
+    } else if (isResend && (!source || String(source.kind) === "resend")) {
+      try {
+        payload = JSON.parse(String(row.body)) as TelegramMessagePayload;
+      } catch {
+        return false;
+      }
+    } else if (source) {
+      const receiver = routes.get(String(source.app));
+      if (!receiver) return undefined;
+      const chat = String(source.chat);
+      payload = receiver.message({
+        kind: String(source.kind),
+        job: source.job === null ? null : Number(source.job),
+        body: String(source.body),
+        manager: chat === manager,
+        site: origin(receiver),
+        ...(resend || isResend ? { resend: true as const } : {}),
+      });
+    }
+    if (!payload) return payload;
+    if ((resend || isResend) && payload.reply_markup && options.refreshMarkup) {
+      payload = options.refreshMarkup({
+        app: String(source?.app ?? row.app),
+        job: source ? (source.job === null ? null : Number(source.job)) : row.job === null ? null : Number(row.job),
+        kind: String(source?.kind ?? kind),
+        chat: String(row.chat),
+        payload,
+      });
+    }
+    return isResend || resend ? withResendPrefix(payload) : payload;
+  }
+
+  function queueUnknownNotices(): string[] {
+    const warnings: string[] = [];
+    const rows = db
+      .prepare(
+        `SELECT rowid, event, app, chat, managed, job, kind, body, resend_of, error_kind FROM telegram_events
+         WHERE bot=? AND unknown_notified IS NULL AND ${RESEND_ELIGIBLE_SQL}
+         ORDER BY rowid`,
+      )
+      .all(bot) as Array<{
+      rowid: number;
+      event: string;
+      app: string;
+      chat: string;
+      managed: number;
+      job: number | null;
+      kind: string;
+      body: string;
+      resend_of: string | null;
+      error_kind: string | null;
+    }>;
+    if (!rows.length) return warnings;
+    const now = Date.now();
+    const markNotified = db.prepare("UPDATE telegram_events SET unknown_notified=? WHERE event=?");
+    const byChat = new Map<string, typeof rows>();
+    for (const row of rows) {
+      if (!routes.has(row.app) || !authorized(row.chat, Boolean(row.managed))) continue;
+      // 提示了就能取回，取不回就不要提示。
+      const retrievable = buildPayload(row, true);
+      if (retrievable === false || (retrievable !== undefined && !retrievable.text)) {
+        markNotified.run(now, row.event);
+        continue;
+      }
+      const list = byChat.get(row.chat) ?? [];
+      list.push(row);
+      byChat.set(row.chat, list);
+    }
+    const insertNotice = db.prepare(
+      `INSERT OR IGNORE INTO telegram_events(event,app,bot,chat,managed,job,kind,body,state,track_unknown,notice_for)
+       VALUES (?,?,?,?,?,NULL,'notice',?,'pending',0,?)`,
+    );
+    const defaultApp = routes.has("core") ? "core" : routes.keys().next().value;
+    for (const [chat, group] of byChat.entries()) {
+      const count = group.length;
+      const managed = group.some((r) => Boolean(r.managed)) ? 1 : 0;
+      const app = defaultApp ?? group[0].app;
+      const firstId = group[0].rowid;
+      insertNotice.run(
+        `notice:${bot}:${chat}:${now}:${firstId}`,
+        app,
+        bot,
+        chat,
+        managed,
+        `有 ${count} 条回复可能没送到。发 /bot resend 重看。`,
+        count,
+      );
+      for (const item of group) markNotified.run(now, item.event);
+      const kinds = [...new Set(group.map((r) => r.error_kind || "interrupted"))].join("、");
+      warnings.push(`Telegram 有 ${count} 条回复可能没送到（${kinds}）。`);
+    }
+    return warnings;
+  }
+
+  function enqueueResends(chat: string, limit = 5, key?: string): ResendResult {
+    const max = Math.max(1, Math.min(5, Math.floor(limit)));
+    return transaction(db, () => {
+      if (key && db.prepare("SELECT 1 FROM telegram_resends WHERE key=?").get(key)) {
+        return { resent: 0, message: "没有需要重发的回复" };
+      }
+      const rows = db
+        .prepare(
+          `SELECT event, app, chat, managed, job, kind, body, resend_of FROM telegram_events
+           WHERE bot=? AND chat=? AND resent_at IS NULL AND ${RESEND_ELIGIBLE_SQL}
+           ORDER BY rowid ASC LIMIT ?`,
+        )
+        .all(bot, chat, max) as Array<{
+        event: string;
+        app: string;
+        chat: string;
+        managed: number;
+        job: number | null;
+        kind: string;
+        body: string;
+        resend_of: string | null;
+      }>;
+      const now = Date.now();
+      if (!rows.length) {
+        if (key) {
+          db.prepare("INSERT OR IGNORE INTO telegram_resends(key,bot,chat,created) VALUES (?,?,?,?)").run(
+            key,
+            bot,
+            chat,
+            now,
+          );
+        }
+        return { resent: 0, message: "没有需要重发的回复" };
+      }
+      let resent = 0;
+      const markResent = db.prepare("UPDATE telegram_events SET resent_at=? WHERE event=?");
+      const insertResend = db.prepare(
+        `INSERT OR IGNORE INTO telegram_events(event,app,bot,chat,managed,job,kind,body,state,track_unknown,resend_of)
+         VALUES (?,?,?,?,?,NULL,'resend',?,'pending',1,?)`,
+      );
+      for (const row of rows) {
+        if (!authorized(chat, Boolean(row.managed))) continue;
+        const rebuilt = buildPayload(row, true);
+        if (!rebuilt || !rebuilt.text) {
+          markResent.run(now, row.event);
+          continue;
+        }
+        const rootEvent = row.resend_of ?? row.event;
+        insertResend.run(
+          `resend:${bot}:${chat}:${row.event}`,
+          row.app,
+          bot,
+          chat,
+          row.managed,
+          JSON.stringify(rebuilt),
+          rootEvent,
+        );
+        markResent.run(now, row.event);
+        resent++;
+      }
+      if (key) {
+        db.prepare("INSERT OR IGNORE INTO telegram_resends(key,bot,chat,created) VALUES (?,?,?,?)").run(
+          key,
+          bot,
+          chat,
+          now,
+        );
+      }
+      return {
+        resent,
+        message: resent ? `已重发 ${resent} 条回复` : "没有需要重发的回复",
+      };
+    });
+  }
+
   async function deliver() {
-    transaction(db, queueResults);
+    const notices = transaction(db, () => {
+      queueResults();
+      return queueUnknownNotices();
+    });
+    for (const warning of notices) options.warn?.(warning);
     const pending = db
       .prepare(
-        `SELECT event,app,chat,managed,job,kind,body,attempts FROM telegram_events
+        `SELECT event,app,chat,managed,job,kind,body,attempts,track_unknown,notice_for,resend_of FROM telegram_events
       WHERE bot=? AND state='pending' AND due<=? ORDER BY rowid`,
       )
       .all(bot, Date.now());
     let budget = 20;
     for (const row of pending) {
       if (signal.aborted || !budget) return;
-      const receiver = routes.get(String(row.app));
       const chat = String(row.chat);
-      if (!receiver || !authorized(chat, Boolean(row.managed))) continue;
-      const message =
-        row.kind === "mail"
-          ? { text: String(row.body) }
-          : receiver.message({
-              kind: String(row.kind),
-              job: row.job === null ? null : Number(row.job),
-              body: String(row.body),
-              manager: chat === manager,
-              site: origin(receiver),
-            });
+      const isNotice = row.kind === "notice" || row.notice_for !== null;
+      if (!isNotice && !routes.has(String(row.app))) continue;
+      if (!authorized(chat, Boolean(row.managed))) continue;
+      const message = buildPayload(
+        {
+          event: row.event,
+          app: row.app,
+          chat: row.chat,
+          managed: row.managed,
+          job: row.job,
+          kind: row.kind,
+          body: row.body,
+          resend_of: row.resend_of,
+        },
+        false,
+      );
       if (message === false) {
         db.prepare("UPDATE telegram_events SET state='silent',body='' WHERE event=? AND state='pending'").run(
           row.event,
@@ -450,32 +780,49 @@ export function openTelegram(
         .run(row.event);
       if (!claimed.changes) continue;
       budget--;
-      let result = await api("sendMessage", {
-        ...message,
-        chat_id: chat,
-        link_preview_options: { is_disabled: true },
-      });
-      if (result.ok !== true && result.ok !== false) throw new Error("投递结果未知");
-      if (
-        result.ok === false &&
-        result.error_code === 400 &&
-        "entities" in message &&
-        Array.isArray(message.entities) &&
-        message.entities.length > 0
-      ) {
-        const { entities: _entities, ...plainMessage } = message;
+      const attempts = Number(row.attempts) + 1;
+      let result: Record<string, any>;
+      try {
         result = await api("sendMessage", {
-          ...plainMessage,
+          ...message,
           chat_id: chat,
           link_preview_options: { is_disabled: true },
         });
-        if (result.ok !== true && result.ok !== false) throw new Error("投递结果未知");
+        if (result.ok !== true && result.ok !== false) throw new BadResponseError();
+        if (
+          result.ok === false &&
+          result.error_code === 400 &&
+          "entities" in message &&
+          Array.isArray(message.entities) &&
+          message.entities.length > 0
+        ) {
+          const { entities: _entities, ...plainMessage } = message;
+          result = await api("sendMessage", {
+            ...plainMessage,
+            chat_id: chat,
+            link_preview_options: { is_disabled: true },
+          });
+          if (result.ok !== true && result.ok !== false) throw new BadResponseError();
+        }
+      } catch (err) {
+        const kind = classifySendError(err, signal.aborted);
+        const now = Date.now();
+        if (kind === "connect") {
+          const status = attempts >= 3 ? "failed" : "pending";
+          const delay = 15 * attempts;
+          db.prepare(
+            "UPDATE telegram_events SET state=?,due=?,error_at=?,error_kind=?,body=CASE WHEN ?='pending' OR kind='resend' THEN body ELSE '' END WHERE event=?",
+          ).run(status, now + delay * 1000, now, kind, status, row.event);
+          continue;
+        }
+        // 结果未知：不自动重发，保留 body 供 /bot resend 使用。
+        db.prepare("UPDATE telegram_events SET error_at=?,error_kind=? WHERE event=?").run(now, kind, row.event);
+        continue;
       }
-      const attempts = Number(row.attempts) + 1;
       const status = result.ok ? "sent" : attempts >= 3 ? "failed" : "pending";
       const delay = Math.max(15 * attempts, Number(result.parameters?.retry_after) || 0);
       db.prepare(
-        "UPDATE telegram_events SET state=?,due=?,body=CASE WHEN ?='pending' THEN body ELSE '' END WHERE event=?",
+        "UPDATE telegram_events SET state=?,due=?,body=CASE WHEN ?='pending' OR kind='resend' THEN body ELSE '' END WHERE event=?",
       ).run(status, Date.now() + delay * 1000, status, row.event);
       if (result.error_code === 429) return;
     }
@@ -508,7 +855,7 @@ export function openTelegram(
 
   function status() {
     const failures = db.prepare(
-      "SELECT app,count(*) n FROM telegram_events WHERE bot=? AND state IN ('sending','failed') GROUP BY app",
+      "SELECT app,count(*) n FROM telegram_events WHERE bot=? AND state IN ('sending','failed') AND kind!='notice' AND notice_for IS NULL GROUP BY app",
     );
     let count = 0;
     for (const row of failures.all(bot)) if (routes.has(String(row.app))) count += Number(row.n);
@@ -525,6 +872,7 @@ export function openTelegram(
     poll,
     status,
     syncMenu,
+    enqueueResends,
     async idle() {
       await work;
     },

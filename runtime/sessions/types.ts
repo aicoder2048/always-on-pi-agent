@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 export type EventSource = "user" | "remote" | "job" | "timer" | "system";
-export type WakeOutcome = "running" | "completed" | "failed" | "interrupted";
+export type WakeOutcome = "running" | "completed" | "failed" | "interrupted" | "stopped";
 export type WakeRecord = {
   id: number;
   runId: string;
@@ -20,6 +20,7 @@ export type History = {
   applied: number[];
   completed: (Attempt & Reply)[];
   preview: Preview[];
+  toolUsedRuns?: string[];
 };
 export type Run = Attempt & {
   root: string;
@@ -37,7 +38,7 @@ export interface Runtime {
   run(req: Run): Promise<Reply>;
 }
 export type Notice = Attempt & {
-  type: "start" | "delta" | "completed" | "interrupted" | "failed";
+  type: "start" | "delta" | "completed" | "interrupted" | "failed" | "stopped";
   text: string;
   eventIds?: number[];
 };

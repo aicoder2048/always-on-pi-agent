@@ -16,6 +16,8 @@ export type HostCommand = {
   remote?: RegExp;
   /** 只能在本机做的参数。 */
   local?: RegExp;
+  /** 仅在 Telegram 上使用，不出现在终端补全中。 */
+  telegramOnly?: true;
 };
 
 export const groups = [
@@ -38,8 +40,10 @@ export const hostCommands: readonly HostCommand[] = [
     path: "bot thread",
     about: "聊天话题",
     usage: ["12", "new 标题", "stop", "resolve 事件号"],
-    local: /^(?:(?:open\s+)?#?\d+|new|stop|resolve)\b/i,
+    remote: /^#?[1-9]\d{0,14}$/,
+    local: /^(?:new|stop|resolve)\b/i,
   },
+  { path: "bot resend", about: "重发可能没送到的回复", telegramOnly: true },
   { path: "alwayson heartbeat", about: "是否在运行、运行多久" },
   { path: "alwayson wake", about: "最近醒睡记录" },
   { path: "alwayson timer", about: "定时计划，时段在应用网页里改" },

@@ -433,3 +433,121 @@ test("formatWakeLine & wakesCard format mixed sources, running, interrupted with
   assert.match(serialized, /完成/);
   assert.doesNotMatch(serialized, /保密用户聊天|保密回复正文/);
 });
+
+test("S2 paused session hint: terminal shows queued count; Telegram deduplicates per (sessionId, interruptedEventId)", async (t) => {
+  const c = await setupHost(t);
+  c.host.thread("new 暂停测试");
+  const localId = Number(c.db.prepare("SELECT selected_id AS id FROM sm_selection").get()!.id);
+  // Simulate paused event on local session
+  c.db.prepare(
+    `INSERT INTO sm_events(session_id, source_key, kind, payload, digest, status, run_id, created_at, source)
+     VALUES (?, 'paused-local-1', 'input', '卡住的请求', 'd1', 'interrupted', 'run-p1', 1000, 'user')`,
+  ).run(localId);
+  const pausedLocalEvt = Number(c.db.prepare("SELECT id FROM sm_events WHERE source_key='paused-local-1'").get()!.id);
+
+  c.display.length = 0;
+  c.host.input("后续话1");
+  assert.match(
+    c.display.join("\n"),
+    new RegExp(`会话 ${localId} 已暂停，你的话已排队（共 1 条）。检查后用 /aoa:bot thread resolve ${pausedLocalEvt} 继续，或用 /aoa:bot thread new 开新会话。`),
+  );
+
+  // Remote paused session with deduped Telegram pause notice
+  const binding = "telegram:b1:paused";
+  const remoteId = c.host.remote.newTopic(binding, "远程暂停");
+  c.db.prepare(
+    `INSERT INTO sm_events(session_id, source_key, kind, payload, digest, status, run_id, created_at, source)
+     VALUES (?, 'remote:paused-1', 'input', '卡住远程', 'd2', 'interrupted', 'run-p2', 1000, 'remote')`,
+  ).run(remoteId);
+  const pausedRemoteEvt = Number(c.db.prepare("SELECT id FROM sm_events WHERE source_key='remote:paused-1'").get()!.id);
+
+  const router = createTelegramRouter({
+    db: c.db,
+    registry: new TelegramActionRegistry(),
+    appReceivers: new Map(),
+    coreExecute: () => undefined,
+    openTask: () => ({ app: "core", managed: true, kind: "reply", job: null, body: "none" }),
+    chat: c.host.remote,
+  });
+
+  const r1 = router.accept({ binding, chat: "10", manager: true, key: "p-k1", text: "第一句" })!;
+  assert.equal(r1.kind, "reply");
+  assert.match(r1.body, new RegExp(`已暂停.*${pausedRemoteEvt}`));
+  const r2 = router.accept({ binding, chat: "10", manager: true, key: "p-k2", text: "第二句" })!;
+  assert.equal(r2.kind, "ack");
+});
+
+test("S3 & S4: terminal marks local + mobile current; Telegram /bot thread lists only own binding, switches safely, hides other/local IDs; /bot resend delegates", async (t) => {
+  const c = await setupHost(t);
+  c.host.thread("new 本机秘密标题");
+  const localId = Number(c.db.prepare("SELECT selected_id AS id FROM sm_selection").get()!.id);
+
+  const bindingA = "telegram:b1:chatA";
+  const bindingB = "telegram:b1:chatB";
+  const a1 = c.host.remote.newTopic(bindingA, "A话题一");
+  const a2 = c.host.remote.newTopic(bindingA, "A话题二");
+  const b1 = c.host.remote.newTopic(bindingB, "B私密话题");
+
+  // Terminal thread list shows both 终端当前 and 手机当前
+  const listCard = JSON.stringify(c.host.thread(""));
+  assert.match(listCard, /▶.*终端当前/);
+  assert.match(listCard, /📱.*手机当前/);
+  assert.match(listCard, /只读/);
+
+  // Terminal preview of remote session writes non-switching message
+  c.display.length = 0;
+  c.host.thread(`open ${a2}`);
+  assert.match(c.display.join("\n"), new RegExp(`只是查看 ${a2} 号，没有切换。终端仍在 ${localId} 号，手机现在用的是`));
+
+  let resendCalls = 0;
+  const router = createTelegramRouter({
+    db: c.db,
+    registry: new TelegramActionRegistry(),
+    appReceivers: new Map(),
+    coreExecute: () => undefined,
+    openTask: () => ({ app: "core", managed: true, kind: "reply", job: null, body: "none" }),
+    chat: {
+      ...c.host.remote,
+      resend: (_binding, _chat, limit) => {
+        resendCalls++;
+        return `重发测试(${limit})`;
+      },
+    },
+  });
+
+  // /bot thread lists ONLY bindingA sessions
+  const listA = router.accept({ binding: bindingA, chat: "A", manager: true, key: "t1", text: "/bot thread" })!;
+  assert.equal(listA.kind, "reply");
+  assert.match(listA.body, /A话题一/);
+  assert.match(listA.body, /A话题二/);
+  assert.doesNotMatch(listA.body, /本机秘密标题/);
+  assert.doesNotMatch(listA.body, /B私密话题/);
+
+  // Switching to local, other chat, or nonexistent ID all return EXACT same message
+  for (const [idx, badId] of [localId, b1, 99999].entries()) {
+    const res = router.accept({ binding: bindingA, chat: "A", manager: true, key: `bad-${idx}`, text: `/bot thread ${badId}` })!;
+    assert.equal(res.body, "找不到这个会话");
+  }
+
+  // Manager can switch back to a1 (idempotent)
+  const sw1 = router.accept({ binding: bindingA, chat: "A", manager: true, key: "sw1", text: `/bot thread ${a1}` })!;
+  assert.match(sw1.body, new RegExp(`已切换到会话 #${a1}.*A话题一`));
+  const sw2 = router.accept({ binding: bindingA, chat: "A", manager: true, key: "sw2", text: `/bot thread ${a1}` })!;
+  assert.match(sw2.body, new RegExp(`已切换到会话 #${a1}.*A话题一`));
+
+  // Non-manager cannot list or switch or resend
+  assert.equal(router.accept({ binding: bindingA, chat: "A", manager: false, key: "nm1", text: "/bot thread" }), undefined);
+  assert.equal(router.accept({ binding: bindingA, chat: "A", manager: false, key: "nm2", text: `/bot thread ${a1}` }), undefined);
+  assert.equal(router.accept({ binding: bindingA, chat: "A", manager: false, key: "nm3", text: "/bot resend" }), undefined);
+
+  // Unavailable target session must NOT switch route
+  c.db.prepare("UPDATE sm_sessions SET storage_state='unavailable' WHERE id=?").run(a2);
+  const badState = router.accept({ binding: bindingA, chat: "A", manager: true, key: "unavail", text: `/bot thread ${a2}` })!;
+  assert.match(badState.body, /不可用.*未切换/);
+  assert.equal(c.host.remote.listTopics(bindingA).find((s) => s.active)?.id, a1);
+
+  // /bot resend delegates to resend hook
+  const rs = router.accept({ binding: bindingA, chat: "A", manager: true, key: "rs1", text: "/bot resend" })!;
+  assert.equal(rs.body, "重发测试(5)");
+  assert.equal(resendCalls, 1);
+});

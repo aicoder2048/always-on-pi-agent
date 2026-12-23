@@ -56,6 +56,95 @@ export function setRoute(
   ).run(routeKey, sessionId, now);
 }
 
+export function escapeLike(value: string): string {
+  return value.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_");
+}
+
+export function activeRemoteRoutes(db: DatabaseSync): Set<number> {
+  installRoutes(db);
+  const rows = db
+    .prepare("SELECT session_id FROM sm_routes WHERE route_key LIKE 'remote:%'")
+    .all();
+  return new Set(rows.map((r) => Number(r.session_id)));
+}
+
+export type RemoteTopicSummary = {
+  id: number;
+  title: string;
+  updatedAt: number;
+  active: boolean;
+  interrupted?: number;
+  storage: string;
+};
+
+export function listRemoteSessions(db: DatabaseSync, binding: string): RemoteTopicSummary[] {
+  installRoutes(db);
+  const prefix = "remote:" + binding;
+  const prefixLike = escapeLike(prefix) + ":%";
+  const active = getRoute(db, prefix)?.sessionId;
+  const rows = db
+    .prepare(
+      `
+      SELECT s.id, s.title, s.updated_at, s.storage_state,
+        (SELECT e.id FROM sm_events e WHERE e.session_id=s.id AND e.status='interrupted' ORDER BY e.id LIMIT 1) AS interrupted
+      FROM sm_sessions s
+      JOIN sm_refs r ON r.session_id = s.id
+      WHERE s.kind = 'remote' AND (r.ref = ? OR r.ref LIKE ? ESCAPE '\\')
+      GROUP BY s.id
+      ORDER BY s.updated_at DESC, s.id DESC
+      `,
+    )
+    .all(prefix, prefixLike);
+  return rows.map((row) => ({
+    id: Number(row.id),
+    title: String(row.title),
+    updatedAt: Number(row.updated_at),
+    active: Number(row.id) === active,
+    interrupted: row.interrupted != null ? Number(row.interrupted) : undefined,
+    storage: String(row.storage_state),
+  }));
+}
+
+export function isRemoteSessionOwnedBy(
+  db: DatabaseSync,
+  binding: string,
+  sessionId: number,
+): boolean {
+  const prefix = "remote:" + binding;
+  const prefixLike = escapeLike(prefix) + ":%";
+  const row = db
+    .prepare(
+      `
+      SELECT 1 FROM sm_sessions s
+      JOIN sm_refs r ON r.session_id = s.id
+      WHERE s.id = ? AND s.kind = 'remote' AND (r.ref = ? OR r.ref LIKE ? ESCAPE '\\')
+      LIMIT 1
+      `,
+    )
+    .get(sessionId, prefix, prefixLike);
+  return !!row;
+}
+
+export function claimPauseNotice(
+  db: DatabaseSync,
+  sessionId: number,
+  eventId: number,
+  now = Date.now(),
+): boolean {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS sm_pause_notices (
+      session_id INTEGER NOT NULL,
+      event_id INTEGER NOT NULL,
+      notified_at INTEGER NOT NULL,
+      PRIMARY KEY (session_id, event_id)
+    );
+  `);
+  const result = db
+    .prepare("INSERT OR IGNORE INTO sm_pause_notices (session_id, event_id, notified_at) VALUES (?, ?, ?)")
+    .run(sessionId, eventId, now);
+  return Number(result.changes) > 0;
+}
+
 /**
  * Deterministic remote session routing (zero LLM cost):
  * - First-ever session for `binding` uses `remote:<binding>` (preserves existing expectations).

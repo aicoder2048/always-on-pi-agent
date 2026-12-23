@@ -58,13 +58,13 @@ test("停在任何一级都只是查看，两边看到同样的内容", async (t
   await c.local("bot goal new 了解机器人");
   await c.local("bot thread new 昆虫故事");
   await c.local("alwayson memory set likes 恐龙");
-  const views: [string, RegExp][] = [
+  const views: [string, RegExp, RegExp?][] = [
     ["bot", /青鸟.*长期目标 1.*昆虫故事/s],
     ["bot identity", /使命/],
     ["bot goal", /G1.*了解机器人/s],
     ["bot goal G1", /了解机器人/],
     ["bot goal history", /设定长期目标/],
-    ["bot thread", /昆虫故事/],
+    ["bot thread", /昆虫故事/, /远程话题/],
     ["alwayson", /心跳.*Timer.*Inbox.*Outbox.*Memory.*Permission.*Telegram/s],
     ["alwayson heartbeat", /PID/],
     ["alwayson wake", /醒睡|暂无醒睡记录/],
@@ -82,11 +82,11 @@ test("停在任何一级都只是查看，两边看到同样的内容", async (t
     ["help", /bot.*alwayson.*agent.*words.*news.*help/s],
     ["help menu", /bot.*alwayson.*agent/s],
     ["help version", /\d+\.\d+\.\d+/],
-  ];
-  for (const [text, expected] of views) {
+  ] as [string, RegExp, RegExp?][];
+  for (const [text, expected, remoteExpected = expected] of views) {
     assert.match(await c.local(text), expected, "终端 " + text);
     const reply = await c.remote("/" + text);
-    assert.match(reply, expected, "Telegram " + text);
+    assert.match(reply, remoteExpected, "Telegram " + text);
     assert.doesNotMatch(reply, /请在本机使用|无法执行|不认识/, text);
   }
   assert.deepEqual(c.db.prepare("SELECT app,kind,payload FROM inbox").all(), []);
@@ -164,7 +164,7 @@ test("改动本体、操作话题和看聊天原文只能在本机做", async (t
   for (const text of [
     "bot goal new 别的目标", "bot goal pause G1", "bot goal resume G1", "bot goal cancel G1 confirm",
     "bot goal grant G1 news 7 3", "bot goal revoke G1 news", "alwayson memory set likes 恐龙",
-    "bot thread 1", "bot thread new 别的", "bot thread stop", "bot thread resolve 1",
+    "bot thread new 别的", "bot thread stop", "bot thread resolve 1",
     "alwayson inbox deny 1", "alwayson inbox resolve 1 confirm",
     "agent last", "agent main last", "agent planner", "agent log 1", "agent log main",
   ])
@@ -217,6 +217,7 @@ test("输入空格后补全下一级", async (t) => {
   const c = await both(t);
   const names = (name: string, prefix: string) => (c.h.complete(name, prefix) as { value: string }[] | null)?.map((item) => item.value.trim());
   assert.deepEqual(names("bot", ""), ["identity", "goal", "thread"]);
+  assert.match(await c.remote("/help"), /resend/);
   assert.deepEqual(names("alwayson", ""), ["heartbeat", "wake", "timer", "inbox", "outbox", "memory", "permission"]);
   assert.deepEqual(names("alwayson", "me"), ["memory"]);
   assert.deepEqual(names("alwayson", "memory "), ["memory set"]);

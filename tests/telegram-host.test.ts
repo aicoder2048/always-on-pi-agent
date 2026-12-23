@@ -360,3 +360,63 @@ test("按配置自动启用 Telegram 与管理私聊，并遵守文件字段与�
   assert.deepEqual(warnings, []);
   assert.equal(db.prepare("SELECT count(*) n FROM inbox").get()?.n, 0);
 });
+
+test("S5: 宿主超时后只提示一次，管理员 /bot resend 取回原文且不增加模型调用，普通账号无权执行", async (t) => {
+  const { path, db, warnings, sent, connect, poll } = fixture(t);
+  let submitCalls = 0;
+  const remote = {
+    submit: () => {
+      submitCalls++;
+      return 1;
+    },
+    finished: () => true,
+    result: () => "**重要**回复内容",
+  };
+  const baseFetch = globalThis.fetch;
+  let timeoutNext = false;
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    if (timeoutNext && url.endsWith("/sendMessage")) {
+      const err = new Error("timeout https://api.telegram.org/bot123:fake/sendMessage **重要**回复内容");
+      err.name = "TimeoutError";
+      throw err;
+    }
+    return baseFetch(url, init);
+  });
+
+  const bot = connect([], { AOA_CHANNELS: path }, remote);
+  await poll(bot);
+
+  // Trigger timeout on reply delivery
+  timeoutNext = true;
+  await poll(bot, [10, "你好"]);
+  assert.equal(submitCalls, 1);
+  assert.equal(db.prepare("SELECT error_kind FROM telegram_events WHERE kind='done'").get()?.error_kind, "timeout");
+
+  // Recover: exactly one merged notice, warning has no token/URL/body
+  timeoutNext = false;
+  sent.length = 0;
+  await poll(bot);
+  assert.deepEqual(sent.map((s) => s.text), ["有 1 条回复可能没送到。发 /bot resend 重看。"]);
+  assert.equal(warnings.length, 1);
+  assert.doesNotMatch(warnings[0], /123:fake|api\.telegram\.org|重要/);
+
+  // Non-manager cannot call /bot resend
+  sent.length = 0;
+  await poll(bot, [11, "/bot resend"]);
+  assert.equal(sent.length, 0);
+
+  // Manager /bot resend retrieves original formatted message prefixed with 重发\n and 0 extra model calls
+  await poll(bot, [10, "/bot resend"]);
+  assert.equal(submitCalls, 1);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].text, "重发\n重要回复内容");
+  assert.deepEqual((sent[0] as unknown as { entities?: unknown[] }).entities, [
+    { type: "bold", offset: 3, length: 2 },
+  ]);
+
+  // Duplicate /bot resend returns empty message
+  sent.length = 0;
+  await poll(bot, [10, "/bot resend"]);
+  assert.deepEqual(sent.map((s) => s.text), ["没有需要重发的回复"]);
+  await bot.close();
+});

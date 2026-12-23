@@ -770,7 +770,7 @@ test("Telegram 管理私聊独立排队，重启仍按原输入回查，不切�
   const remoteId = c.db.prepare("SELECT id FROM sm_sessions WHERE kind='remote'").get()!.id;
   reboot.thread("open " + remoteId);
   assert.equal(selected(), local);
-  assert.match(c.display.slice(-6).join(" "), /远程私聊.*只读/);
+  assert.match(c.display.slice(-6).join(" "), /只是查看 \d+ 号，没有切换。终端仍在 \d+ 号，手机现在用的是/);
   c.responses(fauxAssistantMessage("本地回复"), fauxAssistantMessage("远程回复"));
   reboot.input("只给本机看的文字");
   await c.idle();
