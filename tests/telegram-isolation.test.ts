@@ -451,6 +451,50 @@ test("resend skips replies that cannot be rendered, however many are ahead", asy
   await client.close();
 });
 
+test("a delivered message leaves no text behind, an undelivered one can still be resent", async (t) => {
+  let answer: object | undefined;
+  const f = fixture(t, (method) => (method === "sendMessage" ? answer : undefined));
+  const client = f.start([receiver("app")]);
+  const rows = () => f.db.prepare("SELECT state,body FROM telegram_events ORDER BY rowid").all().map((r) => [r.state, r.body]);
+  await f.poll(client);
+  f.push(text(1, "/app 已送达"));
+  await f.poll(client);
+  assert.deepEqual(rows(), [["sent", ""]]);
+  answer = { ok: false, error_code: 400 };
+  f.push(text(2, "/app 被拒绝"));
+  await f.poll(client);
+  assert.deepEqual(rows()[1], ["pending", "/app 被拒绝"]);
+  for (let i = 0; i < 2; i++) {
+    f.db.exec("UPDATE telegram_events SET due=0");
+    await f.poll(client);
+  }
+  assert.deepEqual(rows()[1], ["failed", "/app 被拒绝"]);
+  answer = undefined;
+  client.enqueueResends("11");
+  await f.poll(client);
+  assert.ok(f.sent().some(([, body]) => body === "重发\n/app 被拒绝"));
+  await client.close();
+});
+
+test("starting on an old database clears text that was already delivered and sends nothing", async (t) => {
+  const f = fixture(t);
+  await f.start([receiver("app")]).close();
+  const add = f.db.prepare(
+    "INSERT INTO telegram_events(event,app,bot,chat,managed,kind,body,state,track_unknown,unknown_notified) VALUES(?,'app','123','11',0,'receipt',?,?,1,1)",
+  );
+  for (const state of ["sent", "failed", "sending"]) add.run(state, "正文 " + state, state);
+  for (let i = 0; i < 2; i++) {
+    const client = f.start([receiver("app")]);
+    await f.poll(client, 2);
+    await client.close();
+  }
+  assert.deepEqual(
+    f.db.prepare("SELECT state,body FROM telegram_events ORDER BY rowid").all().map((r) => [r.state, r.body]),
+    [["sent", ""], ["failed", "正文 failed"], ["sending", "正文 sending"]],
+  );
+  assert.deepEqual(f.sent(), []);
+});
+
 test("a failing new-topic button explains itself and offers a way back", (t) => {
   const { db } = fixture(t);
   installTelegramActionTables(db);

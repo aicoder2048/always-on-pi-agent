@@ -304,6 +304,8 @@ function install(db: DB) {
       DROP TABLE news_telegram_offsets;
     `);
   ensureTelegramEventColumns(db);
+  // 旧版本发送成功后仍留着正文。记录本身用来防止重复，不能删。
+  db.exec("UPDATE telegram_events SET body='' WHERE state='sent' AND body<>''");
 }
 
 export function openTelegram(
@@ -1030,8 +1032,9 @@ export function openTelegram(
       const status = result.ok ? "sent" : attempts >= 3 ? "failed" : "pending";
       const delay = Math.max(15 * attempts, Number(result.parameters?.retry_after) || 0);
       db.prepare(
-        "UPDATE telegram_events SET state=?,due=?,body=CASE WHEN ?='pending' OR track_unknown=1 THEN body ELSE '' END WHERE event=?",
-      ).run(status, Date.now() + delay * 1000, status, row.event);
+        `UPDATE telegram_events SET state=?,due=?,
+          body=CASE WHEN ?='pending' OR (?='failed' AND track_unknown=1) THEN body ELSE '' END WHERE event=?`,
+      ).run(status, Date.now() + delay * 1000, status, status, row.event);
       if (result.error_code === 429) return;
     }
   }
