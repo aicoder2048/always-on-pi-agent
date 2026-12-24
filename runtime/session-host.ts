@@ -694,6 +694,13 @@ export async function openSessionHost(opts: HostOptions) {
       reviewedRemoteEvent = sm.snapshot().sessions.find((s) => s.id === id)?.interrupted;
       return;
     }
+    if (morningSession(id)) {
+      const localId = selected();
+      show(`只是查看每日检查 ${id} 号，没有切换。终端仍在${localId ? ` ${localId} 号` : "原处"}。`);
+      displayHistory(id, preview);
+      reviewedRemoteEvent = sm.snapshot().sessions.find((s) => s.id === id)?.interrupted;
+      return;
+    }
     sm.select(id);
     divider();
     displayHistory(id, preview);
@@ -813,6 +820,8 @@ export async function openSessionHost(opts: HostOptions) {
     if (outcome.runId) sm.noteWake(outcome.runId, "没看成");
     show(card("每日检查", MORNING_FAILURE_TEXT));
   }
+  // 旧版本能切进每日检查的会话，那里的回答不会显示。
+  db.exec("UPDATE sm_selection SET selected_id=NULL WHERE selected_id IN (SELECT id FROM sm_sessions WHERE kind='morning')");
   // Reconcile any unsettled morning_runs whose sm_events already finished or expired before restart.
   const reconcileToday = localDateKey(now());
   for (const run of unsettledMorningRuns(db)) {
@@ -1055,7 +1064,8 @@ export async function openSessionHost(opts: HostOptions) {
     status,
     cancel,
     completeThread(prefix: string) {
-      const { sessions, running } = sm.snapshot();
+      const { sessions: all, running } = sm.snapshot();
+      const sessions = all.filter((s) => !morningSession(s.id));
       return completions(
         [
           "new ",

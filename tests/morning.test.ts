@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import {
@@ -943,4 +944,52 @@ test("paused session with queued input does NOT block daily check or check now; 
   assert.equal(c.host.runCheckNow().ok, false);
   clock = new Date(2026, 11, 25, 8, 5, 0).getTime();
   assert.equal(c.host.runMorningCheck(), false);
+});
+
+test("每日检查的会话只能查看，不能切进去，运行中仍能停止", async (t) => {
+  const clock = new Date(2026, 11, 24, 9, 0, 0).getTime();
+  const c = await setupMorningHost(t, { now: () => clock });
+  c.host.thread("new 日常");
+  const mine = c.host.selectedSessionId()!;
+  const values = () => (c.host.completeThread("") ?? []).map((item) => item.value);
+  let running: string[] = [];
+  c.responseHandlers(() => {
+    running = values();
+    return fauxAssistantMessage("没有交结果");
+  });
+  c.host.runCheckNow();
+  await c.idle();
+  const check = String(c.db.prepare("SELECT id FROM sm_sessions WHERE kind='morning'").get()!.id);
+  assert.deepEqual(running, ["new ", "stop", String(mine), `stop ${check}`]);
+  c.db.prepare("UPDATE sm_events SET status='interrupted' WHERE session_id=?").run(Number(check));
+  assert.deepEqual(values(), ["new ", "stop", String(mine)]);
+
+  c.display.length = 0;
+  assert.equal(c.host.thread(check), undefined);
+  assert.equal(c.host.selectedSessionId(), mine);
+  assert.match(c.display[0], new RegExp(`只是查看每日检查 ${check} 号，没有切换。终端仍在 ${mine} 号。`));
+  assert.match(c.display.join("\n"), /没有交结果/);
+
+  c.responses(fauxAssistantMessage("在这里回答"));
+  c.host.input("你好");
+  await c.idle();
+  assert.equal(c.db.prepare("SELECT session_id id FROM sm_events WHERE kind='input' ORDER BY rowid DESC").get()!.id, mine);
+  assert.match(c.display.at(-1)!, /在这里回答/);
+});
+
+test("以前切进每日检查会话的，重启后自动退出来", async (t) => {
+  const c = workspace(t, { AOA_WORDS: "off" });
+  let h = await c.boot();
+  await h.close();
+  const db = new DatabaseSync("context/memory.db");
+  const check = Number(
+    db.prepare("INSERT INTO sm_sessions(title,kind,created_at,updated_at) VALUES('每日检查','morning',1,1)").run().lastInsertRowid,
+  );
+  db.prepare("UPDATE sm_selection SET selected_id=?").run(check);
+  db.close();
+  h = await c.boot();
+  c.replies.push("在这里回答");
+  h.input("你好");
+  await c.until(() => assert.match(c.log.join("\n"), /在这里回答/));
+  assert.notEqual(c.db.prepare("SELECT session_id id FROM sm_events WHERE kind='input'").get()!.id, check);
 });
