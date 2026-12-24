@@ -44,5 +44,6 @@ const meanings: Record<string, string> = {
   jobs: "在后台执行任务", mail: "把结果放进 Inbox", deliver: "主动弹出或推送消息", storage: "在青鸟的数据库里存自己的数据",
   files: "读自己的数据文件", web: "提供本机网页", telegram: "收发 Telegram", tools: "给青鸟加工具", model: "调用大模型",
   tts: "合成语音", database: "自建数据表", sessions: "操作任何聊天会话", goals: "参与目标",
+  apps: "安装和更换其他应用",
 };
 export const explain = (capability: string) => `${meanings[capability] ?? "未知能力"}（${capability}）`;

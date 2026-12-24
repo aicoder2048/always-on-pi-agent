@@ -1,11 +1,12 @@
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { cp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -37,6 +38,8 @@ export type Report = {
   /** 建议准许的能力，即应用清单声明的能力。 */
   allow: string[];
   checks: { name: string; ok: boolean }[];
+  /** 通过验证的应用目录的指纹。旧记录没有。 */
+  digest?: string;
   /** 装上时要新准许的能力，撤销时收回。 */
   added?: string[];
   /** 应用清单声明的渠道。 */
@@ -73,6 +76,18 @@ export const installedMark = (dir: string) => join(dir, "installed");
 async function git(cwd: string, signal: AbortSignal, ...args: string[]) {
   const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
   return (await promisify(execFile)("git", args, { cwd, signal, env, maxBuffer: 1 << 26 })).stdout;
+}
+/** 应用目录里全部文件的指纹，不含被忽略的。验证前和装上后各算一次，应当相同。 */
+export function digest(root: string, id: string) {
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+  const list = execFileSync("git", ["ls-files", "-z", "-co", "--exclude-standard", "--", `apps/${id}`], { cwd: root, env, encoding: "utf8" });
+  const hash = createHash("sha256");
+  for (const path of [...new Set(lines(list))].sort()) {
+    if (!existsSync(join(root, path))) continue;
+    const content = readFileSync(join(root, path));
+    hash.update(`${path}\0${content.length}\0`).update(content);
+  }
+  return hash.digest("hex");
 }
 const lines = (output: string) => output.split("\0").filter(Boolean);
 
@@ -241,6 +256,8 @@ async function produce(
     // 相对装着的版本，所以也含接着往下改的那几份。
     await git(check, signal, "diff", "--cached", "--binary", "--no-renames", "--output=" + patch, installedAt);
     report.files = lines(await git(check, signal, "diff", "--cached", "--name-only", "--no-renames", "-z", installedAt));
+    // 要在验证之前算。验证会运行应用的测试，它们写得到这个副本。
+    report.digest = digest(check, id);
   }
 
   async function verify() {
@@ -357,15 +374,18 @@ function delivery(report: Report, dir: string, formal: string, touched: boolean,
     "程序自动检查代码（只看写法，不保证安全）",
     ...list(risks!),
     "",
-    "想装就在终端运行",
+    "想装就在青鸟里输入，马上能用，不用重启",
+    `  /aoa:app_builder install ${id}`,
+    "装了又不想要",
+    `  /aoa:app_builder undo ${id}`,
+    "青鸟没开时，在终端运行",
     `  cd ${quote(formal)}`,
     `  just install-app ${id}`,
-    "  然后在青鸟里输入 /quit，再运行 just aoa",
-    "装了又不想要",
     `  just install-app ${id} --undo`,
     "",
     `验证　${checks.map(({ name }) => name + " 通过").join("、")}`,
     `想看代码　${files.length} 个文件，在 ${join(dir, "check")}`,
+    `编号　${basename(dir)}`,
     ...(touched ? ["", "制作期间正式目录有改动。worker 写不到那里，多半是你自己改的，可用 git status 核对。"] : []),
   ].join("\n");
 }

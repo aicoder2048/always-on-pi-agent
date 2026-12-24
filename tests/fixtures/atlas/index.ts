@@ -78,6 +78,7 @@ export function start(host: AppHost): AppRuntime {
     mail: {
       describe: ({ body }) => ({ text: "新地图", detail: body }),
       card,
+      push: ({ body }) => ({ text: "📍 " + body }),
       session: ({ job_id }) => sessions.sm.lookup("map:" + job_id),
       open(mail) {
         show(card(mail));

@@ -1,0 +1,256 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { workspace } from "../../../tests/host-fixture.ts";
+import { digest } from "../build.ts";
+import { localOnly } from "../gate.ts";
+
+const git = (dir: string, ...args: string[]) =>
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir, encoding: "utf8" });
+const allow = ["jobs", "mail", "deliver", "telegram"];
+const manifest = (more: string[] = []) =>
+  JSON.stringify({ id: "sample_tea", name: "喝茶", version: 1, capabilities: [...allow, ...more], channels: ["tui", "telegram"] });
+const code = (word: string, extra = "") => `${extra}
+export const tasks = { sip: () => ${JSON.stringify(word)} + "好了" };
+export const telegram = (args, api) => ${JSON.stringify(word)} + "收到 #" + api.submit("sip", args);
+`;
+
+/** 完整启动宿主和应用生成器，结果由 `make` 直接造出，不运行 worker。 */
+async function start(t: TestContext) {
+  // homedir() 读的是真正的环境变量，夹具会换掉 process.env，所以要先改。
+  const { PATH, HOME } = process.env;
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "aoa-install-")));
+  process.env.HOME = home;
+  const c = workspace(t, { AOA_WORDS: "off", AOA_APP_BUILDER: "on", AOA_TELEGRAM: "on", AOA_TELEGRAM_CHAT: "on", TELEGRAM_BOT_TOKEN: "123:stub" }, {});
+  process.env.PATH += ":" + PATH;
+  t.after(() => {
+    process.env.HOME = HOME;
+    rmSync(home, { recursive: true, force: true });
+  });
+  delete process.env.AOA_SAMPLE_TEA;
+  writeFileSync("context/channels.json", JSON.stringify({ telegram: { chatIds: ["7"], notify: true } }));
+  writeFileSync(".gitignore", "/node_modules\n/pi\n/agent\n/context\n");
+  git(".", "init", "-q");
+  git(".", "add", ".");
+  git(".", "commit", "-qm", "init");
+  const h = await c.boot();
+  assert.equal(h.down(), false, c.notices.join("\n"));
+  await c.until(() => assert.ok(c.menus.length));
+  let made = 0;
+  /** 造一份做好的结果，像 build.ts 那样从正式目录现在的样子改起，再发出做好的通知。 */
+  function make(files: Record<string, string>, more: object = {}) {
+    const kind = existsSync("apps/sample_tea") ? "change" : "new";
+    const created = new Date(Date.UTC(2030, 0, 1, 0, 0, ++made)).toISOString();
+    const dir = join(home, ".cache/always-on-agent/app_builder", "sample_tea-" + created.replace(/\D/g, ""));
+    const check = join(dir, "check");
+    git(".", "clone", "-q", ".", check);
+    rmSync(join(check, "apps"), { recursive: true });
+    cpSync("apps", join(check, "apps"), { recursive: true });
+    git(check, "add", "-A", "apps");
+    git(check, "commit", "-qm", "基线", "--allow-empty");
+    for (const [name, text] of Object.entries(files)) {
+      const path = join(check, name.startsWith("/") ? name.slice(1) : "apps/sample_tea/" + name);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, text);
+    }
+    git(check, "add", "-A");
+    writeFileSync(join(dir, "app.patch"), git(check, "diff", "--cached", "--binary"));
+    const { capabilities } = JSON.parse(readFileSync(join(check, "apps/sample_tea/app.json"), "utf8"));
+    const report = {
+      id: "sample_tea", name: "喝茶", kind, ok: true, base: "", files: [], allow: capabilities, added: kind === "new" ? capabilities : [], checks: [],
+      channels: ["tui", "telegram"], summary: "提醒你喝茶", risks: ["没发现　联网"], unmet: "", created, digest: digest(check, "sample_tea"), ...more,
+    };
+    writeFileSync(join(dir, "report.json"), JSON.stringify(report));
+    // 任务已经做完，只差推送。
+    const job = c.db.prepare("INSERT INTO inbox(app,kind,payload,status,created,updated) VALUES('app_builder',?,'{}','done',1,1)")
+      .run(kind === "new" ? "build" : "change").lastInsertRowid;
+    c.db.prepare("INSERT INTO outbox(app,job_id,kind,body,status,created) VALUES('app_builder',?,?,?,'unread',?)")
+      .run(job, kind === "new" ? "build" : "change", "做好了\n编号　" + dir.split("/").at(-1), Date.now());
+    return { dir, check };
+  }
+  let update = 0;
+  const wait = async (from: number, reply: RegExp) => c.until(() => assert.match(c.sent.slice(from).join("\n"), reply));
+  const say = async (text: string, reply: RegExp) => {
+    const from = c.sent.length;
+    c.telegram(++update, text);
+    await wait(from, reply);
+  };
+  const find = (text: string) => c.buttons.findLast((button) => button.text.includes(text));
+  /** 点最近一个写着这几个字的按钮。 */
+  const press = async (button: string, reply: RegExp) => {
+    await c.until(() => assert.ok(find(button), "没有按钮 " + button));
+    const from = c.sent.length;
+    c.press(++update, find(button)!.callback_data!);
+    await wait(from, reply);
+  };
+  const source = () => readFileSync("apps/sample_tea/index.ts", "utf8");
+  return { c, h, make, say, press, find, source };
+}
+const first = { "app.json": manifest(), "index.ts": code("甲") };
+
+test("手机上点安装就能用，点更新换成新版，点退回换回旧版，再点卸载", async (t) => {
+  const { c, h, make, say, press } = await start(t);
+  make(first);
+  await c.until(() => assert.match(c.sent.join("\n"), /喝茶（sample_tea）做好了[^]*要给它的权限[^]*主动弹出或推送消息[^]*没发现　联网[^]*提醒你喝茶/));
+  assert.ok(!existsSync("apps/sample_tea"), "没点之前不装");
+  await press("安装", /装好了，现在就能用。试试Telegram 里 \/sample_tea/);
+  await say("/sample_tea", /甲收到/);
+  await c.until(() => assert.ok(c.menus.at(-1)!.includes("sample_tea")));
+  assert.equal(JSON.parse(readFileSync("context/apps.json", "utf8")).sample_tea, true, "重启后仍启用");
+
+  make({ "index.ts": code("乙") });
+  await press("更新", /更新好了，现在就能用/);
+  await say("/sample_tea", /乙收到/);
+
+  await press("退回上一版", /已退回改之前的版本/);
+  await say("/sample_tea", /甲收到/);
+
+  await say("/app_builder undo sample_tea", /要卸载 喝茶/);
+  await press("卸载", /已卸载 喝茶.*数据还在/);
+  assert.ok(!existsSync("apps/sample_tea"));
+  await c.until(() => assert.ok(!c.menus.at(-1)!.includes("sample_tea")));
+  assert.equal(git(".", "status", "--porcelain", "apps"), "", "登记文件一字不差地复原");
+  await h.close();
+});
+
+test("装好后重启，应用还在", async (t) => {
+  const { c, h, make, press } = await start(t);
+  make(first);
+  await press("安装", /装好了/);
+  await h.close();
+  delete process.env.AOA_SAMPLE_TEA;
+  // just aoa 启动时这样读出本机的选择。
+  const choices = execFileSync(process.execPath, ["just/apps.ts", "env"], { encoding: "utf8" });
+  assert.match(choices, /AOA_SAMPLE_TEA=on/);
+  process.env.AOA_SAMPLE_TEA = "on";
+  const again = await c.boot();
+  assert.match(await again.command("help"), /sample_tea/);
+  await again.close();
+});
+
+test("新出现高风险写法的，手机上没有安装按钮，发命令也装不了，在电脑上能装", async (t) => {
+  const { c, h, make, say, find, source } = await start(t);
+  make({ "app.json": manifest(), "index.ts": code("甲", 'import { execSync } from "node:child_process";') });
+  await c.until(() => assert.match(c.sent.join("\n"), /要回电脑上装，因为\n· 运行其他程序（index\.ts:1）/));
+  assert.equal(find("安装"), undefined);
+  await say("/app_builder install sample_tea", /要回电脑上装/);
+  const { made } = await import("../install.ts");
+  await say("/app_builder install @" + made()[0].code, /要回电脑上装/);
+  assert.ok(!existsSync("apps/sample_tea"));
+  assert.match(await h.command("app_builder", "install sample_tea"), /正在装 喝茶/);
+  await c.until(() => assert.match(c.log.join("\n"), /装好了，现在就能用/));
+  // 已经有的写法不算新出现，改别处可以在手机上更新。
+  make({ "index.ts": code("乙", 'import { execSync } from "node:child_process";') });
+  await c.until(() => assert.ok(find("更新")));
+  assert.match(source(), /甲/);
+  await h.close();
+});
+
+test("安装时再查一遍实际的文件：报告和补丁对不上、补丁越界，都不装", async (t) => {
+  const { c, h, make, press } = await start(t);
+  make(first, { digest: "对不上" });
+  await press("安装", /没有装上 喝茶[^]*和通过验证的不一样/);
+  assert.equal(git(".", "status", "--porcelain", "apps"), "");
+
+  const { dir } = make({ ...first, "/just/apps.ts": "// 被改了\n" });
+  assert.match(readFileSync(join(dir, "app.patch"), "utf8"), /just\/apps\.ts/);
+  await c.until(() => assert.equal(c.buttons.filter(({ text }) => text.includes("安装")).length, 2));
+  await press("安装", /以外的文件：just\/apps\.ts/);
+  assert.equal(git(".", "status", "--porcelain", "apps", "just"), "");
+  assert.match(await h.command("app_builder"), /生成|做过/);
+  await h.close();
+});
+
+test("新版起不来时退回旧版并说明原因，旧版照常用", async (t) => {
+  const { h, c, make, say, press, source } = await start(t);
+  make(first);
+  await press("安装", /装好了/);
+  const before = git(".", "status", "--porcelain", "-uall", "apps") + source();
+  make({ "index.ts": code("乙") + 'export function start() { throw new Error("新版起不来"); }\n' });
+  await press("更新", /没有装上 喝茶[^]*新版起不来/);
+  assert.equal(git(".", "status", "--porcelain", "-uall", "apps") + source(), before);
+  await say("/sample_tea", /甲收到/);
+  // 没装成的不算装过，仍列在「还没装」里。
+  await say("/app_builder", /做好了还没装　喝茶/);
+  assert.equal(c.count("inbox WHERE app='app_builder' AND kind='install' AND status='failed'"), 1);
+  await h.close();
+});
+
+test("按钮认准卡片上那一份，重复点不重复装，别的私聊点了没用", async (t) => {
+  const { c, h, make, press, find, source } = await start(t);
+  make(first);
+  await press("安装", /装好了/);
+  await press("安装", /已经装着了/);
+  make({ "index.ts": code("乙") });
+  await c.until(() => assert.ok(find("更新")));
+  const old = find("更新")!.callback_data!;
+  make({ "index.ts": code("丙") });
+  await c.until(() => assert.notEqual(find("更新")!.callback_data, old));
+  c.updates.push({ update_id: 900, callback_query: { id: "x", data: old, from: { id: 8, is_bot: false }, message: { message_id: 1, chat: { id: 8, type: "private" } } } } as never);
+  c.press(901, old);
+  await c.until(() => assert.match(c.sent.join("\n"), /更新好了/));
+  assert.match(source(), /乙/);
+  assert.equal(c.count("inbox WHERE app='app_builder' AND kind='install'"), 2);
+  await h.close();
+});
+
+test("主智能体没有安装工具，提示词写明要用户自己来", async (t) => {
+  const { c, h } = await start(t);
+  c.replies.push("好");
+  h.input("你好");
+  await c.until(() => assert.equal(c.requests.length, 1));
+  assert.deepEqual(c.requests[0].tools?.map((tool) => tool.function.name).filter((name) => /app|install|undo/.test(name)), ["build_app", "change_app"]);
+  assert.match(JSON.stringify(c.requests[0].messages), /你不能安装、更新或退回应用/);
+  await h.close();
+});
+
+test("放行检查认得出各种写法，只算新出现的", (t) => {
+  const root = join(tmpdir(), "aoa-gate-" + process.pid);
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const write = (name: string, source: string, capabilities: string[] = [], file = "index.ts") => {
+    const dir = join(root, name);
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(join(dir, "tests"), { recursive: true });
+    writeFileSync(join(dir, "app.json"), JSON.stringify({ capabilities }));
+    writeFileSync(join(dir, file), source);
+    return dir;
+  };
+  for (const source of [
+    'import { randomUUID } from "node:crypto"; import type { Stats } from "node:fs";',
+    'import { defineTool, type ToolDefinition } from "@earendil-works/pi-coding-agent"; import { Type } from "typebox";',
+    'import { connection, transaction, clean } from "../../runtime/app-api.ts"; import { x } from "./time.ts";',
+    'await fetch("https://example.com"); const o = { process: 1 }; o.process; x.toString(); process.cwd();',
+    "type F = Function; const process_ = 1;",
+  ])
+    assert.deepEqual(localOnly(write("a", source)), [], source);
+  for (const [source, reason] of [
+    ['import fs from "fs";', /读写/],
+    ['import { readText } from "../../runtime/app-api.ts";', /读写/],
+    ['import {\n  invoke,\n} from "../../runtime/app-api.ts";', /运行其他程序/],
+    ['import * as host from "../../runtime/app-api.ts";', /全部接口/],
+    ['export * from "node:child_process";', /运行其他程序/],
+    ['import { DatabaseSync } from "node:sqlite";', /数据库/],
+    ["const { env } = process;", /环境变量/],
+    ['process["env"];', /环境变量/],
+    ['import { env } from "node:process";', /环境变量/],
+    ['await import(/* x */ "node:fs");', /运行时/],
+    ['eval("1")', /运行时/],
+    ['(() => {}).constructor("return 1")();', /运行时/],
+    ['(() => {})["constructor"]("return 1")();', /运行时/],
+    ['globalThis["pro" + "cess"];', /运行时/],
+    ['import { createBashTool } from "@earendil-works/pi-coding-agent";', /没见过的模块/],
+    ['import x from "left-pad";', /没见过的模块/],
+    ['import { x } from "../news/index.ts";', /应用以外/],
+    ['import { x } from "./tests/help.ts";', /测试代码/],
+  ] as const)
+    assert.match(localOnly(write("a", source)).join(), reason, source);
+  assert.deepEqual(localOnly(write("a", "", ["apps", "jobs"])), ["安装和更换其他应用（能力 apps）"]);
+  assert.deepEqual(localOnly(write("a", 'import "node:fs";', [], "tests/a.ts")), [], "测试代码不拦");
+
+  const before = write("before", 'import "node:fs";\n', ["sessions"]);
+  assert.deepEqual(localOnly(write("a", '// 上面多一行\nimport "node:fs";\n', ["sessions"]), before), []);
+  assert.match(localOnly(write("a", 'import "node:fs";\nimport "fs";\n', ["sessions"]), before).join(), /index\.ts:2/);
+});

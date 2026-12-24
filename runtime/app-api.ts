@@ -208,6 +208,8 @@ export type AppMail = {
   card?(mail: SessionMail): Card;
   /** 自己处理打开。显示和 `sessions.consume` 都由应用完成。 */
   open?(mail: SessionMail): void;
+  /** 推到 Telegram 时换成的内容，可以带按钮。返回 undefined 时照原文推送。 */
+  push?(mail: SessionMail): AppTelegramReply | undefined;
   /** 输出属于哪个会话，用来统计会话未读。 */
   session?(mail: SessionMail): number | undefined;
   /** 自己决定何时在终端展示，宿主每次轮询后调用。能力 `sessions`，不受 `deliver` 控制。省略时按 `deliver` 处理。 */
@@ -242,8 +244,11 @@ export type AppTelegramAction = {
   keywords?: readonly string[];
   risk?: "read" | "write" | "costly";
   confirm?: boolean;
-  run(args: string, api: AppApi): string;
+  run(args: string, api: AppApi): string | AppTelegramReply;
 };
+export type AppTelegramReply = { text: string; buttons?: readonly AppTelegramButton[] };
+/** 点了等于在管理私聊发出这条命令。`action` 是自己的 `telegramActions` 的 id，和参数合起来要短，最多约 40 个字母。 */
+export type AppTelegramButton = { text: string; action: string; args?: string };
 
 export type SubAgentPillarRow = Pick<Row, "label" | "text" | "tone">;
 export type SubAgentSpec = {

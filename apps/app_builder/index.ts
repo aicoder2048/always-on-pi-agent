@@ -1,9 +1,13 @@
-import { accessSync, constants } from "node:fs";
-import { delimiter, join } from "node:path";
+import { accessSync, constants, existsSync } from "node:fs";
+import { basename, delimiter, join } from "node:path";
 import { defineTool } from "@earendil-works/pi-coding-agent";
-import { readModel, type AppApi, type AppHost, type AppQueue, type AppRuntime, type AppTelegramAction } from "../../runtime/app-api.ts";
+import {
+  readModel, type AppApi, type AppHost, type AppInstaller, type AppQueue, type AppRuntime, type AppTelegramAction, type AppTelegramReply,
+} from "../../runtime/app-api.ts";
 import { Type } from "typebox";
-import { build, change, reports } from "./build.ts";
+import { build, change, installedMark, reports } from "./build.ts";
+import { doneCard, offerCard, undoCard } from "./card.ts";
+import { installing, isInstalled, isNew, label, made, markInstalled, phoneBlockers, removing, undoable, type Made } from "./install.ts";
 import { appName } from "./installed.ts";
 import { Change, changeable, parseChange, parseRequest, Request } from "./request.ts";
 import { due, review } from "./review.ts";
@@ -15,6 +19,8 @@ type Submit = Pick<AppApi, "submit">;
 let asked: string | undefined;
 /** 没做成的原因，下次轮询时告诉用户。任务失败不会自己产生消息。 */
 let failures: string[] = [];
+/** 宿主更换应用的接口，启动后才有。 */
+let installer: AppInstaller | undefined;
 
 async function track(signal: AbortSignal, run: () => Promise<string>) {
   try {
@@ -58,6 +64,40 @@ export const tools = {
   suggest_change: "记下一条应用改进建议，等用户决定。",
   drop_suggestion: "用户说不做时，划掉一条建议。",
 };
+
+/** 装上或撤销哪一份。`phone` 表示在手机上点的，要多过一道检查。 */
+type Swap = { undo: boolean; code: string; phone: boolean };
+const numbered = (text: string, target: Made) => `${text}\n\n编号　${basename(target.dir)}`;
+/** 正文里写的是哪一份结果。制作者的说明里也可能有这几个字，所以取最后一处。 */
+function madeIn(body: string) {
+  const name = [...body.matchAll(/^编号　(\S+)$/gm)].at(-1)?.[1];
+  return name ? made().find(({ dir }) => basename(dir) === name) : undefined;
+}
+
+async function swap(text: string): Promise<string> {
+  const { undo, code, phone }: Swap = JSON.parse(text);
+  const target = made().find((item) => item.code === code);
+  if (!target) throw new Error("没有找到要装的那一份，可能已经删掉了。什么都没有改动。");
+  const { id, name, channels = [] } = target;
+  // 撤销做完时正好被重启打断，会再来一次。
+  if (undo && !isInstalled(target)) return `${label(target)}已经不在了，不用再退。`;
+  let on: boolean;
+  try {
+    on = await installer!.replace(id, undo ? removing(target) : installing(target, phone));
+  } catch (error) {
+    throw new Error(`没有${undo ? "退回" : "装上"} ${name}（${id}）。${(error as Error).message}`, { cause: error });
+  }
+  if (undo) return isNew(target) ? `已卸载 ${name}（${id}），数据还在。` : `${name}（${id}）已退回改之前的版本，现在就能用，数据没动。`;
+  markInstalled(target);
+  const entries = [channels.includes("telegram") && `Telegram 里 /${id}`, channels.includes("tui") && `终端里 /aoa:${id}`].filter(Boolean);
+  return numbered(
+    on
+      ? `${name}（${id}）${isNew(target) ? "装好了" : "更新好了"}，现在就能用。${entries.length ? "试试" + entries.join("，或") + "。" : ""}`
+      : `${name}（${id}）更新好了，但它现在停用着。在终端运行 just apps add ${id}，再重启青鸟就能用。`,
+    target,
+  );
+}
+
 export const tasks = {
   build: (text: string, signal: AbortSignal) => track(signal, () => build(text, signal)),
   async change(text: string, signal: AbortSignal) {
@@ -72,18 +112,20 @@ export const tasks = {
       throw error;
     }
   },
+  install: (text: string, signal: AbortSignal) => track(signal, () => swap(text)),
   suggest: (text: string) => text,
   failure: (text: string) => text,
 };
-/** 同一个应用的修改要接着上一份往下改，所以排一队。不同应用互不相干，可以同时做。通知不用等。 */
+/** 同一个应用的修改要接着上一份往下改，所以排一队。不同应用互不相干，可以同时做。通知和安装不用等，安装由宿主逐个做。 */
 export const queue: AppQueue = {
-  resume: ["build", "change"],
+  resume: ["build", "change", "install"],
   limit: 2,
   lane: (kind, text) => (kind === "build" || kind === "change" ? JSON.parse(text).id : undefined),
 };
 export const jobLabels = {
   build: "应用生成器 → 生成应用",
   change: "应用生成器 → 修改应用",
+  install: "应用生成器 → 安装或退回",
   suggest: "应用生成器 → 青鸟的建议",
   failure: "应用生成器 → 没做成的通知",
 };
@@ -119,7 +161,9 @@ const guide = `对方想做一个新应用时，由你先问清需求，再调�
 没得到对方同意，不能调用 build_app 或 change_app。
 
 提交后告诉对方任务号，说明要几分钟到一小时，做好或没做成都会显示在终端，也会推送到 Telegram（已开通知时），也能用 /aoa:app_builder 任务号 再看。工具报错时如实转述。
-你不能安装应用。结果里有安装命令，由对方在本机终端运行。不要说已经做好或装好。`;
+你不能安装、更新或退回应用，每次都由对方自己来。做好后 Telegram 会收到带「安装」或「更新」按钮的卡片，点了马上能用，不用重启。
+找不到卡片时，在 Telegram 发 /app_builder install 应用标识，在终端输入 /aoa:app_builder install 应用标识。想退回就把 install 换成 undo。
+少数应用因为代码写法有风险，手机上装不了，卡片会写明原因，要回电脑上装。不要说已经做好或装好。`;
 
 function prompt() {
   const list = suggestions.pending();
@@ -206,24 +250,34 @@ function command(args: string, api: Submit, entry: string): string | undefined {
     .join("\n");
 }
 
-/** Telegram 里不带参数时看到的概况。手机上看不了目录，也不能安装。 */
+/** 每个应用最近做好、还没装过的那一份。 */
+function uninstalled() {
+  const seen = new Set<string>();
+  return made().filter((item) => !seen.has(item.id) && seen.add(item.id) && !existsSync(installedMark(item.dir)) && !isInstalled(item));
+}
+
+/** Telegram 里不带参数时看到的概况。手机上看不了目录。 */
 function overview(api: AppApi) {
   const waiting = suggestions.pending().length;
+  const ready = uninstalled();
   const list = reports().slice(0, 5).map(({ id, name, kind, ok, reason, created }) =>
     `${ok ? "✅" : reason === "已中止" ? "⏸ 被重启打断" : "❌"} ${new Date(created).toLocaleString("zh-CN")} ${kind === "change" ? "修改" : "新建"} ${name}（${id}）`);
   return [
     progress(api) ?? "现在没有在做的应用",
     `等你决定的建议　${waiting} 条${waiting ? "，用 /app_builder suggestions 查看" : ""}`,
+    ...ready.map(({ id, name }) => `做好了还没装　${name}，用 /app_builder install ${id} 查看`),
     ...(list.length ? ["", "最近的结果", ...list] : []),
     "",
     "想改应用，发 /app_builder change 应用标识 要改什么。",
     `能改的　${changeable().join("、") || "无"}`,
-    "也可以直接跟我聊，做新应用、改应用都行。安装要在电脑上做。",
+    "也可以直接跟我聊，做新应用、改应用都行。做好后点卡片上的按钮就能装。",
   ].join("\n");
 }
 
 const remote = (action: string) => (args: string, api: AppApi) =>
-  command(`${action} ${args}`.trim(), api, "/app_builder") ?? "用法　/app_builder、change 应用标识 要改什么、suggestions、yes 编号、no 编号、review 应用标识";
+  command(`${action} ${args}`.trim(), api, "/app_builder") ?? "用法　/app_builder、change 应用标识 要改什么、suggestions、yes 编号、no 编号、review 应用标识、install 应用标识、undo 应用标识";
+const remoteSwap = (action: "install" | "undo") => (args: string, api: AppApi) =>
+  /^\S+$/.test(args) ? swapCommand(action, args, api, true) : remote("")("?", api);
 /** 第一项是命令菜单里的入口。 */
 export const telegramActions: AppTelegramAction[] = [
   {
@@ -238,19 +292,58 @@ export const telegramActions: AppTelegramAction[] = [
   { id: "change", subcommand: "change", description: "照你的原话修改一个应用", risk: "costly", confirm: true, run: remote("change") },
   { id: "yes", subcommand: "yes", description: "同意一条建议，开始修改", risk: "costly", confirm: true, run: remote("yes") },
   { id: "no", subcommand: "no", description: "不做这条建议", risk: "write", confirm: true, run: remote("no") },
+  { id: "install", subcommand: "install", description: "看做好的应用，决定装不装", risk: "write", confirm: true, run: remoteSwap("install") },
+  { id: "undo", subcommand: "undo", description: "把一个应用退回上一版", risk: "write", confirm: true, run: remoteSwap("undo") },
   { id: "review", subcommand: "review", description: "检查一个应用，看有没有要改进的", risk: "costly", confirm: true, run: remote("review") },
 ];
+
+type Host = Pick<AppApi, "submit" | "queue">;
+function submitSwap(api: Host, target: Made, undo: boolean, phone: boolean) {
+  const text = JSON.stringify({ undo, code: target.code, phone } satisfies Swap);
+  if (api.queue().some((job) => job.kind === "install" && job.text === text)) return "已经在办了，好了告诉你。";
+  const job = api.submit("install", text);
+  return `好，任务 #${job}，${undo ? "正在退回" : "正在装"} ${target.name}。它手上有事的话，会等做完再换。好了告诉你。`;
+}
+/** 装上或撤销。终端里直接办，手机上先给看卡片，点了按钮才办。按钮带着 `@编号`，认准卡片上那一份。 */
+function swapCommand(action: "install" | "undo", value: string, api: Host, phone: false): string;
+function swapCommand(action: "install" | "undo", value: string, api: Host, phone: boolean): string | AppTelegramReply;
+function swapCommand(action: "install" | "undo", value: string, api: Host, phone: boolean): string | AppTelegramReply {
+  const undo = action === "undo";
+  if (value === "later") return "好，先放着。想装时发 /app_builder install 应用标识。";
+  if (value.startsWith("@")) {
+    const target = made().find(({ code }) => "@" + code === value);
+    if (!target) return "找不到这一份了，可能已经删掉。";
+    if (undo !== isInstalled(target)) return undo ? "这一份没装着，不用退。" : "这一份已经装着了。";
+    if (undo || !phone) return submitSwap(api, target, undo, phone);
+    const blockers = phoneBlockers(target);
+    return blockers.length ? `这一份要回电脑上装：${blockers.join("；")}。` : submitSwap(api, target, undo, phone);
+  }
+  const target = undo ? undoable(value) : made(value)[0];
+  if (!target) return undo ? `${value} 没有能退回的。可能没装，或装好后代码又改过，那要用 git 退回。` : `没有做好的 ${value}。`;
+  if (!undo && isInstalled(target)) return `已经装着最新的一份：${label(target)}。`;
+  if (phone) return undo ? undoCard(target) : offerCard(target);
+  return submitSwap(api, target, undo, phone);
+}
 
 /** 隔一阵才看要不要自查，免得每秒读一遍应用代码。 */
 const interval = 10 * 60_000;
 
-export function start({ api, signal }: AppHost): AppRuntime {
+export function start({ api, signal, apps }: AppHost): AppRuntime {
   let next = Date.now() + interval;
   asked = undefined;
   failures = [];
+  installer = apps;
 
   return {
     prompt,
+    mail: {
+      push({ kind, body }) {
+        const target = kind === "failure" ? undefined : madeIn(body);
+        if (!target) return;
+        if (kind === "install") return doneCard(target, body.replace(/\n\n编号　\S+$/, ""));
+        if (kind === "build" || kind === "change") return offerCard(target);
+      },
+    },
     async poll() {
       for (const text of failures.splice(0)) api.submit("failure", text);
       const manual = asked;
@@ -291,11 +384,15 @@ export function start({ api, signal }: AppHost): AppRuntime {
       const made = list.length ? `做过 ${list.length} 次，成功 ${list.filter(({ ok }) => ok).length} 次` : "还没有生成过应用";
       return made + (waiting ? ` · ${waiting} 条建议等你决定` : "");
     },
-    usage: ["list", "change 应用标识 要改什么", "suggestions", "yes 建议编号", "no 建议编号", "review 应用标识", "review on|off"],
-    command: (args) => command(args, api, "/aoa:app_builder"),
+    usage: ["list", "change 应用标识 要改什么", "suggestions", "yes 建议编号", "no 建议编号", "review 应用标识", "review on|off", "install 应用标识", "undo 应用标识"],
+    command(args) {
+      const [action, value, ...rest] = args.trim().split(/\s+/);
+      if ((action === "install" || action === "undo") && value && !rest.length) return swapCommand(action, value, api, false);
+      return command(args, api, "/aoa:app_builder");
+    },
     permissions: () => [
       { label: "生成", text: "在沙箱里运行 Pi，只写 ~/.cache/always-on-agent/app_builder/ 里的副本，另可更新 Pi 的登录文件" },
-      { label: "安装", text: "不能安装，只交出结果和安装命令" },
+      { label: "安装", text: "你点了按钮或输入命令才安装、更新和退回。青鸟没有安装工具" },
       { label: "自查", text: "只读应用代码的副本，只能提建议，你同意后才修改" },
     ],
     tools: () => [

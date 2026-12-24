@@ -2,7 +2,7 @@
 
 宿主按 [installed.json](installed.json) 中的 `enabled` 决定默认启动哪些应用。`just apps add|remove <标识>` 把本机选择存入 Git 忽略的 `context/apps.json`，由 `just aoa` 读取。环境变量 `AOA_<大写标识>=on|off` 优先于两者。缺少入口时，`just apps list` 显示未安装。退出 Pi 后再停用或移走应用，保留 `context/`。
 
-不想自己写，可以用[应用生成器](app_builder/README.md)，把需求告诉青鸟，由它在后台生成或修改，你用 `just install-app <标识>` 装上。它默认停用，用 `just apps add app_builder` 开启。
+不想自己写，可以用[应用生成器](app_builder/README.md)，把需求告诉青鸟，由它在后台生成或修改，你在 Telegram 点按钮或在终端输入命令装上，不用重启。它默认停用，用 `just apps add app_builder` 开启。
 
 ## 固定回执示例
 
@@ -98,7 +98,7 @@ export const followUp = ["greet"];
 
 应用引用宿主代码只能经过 [app-api.ts](../runtime/app-api.ts)，仅类型引用也一样。`transaction`、`connection` 等数据库函数只能在应用自己的 `database/` 目录里使用。宿主不引用任何应用。这几条由[依赖测试](../tests/dependencies.test.ts)检查。
 
-`start` 的参数还提供 `show`、`notify`、`report`、`unit`、`identityVersion` 等，见 `AppHost`。应用自己起的定时器和请求要监听 `signal`，退出或启动失败时立即停下。
+`start` 的参数还提供 `show`、`notify`、`report`、`unit`、`identityVersion` 等，见 `AppHost`。应用自己起的定时器和请求要监听 `signal`，退出、启动失败或被新版换下时立即停下。应用可能在运行中被换成新版，旧版的 `close()` 做完后新版才 `start()`，模块里的变量会从头开始，要留的数据请存进数据库。
 
 ## 需要单独准许的能力
 
@@ -113,6 +113,7 @@ export const followUp = ["greet"];
 | `goals` | 返回 `goals`，让用户能为目标授权。见 `GoalApp` |
 | `model` | `host.models`，自行调用模型 |
 | `database` | `host.db`，管理自己的表 |
+| `apps` | `host.apps.replace(标识, { apply, undo })`，运行中安装、更新或卸载另一个应用。它等于能让任何代码在青鸟里运行，目前只给应用生成器 |
 | `sessions` | `host.sessions`，把任务和输出归到主会话。它能操作任何会话，只准给确实需要的应用 |
 
 任务要审批时，`decided(job, approve)` 可在批准或拒绝后收尾。结果未知的任务由 `/aoa:alwayson inbox resolve` 核对，默认由宿主处理，应用可用 `resolve(job)` 接管。
@@ -129,6 +130,8 @@ export const followUp = ["greet"];
 任务默认一次只做一项。耗时长的可以导出 `queue`，写明哪些能同时做、重启后哪些要重做，见 `AppQueue`。
 
 宿主没有通用定时。到点提醒由应用在 `poll()` 中判断，再用 `api.submit()` 提交任务，任务结果就是提醒内容。
+
+想在推送里带按钮，返回 `mail.push(mail)`，给出 `{ text, buttons }`。按钮等于管理私聊发出这个应用的一条命令，`telegramActions` 的 `run` 也可以这样返回。
 
 ## 接入 Telegram
 

@@ -1,0 +1,52 @@
+import type { AppTelegramReply } from "../../runtime/app-api.ts";
+import { explain } from "./scan.ts";
+import { isInstalled, isNew, label, phoneBlockers, type Made } from "./install.ts";
+
+const cut = (text: string, limit: number) => (text.length > limit ? text.slice(0, limit) + "…" : text);
+const list = (items: readonly string[]) => items.map((item) => "· " + item);
+
+/** 手机上决定装不装的卡片。权限和检查结果写在说明前面，太长时先截说明。 */
+export function offerCard(target: Made): AppTelegramReply {
+  const { name, id, allow, added = allow, risks = [], summary = "", unmet, includes = [], remoteTools = [] } = target;
+  const fresh = isNew(target);
+  const blockers = phoneBlockers(target);
+  const text = [
+    `${name}（${id}）${fresh ? "做好了" : "改好了"}，验证通过，还没有安装。`,
+    "",
+    fresh ? "要给它的权限" : "要多给它的权限",
+    ...list(added.length ? added.map(explain) : ["没有"]),
+    ...(remoteTools.length ? ["在手机聊天里也能用的工具　" + remoteTools.join("、")] : []),
+    "",
+    "代码检查（只看写法，不保证安全）",
+    ...list(risks.map((risk) => cut(risk, 200))),
+    ...(includes.length > 1 ? ["", "包含这几项修改", ...includes.map((item, i) => `${i + 1}. ${cut(item, 120)}`)] : []),
+    ...(unmet ? ["", "没做到的需求", cut(unmet, 400)] : []),
+    "",
+    "制作者的说明",
+    cut(summary, 900),
+    "",
+    ...(blockers.length
+      ? ["🔒 这一份要回电脑上装，因为", ...list(blockers.map((reason) => cut(reason, 200))), `在青鸟里输入 /aoa:app_builder install ${id}，马上能用。`]
+      : ["装上后马上能用。它会直接在青鸟里运行，没有沙箱。"]),
+  ].join("\n");
+  if (blockers.length) return { text };
+  return {
+    text,
+    buttons: [
+      { text: fresh ? "✅ 安装" : "✅ 更新", action: "install", args: "@" + target.code },
+      { text: "先不装", action: "install", args: "later" },
+    ],
+  };
+}
+
+/** 退回之前再给看一眼。 */
+export const undoCard = (target: Made): AppTelegramReply => ({
+  text: isNew(target)
+    ? `要卸载 ${label(target)}吗？数据会留着，以后还能再装。`
+    : `要撤销 ${label(target)}吗？会退回改之前的版本，数据不动。`,
+  buttons: [undoButton(target)],
+});
+export const undoButton = (target: Made) => ({ text: isNew(target) ? "↩️ 卸载" : "↩️ 退回上一版", action: "undo", args: "@" + target.code });
+
+/** 装好后的消息带上退回按钮。已经退回的不带。 */
+export const doneCard = (target: Made, text: string): AppTelegramReply => ({ text, buttons: isInstalled(target) ? [undoButton(target)] : [] });

@@ -830,6 +830,17 @@ export function createTelegramRouter(options: RouterOptions) {
       return options.nav?.handleCallback(input);
     }
 
+    // 应用自己的按钮，等于管理私聊发出同一条命令。
+    if (data.startsWith("app:")) {
+      if (!input.manager) return undefined;
+      const [, id = "", args = ""] = /^app:([^:]+):(.*)$/s.exec(data) ?? [];
+      const action = registry.get(id);
+      const reply = action && action.app !== "core" ? executeCanonical(action, args, input, "callback") : undefined;
+      return reply
+        ? { ...reply, toast: "收到" }
+        : { app: "core", managed: true, kind: "reply", job: null, body: "这个应用没有启用，按钮不能用了。", toast: "不能用了" };
+    }
+
     if (data.startsWith("cb:run:")) {
       const actionId = data.slice("cb:run:".length);
       const action = registry.get(actionId);

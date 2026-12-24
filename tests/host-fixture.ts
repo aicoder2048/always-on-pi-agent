@@ -126,6 +126,8 @@ export function workspace(
   const replies: Reply[] = [];
   const updates: { update_id: number }[] = [];
   const sent: string[] = [];
+  /** 发出的按钮，新的在后。 */
+  const buttons: { text: string; callback_data?: string }[] = [];
   /** 每次同步的 Telegram 命令菜单。 */
   const menus: string[][] = [];
   /** 主模型怎样回答 Telegram 意图判断。不设时判断失败，消息当作聊天。 */
@@ -154,6 +156,7 @@ export function workspace(
       if (url.endsWith("/sendMessage")) {
         if (limited-- > 0) return Response.json({ ok: false, error_code: 429, parameters: { retry_after: 60 } });
         sent.push(body.text);
+        buttons.push(...(body.reply_markup?.inline_keyboard.flat() ?? []));
       }
       return Response.json({ ok: true, result: true });
     }
@@ -284,6 +287,7 @@ export function workspace(
     replies,
     classify,
     sent,
+    buttons,
     menus,
     /** 让接下来几次发送被 Telegram 限流。 */
     limit(times: number) {
@@ -300,6 +304,11 @@ export function workspace(
         update_id,
         message: { message_id: update_id, text, chat: { id: 7, type: "private" }, from: { id: 7, is_bot: false } },
       } as { update_id: number });
+    },
+    /** 在管理私聊里点一个按钮。 */
+    press(update_id: number, data: string) {
+      const message = { message_id: update_id, chat: { id: 7, type: "private" } };
+      updates.push({ update_id, callback_query: { id: "press" + update_id, data, from: { id: 7, is_bot: false }, message } } as { update_id: number });
     },
     updates,
     /** 已向 Telegram 取过几次消息。 */

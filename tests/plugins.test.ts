@@ -197,7 +197,7 @@ test("接得上 · 示例应用的每个成员都由宿主接通，宿主代码�
   await h.command("atlas", "pin 湖边");
   await c.until(() => assert.equal(c.count("outbox WHERE status='unread'"), 1));
   assert.match(await h.command("alwayson", "outbox"), /新地图.*画好了 湖边/);
-  await c.until(() => assert.match(c.sent.join("\n"), /画好了 湖边/));
+  await c.until(() => assert.match(c.sent.join("\n"), /📍 画好了 湖边/));
   assert.match(await h.command("alwayson", nextMail(c.db)), /画好了 湖边/);
   assert.equal(c.count("outbox WHERE status='unread'"), 0);
 

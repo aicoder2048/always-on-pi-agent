@@ -485,7 +485,7 @@ async function host(t: Parameters<typeof workspace>[0], mode: "on" | undefined, 
   t.after(() => process.chdir(formal));
   const c = workspace(t, { AOA_WORDS: "off", AOA_APP_BUILDER: mode, PATH: process.env.PATH, ...env }, {});
   const others = JSON.parse(readFileSync("apps/installed.json", "utf8")).filter(({ id }: { id: string }) => id !== "app_builder");
-  const entry = { id: "app_builder", enabled: false, allow: ["jobs", "mail", "deliver", "tools", "telegram"] };
+  const entry = { id: "app_builder", enabled: false, allow: ["jobs", "mail", "deliver", "tools", "telegram", "apps"] };
   writeFileSync("apps/installed.json", JSON.stringify([...others, entry]));
   for (const file of ["justfile", ".gitignore", "tests"]) cpSync(join(formal, file), file, { recursive: true });
   if (sample) cpSync(join(formal, "apps/sample_meds"), "apps/sample_meds", { recursive: true });
@@ -564,7 +564,7 @@ test("青鸟提的建议等用户决定，同意后才动手，不做的不再�
   await h.close();
 });
 
-test("在 Telegram 里看进度、决定建议，没做成也会收到通知，不能安装", async (t) => {
+test("在 Telegram 里看进度、决定建议，没做成也会收到通知", async (t) => {
   install(t);
   const menus: { command: string }[][] = [];
   const { c, h } = await host(t, "on", true, { AOA_TELEGRAM: "on", AOA_TELEGRAM_CHAT: "on", TELEGRAM_BOT_TOKEN: "123:stub" });
@@ -581,7 +581,7 @@ test("在 Telegram 里看进度、决定建议，没做成也会收到通知，�
     c.telegram(++update, text);
     await c.until(() => assert.match(c.sent.slice(from).join("\n"), reply));
   };
-  await say("/app_builder", /现在没有在做的应用[^]*安装要在电脑上做/);
+  await say("/app_builder", /现在没有在做的应用[^]*点卡片上的按钮就能装/);
   await say("/app_builder suggestions", /没有等你决定的建议/);
 
   // 新建议主动推过来，带 Telegram 能用的命令。
@@ -594,7 +594,8 @@ test("在 Telegram 里看进度、决定建议，没做成也会收到通知，�
   await say("/app_builder yes 1", /任务 #\d+/);
   await c.until(() => assert.match(c.sent.join("\n"), /没有做成 吃药提醒/), 2000);
   await say("/app_builder suggestions", /建议 1/);
-  await say("/app_builder install sample_meds", /用法/);
+  await say("/app_builder install", /用法/);
+  await say("/app_builder undo nobody", /没有能退回的/);
   await say("/app_builder change sample_meds", /用法/);
   await say("/app_builder change nobody 改一下", /没有安装应用 nobody/);
   await say("/app_builder change sample_meds 稍后提醒改成 20 分钟", /任务 #\d+.*原话/);
@@ -609,6 +610,21 @@ test("在 Telegram 里看进度、决定建议，没做成也会收到通知，�
     ["build_app", "change_app", "drop_suggestion", "memory_list", "memory_read", "suggest_change"],
   );
   assert.match(JSON.stringify(c.requests[1].messages.at(-1)), /任务 #\d+/);
+  await h.close();
+});
+
+test("聊天里提修改，做好后收到卡片，点更新就换上，全程不用终端", async (t) => {
+  install(t);
+  const { c, h } = await host(t, "on", true, { AOA_SAMPLE_MEDS: "on", AOA_TELEGRAM: "on", AOA_TELEGRAM_CHAT: "on", TELEGRAM_BOT_TOKEN: "123:stub" });
+  await c.until(() => assert.ok(c.menus.length));
+  const script = 'summary("提醒更清楚"); fs.writeFileSync("apps/sample_meds/index.ts", \'export const tasks = { remind: () => "请现在吃药" };\\nexport const summary = () => "新版";\\n\')';
+  c.replies.push({ tool: "change_app", args: { id: "sample_meds", change: "说清楚点", details: [script], constraints: [] } }, "交给后台了");
+  c.telegram(1, "把那个药的提醒说清楚点吧，看不明白");
+  await c.until(() => assert.match(c.sent.join("\n"), /吃药提醒（sample_meds）改好了[^]*提醒更清楚/), 2000);
+  assert.doesNotMatch(await h.command("sample_meds"), /新版/);
+  c.press(2, c.buttons.find(({ text }) => text.includes("更新"))!.callback_data!);
+  await c.until(() => assert.match(c.sent.join("\n"), /更新好了，现在就能用/), 1000);
+  assert.match(await h.command("sample_meds"), /新版/);
   await h.close();
 });
 

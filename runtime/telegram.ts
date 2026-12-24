@@ -11,6 +11,7 @@ import {
   type TelegramActionSpec,
 } from "../channels/telegram/index.ts";
 import type { App, AppApi } from "./capabilities.ts";
+import type { AppTelegramReply } from "./app-api.ts";
 import type { Host } from "./bridge.ts";
 import { transaction } from "./db.ts";
 import { inboxItem, inboxItems, type InboxItem } from "./inbox.ts";
@@ -19,6 +20,7 @@ import { groups, hostCommands, usageOf } from "./commands.ts";
 import { agentName } from "../core/config.ts";
 import { appName } from "./registry.ts";
 import {
+  appReply,
   decodeRichMessage,
   encodeRichMessage,
   TelegramActionRegistry,
@@ -121,7 +123,7 @@ export function addonReceiver(
     accept({ manager, text }) {
       if (!manager || (text !== name && !text.startsWith(name + " "))) return;
       const rest = text.slice(name.length).trim();
-      let runFn: ((args: string, api: AppApi) => string) | undefined;
+      let runFn: ((args: string, api: AppApi) => string | AppTelegramReply) | undefined;
       let args = rest;
       if (sortedDeclared) {
         for (const act of sortedDeclared) {
@@ -147,9 +149,11 @@ export function addonReceiver(
       if (!runFn) return;
       try {
         return transaction(db, () => {
-          const body = runFn!(args, api);
+          const result = runFn!(args, api);
+          const body = typeof result === "string" ? result : result?.text;
           if (typeof body !== "string" || !body.trim()) throw new Error("应用未提供 Telegram 文本回执。");
-          return { managed: true, kind: "receipt", job: null, body };
+          if (typeof result === "string") return { managed: true, kind: "receipt", job: null, body };
+          return { app: "core", managed: true, kind: "rich", job: null, body: encodeRichMessage(appReply(app.id, result)) };
         });
       } catch {
         return { managed: true, kind: "reply", job: null, body: name + " 执行失败，请在本机检查应用。" };

@@ -6,6 +6,7 @@ import type {
   TelegramInlineButton,
   TelegramMessagePayload,
 } from "../channels/telegram/index.ts";
+import type { AppTelegramReply } from "./app-api.ts";
 import { agentName } from "../core/config.ts";
 import { menu } from "./commands.ts";
 import { appName } from "./registry.ts";
@@ -128,6 +129,17 @@ export function resolveNavToken(
     .get(params.token, params.bot, params.chat, now);
   if (!row) return undefined;
   return { kind: String(row.kind), target: String(row.target) };
+}
+
+/** 应用回复里的按钮。Telegram 限定按钮数据最多 64 字节。 */
+export function appReply(app: string, { text, buttons = [] }: AppTelegramReply): TelegramMessagePayload {
+  if (!buttons.length) return { text };
+  const row = buttons.map(({ text, action, args = "" }) => {
+    const callback_data = `app:${app}.${action}:${args}`;
+    if (Buffer.byteLength(callback_data) > 64) throw new Error(`${app} 的按钮数据太长 ${action}`);
+    return { text, callback_data };
+  });
+  return { text, reply_markup: { inline_keyboard: [row] } };
 }
 
 const RICH_TEXT_SUFFIX = "\n…完整内容请到本机查看。";

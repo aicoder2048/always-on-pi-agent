@@ -29,7 +29,8 @@ import { appFlag, appName, installed, loadApp, reloadApp } from "./registry.ts";
 import { transaction, withOriginSession } from "./db.ts";
 import { complete, type Display, type Host } from "./bridge.ts";
 import { createIntentClassifier } from "./intent-classifier.ts";
-import { openSessionHost, wakesCard } from "./session-host.ts";
+import { openSessionHost, wakesCard, type SessionMail } from "./session-host.ts";
+import { appReply } from "./telegram-actions.ts";
 import { configureMorning, morningCard, morningTimerRow, readMorningState } from "./morning.ts";
 import { checkApp, jobLabel, openApp, type App } from "./capabilities.ts";
 import { callHistory, forgetJobDetails } from "./calls.ts";
@@ -475,6 +476,20 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     if (telegramConfig) started.channelReady?.(telegramConfig);
   }
 
+  /** 推到 Telegram 的输出由应用决定样子。应用出错时照原文推送。 */
+  function dressPush({ app, output }: { app: string; output: number }) {
+    const push = live.find(({ id }) => id === app)?.mail?.push;
+    if (!push) return;
+    try {
+      const mail = db
+        .prepare("SELECT o.app,o.id,o.job_id,o.kind,o.body,i.payload FROM outbox o JOIN inbox i ON o.job_id=i.id AND o.app=i.app WHERE o.app=? AND o.id=?")
+        .get(app, output) as SessionMail | undefined;
+      const reply = mail && push(mail);
+      return reply && appReply(app, reply);
+    } catch (error) {
+      report(error);
+    }
+  }
   function telegramApps() {
     const own = live.flatMap((app) => app.telegram ?? []);
     return {
@@ -539,6 +554,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
           ...telegramApps(),
           apps: entries.filter((e) => e.active && !failed.has(e.id)).map((e) => e.id),
           remote: host.remote,
+          dress: dressPush,
           warn: (text) => ctx.ui.notify(text, "warning"),
           onReady(config) {
             telegramConfig = config;
