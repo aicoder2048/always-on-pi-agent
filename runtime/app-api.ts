@@ -116,6 +116,8 @@ export type HostContext = {
   models: ModelRegistry;
   /** 主会话：归属、送入内容、未读和忙闲。能力 `sessions`。 */
   sessions: AppSessions;
+  /** 运行中安装、更新和卸载其他应用。能力 `apps`。 */
+  apps: AppInstaller;
   identityVersion: string;
   /** 日常按天，演示按分钟。 */
   unit: "day" | "minute";
@@ -131,6 +133,21 @@ export type HostContext = {
   hasWeb(): boolean;
   /** 测试替身，正式启动时没有。 */
   double?: unknown;
+};
+
+export type AppInstaller = {
+  /**
+   * 换掉一个应用，新版启动好才返回。`apply` 把文件改成新版，`undo` 改回去，两者都要能重复执行。
+   * 新版加载或启动失败时，宿主调用 `undo`，让旧版继续运行，再抛出原因。
+   * 返回应用现在是否在运行。停用的应用只改文件，不启动。
+   */
+  replace(id: string, change: AppChange): Promise<boolean>;
+};
+export type AppChange = {
+  apply(): void;
+  undo(): void;
+  /** 顺带启用或停用。省略时不变。 */
+  active?: boolean;
 };
 
 /** `start` 返回普通对象，成员不依赖 `this`。 */

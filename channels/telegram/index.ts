@@ -239,6 +239,8 @@ export type OpenTelegramOptions = {
   pushes?: readonly { app: string; title: string }[];
   /** 终端提示回调（不得包含 URL、token 或消息正文）。 */
   warn?: (message: string) => void;
+  /** 推送要换成的样子，例如加按钮。省略或返回 undefined 时照原文发。 */
+  dress?: (push: { app: string; output: number; text: string }) => TelegramMessagePayload | undefined;
   /** 重发时刷新或去掉已过期的按钮。 */
   refreshMarkup?: (input: {
     app: string;
@@ -329,6 +331,7 @@ export function openTelegram(
   let work: Promise<void> | undefined;
   let background: Promise<void> | undefined;
   let menuSynced = false;
+  let syncedMenu = "";
   let menuDue = 0;
   let menuWait = 60_000;
   const noticeApp = routes.has("core") ? "core" : (receivers[0]?.app ?? "");
@@ -347,17 +350,24 @@ export function openTelegram(
       WHERE bot=? AND state='sending' AND track_unknown=1 AND error_kind IS NULL
         AND kind!='notice' AND notice_for IS NULL`,
     ).run(Date.now(), bot);
-    const suppress = db.prepare(
+    for (const app of routes.keys()) suppressStale(app);
+    startPushes();
+  });
+
+  /** 刚接上的应用，以前没发出去的回复已经过时，不再发。 */
+  function suppressStale(app: string) {
+    db.prepare(
       `UPDATE telegram_events SET state='silent', body=''
       WHERE app=? AND bot=? AND job IS NULL AND kind NOT IN ('receipt','mail','notice','resend') AND state='pending'`,
-    );
-    for (const app of routes.keys()) suppress.run(app, bot);
+    ).run(app, bot);
+  }
+  function startPushes() {
     if (!options.pushes?.length) return;
     db.exec(`CREATE TABLE IF NOT EXISTS telegram_pushes(
       bot TEXT NOT NULL, app TEXT NOT NULL, cursor INTEGER NOT NULL, PRIMARY KEY(bot,app)
     )`);
     queuePushes(true);
-  });
+  }
 
   function eventState(kind: string): "silent" | "acked" | "pending" {
     if (!config.notify || kind === "deferred") return "silent";
@@ -597,9 +607,11 @@ export function openTelegram(
   async function syncMenu() {
     if (!config.notify || !options.menuCommands?.length || signal.aborted) return false;
     let retryAfter = 0;
+    const menu = JSON.stringify(options.menuCommands);
     try {
       const result = await api("setMyCommands", { commands: options.menuCommands });
       menuSynced = result.ok === true;
+      if (menuSynced) syncedMenu = menu;
       retryAfter = Number(result.parameters?.retry_after) || 0;
     } catch {
       menuSynced = false;
@@ -742,7 +754,8 @@ export function openTelegram(
     if (isResend && row.resend_of && !source) return false;
     let payload: TelegramMessagePayload | false | undefined;
     if (source && String(source.kind) === "mail") {
-      payload = { text: String(source.body) };
+      const text = String(source.body);
+      payload = options.dress?.({ app: String(source.app), output: Number(String(source.event).split(":").at(-1)), text }) ?? { text };
     } else if (isResend && (!source || String(source.kind) === "resend")) {
       try {
         payload = JSON.parse(String(row.body)) as TelegramMessagePayload;
@@ -1130,13 +1143,40 @@ export function openTelegram(
       .join(" · ");
   }
 
+  /**
+   * 换上新的接收器、推送清单和菜单，连接和发送队列不变。
+   * 调用前要停止轮询并等到 `quiet()`，否则正在处理的消息会一半用旧的、一半用新的。
+   */
+  function replace(next: Receiver[], changed: Pick<OpenTelegramOptions, "pushes" | "menuCommands">) {
+    if (new Set(next.map(({ app }) => app)).size !== next.length) throw new Error("Telegram 应用接收器重复。");
+    transaction(db, () => {
+      // 旧清单里的先排完，换上后新加入的只补推未读的，和刚连接时一样。
+      queuePushes();
+      options = { ...options, ...changed };
+      for (const { app } of next) if (!routes.has(app)) suppressStale(app);
+      startPushes();
+    });
+    routes.clear();
+    for (const receiver of next) routes.set(receiver.app, receiver);
+    const menu = JSON.stringify(options.menuCommands ?? []);
+    if (menu === syncedMenu) return;
+    menuSynced = false;
+    menuDue = 0;
+    menuWait = 60_000;
+  }
+
   return {
     poll,
     status,
     syncMenu,
     enqueueResends,
+    replace,
     async idle() {
       await work;
+    },
+    /** 收发和后台处理都停下。调用方先停止轮询。 */
+    async quiet() {
+      await Promise.all([work, background]);
     },
     async close() {
       controller.abort();

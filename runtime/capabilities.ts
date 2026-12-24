@@ -75,7 +75,7 @@ export function capabilities(db: DB, app: App, signal: AbortSignal) {
 
 /** 应用在 `start` 中拿到的宿主接口。需要能力的成员，未获准时一取就报错。 */
 function hostFor(db: DB, app: App, api: AppApi, signal: AbortSignal, context: Partial<HostContext>): AppHost {
-  const { models, sessions, ...open } = context;
+  const { models, sessions, apps, ...open } = context;
   function need(name: string) {
     if (!app.capabilities.includes(name)) throw new Error(app.id + " 未获准使用 " + name);
   }
@@ -102,6 +102,10 @@ function hostFor(db: DB, app: App, api: AppApi, signal: AbortSignal, context: Pa
     get sessions() {
       need("sessions");
       return sessions!;
+    },
+    get apps() {
+      need("apps");
+      return apps!;
     },
   });
 }
@@ -260,6 +264,10 @@ export function openApp(
         dispatch();
       }
       await Promise.all([polling, ...working.keys()]);
+    },
+    /** 等手上的任务和轮询做完。调用方先停止轮询，否则会一直有新的。 */
+    async idle() {
+      await Promise.allSettled([polling, ...working.keys()]);
     },
     async close() {
       await Promise.all([...working.keys(), polling?.catch(() => {}), own.close?.()]);

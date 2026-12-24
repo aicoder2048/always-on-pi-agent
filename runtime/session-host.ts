@@ -204,6 +204,19 @@ export async function openSessionHost(opts: HostOptions) {
   let live: readonly LiveApp[] = [];
   const appOf = (id: string) => live.find((app) => app.id === id);
   const mailApps = new Set<string>();
+  /** 停用的应用留下的会话，编号对应应用名。 */
+  const readOnly = new Map<number, string>();
+  /** 换上现在运行的应用。启动时一次，之后每次更换应用时再来。 */
+  function useApps(apps: readonly LiveApp[]) {
+    live = apps;
+    mailApps.clear();
+    for (const { id, capabilities, channels } of live)
+      if (capabilities?.includes("mail") && channels?.includes("tui")) mailApps.add(id);
+    readOnly.clear();
+    for (const { app, session_id } of db.prepare("SELECT app, session_id FROM sm_app_inputs").all())
+      if (!appOf(String(app)))
+        readOnly.set(Number(session_id), `${appName(String(app))} ${opts.absence?.(String(app)) ?? "已停用"} · 只读`);
+  }
   const runtime =
     opts.runtime ??
     (await createPiRuntime({
@@ -473,21 +486,11 @@ export async function openSessionHost(opts: HostOptions) {
     wake,
   });
   try {
-    live = opts.open?.(sessionsFor) ?? [];
+    useApps(opts.open?.(sessionsFor) ?? []);
   } catch (error) {
     await sm.close();
     throw error;
   }
-  for (const { id, capabilities, channels } of live)
-    if (capabilities?.includes("mail") && channels?.includes("tui")) mailApps.add(id);
-  /** 停用的应用留下的会话，编号对应应用名。 */
-  const readOnly = new Map(
-    db
-      .prepare("SELECT app, session_id FROM sm_app_inputs")
-      .all()
-      .filter((row) => !appOf(String(row.app)))
-      .map((row) => [Number(row.session_id), `${appName(String(row.app))} ${opts.absence?.(String(row.app)) ?? "已停用"} · 只读`]),
-  );
   function activity() {
     const { running, queued } = sm.snapshot();
     return { busy: !!(running || queued || target || opts.busy()) };
@@ -1096,6 +1099,7 @@ export async function openSessionHost(opts: HostOptions) {
     return { ok: true, message: "开始看了" };
   }
   return {
+    useApps,
     remote,
     wake,
     wakes: (limit = 10) => sm.wakes(limit),

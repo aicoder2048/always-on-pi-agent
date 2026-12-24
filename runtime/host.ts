@@ -1,6 +1,6 @@
 import { addonReceiver, connectTelegram } from "./telegram.ts";
 import { decide } from "./approvals.ts";
-import type { AppRuntime, AppSessions, HostContext, LiveApp } from "./app-api.ts";
+import type { AppChange, AppRuntime, AppSessions, HostContext, LiveApp } from "./app-api.ts";
 import { openIdentity } from "../core/identity.ts";
 import {
   goalsCommand,
@@ -25,7 +25,7 @@ import {
   suggestMemoryPaths,
   type MemoryLoadMode,
 } from "../core/memory.ts";
-import { appName, installed, loadApp } from "./registry.ts";
+import { appFlag, appName, installed, loadApp, reloadApp } from "./registry.ts";
 import { transaction, withOriginSession } from "./db.ts";
 import { complete, type Display, type Host } from "./bridge.ts";
 import { createIntentClassifier } from "./intent-classifier.ts";
@@ -94,8 +94,10 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
   const registered = new Set<string>();
   const commandRunners = new Map<string, (args: string) => Promise<void>>();
   const appActions = new Map<string, string[]>();
+  /** 属于应用的命令。Pi 的命令登记后撤不掉，卸载后仍在，执行时再看应用在不在。 */
+  const appCommands = new Set<string>();
   const completing: string[] = [];
-  const entries = installed();
+  let entries = installed();
   const modules = new Map<string, App>();
   /** 没能启动的应用和原因。它的数据保持原样，任务、审批和命令都暂不处理。 */
   const failed = new Map<string, string>();
@@ -110,6 +112,16 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     }
   }
   const running = new Map<string, ReturnType<typeof openApp>>();
+  /** 逐个停下应用用的开关。 */
+  const halts = new Map<string, AbortController>();
+  /** 正在更换的应用，不给它派新任务。 */
+  const paused = new Set<string>();
+  /** 更换应用时停止收发 Telegram。 */
+  let telegramHeld = false;
+  let telegramConfig: { tailscaleReports?: string } | undefined;
+  let sessionsOf: (app: string) => AppSessions;
+  /** 排队更换应用，一次一个。 */
+  let replacing: Promise<unknown> = Promise.resolve();
   /** 启动失败的应用正在进行的收尾，退出时等它们结束。 */
   const leaving: Promise<void>[] = [];
   let ready = false;
@@ -292,8 +304,8 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     }
   }
   function poll() {
-    for (const app of running.values()) app.poll().catch(report);
-    telegram?.poll();
+    for (const [id, app] of running) if (!paused.has(id)) app.poll().catch(report);
+    if (!telegramHeld) telegram?.poll();
     try {
       host.reportFinishedJobs();
       host.runMorningCheck();
@@ -304,50 +316,179 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     }
   }
 
-  /** 按安装顺序逐个启动，每个应用一个事务。出错的应用撤回全部登记，不影响其他应用。 */
+  /** 启动一个应用，用一个事务。出错时撤回它的全部登记再抛出，不影响其他应用。 */
+  function openOne(app: App) {
+    const halt = new AbortController();
+    stop.signal.addEventListener("abort", () => halt.abort(), { once: true, signal: halt.signal });
+    const context: Partial<HostContext> = {
+      models: ctx.modelRegistry,
+      sessions: sessionsOf(app.id),
+      apps: { replace: (id, change) => replaceApp(app.id, id, change) },
+      identityVersion: workspace.identity.version,
+      unit,
+      tui: ctx.mode === "tui",
+      show,
+      report,
+      notify: (message, level = "info") => ctx.ui.notify(message, level),
+      channelStatus: () => telegram?.status() ?? "Telegram 已关闭",
+      hasWeb: () => !!page(app.id),
+      double: doubles[app.id],
+    };
+    let own: AppRuntime | undefined;
+    try {
+      checkApp(app);
+      const taken = new Set([...running.values()].flatMap(({ toolUses = {} }) => Object.keys(toolUses)));
+      const clash = Object.keys(app.tools ?? {}).find((name) => taken.has(name));
+      if (clash) throw new Error("工具重复 " + clash);
+      const started = transaction(db, () => {
+        const started = openApp(db, app, halt.signal, context, (result) => (own = result));
+        probe(started);
+        return started;
+      });
+      running.set(app.id, started);
+      halts.set(app.id, halt);
+      return started;
+    } catch (error) {
+      halt.abort();
+      forgetGoalApp(db, app.id);
+      forgetJobDetails(db, app.id);
+      leaving.push((async () => void (await own?.close?.()))().catch(report));
+      throw error;
+    }
+  }
+  /** 按安装顺序逐个启动。 */
   function startApps(sessions: (app: string) => AppSessions) {
-    const tools = new Set<string>();
+    sessionsOf = sessions;
     for (const app of modules.values()) {
       if (failed.has(app.id)) continue;
-      const halt = new AbortController();
-      stop.signal.addEventListener("abort", () => halt.abort(), { once: true });
-      const context: Partial<HostContext> = {
-        models: ctx.modelRegistry,
-        sessions: sessions(app.id),
-        identityVersion: workspace.identity.version,
-        unit,
-        tui: ctx.mode === "tui",
-        show,
-        report,
-        notify: (message, level = "info") => ctx.ui.notify(message, level),
-        channelStatus: () => telegram?.status() ?? "Telegram 已关闭",
-        hasWeb: () => !!page(app.id),
-        double: doubles[app.id],
-      };
-      let own: AppRuntime | undefined;
       try {
-        checkApp(app);
-        const names = Object.keys(app.tools ?? {});
-        const clash = names.find((name) => tools.has(name));
-        if (clash) throw new Error("工具重复 " + clash);
-        const started = transaction(db, () => {
-          const started = openApp(db, app, halt.signal, context, (result) => (own = result));
-          probe(started);
-          return started;
-        });
-        running.set(app.id, started);
-        for (const name of names) tools.add(name);
+        openOne(app);
       } catch (error) {
-        halt.abort();
-        forgetGoalApp(db, app.id);
-        forgetJobDetails(db, app.id);
         fail(app.id, error);
-        leaving.push((async () => void (await own?.close?.()))().catch(report));
       }
     }
     for (const id of failed.keys()) ctx.ui.notify(failure(id), "error");
     live = [...running.values()];
     return live;
+  }
+  /** 停下一个应用并撤掉它的登记，数据不动。 */
+  async function closeOne(id: string) {
+    const app = running.get(id);
+    running.delete(id);
+    live = live.filter((item) => item.id !== id);
+    host.useApps(live);
+    pages.delete(id);
+    halts.get(id)?.abort();
+    halts.delete(id);
+    forgetGoalApp(db, id);
+    forgetJobDetails(db, id);
+    await app?.close().catch(report);
+  }
+
+  /** 更换应用的唯一入口。`by` 是发起的应用，它不能换自己，否则会一直等自己做完。 */
+  function replaceApp(by: string, id: string, change: AppChange) {
+    if (by === id) throw new Error(id + " 不能更换自己");
+    const result = replacing.then(() => swap(id, change));
+    replacing = result.catch(() => {});
+    return result;
+  }
+  async function swap(id: string, { apply, undo, active }: AppChange): Promise<boolean> {
+    const flag = appFlag(id);
+    const before = { module: running.has(id) ? modules.get(id) : undefined, flag: process.env[flag], failure: failed.get(id) };
+    const restore = () => {
+      undo();
+      if (before.flag === undefined) delete process.env[flag];
+      else process.env[flag] = before.flag;
+    };
+    paused.add(id);
+    try {
+      await calm(id);
+      telegramHeld = true;
+      await telegram?.quiet();
+      stop.signal.throwIfAborted();
+      let next: App | undefined;
+      try {
+        apply();
+        if (active !== undefined) process.env[flag] = active ? "on" : "off";
+        // 旧版还开着。新代码加载不了，就当什么都没发生。
+        next = await reloadApp(id);
+        if (next && registered.has(id) && !appCommands.has(id)) throw new Error("命令重复 /aoa:" + id);
+        if (next) checkApp(next);
+      } catch (error) {
+        restore();
+        throw error;
+      }
+      stop.signal.throwIfAborted();
+      await closeOne(id);
+      stop.signal.throwIfAborted();
+      try {
+        use(id, next);
+      } catch (error) {
+        await closeOne(id);
+        restore();
+        try {
+          use(id, before.module);
+          if (before.failure !== undefined) failed.set(id, before.failure);
+        } catch (again) {
+          fail(id, again);
+          throw new Error(`${(error as Error).message}。换回旧版也没成功，${failure(id)}`, { cause: again });
+        }
+        throw error;
+      }
+      return !!next;
+    } finally {
+      paused.delete(id);
+      telegramHeld = false;
+      if (ready) paint();
+    }
+  }
+  /** 等应用手上的事做完。 */
+  async function calm(id: string) {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${appName(id)} 还有任务没做完，这次没有更换。`)), 10 * 60_000);
+      stop.signal.addEventListener("abort", () => reject(stop.signal.reason), { once: true });
+    });
+    try {
+      await Promise.race([running.get(id)?.idle(), late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  /** 启动这个版本，再让各处改用现在的应用清单。没有传入版本就是卸载或停用。 */
+  function use(id: string, app: App | undefined) {
+    entries = installed();
+    failed.delete(id);
+    if (app) modules.set(id, app);
+    else {
+      modules.delete(id);
+      appActions.delete(id);
+      if (completing.includes(id)) completing.splice(completing.indexOf(id), 1);
+    }
+    const started = app && openOne(app);
+    live = entries.flatMap(({ id }) => running.get(id) ?? []);
+    host.useApps(live);
+    telegram?.replace(telegramApps());
+    if (!started) return;
+    if (started.web && ctx.mode === "tui" && process.env.AOA_WEB !== "off") pages.set(id, started.web);
+    appCommand(id);
+    if (telegramConfig) started.channelReady?.(telegramConfig);
+  }
+
+  function telegramApps() {
+    const own = live.flatMap((app) => app.telegram ?? []);
+    return {
+      receivers: [...running.values()].flatMap(
+        (app) => app.telegram ?? addonReceiver(db, modules.get(app.id)!, app.api, own) ?? [],
+      ),
+      pushes: [
+        { app: "core", title: agentName },
+        ...live
+          .filter(({ capabilities = [], channels = [] }) =>
+            channels.includes("telegram") && ["deliver", "telegram"].every((name) => capabilities.includes(name)))
+          .map(({ id }) => ({ app: id, title: appName(id) })),
+      ],
+    };
   }
 
   /** 首屏马上要读这些，读不出来就算没启动成功。 */
@@ -361,7 +502,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
   /** 会话先停，应用再收尾，不会有运行中的对话继续派单。一个关不掉不影响其他。 */
   async function closeApps() {
     const [session] = await Promise.allSettled([host?.close()]);
-    const apps = await Promise.allSettled([...Array.from(running.values(), async (app) => app.close()), ...leaving]);
+    const apps = await Promise.allSettled([...Array.from(running.values(), async (app) => app.close()), replacing, ...leaving]);
     const failure = [session, ...apps].find((result) => result.status === "rejected");
     if (failure) throw failure.reason;
   }
@@ -394,24 +535,13 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         memoryTools: true,
       });
       if (options.telegram !== false) {
-        const own = live.flatMap((app) => app.telegram ?? []);
-        const receivers = [...running.values()].flatMap(
-          (app) => app.telegram ?? addonReceiver(db, modules.get(app.id)!, app.api, own) ?? [],
-        );
-        const pushes = [
-          { app: "core", title: agentName },
-          ...live
-            .filter(({ capabilities = [], channels = [] }) =>
-              channels.includes("telegram") && ["deliver", "telegram"].every((name) => capabilities.includes(name)))
-            .map(({ id }) => ({ app: id, title: appName(id) })),
-        ];
         telegram = connectTelegram(db, {
-          receivers,
-          pushes,
+          ...telegramApps(),
           apps: entries.filter((e) => e.active && !failed.has(e.id)).map((e) => e.id),
           remote: host.remote,
           warn: (text) => ctx.ui.notify(text, "warning"),
           onReady(config) {
+            telegramConfig = config;
             each((app) => app.channelReady?.(config));
           },
           stop: stopJob,
@@ -526,7 +656,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
   });
 
   function command(name: string, ...[description, run, getArgumentCompletions]: CommandSpec) {
-    if (registered.has(name)) throw new Error("命令重复 /aoa:" + name);
+    if (registered.has(name) && !appCommands.has(name)) throw new Error("命令重复 /aoa:" + name);
     registered.add(name);
     const handler = async (args: string) => {
       if (!ready) return;
@@ -1008,24 +1138,28 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     const app = running.get(id);
     return ["", "任务号", ...(page(id) ? ["open"] : []), ...appVerbs(id).map(([name]) => name), ...(app?.usage ?? [])];
   }
-  /** 每个应用只有一个入口 `/aoa:<标识>`。不带参数看概况，`open` 打开网页，任务号打开结果。 */
-  function appCommand({ id, channels, commands = {} }: App) {
-    if (!channels.includes("tui")) return;
-    const verbs = appVerbs(id);
-    const [verb] = verbs[0] ?? [];
+  /**
+   * 每个应用只有一个入口 `/aoa:<标识>`。不带参数看概况，`open` 打开网页，任务号打开结果。
+   * 运行中会换版本，所以执行时才去取现在的应用。
+   */
+  function appCommand(id: string) {
+    const module = modules.get(id);
+    if (module && !module.channels.includes("tui")) return;
+    const late = ready && !appCommands.has(id);
     command(
       id,
-      `[应用] ${appName(id)}`,
+      module ? `[应用] ${appName(id)}` : "[应用] 启动失败，查看原因",
       (args) => {
         if (failed.has(id)) return failure(id);
-        const app = running.get(id)!;
-        if (commands[id]) return app.run(id, args);
+        const app = running.get(id);
+        if (!app) return paused.has(id) ? `${appName(id)} 正在更换版本，请稍后再试。` : `${appName(id)} 没有启用，数据保留。`;
+        if (modules.get(id)?.commands?.[id]) return app.run(id, args);
         if (args === "open") return openWeb(id);
         const job = taskNumber(args);
         if (job) return openJob(job);
         if (args) {
           const [name] = args.split(/\s+/, 1);
-          if (verbs.some(([own]) => own === name)) return app.run(name, args.slice(name.length).trim());
+          if (appVerbs(id).some(([own]) => own === name)) return app.run(name, args.slice(name.length).trim());
           return app.command?.(args) ?? "用法 " + appUsage(id).map((text) => `/aoa:${id} ${text}`.trim()).join(" · ");
         }
         const summary = app.summary();
@@ -1033,23 +1167,25 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         return typeof view === "string" ? appStatsCard(id, view, !!page(id)) : view;
       },
       (prefix) => {
-        if (commands[id]) return null;
+        if (modules.get(id)?.commands?.[id]) return null;
         const own = (running.get(id)?.usage ?? []).filter((text) => /^[a-z]/.test(text));
         return complete(
-          [...(page(id) ? ["open"] : []), ...verbs.map(([name]) => name), ...own.map((text) => text.replace(/\s.*/, " "))],
+          [...(page(id) ? ["open"] : []), ...appVerbs(id).map(([name]) => name), ...own.map((text) => text.replace(/\s.*/, " "))],
           prefix,
         );
       },
     );
-    if (!commands[id]) completing.push(id);
+    appCommands.add(id);
+    // Pi 只在启动时收集一次补全，套一层空的让它重新收集。
+    if (late) ctx.ui.addAutocompleteProvider?.((current) => current);
+    if (!module) return;
+    if (!module.commands?.[id] && !completing.includes(id)) completing.push(id);
+    const [verb] = appVerbs(id)[0] ?? [];
     appActions.set(id, ["/aoa:" + id, ...(verb ? [`/aoa:${id} ${verb}`] : [])]);
   }
   for (const { id, active } of entries) {
-    const app = modules.get(id);
     // Pi 的命令登记后撤不掉，先查应用标识是否与宿主命令重名。
-    const clash = registered.has(id);
-    if (clash) fail(id, "命令重复 /aoa:" + id);
-    else if (app) appCommand(app);
-    else if (active) command(id, "[应用] 启动失败，查看原因", () => failure(id));
+    if (registered.has(id)) fail(id, "命令重复 /aoa:" + id);
+    else if (modules.has(id) || active) appCommand(id);
   }
 }

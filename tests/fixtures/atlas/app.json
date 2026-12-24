@@ -2,7 +2,7 @@
   "id": "atlas",
   "name": "地图册",
   "version": 1,
-  "capabilities": ["database", "deliver", "files", "goals", "jobs", "mail", "model", "sessions", "storage", "telegram", "tools", "web"],
+  "capabilities": ["apps", "database", "deliver", "files", "goals", "jobs", "mail", "model", "sessions", "storage", "telegram", "tools", "web"],
   "channels": ["tui", "web", "telegram"],
   "remoteTools": ["draw_map"]
 }

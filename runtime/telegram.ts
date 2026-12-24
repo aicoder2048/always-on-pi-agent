@@ -5,6 +5,7 @@ import {
   openTelegram,
   type AcceptReply,
   type NLRule,
+  type OpenTelegramOptions,
   type Receiver,
   type ResendResult,
   type TelegramActionSpec,
@@ -247,6 +248,8 @@ export type ConnectTelegramOptions = {
   classifier?: IntentClassifier;
   confirmMode?: "smart" | "always";
   now?: () => number;
+  /** 推送要换成的样子，例如加按钮。 */
+  dress?: OpenTelegramOptions["dress"];
   /** 停止一项任务，返回回执。 */
   stop?: (job: number) => string;
 };
@@ -476,7 +479,7 @@ export function connectTelegram(
   options: ConnectTelegramOptions,
   env: NodeJS.ProcessEnv = process.env,
 ) {
-  const { receivers, remote, warn } = options;
+  const { remote, warn } = options;
   const disabled = (message: string) => ({
     status: () => message,
     poll() {},
@@ -485,6 +488,8 @@ export function connectTelegram(
     },
     async close() {},
     async idle() {},
+    async quiet() {},
+    replace(_: Pick<ConnectTelegramOptions, "receivers" | "pushes">) {},
   });
   if (env.AOA_TELEGRAM === "off") return disabled("Telegram 已关闭");
   const retired = [
@@ -508,32 +513,37 @@ export function connectTelegram(
       env.AOA_TELEGRAM_CHAT === "on" || (env.AOA_TELEGRAM_CHAT !== "off" && config.chat !== false);
     const chat = chatEnabled ? remote : undefined;
     let resendImpl: ((chat: string, limit?: number, key?: string) => ResendResult) | undefined;
-    const { receiver, registry } = buildCoreHostReceiver(
-      db,
-      options,
-      receivers,
-      chat,
-      config.tailscaleReports && "https://" + config.tailscaleReports,
-      (targetChat, limit, key) =>
-        resendImpl ? resendImpl(targetChat, limit, key) : { resent: 0, message: "没有需要重发的回复" },
-    );
-    for (const { app, command } of registry.strayMenus())
-      warn(`/${command} 没有放进 Telegram 菜单。每个应用只有一个入口，请改成 /${app} 后面的参数。`);
-    const { pushes = [] } = options;
-    const silent = pushes
-      .filter(({ app }) => app !== receiver.app && !receivers.some((r) => r.app === app))
-      .map(({ app }): Receiver => ({
-        app,
-        accept: () => undefined,
-        finished: () => false,
-        scheduled: () => [],
-        message: () => false,
-      }));
-    const channel = openTelegram(db, config, [receiver, ...receivers, ...silent], {
-      pushes,
+    /** 由应用清单得出接收器、推送和菜单。换应用时重算一次。 */
+    function assemble({ receivers, pushes = [] }: Pick<ConnectTelegramOptions, "receivers" | "pushes">) {
+      const { receiver, registry } = buildCoreHostReceiver(
+        db,
+        { ...options, receivers, pushes },
+        receivers,
+        chat,
+        config.tailscaleReports && "https://" + config.tailscaleReports,
+        (targetChat, limit, key) =>
+          resendImpl ? resendImpl(targetChat, limit, key) : { resent: 0, message: "没有需要重发的回复" },
+      );
+      for (const { app, command } of registry.strayMenus())
+        warn(`/${command} 没有放进 Telegram 菜单。每个应用只有一个入口，请改成 /${app} 后面的参数。`);
+      const silent = pushes
+        .filter(({ app }) => app !== receiver.app && !receivers.some((r) => r.app === app))
+        .map(({ app }): Receiver => ({
+          app,
+          accept: () => undefined,
+          finished: () => false,
+          scheduled: () => [],
+          message: () => false,
+        }));
+      return { receivers: [receiver, ...receivers, ...silent], pushes, menuCommands: registry.menuCommands() };
+    }
+    const first = assemble(options);
+    const channel = openTelegram(db, config, first.receivers, {
+      pushes: first.pushes,
       warn,
+      dress: options.dress,
       syncMenu: env.AOA_TELEGRAM_MENU !== "off",
-      menuCommands: registry.menuCommands(),
+      menuCommands: first.menuCommands,
       refreshMarkup: ({ kind, payload }) => {
         if (kind !== "rich" || !payload.reply_markup) return payload;
         const rows = payload.reply_markup.inline_keyboard
@@ -558,7 +568,15 @@ export function connectTelegram(
       chat && config.notify && (config.interestChatId || config.chatIds.length === 1)
         ? "管理私聊已开启"
         : "宿主命令";
-    return { ...channel, status: () => channel.status() + " · " + scope };
+    return {
+      ...channel,
+      status: () => channel.status() + " · " + scope,
+      /** 换上新的应用清单。先停止轮询并等到 `quiet()`。 */
+      replace(apps: Pick<ConnectTelegramOptions, "receivers" | "pushes">) {
+        const next = assemble(apps);
+        channel.replace(next.receivers, next);
+      },
+    };
   } catch {
     const error = "Telegram 未启动，请检查渠道配置文件、白名单及凭据。";
     warn(error);

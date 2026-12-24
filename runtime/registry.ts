@@ -1,23 +1,26 @@
 import { existsSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
+import { createRequire, registerHooks } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import type { AppManifest, AppModule } from "./app-api.ts";
 
 const requireModule = createRequire(import.meta.url);
 type Installed = { id: string; enabled: boolean; allow: string[] };
-const installations: Installed[] = JSON.parse(
-  readFileSync(new URL("../apps/installed.json", import.meta.url), "utf8"),
-);
+
+export const appFlag = (id: string) => "AOA_" + id.toUpperCase();
 
 export function configured(entry: Installed) {
-  const flag = "AOA_" + entry.id.toUpperCase();
+  const flag = appFlag(entry.id);
   const mode = process.env[flag] || (entry.enabled ? "on" : "off");
   if (!["on", "off"].includes(mode)) throw new Error(flag + " 只能设置为 on 或 off。");
   return mode === "on";
 }
 
+/** 每次重新读清单，运行中装上的应用也在里面。 */
 export function installed() {
+  const installations: Installed[] = JSON.parse(
+    readFileSync(new URL("../apps/installed.json", import.meta.url), "utf8"),
+  );
   const ids = new Set<string>();
   return installations.map((entry) => {
     if (!/^[a-z][a-z0-9_]*$/.test(entry.id) || ids.has(entry.id))
@@ -65,14 +68,49 @@ export function appName(id: string) {
 
 /** 先核对清单和准许的能力，再执行应用代码。停用或未安装时返回空。 */
 export function loadApp(id: string): AppModule | undefined {
+  const found = approved(id);
+  return found && verified(found.manifest, requireModule(found.path));
+}
+
+function approved(id: string) {
   const entry = installed().find((entry) => entry.id === id && entry.active);
   if (!entry) return;
   const manifest = readManifest(id);
   for (const capability of manifest.capabilities)
     if (!entry.allow.includes(capability)) throw new Error(id + " 未获准使用 " + capability);
-  const code = requireModule(entry.path);
+  return { path: entry.path, manifest };
+}
+
+function verified(manifest: AppManifest, code: Record<string, unknown>): AppModule {
   for (const [key, value] of Object.entries(manifest))
     if (key in code && !isDeepStrictEqual(code[key], value))
-      throw new Error(`${id} 代码里的 ${key} 与 app.json 不符`);
+      throw new Error(`${manifest.id} 代码里的 ${key} 与 app.json 不符`);
   return { ...code, ...manifest };
+}
+
+const appsRoot = new URL("../apps/", import.meta.url).href;
+/** 运行中重新加载过的应用，值是第几次。 */
+const generations = new Map<string, number>();
+let hooked = false;
+
+/**
+ * 运行中重新加载应用代码。Node 不会重读加载过的模块，所以给这个应用目录里的模块加上版本号。
+ * 路径不变，宿主的模块仍是同一份。只对 `import()` 有效，`require` 会丢掉版本号。
+ */
+export async function reloadApp(id: string): Promise<AppModule | undefined> {
+  const found = approved(id);
+  if (!found) return;
+  if (!hooked) {
+    hooked = true;
+    registerHooks({
+      resolve(specifier, context, next) {
+        const result = next(specifier, context);
+        if (!result.url.startsWith(appsRoot)) return result;
+        const generation = generations.get(result.url.slice(appsRoot.length).split("/", 1)[0]);
+        return generation ? { ...result, url: result.url.split("?", 1)[0] + "?v=" + generation } : result;
+      },
+    });
+  }
+  generations.set(id, (generations.get(id) ?? 0) + 1);
+  return verified(found.manifest, await import(pathToFileURL(found.path).href));
 }

@@ -217,6 +217,8 @@ test("接得上 · 示例应用的每个成员都由宿主接通，宿主代码�
     (90,'atlas','draw','{}','waiting','{"tool":"burn","input":{}}',1,1),
     (91,'atlas','draw','{}','unknown',NULL,1,1)`);
   assert.match(await h.command("atlas", "湖边"), /打算画 湖边/);
+  assert.match(await h.command("atlas", "重画图例"), /在换了/);
+  await c.until(() => assert.equal(stored("applied"), "1"));
   assert.match(await h.command("atlas", "!"), /用法.*\/aoa:atlas 湖边/);
   assert.match(await h.command("alwayson", "inbox stop 90"), /地图 #90 停笔/);
   assert.match(await h.command("alwayson", "inbox deny 90"), /地图 #90 不画/);

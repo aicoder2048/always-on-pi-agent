@@ -27,10 +27,11 @@ export function preflight() {
 }
 
 export function start(host: AppHost): AppRuntime {
-  const { api, db, signal, models, sessions, identityVersion, unit, tui, show, report, notify, channelStatus, hasWeb, double } = host;
+  const { api, db, signal, models, sessions, apps, identityVersion, unit, tui, show, report, notify, channelStatus, hasWeb, double } = host;
   const count = (key: string) => api.put(key, String(Number(api.get(key) ?? 0) + 1));
   signal.addEventListener("abort", () => show("地图册收到退出信号"), { once: true });
   api.put("environment", [db.app, identityVersion.length > 0, unit, tui, double ?? "正式"].join(" "));
+  const redraw = () => apps.replace("legend", { active: false, apply: () => count("applied"), undo: () => count("undone") });
   let polls = 0;
 
   const card = ({ body }: SessionMail) => ({ title: "新地图", rows: [{ text: body }] });
@@ -87,7 +88,7 @@ export function start(host: AppHost): AppRuntime {
       },
     },
     usage: ["湖边"],
-    command: (args) => (args.startsWith("!") ? undefined : `打算画 ${args}`),
+    command: (args) => args === "重画图例" ? (void redraw(), "在换了") : (args.startsWith("!") ? undefined : `打算画 ${args}`),
     stop: (job) => `地图 #${job} 停笔`,
     resolve(job) {
       count("resolved");
