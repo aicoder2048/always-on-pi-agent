@@ -751,12 +751,6 @@ export async function openSessionHost(opts: HostOptions) {
     const dateKey = run.date;
     const isManual = run.trigger === "manual";
     const runNow = now();
-    if (!isManual && dateKey !== localDateKey(runNow)) {
-      markMorningRunSettled(db, runKey);
-      if (outcome.runId) sm.noteWake(outcome.runId, "已过期");
-      return;
-    }
-
     if (run.action === "notify" && run.body) {
       const body = run.body;
       transaction(db, () => {

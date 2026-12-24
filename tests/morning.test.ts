@@ -1022,3 +1022,33 @@ test("设为 12:00 和 23:59 也有时间可以运行，其他时间的期限不
   assert.equal(shouldRunMorning(db, dec(25, 0)), "wait");
   db.close();
 });
+
+test("零点前开始、零点后结束的检查照常送达，第二天的检查也照常运行", async (t) => {
+  let clock = dec(24, 23, 58, 30);
+  const c = await setupMorningHost(t, { now: () => clock });
+  configureMorning(c.db, "on", dec(24, 7));
+  configureMorning(c.db, "23:58", dec(24, 7));
+  const report = (body: string) =>
+    fauxAssistantMessage(fauxToolCall("morning_report", { action: "notify", body }, { id: "r" }), { stopReason: "toolUse" });
+  c.responseHandlers(
+    () => {
+      clock = dec(25, 0, 0, 20);
+      return report("昨晚的提醒");
+    },
+    () => fauxAssistantMessage("done"),
+  );
+  assert.equal(c.host.runMorningCheck(), true);
+  await c.idle();
+  const bodies = () => c.db.prepare("SELECT body FROM outbox WHERE kind='morning' ORDER BY id").all().map((r) => r.body);
+  assert.deepEqual(bodies(), ["昨晚的提醒"]);
+  assert.equal(readMorningState(c.db).lastDate, "2026-12-24");
+  assert.equal(readMorningState(c.db).lastResult, "notified");
+  assert.equal(c.host.runMorningCheck(), false);
+
+  clock = dec(25, 23, 58, 5);
+  c.responses(report("今晚的提醒"), fauxAssistantMessage("done"));
+  assert.equal(c.host.runMorningCheck(), true);
+  await c.idle();
+  assert.deepEqual(bodies(), ["昨晚的提醒", "今晚的提醒"]);
+  assert.equal(readMorningState(c.db).lastDate, "2026-12-25");
+});
