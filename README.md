@@ -8,7 +8,7 @@
 
 **V2.1.3 至 V2.1.5**　[极简验收](docs/v2.1.5-quickstart.md) · [交互设计](docs/architecture/v2.1.3-v2.1.5-interaction-plan.md)。运行 `just verify-v215` 离线验证独立控制台、跨端答题和并行调研。
 
-**归雁**　双均线看盘，默认停用，用 `just apps add wildgoose` 开启。在 Telegram 发 `/wildgoose` 看自选股，发 `/wildgoose NVDA` 看一只股票的趋势、打法和关键价位。需要 uv。[使用指南](apps/wildgoose/README.md)
+**归雁**　双均线看盘，默认停用，用 `just apps add wildgoose` 开启。在 Telegram 发 `/wildgoose` 看自选股，发 `/wildgoose NVDA` 看一只股票的趋势、打法和关键价位。需要 uv。电脑上用 `just wildgoose` 打开网页工作台，看 K 线图、回测和练习，需要 bun。[使用指南](apps/wildgoose/README.md)
 
 **应用解耦**　青鸟不认识任何一个应用，Words、News 和第三方应用走同一份契约。[接入应用](apps/README.md) · [设计与结果](docs/specs/app-decoupling.md)。运行 `just verify-plugins` 离线验证移走、停用、越权和旧库升级。应用没通过自己的启动前检查时，青鸟照常启动，用 `/aoa:help` 或 `/aoa:<应用>` 看原因。
 

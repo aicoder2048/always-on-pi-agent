@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>什么叫排列</title>
+<link rel="stylesheet" href="glossary.css">
+<style>
+.wrap>*{min-width:0}
+.axis{stroke:var(--line);stroke-width:2}
+.mad{fill:var(--ma)} .emd{fill:var(--panel);stroke:var(--ema);stroke-width:2.2}
+.lead{fill:none;stroke:var(--muted);stroke-width:1;opacity:.6}
+.bl{fill:var(--ink);font-weight:700;font-size:15px}
+.cl{fill:var(--close);font:600 13px var(--font)}
+.vd{fill:var(--ink);font:700 14px var(--font)}
+.txt{display:grid;gap:8px;font-size:14px;color:var(--muted)} .txt p{margin:0} .txt b{color:var(--ink)}
+.txt ul{margin:0;padding-left:18px;display:grid;gap:6px}
+.num{font-family:var(--mono);color:var(--ink)}
+.fl-q{fill:var(--panel);stroke:var(--muted);stroke-width:1.2}
+.fl-r{fill:var(--bg);stroke:var(--ma);stroke-width:1.6}
+.fl-dim{fill:var(--panel);stroke:var(--line);stroke-width:1.2;stroke-dasharray:5 4}
+.fl-qt{fill:var(--ink);font:600 14px var(--font)} .fl-qs{fill:var(--muted);font-size:13px}
+.fl-rt{fill:var(--ink);font:700 15px var(--font)} .fl-rs{fill:var(--muted);font-size:13px}
+.fl-arr{stroke:var(--muted);stroke-width:1.5} .fl-headp{fill:var(--muted)}
+.fl-yes{fill:var(--ink);font:600 13px var(--font)}
+.fl-hot{stroke:var(--close);stroke-width:2.5} .fl-hotp{fill:var(--close)} .fl-ans{fill:var(--close);font:600 13px var(--font)}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="crumb" aria-label="导航"><a href="index.html">← 概念图解目录</a><span>线和线的关系</span></nav>
+  <header style="display:grid;gap:8px">
+    <h1>什么叫排列</h1>
+    <p class="lede">排列看 <b>6 条线谁在上、谁在下</b>。20 在上、60 在中、120 在下是多头，反过来是空头，其余是混乱。<b>MA、EMA 分开判</b>，所以有"MA 空头 · EMA 混乱"这种读数。</p>
+  </header>
+
+  <section class="panel">
+    <h2>价位梯子（前两列示意，第三列是真实读数）</h2>
+    <div class="chart">
+      <svg viewBox="0 0 930 400" role="img" aria-label="三根竖着的价格轴：多头时从上到下是 20、60、120；空头时反过来；QQQ 2026-11-20 的 MA 是 120 在最上、20 在最下，为空头，EMA 是 60 略高于 120，为混乱">
+<!--SVG-->
+<text class="bl" x="150" y="34" text-anchor="middle">多头排列</text>
+<line class="axis" x1="150" x2="150" y1="60" y2="340"/>
+<text class="note" x="150" y="54" text-anchor="middle">高</text><text class="note" x="150" y="356" text-anchor="middle">低</text>
+<line class="close-tick" x1="120" x2="180" y1="102.5" y2="102.5"/>
+<circle class="mad" cx="138" cy="156.7" r="6"/><path class="lead" d="M130,156.7 L116,156.7 H110"/><text class="lbl ma-l" x="106" y="160.7" text-anchor="end">MA20</text>
+<circle class="mad" cx="138" cy="221.7" r="6"/><path class="lead" d="M130,221.7 L116,221.7 H110"/><text class="lbl ma-l" x="106" y="225.7" text-anchor="end">MA60</text>
+<circle class="mad" cx="138" cy="286.7" r="6"/><path class="lead" d="M130,286.7 L116,286.7 H110"/><text class="lbl ma-l" x="106" y="290.7" text-anchor="end">MA120</text>
+<circle class="emd" cx="162" cy="143.7" r="5.5"/><path class="lead" d="M170,143.7 L184,143.7 H190"/><text class="lbl ema-l" x="194" y="147.7">EMA20</text>
+<circle class="emd" cx="162" cy="208.7" r="5.5"/><path class="lead" d="M170,208.7 L184,208.7 H190"/><text class="lbl ema-l" x="194" y="212.7">EMA60</text>
+<circle class="emd" cx="162" cy="273.7" r="5.5"/><path class="lead" d="M170,273.7 L184,273.7 H190"/><text class="lbl ema-l" x="194" y="277.7">EMA120</text>
+<text class="cl" x="184" y="106.5">收盘</text>
+<text class="vd" x="150" y="382" text-anchor="middle">MA 多头 · EMA 多头</text>
+<text class="bl" x="460" y="34" text-anchor="middle">空头排列</text>
+<line class="axis" x1="460" x2="460" y1="60" y2="340"/>
+<text class="note" x="460" y="54" text-anchor="middle">高</text><text class="note" x="460" y="356" text-anchor="middle">低</text>
+<line class="close-tick" x1="430" x2="490" y1="297.5" y2="297.5"/>
+<circle class="mad" cx="448" cy="113.3" r="6"/><path class="lead" d="M440,113.3 L426,113.3 H420"/><text class="lbl ma-l" x="416" y="117.3" text-anchor="end">MA120</text>
+<circle class="mad" cx="448" cy="178.3" r="6"/><path class="lead" d="M440,178.3 L426,178.3 H420"/><text class="lbl ma-l" x="416" y="182.3" text-anchor="end">MA60</text>
+<circle class="mad" cx="448" cy="243.3" r="6"/><path class="lead" d="M440,243.3 L426,243.3 H420"/><text class="lbl ma-l" x="416" y="247.3" text-anchor="end">MA20</text>
+<circle class="emd" cx="472" cy="126.3" r="5.5"/><path class="lead" d="M480,126.3 L494,126.3 H500"/><text class="lbl ema-l" x="504" y="130.3">EMA120</text>
+<circle class="emd" cx="472" cy="191.3" r="5.5"/><path class="lead" d="M480,191.3 L494,191.3 H500"/><text class="lbl ema-l" x="504" y="195.3">EMA60</text>
+<circle class="emd" cx="472" cy="256.3" r="5.5"/><path class="lead" d="M480,256.3 L494,256.3 H500"/><text class="lbl ema-l" x="504" y="260.3">EMA20</text>
+<text class="cl" x="494" y="301.5">收盘</text>
+<text class="vd" x="460" y="382" text-anchor="middle">MA 空头 · EMA 空头</text>
+<text class="bl" x="770" y="34" text-anchor="middle">QQQ 2026-11-20</text>
+<line class="axis" x1="770" x2="770" y1="60" y2="340"/>
+<text class="note" x="770" y="54" text-anchor="middle">高</text><text class="note" x="770" y="356" text-anchor="middle">低</text>
+<line class="close-tick" x1="740" x2="800" y1="311.7" y2="311.7"/>
+<circle class="mad" cx="758" cy="85.9" r="6"/><path class="lead" d="M750,85.9 L736,85.9 H730"/><text class="lbl ma-l" x="726" y="89.9" text-anchor="end">MA120 712.68</text>
+<circle class="mad" cx="758" cy="88.3" r="6"/><path class="lead" d="M750,88.3 L736,103.9 H730"/><text class="lbl ma-l" x="726" y="107.9" text-anchor="end">MA60 711.55</text>
+<circle class="mad" cx="758" cy="159.9" r="6"/><path class="lead" d="M750,159.9 L736,159.9 H730"/><text class="lbl ma-l" x="726" y="163.9" text-anchor="end">MA20 678.53</text>
+<circle class="emd" cx="782" cy="114.5" r="5.5"/><path class="lead" d="M790,114.5 L804,114.5 H810"/><text class="lbl ema-l" x="814" y="118.5">EMA60 699.45</text>
+<circle class="emd" cx="782" cy="116.5" r="5.5"/><path class="lead" d="M790,116.5 L804,132.5 H810"/><text class="lbl ema-l" x="814" y="136.5">EMA120 698.53</text>
+<circle class="emd" cx="782" cy="169.1" r="5.5"/><path class="lead" d="M790,169.1 L804,169.1 H810"/><text class="lbl ema-l" x="814" y="173.1">EMA20 674.24</text>
+<text class="cl" x="770" y="331.7" text-anchor="middle">收盘 608.45</text>
+<text class="vd" x="770" y="382" text-anchor="middle">MA 空头 · EMA 混乱</text>
+<!--/SVG-->
+      </svg>
+    </div>
+    <div class="legend">
+      <span><i style="border:0;width:10px;height:10px;border-radius:50%;background:var(--ma)"></i>MA（实心点）</span>
+      <span><i style="border:2px solid var(--ema);width:8px;height:8px;border-radius:50%"></i>EMA（空心圈）</span>
+      <span><i style="border-color:var(--close)"></i>收盘价</span>
+    </div>
+  </section>
+
+  <section class="cases" aria-label="三种排列">
+    <article class="case">
+      <h3>多头 <span class="verdict no">20 &gt; 60 &gt; 120</span></h3>
+      <p>短期成本最高，长期最低（解读：钱在往上追）。LEI 还要<b>三条都向上</b>。</p>
+    </article>
+    <article class="case">
+      <h3>空头 <span class="verdict no">20 &lt; 60 &lt; 120</span></h3>
+      <p>三条都向下。收盘价仍高于 120 天前的收盘价、MA120 拐不下来时，空头排列没走完（规则 J35）。</p>
+    </article>
+    <article class="case">
+      <h3>混乱 <span class="verdict yes">其余次序</span></h3>
+      <p>比如 20 线组压在 60 线组下面。视频 A 06:46「现在这个移动平均成本排列不合理」。这时的反弹多半是假动作（规则 J18，回测不支持）。</p>
+    </article>
+  </section>
+
+  <section class="panel txt">
+    <h2 style="color:var(--ink)">为什么 QQQ 是"MA 空头 · EMA 混乱"</h2>
+    <ul>
+      <li>MA：<span class="num">678.53 &lt; 711.55 &lt; 712.68</span>，20 在最下、120 在最上，<b>空头</b>。</li>
+      <li>EMA：EMA20 <span class="num">674.24</span> 最低，但 EMA60 <span class="num">699.45</span> 比 EMA120 <span class="num">698.53</span> 高，<b>混乱</b>。</li>
+      <li>EMA 更偏重最近的价格。60、120 贴得很近时，MA、EMA 容易判得不一样。</li>
+      <li><b>脚本的写法</b>：小格只比次序，不看方向。「大方向」的证据里，相差不到价格 0.5% 写成"≈"（ORDER_TIE_PCT，脚本自定）。QQQ 的 MA60/MA120、EMA60/EMA120 都是"≈"。</li>
+    </ul>
+  </section>
+
+  <section class="panel" data-section="能不能定出类型">
+    <h2>60/120 排好没有，决定能不能定类型：脚本按 ① → ④ 的顺序问</h2>
+    <div class="chart">
+      <svg viewBox="0 6 910 412" role="img" aria-label="决策树：① MA60/MA120、EMA60/EMA120 在同一边吗？是则问 ② 60 线组方向跟着次序走、120 线组不反向吗？是：有类型，稳定或加速。① 或 ② 答否，问 ③ 加速起点：20 线乖离到两端 5%，且 20 线 ≥ 60° 或 60 线组已朝这边走？是：加速（起点）。否，问 ④ 60 线走平且 6 条线相差小于 5%？是：横盘；否：定不出类型，叫过渡状态">
+<defs><marker id="fl-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="fl-headp" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fl-headh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="fl-hotp" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="fl-q" x="10" y="16" width="280" height="68" rx="8"/>
+<text class="fl-qt" x="150.0" y="45.5" text-anchor="middle">① MA60/MA120、EMA60/EMA120</text>
+<text class="fl-qt" x="150.0" y="64.5" text-anchor="middle">在同一边？（次序）</text>
+<rect class="fl-q" x="330" y="16" width="280" height="68" rx="8"/>
+<text class="fl-qt" x="470.0" y="45.5" text-anchor="middle">② 60 线组方向跟着次序走，</text>
+<text class="fl-qt" x="470.0" y="64.5" text-anchor="middle">120 线组不反向？</text>
+<rect class="fl-r" x="650" y="16" width="250" height="68" rx="8"/>
+<text class="fl-rt" x="775.0" y="45.5" text-anchor="middle">有类型：稳定或加速</text>
+<text class="fl-rs" x="775.0" y="64.5" text-anchor="middle">60 线 ≥ 60° 或乖离到两端 5% 是加速</text>
+<line class="fl-arr" x1="290" y1="50" x2="326" y2="50" marker-end="url(#fl-head)"/><text class="fl-yes" x="308" y="42" text-anchor="middle">是</text>
+<line class="fl-arr" x1="610" y1="50" x2="646" y2="50" marker-end="url(#fl-head)"/><text class="fl-yes" x="628" y="42" text-anchor="middle">是</text>
+<rect class="fl-q" x="10" y="130" width="600" height="64" rx="8"/>
+<text class="fl-qt" x="310.0" y="157.5" text-anchor="middle">③ 加速起点：20 线乖离到自身历史两端 5%，</text>
+<text class="fl-qt" x="310.0" y="176.5" text-anchor="middle">且 20 线 ≥ 60° 或 60 线组已朝这边走？</text>
+<line class="fl-arr" x1="150" y1="84" x2="150" y2="126" marker-end="url(#fl-head)"/><text class="fl-yes" x="158" y="110" text-anchor="start">否</text>
+<line class="fl-arr" x1="470" y1="84" x2="470" y2="126" marker-end="url(#fl-head)"/><text class="fl-yes" x="478" y="110" text-anchor="start">否</text>
+<rect class="fl-r" x="650" y="130" width="250" height="64" rx="8"/>
+<text class="fl-rt" x="775.0" y="157.5" text-anchor="middle">加速（起点）</text>
+<text class="fl-rs" x="775.0" y="176.5" text-anchor="middle">60/120 还没排好也能定</text>
+<line class="fl-arr" x1="610" y1="162" x2="646" y2="162" marker-end="url(#fl-head)"/><text class="fl-yes" x="628" y="154" text-anchor="middle">是</text>
+<rect class="fl-q" x="10" y="240" width="600" height="64" rx="8"/>
+<text class="fl-qt" x="310.0" y="267.5" text-anchor="middle">④ 60 线在 ±15° 以内（走平），</text>
+<text class="fl-qt" x="310.0" y="286.5" text-anchor="middle">且 6 条线最高最低相差 < 价格 5%？</text>
+<line class="fl-arr" x1="310" y1="194" x2="310" y2="236" marker-end="url(#fl-head)"/><text class="fl-yes" x="318" y="220" text-anchor="start">否</text>
+<rect class="fl-r" x="650" y="240" width="250" height="64" rx="8"/>
+<text class="fl-rt" x="775.0" y="267.5" text-anchor="middle">横盘</text>
+<text class="fl-rs" x="775.0" y="286.5" text-anchor="middle">中段不做，末期再埋伏</text>
+<line class="fl-arr" x1="610" y1="272" x2="646" y2="272" marker-end="url(#fl-head)"/><text class="fl-yes" x="628" y="264" text-anchor="middle">是</text>
+<rect class="fl-r" x="10" y="350" width="600" height="58" rx="8"/>
+<text class="fl-rt" x="310.0" y="374.5" text-anchor="middle">定不出类型：过渡状态</text>
+<text class="fl-rs" x="310.0" y="393.5" text-anchor="middle">空头结构反弹中、多头结构回撤中、顶部 / 底部转折中、失序</text>
+<line class="fl-arr" x1="310" y1="304" x2="310" y2="346" marker-end="url(#fl-head)"/><text class="fl-yes" x="318" y="330" text-anchor="start">否</text>
+      </svg>
+    </div>
+    <div class="legend">
+      <span>图里 ①、② 两问合起来，就是工作台看大局第 ① 问"60/120 线组排好了吗？"（规则 J1、J3、J5、J6）</span>
+      <span>20 线组不参与定类型，只定阶段</span>
+    </div>
+  </section>
+
+  <section class="panel txt">
+    <h3>例子：QQQ 2026-11-20 走哪条路</h3>
+    <p>MA60 在 MA120 下面、EMA60 在 EMA120 上面，① 答"否"；乖离到历史最低一端、60 线组在往下，③ 答"是"，所以"还没排好，但已经能定成加速下跌"。见<a href="clock-direction.html">几点钟方向</a>。工作台看大局第 ① 问下面的<b>价位梯子</b>，就是本页第一张图第三列的横版，左低右高。</p>
+  </section>
+
+  <section class="panel txt">
+    <h2 style="color:var(--ink)">周线看大背景，小时线看进场时机</h2>
+    <p>周线、小时线的排列用同样的判法，但它们<b>不参与定类型</b>。日线是交易周期，往上看大一级，往下看小一级。趋势由小周期向大周期扩散（视频 E 01:24「小周期向大周期」）：小时线最先转向，周线最后才动（解读）。</p>
+    <ul>
+      <li><b>周线是大背景</b>，规则里用到它的三处：横盘结束后往哪边走（J11，<b>回测不支持</b>，评估 2026-11-20 H5）；周线能不能拐头，先看日线有没有均线密集（J34）；周线乖离阈值 70%（J37）。工作台：看大局第 ⑤ 问「大一级（周线）是什么背景」，按「看周线」把 K 线图切到周线。</li>
+      <li><b>小时线是进场时机</b>：吃回撤打法的条件 ④，回撤到位后小时线走出多头排列，说明回撤结束（P13）。视频 B 14:45「底部构造加小时级别的多头排列」。稳定下跌里看小时线空头排列。工作台：找打法「等什么信号」那一格。</li>
+      <li>QQQ 2026-11-20：周线 MA、EMA 都是多头；小时线 MA、EMA 都是空头。</li>
+    </ul>
+  </section>
+
+  <p class="mirror"><b>排列和横盘</b>：横盘末端要走出大行情，MA、EMA 要同为多头或同为空头（规则 J29）。视频 B 08:11「就必须要有均线多头排列的配合」。横盘末期的"均线张嘴"：MA、EMA 都是多头，20–60、60–120 的间距都比 5 根前大（规则 J14，5 根是脚本自定）。</p>
+  <footer class="src">
+    <div><b>规则</b>：<span class="tag">J1</span> 类型看 60/120 两对次序和方向。<span class="tag">J18</span> 20 线组在 60 线组下方，排列不合理。<span class="tag">J11</span> 横盘后方向跟周线排列。<span class="tag">P13</span> 小时线多头排列是吃回撤条件④。<span class="tag">J29</span> 横盘末端要有排列配合。</div>
+    <div><b>工作台</b>：「趋势类型」小格下面的"MA … · EMA …"；① 看大局第 ①、⑤ 问；③ 做推演「依据」里的「期末排列」。</div>
+    <div><b>相关</b>：<a href="cross.html">交叉 / 双交叉</a> · <a href="ma-cluster.html">均线密集</a> · <a href="trend-types.html">五种趋势类型</a> · <a href="clock-direction.html">几点钟方向</a></div>
+  </footer>
+</div>
+</body>
+</html>

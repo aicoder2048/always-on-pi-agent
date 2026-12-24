@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>归雁 · 双均线工作台</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@500;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- 顶栏：只放全局的东西 -->
+<header class="appbar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="0.75" y="0.75" width="30.5" height="30.5" rx="8" class="logo-bg"/>
+      <path d="M5.75 20.36 C7.46 18.08 9.36 18.65 10.5 22.07 C11.64 18.65 13.54 18.08 15.25 20.36" class="logo-bird"/>
+      <path d="M14 10.44 C16.34 7.32 18.94 8.1 20.5 12.78 C22.06 8.1 24.66 7.32 27 10.44" class="logo-bird lead"/>
+    </svg>
+    <div title="均线方向就是价格的最小阻力方向">
+      <strong>归雁</strong>
+      <span>双均线工作台</span>
+    </div>
+  </div>
+
+  <div class="appbar-right">
+    <button type="button" class="status-pill" id="data-status" data-open-settings title="市场数据（点击修改）">
+      <span class="dot"></span><span class="pill-k">数据</span><span class="pill-v" id="data-status-v">—</span>
+    </button>
+    <button type="button" class="status-pill" id="model-status" data-open-settings title="大模型（点击修改）">
+      <span class="pill-k">模型</span><span class="pill-v" data-model-badge>—</span>
+    </button>
+    <div class="theme-seg" id="theme" role="radiogroup" aria-label="主题">
+      <button type="button" role="radio" data-value="" title="跟随系统">自动</button>
+      <button type="button" role="radio" data-value="light" title="浅色">浅</button>
+      <button type="button" role="radio" data-value="dark" title="深色">深</button>
+      <button type="button" role="radio" data-value="ink" title="水墨">墨</button>
+    </div>
+    <button type="button" id="practice-btn" class="settings-btn practice-btn" aria-haspopup="dialog" aria-controls="practice-page" title="练习：识别题（几秒一题）和综合题（整笔盲测）">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg>
+      <span>练习</span>
+    </button>
+    <button type="button" id="backtest-btn" class="settings-btn practice-btn" aria-haspopup="dialog" aria-controls="backtest-page" title="回测：自己选标的、调方案、看逐笔">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-7"/></svg>
+      <span>回测</span>
+    </button>
+    <button type="button" id="settings-btn" class="settings-btn" aria-label="设置：大模型、市场数据" aria-expanded="false" aria-controls="settings-panel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+      <span>设置</span>
+    </button>
+  </div>
+</header>
+
+<div class="shell">
+
+  <!-- 左栏：找股票 + 自选股 -->
+  <aside class="panel left" aria-label="自选股">
+    <form id="load-form" class="search" autocomplete="off" role="search">
+      <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+      <input id="load-ticker" placeholder="代码或名称" maxlength="15" aria-label="搜索股票代码" list="ticker-options" spellcheck="false">
+      <datalist id="ticker-options"></datalist>
+      <kbd title="回车查看">↵</kbd>
+      <button type="button" id="wl-add" class="wl-add-btn" title="加入自选股（输入框为空时，加入中栏当前这只）">＋ 自选</button>
+    </form>
+    <p id="search-msg" class="search-msg" role="status" aria-live="polite" hidden></p>
+    <div class="left-tabs" role="tablist" aria-label="左栏">
+      <button type="button" role="tab" id="tab-watch" aria-controls="watch-pane" aria-selected="true">自选股</button>
+      <button type="button" role="tab" id="tab-journal" aria-controls="journal-pane" aria-selected="false">交易日志<span class="tab-count" id="journal-count"></span></button>
+    </div>
+    <div id="watch-pane" class="tab-pane" role="tabpanel" aria-labelledby="tab-watch">
+      <p class="pane-note">标签：接下来约 6 周对谁有利</p>
+      <ul id="watchlist" class="watchlist"></ul>
+      <p class="left-foot">输入代码：回车查看，点「＋ 自选」加入。<br>交易决定和盈亏由你自己负责，不是投资建议。</p>
+    </div>
+    <div id="journal-pane" class="tab-pane" role="tabpanel" aria-labelledby="tab-journal" hidden>
+      <div id="journal-summary" class="j-summary"></div>
+      <ul id="journal-list" class="j-list"></ul>
+      <p class="left-foot">只存在本机 data/journal.json。</p>
+    </div>
+  </aside>
+
+  <div class="splitter" id="split-left" role="separator" aria-orientation="vertical" aria-label="拖动调整自选股栏宽度" tabindex="0"><span class="grip"></span></div>
+
+  <!-- 中栏：分析师·长风 -->
+  <main class="panel center" aria-label="分析师·长风">
+    <div id="peek" class="peek" hidden>
+      <span id="peek-text"></span>
+      <span class="peek-btns"></span>
+    </div>
+    <div id="drawer" class="drawer" hidden>
+      <div class="drawer-body"></div>
+      <button type="button" class="drawer-close">收起 ▲</button>
+    </div>
+    <div class="center-scroll" id="center-scroll">
+      <section class="hero">
+        <div class="hero-title">
+          <div class="title-row">
+            <h1 id="ticker">—</h1>
+            <button type="button" id="star" class="star" aria-pressed="false" title="加入自选" hidden>☆ 自选</button>
+          </div>
+          <div class="asof" title="回放某一天的收盘；留空为最新行情">
+            <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>
+            <input id="load-asof" type="text" placeholder="最新行情" aria-label="回放日期（留空为最新行情）">
+            <button type="button" id="asof-clear" class="seg-x" aria-label="回到最新行情" title="回到最新行情" hidden>×</button>
+            <span class="asof-hint" id="meta-line"></span>
+          </div>
+        </div>
+        <div class="kpis" id="kpis"></div>
+      </section>
+      <section id="practice" class="card practice" aria-label="盲测练习" hidden></section>
+      <div id="error" class="warn error" role="alert" hidden><span id="error-text"></span><button type="button" id="error-close" class="warn-x" aria-label="关闭">×</button></div>
+      <div id="warning" class="warn" hidden><span id="warning-text"></span><button type="button" id="warning-close" class="warn-x" aria-label="关闭提醒" title="关闭（盘中提醒今天不再弹出）">×</button></div>
+      <section id="load-error" class="card load-error" role="alert" hidden>
+        <h2 id="load-error-title"></h2>
+        <p id="load-error-msg"></p>
+        <button type="button" id="load-error-retry">重试</button>
+      </section>
+      <div id="verdict" class="verdict" hidden></div>
+
+      <section class="card chart-card">
+        <div class="card-head"><h2><span class="chart-frame">日线</span> · 6 条均线 · 抵扣价</h2>
+          <button type="button" class="ask-card" data-ask-card="chart" aria-haspopup="menu">问鸿雁</button></div>
+        <div class="legend" id="legend"></div>
+        <div id="chart" class="chart"><p class="caption">加载中……</p></div>
+        <p class="caption">小黄点：明天各条 MA 要扣掉的 K 线（抵扣价）。黄色量柱：成交量超过 50 日均量 2 倍。虚线是价位线：绿色触发、红色止损、黄色推翻判断（跟结论走）。按住 ⌘（或 Ctrl）滚轮缩放，按住拖动平移。点图表上任一天，可以问鸿雁。</p>
+      </section>
+
+      <section class="steps" id="steps"></section>
+      <!-- 整套方法的评估：全页只说这一次（和 app/src/record.ts 的 EVALUATION_NOTE 一字不差，测试会对；docs/adr/0028.md） -->
+      <p class="method-note" id="method-note"><span class="pl">整套方法</span>2026-11-20 的评估（86 只票、2013–2026、事先定的标准、验证集）没找到可验证的交易优势，下单前把它当作风险提示。</p>
+
+      <section class="thread-wrap">
+        <div class="thread-head"><b>和分析师·长风的对话</b></div>
+        <section class="thread" id="analyst-thread" aria-live="polite"></section>
+      </section>
+    </div>
+
+    <div class="composer role-analyst" id="analyst-composer">
+      <div class="role-bar">
+        <span class="avatar" aria-hidden="true">风</span>
+        <b>分析师·长风</b><span class="role-desc">判断这只股票：状态、打法、何时拐头、回放练习</span>
+        <span class="model-chip" data-model-badge></span>
+        <button id="analyst-reset" type="button" class="ghost">新对话</button>
+      </div>
+      <div class="chips" id="analyst-chips"></div>
+      <form class="ask" id="analyst-form">
+        <textarea id="analyst-input" rows="1" placeholder="例如：现在能加仓吗？可以粘贴截图或导入文件" disabled></textarea>
+        <button type="submit" id="analyst-send" disabled>发送</button>
+      </form>
+    </div>
+  </main>
+
+  <div class="splitter" id="split-right" role="separator" aria-orientation="vertical" aria-label="拖动调整解语花·鸿雁栏宽度" tabindex="0"><span class="grip"></span></div>
+
+  <!-- 右栏：解语花·鸿雁 -->
+  <aside class="panel right" aria-label="解语花·鸿雁">
+    <div class="panel-head stack"><b>解语花·鸿雁</b><span>讲概念、解读你划选的内容，句句有出处</span></div>
+    <div class="right-scroll" id="advisor-scroll">
+      <div class="empty" id="advisor-empty">
+        <p>在中栏<b>划选一段文字</b>，或<b>点一下图表</b>。然后点「问鸿雁」。</p>
+        <p>也可以直接问概念，例如"抵扣价的公式是什么"。</p>
+      </div>
+      <section class="thread" id="advisor-thread" aria-live="polite"></section>
+    </div>
+    <div class="composer role-advisor">
+      <div class="role-bar">
+        <span class="avatar" aria-hidden="true">雁</span>
+        <b>解语花·鸿雁</b><span class="role-desc">讲概念、解读划选</span>
+        <span class="model-chip" data-model-badge></span>
+        <button id="advisor-reset" type="button" class="ghost">新对话</button>
+      </div>
+      <div class="chips" id="advisor-chips"></div>
+      <div class="context-pill" id="advisor-context" hidden></div>
+      <form class="ask" id="advisor-form">
+        <textarea id="advisor-input" rows="1" placeholder="例如：什么叫双交叉？" disabled></textarea>
+        <button type="submit" id="advisor-send" disabled>发送</button>
+      </form>
+    </div>
+  </aside>
+</div>
+
+<!-- 练习：顶栏「练习」打开，盖住整个工作台；关掉回到原样（工作台什么都没动） -->
+<section id="practice-page" class="practice-page" role="dialog" aria-modal="true" aria-labelledby="practice-title" hidden>
+  <header class="pp-head">
+    <h2 id="practice-title">练习</h2>
+    <span class="pp-sub">练眼力：一眼看出图形和信号</span>
+    <div class="pp-tabs" role="tablist" aria-label="练习方式">
+      <button type="button" role="tab" id="pp-tab-drill" aria-controls="pp-drill" aria-selected="true">识别题</button>
+      <button type="button" role="tab" id="pp-tab-combo" aria-controls="pp-combo" aria-selected="false">综合题</button>
+    </div>
+    <button type="button" id="practice-close" class="pp-close" title="回到工作台（Esc）">回到工作台 ✕</button>
+  </header>
+  <div id="pp-drill" class="pp-body" role="tabpanel" aria-labelledby="pp-tab-drill"></div>
+  <div id="pp-combo" class="pp-body pp-combo" role="tabpanel" aria-labelledby="pp-tab-combo" hidden>
+    <div class="pr-start">
+      <button type="button" id="practice-new" class="pr-new">出一道综合题</button>
+      <p class="pane-note">整笔盲测：随机一只票、随机一天。藏起代码和日期，价格换成指数（第一根 = 100），只给你看到那天为止的数据。在工作台里记下计划，一根一根往后放，碰到价位自动成交，最后揭晓，按「照打法」评纪律。</p>
+      <p id="practice-note" class="search-msg" role="status" aria-live="polite" hidden></p>
+    </div>
+    <div id="practice-stats" class="j-summary"></div>
+    <ul id="practice-list" class="j-list"></ul>
+    <p class="left-foot">只存在本机 data/practice/。练习的单不进交易日志的列表和汇总，揭晓后在这里点「复盘」。</p>
+  </div>
+</section>
+
+<!-- 回测：顶栏「回测」打开，盖住整个工作台；关掉回到原样。点一笔交易：关掉回测，工作台回放到那天 -->
+<section id="backtest-page" class="practice-page bt-page" role="dialog" aria-modal="true" aria-labelledby="backtest-title" hidden>
+  <header class="pp-head">
+    <h2 id="backtest-title">回测</h2>
+    <span class="pp-sub">照结论卡片的完整计划下单，看它在你选的票和时间段上做得怎样</span>
+    <button type="button" id="backtest-close" class="pp-close" title="回到工作台（Esc）">回到工作台 ✕</button>
+  </header>
+  <div class="bt-body">
+    <aside class="bt-side" aria-label="回测方案">
+      <div class="bt-scroll">
+        <div class="bt-plans">
+          <label class="bt-field"><span>方案</span>
+            <select id="bt-plan-select" aria-label="选一个方案"></select></label>
+          <div class="bt-plan-btns">
+            <button type="button" id="bt-new" title="按默认口径新建">新建</button>
+            <button type="button" id="bt-dup" title="复制这个方案">复制</button>
+            <button type="button" id="bt-import" title="导入一个 .toml 方案文件">导入</button>
+            <a id="bt-export" role="button" title="下载这个方案的 .toml 文件">导出</a>
+            <button type="button" id="bt-delete" title="删掉这个方案文件">删除</button>
+            <input type="file" id="bt-import-file" accept=".toml,text/plain" hidden>
+          </div>
+        </div>
+        <form id="bt-form" class="bt-form" autocomplete="off" novalidate>
+          <label class="bt-field"><span>名字</span><input id="bt-name" maxlength="40" required></label>
+          <fieldset class="bt-group"><legend>标的</legend>
+            <div class="bt-seg" role="radiogroup" aria-label="标的">
+              <label><input type="radio" name="bt-kind" value="tickers" checked><span>指定代码</span></label>
+              <label><input type="radio" name="bt-kind" value="watchlist"><span>自选股</span></label>
+              <label><input type="radio" name="bt-kind" value="core"><span>核心名单</span></label>
+            </div>
+            <input id="bt-tickers" placeholder="一只或几只，例如 NVDA 或 NVDA, SPY, AAPL" spellcheck="false" aria-label="代码，逗号或空格分开">
+            <p class="bt-hint" id="bt-kind-hint"></p>
+          </fieldset>
+          <fieldset class="bt-group bt-two"><legend>时间段</legend>
+            <label class="bt-field"><span>开始</span><input type="date" id="bt-start" required></label>
+            <label class="bt-field"><span>结束</span><input type="date" id="bt-end" required></label>
+          </fieldset>
+          <fieldset class="bt-group"><legend>测什么</legend>
+            <label class="bt-check"><input type="radio" name="bt-mode" value="fullplan" checked> 完整计划：照结论卡片的进场、止损、第一阻力、股数下单</label>
+            <label class="bt-check off"><input type="radio" name="bt-mode" disabled> 逐个关掉盈亏比 / 阻力位 / 仓位 <em>第二期</em></label>
+            <label class="bt-check off"><input type="radio" name="bt-mode" disabled> 随机进场对照 <em>第二期</em></label>
+            <label class="bt-check off"><input type="radio" name="bt-mode" disabled> 参数网格、敏感度 <em>第二期</em></label>
+          </fieldset>
+          <fieldset class="bt-group bt-two"><legend>执行</legend>
+            <label class="bt-field"><span>止损 <i class="bt-own" title="计划原文是收盘跌破；盘中是对照">计划原文</i></span>
+              <select id="bt-stop"><option value="close">按收盘（第二天开盘走）</option><option value="intraday">盘中碰到就走</option></select></label>
+            <label class="bt-field"><span>账户规模</span><input type="number" id="bt-account" min="1" step="any"></label>
+            <label class="bt-field"><span>每笔风险</span>
+              <select id="bt-risk"><option value="pct">按净值比例</option><option value="amount">固定金额</option></select></label>
+            <label class="bt-field" id="bt-risk-pct-f"><span>比例 %</span><input type="number" id="bt-risk-pct" min="0" max="10" step="any"></label>
+            <label class="bt-field" id="bt-risk-amount-f" hidden><span>金额</span><input type="number" id="bt-risk-amount" min="1" step="any"></label>
+            <label class="bt-field"><span>单票仓位上限 % <i class="bt-own" title="视频没有，回测自己定的">脚本自定</i></span><input type="number" id="bt-maxpos" min="0" max="100" step="any" title="0 = 不限"></label>
+            <label class="bt-field"><span>止损下限 <i class="bt-own" title="止损离进场不到 k 个 ATR(14) 就放宽到 k 个 ATR">脚本自定</i></span>
+              <select id="bt-floor"><option value="0">不用</option><option value="0.5">0.5 个 ATR</option><option value="1">1 个 ATR</option></select></label>
+            <label class="bt-field"><span>手续费 %（每边） <i class="bt-own" title="回测自己定的">脚本自定</i></span><input type="number" id="bt-cost" min="0" max="1" step="any"></label>
+            <label class="bt-check"><input type="checkbox" id="bt-rr"> 盈亏比不到 3:1 不做</label>
+            <label class="bt-check"><input type="checkbox" id="bt-targets"> 看第一阻力（P25：到了中长线完好就继续拿，不完好就走；关掉 = 拿到止损或失效）</label>
+          </fieldset>
+        </form>
+        <section class="bt-history" aria-label="运行记录">
+          <div class="bt-history-head"><b>运行记录</b>
+            <button type="button" id="bt-import-result" title="导入命令行 planrun.py 跑出来的结果 JSON">导入结果</button>
+            <input type="file" id="bt-import-result-file" accept=".json,application/json" hidden></div>
+          <ul id="bt-runs" class="bt-runs"></ul>
+          <p class="left-foot">存在本机 data/backtests/。第二期：对比两次运行、参数网格、定时运行。</p>
+        </section>
+      </div>
+      <div class="bt-foot">
+        <p id="bt-msg" class="bt-msg" role="status" aria-live="polite"></p>
+        <div id="bt-estimate" class="bt-estimate" hidden></div>
+        <div id="bt-progress" class="bt-progress" hidden>
+          <div class="bt-bar"><span id="bt-bar-fill"></span></div>
+          <p id="bt-progress-text"></p>
+          <button type="button" id="bt-cancel">取消</button>
+        </div>
+        <div class="bt-actions">
+          <button type="button" id="bt-save">保存</button>
+          <button type="button" id="bt-run" class="bt-primary">运行回测</button>
+        </div>
+      </div>
+    </aside>
+    <main class="bt-main" id="bt-main" aria-label="回测结果">
+      <div class="bt-empty" id="bt-empty"><p>左边选好标的和时间段，点「运行回测」。</p><p>每天的计划有缓存的票几秒出结果；只改执行参数（止损、仓位、阻力位……）重跑也是几秒。</p></div>
+      <div id="bt-result" hidden></div>
+    </main>
+  </div>
+</section>
+
+<dialog id="journal-dialog" class="journal-dialog" aria-label="交易日志"></dialog>
+<div id="settings-panel" class="settings-panel" role="dialog" aria-label="设置" hidden></div>
+<div id="popover" class="popover" role="dialog" hidden></div>
+<div id="viz-tip" class="viz-tip" role="tooltip" hidden></div>
+<button id="ask-advisor" class="ask-float" type="button" hidden>问鸿雁</button>
+<div id="ask-menu" class="ask-menu" role="menu" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

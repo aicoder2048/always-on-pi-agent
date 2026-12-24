@@ -9,5 +9,6 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["extensions", "core", "runtime", "apps", "channels", "services", "just", "tests"]
+  "include": ["extensions", "core", "runtime", "apps", "channels", "services", "just", "tests"],
+  "exclude": ["node_modules", "apps/wildgoose/workbench"]
 }

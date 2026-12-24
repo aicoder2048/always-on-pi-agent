@@ -38,7 +38,7 @@ export type Analysis = {
 export type Request = { ticker: string; asof?: string };
 export type Runner = (args: string[], signal: AbortSignal) => Promise<string>;
 
-const script = fileURLToPath(new URL("skills/dual-moving-averages/scripts/dma_analyze.py", import.meta.url));
+const script = fileURLToPath(new URL("workbench/.agents/skills/dual-moving-averages/scripts/dma_analyze.py", import.meta.url));
 
 /** 代码会传给子进程，不合法就拒绝。首字符不能是 `-`，免得被当成选项。 */
 export function parseTicker(raw: string) {
@@ -74,7 +74,7 @@ export const pythonRunner: Runner = async (args, signal) => {
 
 export async function analyze({ ticker, asof }: Request, run: Runner, signal: AbortSignal): Promise<Analysis> {
   const env = appPath("wildgoose", ".env");
-  // 着色插件是原项目的私有文件，这里不读；手机上的结论也不用它。
+  // 着色插件是本机的私有文件，不一定有。手机上的结论不用它，换台电脑也一样。
   const args = [ticker, "--json", "--builtin-tones"];
   if (asof) args.push("--asof", asof);
   if (existsSync(env)) args.push("--env-file", resolve(env));

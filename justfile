@@ -42,6 +42,9 @@ worker-model provider='':
 # 选择词表。运行 just words 查看年级、考试和专题
 mod? words 'apps/words/just/words.just'
 
+# 打开归雁网页工作台
+mod? wildgoose 'apps/wildgoose/just/wildgoose.just'
+
 # 查看最近一次交给教练的提示词
 prompt:
     @cat context/apps/words/last-prompt.md
@@ -88,7 +91,7 @@ verify-v211 target='all':
 
 # 运行离线测试
 test:
-    @env -u AOA_SESSIONS -u TELEGRAM_BOT_TOKEN -u AOA_TELEGRAM_CHAT -u AOA_CHANNELS -u AOA_NEWS_CHANNELS AOA_TELEGRAM=off node --test
+    @env -u AOA_SESSIONS -u TELEGRAM_BOT_TOKEN -u AOA_TELEGRAM_CHAT -u AOA_CHANNELS -u AOA_NEWS_CHANNELS AOA_TELEGRAM=off node --test 'tests/**/*.test.ts' 'apps/*/tests/**/*.test.ts'
 
 # 检查 TypeScript 类型
 check:

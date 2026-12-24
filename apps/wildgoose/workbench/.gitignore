@@ -1,0 +1,35 @@
+# secrets
+.env
+.env.*
+!.env.example
+# 本地 Claude Code 配置（插件、指向 skill 的软链接），项目用 Pi，不需要
+.claude/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+
+# os
+.DS_Store
+node_modules/
+data/settings.json
+
+# 转载内容：不进公开仓库（本地保留，引用库会自动读取）
+chat/
+study-notes/
+memo/
+docs/moving-averages/
+# 生成的报告含第三方行情数据；个人自选股
+reports/
+data/
+# 本机的私有文件，例如着色插件 private/tone_plugin.py（见 docs/adr/0020.md）
+private/
+# 给下一个会话的私人交接文档（本机路径、私有仓库、个人偏好）
+HANDOFF.md
+# 视频、字幕、转写稿、入库条目文件：都是转载内容
+videoes/
+
+# 概念图解的打印版：由 docs/glossary/tools/build-pdf.ts 生成，约 10MB，不进仓库
+docs/glossary/*.pdf
+docs/glossary/tools/.build/

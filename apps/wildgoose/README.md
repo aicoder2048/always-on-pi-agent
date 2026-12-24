@@ -34,25 +34,35 @@ just aoa
 
 自选股和最近判断存在 `context/apps/wildgoose/state.json`，不进 Git。
 
-## 代码
+## 网页工作台
 
-- `skills/dual-moving-averages/` 从原项目 DualMovingAveragesTrading 的 `947bf7f` 原样复制，只加了 LICENSE。规则和数字都在这里算，不要直接改。更新时在原项目改好，再运行下面的命令。
-- `analysis.ts` 调脚本，`report.ts` 把结果排成手机能看的文字，`telegram.ts` 收发消息和按钮，`state.ts` 管自选股。
+K 线图、回测、练习、交易日志，以及长风和鸿雁两位智能体，都在电脑上的网页里用。需要 [bun](https://bun.sh)，依赖沿用青鸟的 `node_modules`，不用另装。
 
 ```sh
-rm -r apps/wildgoose/skills/dual-moving-averages/{scripts,references,tests}
-git -C <原项目> archive HEAD:.agents/skills dual-moving-averages | tar -x -C apps/wildgoose/skills
-node --test apps/wildgoose/tests/*.test.ts
+just wildgoose              # http://localhost:5178
+just wildgoose open 5179    # 换端口
 ```
 
-原项目自带的 Python 测试也在里面，要联网装依赖。`test_js_crosscheck_fixture_matches_python` 会失败，因为它要读工作台的对照文件，这里没有搬。
+工作台是单独的程序，不随青鸟启动，也不能从 Telegram 打开。长风和鸿雁默认用 `openai-codex/*`，走 Codex 订阅。换模型前先看清计费方式。
+
+工作台的自选股、设置、练习和日志存在 `workbench/data/`，和 Telegram 的自选股各存各的。
+
+## 代码
+
+- `analysis.ts` 调分析脚本，`report.ts` 把结果排成手机能看的文字，`telegram.ts` 收发消息和按钮，`state.ts` 管自选股。
+- `workbench/` 是原项目 DualMovingAveragesTrading 在 `947bf7f` 的全部已跟踪文件，原样复制，目录结构不变。分析规则和脚本在 `workbench/.agents/skills/dual-moving-averages/`，手机和网页用同一份。
+
+工作台不参加青鸟的类型检查和 `just test`，它有自己的测试。
 
 ```sh
-cd apps/wildgoose/skills/dual-moving-averages
+node --test apps/wildgoose/tests/*.test.ts
+just wildgoose test
+cd apps/wildgoose/workbench/.agents/skills/dual-moving-averages
 uv run --no-project --with pandas --with pytest --with yfinance python -m pytest -q tests
 ```
 
-## 没有搬过来的
+## 不进 Git 的内容
 
-- **网页工作台**（K 线图、回测、练习、交易日志、长风和鸿雁）仍在原项目，用 `just wildgoose` 打开。它是独立的 Bun 程序，和青鸟的 Node 运行环境、类型检查、测试都不兼容。两边的自选股各存各的。
-- **着色插件**是原项目的私有文件，所以规则 P40–P45（黑绿线）在这里不判断。交易计划本来就不用它们。
+`workbench/.gitignore` 沿用原项目的规则，个人数据 `data/`、`private/` 和转载的学习资料 `chat/`、`memo/`、`study-notes/`、`docs/moving-averages/` 都不提交。没有这些文件也能用：引用改指公开的同主题片段，黑绿线规则 P40–P45 不判断。
+
+手机上的结论始终不用着色插件，所以不含 P40–P45。交易计划本来就不用它们。
