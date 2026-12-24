@@ -154,6 +154,37 @@ export type RemoteChatBridge = {
   resend?(binding: string, chat: string, limit?: number, key?: string): string;
 };
 
+export const REMOTE_CHAT_OFF = "远程对话未开启，手机上没有话题可以查看或切换。";
+
+/** 手机上的话题，只涉及这个聊天自己的。不带编号列清单，带编号切换。 */
+export function remoteThread(chat: RemoteChatBridge | undefined, binding: string, id?: number): string {
+  if (!chat?.listTopics || !chat.switchTopic) return REMOTE_CHAT_OFF;
+  if (id) {
+    const result = chat.switchTopic(binding, id);
+    if (!result.ok) return result.message;
+    const when = new Date(result.updatedAt).toLocaleString("zh-CN");
+    const pauseLine = result.interrupted
+      ? `\n⚠️ 该会话已暂停（事件 ${result.interrupted}），请回本机终端检查后用 /aoa:bot thread resolve ${result.interrupted} 继续，或发 /bot new 开新话题。`
+      : "";
+    return `已切换到会话 #${result.sessionId}「${result.title}」（最近活动 ${when}）。${pauseLine}`;
+  }
+  const topics = chat.listTopics(binding);
+  if (!topics.length) return "还没有远程话题。直接发文字开始聊天，或发 /bot new 标题 新建。";
+  const lines = topics.map((t) => {
+    const mark = t.active ? "▶ " : "";
+    const flags = [
+      t.active ? "当前" : "",
+      t.interrupted ? "已暂停" : "",
+      t.storage === "unavailable" ? "不可用" : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const when = new Date(t.updatedAt).toLocaleString("zh-CN");
+    return `${mark}#${t.id} · ${t.title}${flags ? `（${flags}）` : ""} · ${when}`;
+  });
+  return ["📱 你的话题（发 /bot thread 编号 切换，发 /bot new 标题 新建）", ...lines].join("\n");
+}
+
 export type RouterOptions = {
   db: DB;
   registry: TelegramActionRegistry;
@@ -556,8 +587,9 @@ export function createTelegramRouter(options: RouterOptions) {
         return say("无法创建新话题，请在本机检查远程私聊。");
       }
     }
-    if (manager && chat?.listTopics && /^\/bot\s+thread$/.test(text)) {
-      const topics = chat.listTopics(input.binding);
+    const thread = manager && chat && /^\/bot\s+thread(?:\s+#?([1-9]\d{0,14}))?$/.exec(text);
+    if (thread) {
+      const body = remoteThread(chat, input.binding, Number(thread[1] ?? 0));
       recordAudit(db, {
         eventKey: input.key,
         bot: parseBotFromBinding(input.binding),
@@ -567,40 +599,7 @@ export function createTelegramRouter(options: RouterOptions) {
         canonicalText: text,
         now: now(),
       });
-      if (!topics.length) return say("还没有远程话题。直接发文字开始聊天，或发 /bot new 标题 新建。");
-      const lines = topics.map((t) => {
-        const mark = t.active ? "▶ " : "";
-        const flags = [
-          t.active ? "当前" : "",
-          t.interrupted ? "已暂停" : "",
-          t.storage === "unavailable" ? "不可用" : "",
-        ]
-          .filter(Boolean)
-          .join(" · ");
-        const when = new Date(t.updatedAt).toLocaleString("zh-CN");
-        return `${mark}#${t.id} · ${t.title}${flags ? `（${flags}）` : ""} · ${when}`;
-      });
-      return say(["📱 你的话题（发 /bot thread 编号 切换，发 /bot new 标题 新建）", ...lines].join("\n"));
-    }
-    const switchMatch = manager && chat?.switchTopic ? /^\/bot\s+thread\s+#?([1-9]\d{0,14})$/.exec(text) : null;
-    if (switchMatch) {
-      const sessionId = Number(switchMatch[1]);
-      const result = chat!.switchTopic!(input.binding, sessionId);
-      recordAudit(db, {
-        eventKey: input.key,
-        bot: parseBotFromBinding(input.binding),
-        chat: input.chat,
-        source: "slash",
-        actionId: "core.thread",
-        canonicalText: text,
-        now: now(),
-      });
-      if (!result.ok) return say(result.message);
-      const when = new Date(result.updatedAt).toLocaleString("zh-CN");
-      const pauseLine = result.interrupted
-        ? `\n⚠️ 该会话已暂停（事件 ${result.interrupted}），请回本机终端检查后用 /aoa:bot thread resolve ${result.interrupted} 继续，或发 /bot new 开新话题。`
-        : "";
-      return say(`已切换到会话 #${result.sessionId}「${result.title}」（最近活动 ${when}）。${pauseLine}`);
+      return say(body);
     }
     if (manager && chat?.resend && /^\/bot\s+resend$/.test(text)) {
       recordAudit(db, {

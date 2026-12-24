@@ -569,3 +569,68 @@ test("Batch E round-2 #2: /words, synthetic app, and /help buttons all return cl
 
   await h.close();
 });
+
+for (const chat of ["on", "off"])
+  test(`手机上看不到本机会话标题，也切不动本机会话 · 远程私聊 ${chat}`, async (t) => {
+    const c = setupNavHost(t, { AOA_TELEGRAM_CHAT: chat });
+    const h = await c.boot();
+    await h.command("bot", "thread new 本机私密标题甲");
+    await h.command("bot", "thread new 本机私密标题乙");
+    await c.until(() => assert.ok(c.polled() > 1));
+    const local = () => [
+      c.db.prepare("SELECT selected_id FROM sm_selection").get(),
+      c.db.prepare("SELECT id,last_seen_event_id FROM sm_sessions ORDER BY id").all(),
+    ];
+    const before = local();
+    let updateId = 0;
+    const ask = async (send: () => void) => {
+      const from = c.calls.length;
+      send();
+      await c.until(() => assert.ok(c.calls.length > from));
+      return String(c.calls.at(-1)!.body.text);
+    };
+    const say = (text: string) => ask(() => c.telegram(++updateId, text));
+    const tap = (data: string) =>
+      ask(() =>
+        c.updates.push({
+          update_id: ++updateId,
+          callback_query: {
+            id: `t${updateId}`,
+            data,
+            from: { id: 7, is_bot: false },
+            message: { message_id: 9001, chat: { id: 7, type: "private" } },
+          },
+        } as { update_id: number }),
+      );
+    const off = "远程对话未开启，手机上没有话题可以查看或切换。";
+    const switched = await say("/bot thread 1");
+    assert.equal(switched, chat === "on" ? "找不到这个会话" : off);
+    for (const reply of [
+      await say("/bot thread"),
+      await tap("cb:run:core.thread"),
+      await tap("nav:h:core.thread"),
+      await tap("nav:c:bot:thread"),
+    ])
+      assert.match(reply, chat === "on" ? /还没有远程话题/ : new RegExp(off));
+    for (const reply of [await say("/bot"), await tap("nav:g:bot")])
+      assert.match(reply, chat === "on" ? /thread：发 \/bot thread 查看/ : /thread：远程对话未开启/);
+    await say("/agent main context");
+    await tap("nav:ags:main:context");
+    for (const item of ["identity", "goal"]) await tap(`nav:c:bot:${item}`);
+    for (const item of ["heartbeat", "wake", "timer", "check", "inbox", "outbox", "memory", "permission"])
+      await tap(`nav:c:alwayson:${item}`);
+    for (const text of ["/alwayson", "/agent", "/agent main", "/agent main prompt", "/help"]) await say(text);
+    assert.doesNotMatch(JSON.stringify(c.calls), /本机私密标题/);
+    assert.deepEqual(local(), before);
+
+    assert.match(await h.command("bot"), /本机私密标题乙/);
+    assert.match(await h.command("bot", "thread"), /本机私密标题甲/);
+    assert.match(await h.command("agent", "main context"), /本机私密标题乙/);
+    if (chat === "off") return;
+    assert.match(await say("/bot new 手机话题"), /已开启新话题/);
+    const id = /#(\d+)/.exec(await say("/bot thread"))![1];
+    assert.match(await say(`/bot thread ${id}`), /已切换到会话.*手机话题/);
+    assert.match(await tap("cb:run:core.thread"), /手机话题/);
+    assert.match(await tap("nav:c:bot:thread"), /手机话题/);
+    assert.deepEqual(local()[0], before[0]);
+  });

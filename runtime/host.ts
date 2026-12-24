@@ -775,7 +775,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       pending.delete(work);
     }
   }
-  function agents(args: string): Card | string {
+  function agents(args: string, session = target): Card | string {
     const log = /^log(?:\s+(.+))?$/i.exec(args);
     if (log) {
       const target = log[1] ?? "main";
@@ -783,18 +783,18 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       return history.startsWith("用法") ? history : callAuditCard(target, history);
     }
     const card = agentCard(db, host.model(), args, live, { tools: true });
-    if (target && /^main\s+context$/i.test(args))
-      card.rows.unshift({ label: "会话", text: target }, { label: "模型", text: host.model() });
+    if (session && /^main\s+context$/i.test(args))
+      card.rows.unshift({ label: "会话", text: session }, { label: "模型", text: host.model() });
     return card;
   }
   /** 本体概况。 */
-  function botCard(): Card {
+  function botCard(thread = host.currentSession().replace(/^\/aoa:.*/, "还没有话题")): Card {
     return {
       title: `本体 · ${agentName}`,
       rows: [
         { label: "identity", text: `${agentName} · ${workspace.identity.agentId.slice(0, 8)} · 版本 ${workspace.identity.version}`, tone: "brand" },
         { label: "goal", text: goalSummary(db) },
-        { label: "thread", text: host.currentSession().replace(/^\/aoa:.*/, "还没有话题") },
+        { label: "thread", text: thread },
       ],
       hint: children("bot").map(({ path }) => "/aoa:" + path).join("    "),
     };
@@ -879,7 +879,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     },
     "alwayson memory": { run: memory, complete: completeMemory },
     "alwayson permission": { run: permissions },
-    agent: { run: agents, complete: completeAgents },
+    agent: { run: (args) => agents(args), complete: completeAgents },
     help: {
       run: (args) => (args === "version" ? versionText() : args && args !== "menu" ? usageOf("help", "/aoa:") : helpCard()),
       complete: (prefix) => complete(["menu", "version"], prefix),
@@ -941,7 +941,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     ];
     return complete(base, prefix);
   }
-  const overviews: Record<string, () => Card> = { bot: botCard, alwayson: alwaysOnCard };
+  const overviews: Record<string, () => Card> = { bot: () => botCard(), alwayson: alwaysOnCard };
   /** 没有参数的命令后面多写了内容时说明用法，不悄悄忽略。 */
   function runSection(path: string, args: string) {
     if (args && !hostCommands.find((item) => item.path === path)?.usage) return usageOf(path, "/aoa:");
@@ -988,8 +988,12 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     command(name, about, (args) => runGroup(name, args), (prefix) => completeGroup(name, prefix));
     completing.push(name);
   }
-  /** Telegram 查看宿主内容，与终端走同一份实现。能否查看由命令表决定。 */
-  function view(path: string, args: string) {
+  /** Telegram 查看宿主内容，与终端走同一份实现，但不带本机会话。能否查看由命令表决定。 */
+  function view(path: string, args: string, remote: { chat: boolean }) {
+    const full = `${path} ${args}`.trim();
+    if (/^bot\s+thread\b/i.test(full)) return "请在本机终端查看。";
+    if (full === "bot") return displayText(botCard(remote.chat ? "发 /bot thread 查看" : "远程对话未开启"));
+    if (path === "agent") return displayText(agents(args, ""));
     const result = sections[path] ? runSection(path, args) : runGroup(path, args);
     if (result === undefined || result instanceof Promise) return "请在本机终端查看。";
     return displayText(result);

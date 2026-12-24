@@ -23,7 +23,7 @@ import {
   TelegramActionRegistry,
   type IntentSource,
 } from "./telegram-actions.ts";
-import { createTelegramRouter, type IntentClassifier, type RemoteChatBridge } from "./telegram-router.ts";
+import { createTelegramRouter, remoteThread, type IntentClassifier, type RemoteChatBridge } from "./telegram-router.ts";
 import { createTelegramNav } from "./telegram-nav.ts";
 import { formatTelegramMarkdown } from "./telegram-format.ts";
 
@@ -242,7 +242,7 @@ export type ConnectTelegramOptions = {
   /** 连接成功且能发消息时调用。 */
   onReady?(config: { tailscaleReports?: string }): void;
   /** 查看宿主内容，与终端是同一份实现。 */
-  view?: (path: string, args: string) => string;
+  view?: (path: string, args: string, remote: { chat: boolean }) => string;
   classifier?: IntentClassifier;
   confirmMode?: "smart" | "always";
   now?: () => number;
@@ -347,10 +347,12 @@ function buildCoreHostReceiver(
     return { app: "core", managed: true, kind: "rich", job: null, body: encodeRichMessage(payload) };
   }
 
+  const view = (path: string, args: string) =>
+    options.view?.(path, args, { chat: !!chat }) ?? "请在本机终端查看。";
   const nav = createTelegramNav({
     db,
     chat,
-    view: options.view,
+    view,
     openTask,
     now: options.now,
   });
@@ -382,6 +384,7 @@ function buildCoreHostReceiver(
       return respond(job ? (options.stop?.(Number(job[1])) ?? "请在本机终端停止任务。") : formatInbox());
     }
     if (path === "alwayson outbox") return respond(formatOutbox());
+    if (path === "bot thread") return respond(remoteThread(chat, input.binding, Number(args.replace("#", ""))));
     if (path === "help" && args !== "version") {
       const payload = registry.buildHelpPayload({ hasChat: Boolean(chat), extraHelpLines, appHelp });
       if (chat?.newTopic) {
@@ -392,7 +395,7 @@ function buildCoreHostReceiver(
       }
       return rich(payload);
     }
-    return rich({ text: options.view?.(path, args) ?? "请在本机终端查看。" });
+    return rich({ text: view(path, args) });
   }
 
   const router = createTelegramRouter({

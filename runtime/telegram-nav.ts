@@ -19,7 +19,7 @@ import {
   parseBotFromBinding,
   resolveNavToken,
 } from "./telegram-actions.ts";
-import type { RemoteChatBridge } from "./telegram-router.ts";
+import { REMOTE_CHAT_OFF, type RemoteChatBridge } from "./telegram-router.ts";
 
 export const NAV_PAGE_SIZE = 8;
 
@@ -225,7 +225,9 @@ export function createTelegramNav(options: TelegramNavOptions) {
     const slice = topics.slice(safePage * NAV_PAGE_SIZE, (safePage + 1) * NAV_PAGE_SIZE);
     const header = topics.length
       ? `📱 你的话题（第 ${safePage + 1}/${totalPages} 页，点击切换）`
-      : "还没有远程话题。点击下方「新话题」或直接发文字开始聊天。";
+      : !chat?.listTopics
+        ? REMOTE_CHAT_OFF
+        : "还没有远程话题。点击下方「新话题」或直接发文字开始聊天。";
     const lines = slice.map((t) => `${t.active ? "▶ " : ""}#${t.id} · ${t.title}${t.interrupted ? "（已暂停）" : ""}`);
     const btns = slice.map((t) => ({
       text: shortLabel(`${t.active ? "▶ " : ""}#${t.id} ${t.title}`, 20),

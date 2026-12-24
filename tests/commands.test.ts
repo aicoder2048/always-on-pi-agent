@@ -61,7 +61,7 @@ test("停在任何一级都只是查看，两边看到同样的内容", async (t
   await c.local("bot thread new 昆虫故事");
   await c.local("alwayson memory set likes 恐龙");
   const views: [string, RegExp, RegExp?][] = [
-    ["bot", /青鸟.*长期目标 1.*昆虫故事/s],
+    ["bot", /青鸟.*长期目标 1.*昆虫故事/s, /青鸟.*长期目标 1.*thread：(?!.*昆虫故事)/s],
     ["bot identity", /使命/],
     ["bot goal", /G1.*了解机器人/s],
     ["bot goal G1", /了解机器人/],
