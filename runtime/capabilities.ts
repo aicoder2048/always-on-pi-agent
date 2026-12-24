@@ -218,7 +218,11 @@ export function openApp(
         updateJob(db, app.id, job.id, "done", null, Date.now());
       });
     } catch (error) {
-      if (!signal.aborted) updateJob(db, app.id, job.id, "failed", String(error), Date.now());
+      if (signal.aborted) return;
+      // 已停止或被重新领取的任务，不能被这次的错误改掉。
+      db.prepare(
+        "UPDATE inbox SET status='failed',error=?,updated=? WHERE app=? AND id=? AND status='running' AND attempts=?",
+      ).run(String(error), Date.now(), app.id, job.id, job.attempts);
     }
   }
   return {

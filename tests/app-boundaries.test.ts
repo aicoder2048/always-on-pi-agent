@@ -815,6 +815,34 @@ test("应用轮询时异步抛错只提示，任务照常执行", async (t) => {
   await t.waitFor(() => assert.equal(db.prepare("SELECT body FROM outbox").get()?.body, "浇好了"));
 });
 
+test("任务函数迟来的抛错只影响它自己那一次", async (t) => {
+  const db = openDb(":memory:");
+  t.after(() => db.close());
+  const fails: ((error: Error) => void)[] = [];
+  const app: App = {
+    id: "garden",
+    version: 1,
+    capabilities: ["jobs"],
+    channels: [],
+    tasks: { water: () => new Promise<string>((_, reject) => fails.push(reject)) },
+  };
+  const runner = openApp(db, app, t.signal);
+  const outcome = async (sql: string) => {
+    const id = runner.api.submit("water", "");
+    const done = runner.poll();
+    db.prepare(sql).run(id);
+    fails.at(-1)!(new Error("水管漏水"));
+    await done;
+    return { ...db.prepare("SELECT status,error FROM inbox WHERE id=?").get(id)! };
+  };
+  assert.deepEqual(await outcome("UPDATE inbox SET status='cancelled' WHERE id=?"), { status: "cancelled", error: null });
+  assert.deepEqual(await outcome("UPDATE inbox SET attempts=attempts+1 WHERE id=?"), { status: "running", error: null });
+  assert.deepEqual(await outcome("UPDATE inbox SET updated=updated WHERE id=?"), {
+    status: "failed",
+    error: "Error: 水管漏水",
+  });
+});
+
 test("启动返回类实例时报错，不会悄悄丢掉它的方法", (t) => {
   const db = openDb(":memory:");
   t.after(() => db.close());
