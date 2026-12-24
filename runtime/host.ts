@@ -404,7 +404,12 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     const flag = appFlag(id);
     const before = { module: running.has(id) ? modules.get(id) : undefined, flag: process.env[flag], failure: failed.get(id) };
     const restore = () => {
-      undo();
+      // 文件退不回去时说明原因，内存里的旧版仍能接着用。
+      try {
+        undo();
+      } catch (error) {
+        report(error);
+      }
       if (before.flag === undefined) delete process.env[flag];
       else process.env[flag] = before.flag;
     };
@@ -413,6 +418,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       try {
         use(id, before.module ?? (before.failure === undefined ? undefined : await reloadApp(id)));
       } catch (error) {
+        await closeOne(id);
         fail(id, error);
         useRunning();
         if (before.module) throw new Error(`${reason instanceof Error ? reason.message : reason}。换回旧版也没成功，${failure(id)}`, { cause: error });
@@ -490,7 +496,12 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     if (!started) return;
     if (started.web && ctx.mode === "tui" && process.env.AOA_WEB !== "off") pages.set(id, started.web);
     appCommand(id);
-    if (telegramConfig) started.channelReady?.(telegramConfig);
+    // 和启动时一样，这里出错只提示，应用照常用。
+    try {
+      if (telegramConfig) started.channelReady?.(telegramConfig);
+    } catch (error) {
+      report(error);
+    }
   }
 
   /** 推到 Telegram 的输出由应用决定样子。应用出错时照原文推送。 */

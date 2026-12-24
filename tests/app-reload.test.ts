@@ -28,6 +28,7 @@ const garden = (word: string, extra = ""): FixtureApp => ({
       return {
         summary: () => word + "花园开过 " + api.get("opened") + " 次",
         prompt: () => word + "花园的说明",
+        channelReady: () => { if (globalThis.badChannel) throw new Error("渠道设置不对"); },
         poll: () => void globalThis.polls?.push(word),
         web: { page: word, snapshot: () => ({}), act: () => "" },
         tools: () => [{ name: "water", label: "浇水", description: "", parameters: { type: "object", properties: {} }, execute: async () => {
@@ -189,6 +190,27 @@ test("更新后重新挂载宿主，用的仍是新版", async (t) => {
   const again = await c.boot();
   assert.match(await again.command("garden"), /乙花园/);
   await again.close();
+});
+
+test("更新后改了 app.json，重新挂载时照新的来", async (t) => {
+  const { c, h, swap } = await start(t);
+  await swap(fresh("甲"));
+  await h.close();
+  const path = "apps/garden/app.json";
+  writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), name: "新花园" }));
+  const again = await c.boot();
+  assert.match(await again.command("garden"), /甲花园/);
+  await again.close();
+});
+
+test("更新后处理渠道设置出错，只提示，应用照常用", async (t) => {
+  const { c, h, swap, say } = await start(t);
+  (globalThis as { badChannel?: boolean }).badChannel = true;
+  t.after(() => delete (globalThis as { badChannel?: boolean }).badChannel);
+  assert.equal(await swap(fresh("甲")), true);
+  assert.match(c.notices.join("\n"), /渠道设置不对/);
+  await say("/garden", /甲花园/);
+  await h.close();
 });
 
 test("新旧两版都起不来时，手机上的入口也一并撤掉", async (t) => {

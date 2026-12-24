@@ -50,7 +50,7 @@ Telegram 渠道在传输层和宿主/应用执行层之间接入了**统一动�
 
 **本机独占安全边界**：青鸟自身的内容能看，不能改。批准/拒绝工具调用（`/aoa:alwayson inbox approve 任务号`）、授予或撤回长期授权、修改目标和记忆（`/aoa:bot goal`、`/aoa:alwayson memory set`、`/aoa:alwayson memory delete`）、解除会话暂停与停止任务（`resolve`、`stop`）、查看聊天原文（`/aoa:agent last`、`/aoa:agent log`）均严格限制在本机终端执行。唯一新增的远程会话操作是管理员在 `/bot thread 编号` 中切回**这个聊天自己的**旧会话。Telegram 发送 `/approve`、`/grant` 或自然语言「帮我批准任务 1」「授权 news 7 天」会被直接拦截并提示回到本机处理。
 
-**在手机上安装应用**：开启[应用生成器](../../apps/app_builder/README.md#哪些能在手机上装)后，管理私聊可以点按钮安装、更新或退回应用，一并准许卡片上列出的能力。每次都要点，新出现高风险写法的仍要回本机装。
+**在手机上安装应用**：开启[应用生成器](../../apps/app_builder/README.md#哪些能在手机上装)后，管理私聊可以点按钮安装、更新或退回应用，一并准许卡片上列出的能力。每次都要点，有高风险写法的还要发动态验证码，先在本机用 `just app-code` 设置。
 
 ## 第三方应用接入
 

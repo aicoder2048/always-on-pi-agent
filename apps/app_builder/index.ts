@@ -6,8 +6,9 @@ import {
 } from "../../runtime/app-api.ts";
 import { Type } from "typebox";
 import { build, change, installedMark, reports } from "./build.ts";
-import { doneCard, offerCard, undoCard } from "./card.ts";
-import { installing, isInstalled, isNew, isUnfinished, label, made, markInstalled, newer, phoneBlockers, removing, settle, undoable, type Made } from "./install.ts";
+import { codeCard, setup, doneCard, offerCard, undoCard } from "./card.ts";
+import { hasCode, redeem } from "./otp.ts";
+import { installing, isInstalled, isNew, isUnfinished, label, made, markInstalled, newer, outdated, phoneRisks, redo, removing, settle, undoable, type Made } from "./install.ts";
 import { appName } from "./installed.ts";
 import { Change, changeable, parseChange, parseRequest, Request } from "./request.ts";
 import { due, review } from "./review.ts";
@@ -65,8 +66,8 @@ export const tools = {
   drop_suggestion: "用户说不做时，划掉一条建议。",
 };
 
-/** 装上或撤销哪一份。`phone` 表示在手机上点的，要多过一道检查。 */
-type Swap = { undo: boolean; code: string; phone: boolean };
+/** 装上或撤销哪一份。`approved` 表示在手机上点的，列出用户用验证码授权过的风险，没有风险就是空的。 */
+type Swap = { undo: boolean; code: string; approved?: string[] };
 const numbered = (text: string, target: Made) => `${text}\n\n编号　${basename(target.dir)}`;
 /** 正文里写的是哪一份结果。制作者的说明里也可能有这几个字，所以取最后一处。 */
 function madeIn(body: string) {
@@ -75,13 +76,13 @@ function madeIn(body: string) {
 }
 
 async function swap(text: string): Promise<string> {
-  const { undo, code, phone }: Swap = JSON.parse(text);
+  const { undo, code, approved }: Swap = JSON.parse(text);
   const target = made().find((item) => item.code === code);
   if (!target) throw new Error("没有找到要装的那一份，可能已经删掉了。什么都没有改动。");
   const { id, name, channels = [] } = target;
   // 撤销做完时正好被重启打断，会再来一次。
   if (undo && !isInstalled(target) && !isUnfinished(target)) return `${label(target)}已经不在了，不用再退。`;
-  const change = undo ? removing(target) : installing(target, phone);
+  const change = undo ? removing(target) : installing(target, approved);
   let on: boolean;
   try {
     on = await installer!.replace(id, change);
@@ -167,7 +168,7 @@ const guide = `对方想做一个新应用时，由你先问清需求，再调�
 提交后告诉对方任务号，说明要几分钟到一小时，做好或没做成都会显示在终端，也会推送到 Telegram（已开通知时），也能用 /aoa:app_builder 任务号 再看。工具报错时如实转述。
 你不能安装、更新或退回应用，每次都由对方自己来。做好后 Telegram 会收到带「安装」或「更新」按钮的卡片，点了马上能用，不用重启。
 找不到卡片时，在 Telegram 发 /app_builder install 应用标识，在终端输入 /aoa:app_builder install 应用标识。想退回就把 install 换成 undo。
-少数应用因为代码写法有风险，手机上装不了，卡片会写明原因，要回电脑上装。不要说已经做好或装好。`;
+代码里有风险写法的，对方在手机上点按钮后还要发验证器里的动态验证码。这个码只发给卡片，你不要问，也不要代收。不要说已经做好或装好。`;
 
 function prompt() {
   const list = suggestions.pending();
@@ -281,7 +282,7 @@ function overview(api: AppApi) {
 const remote = (action: string) => (args: string, api: AppApi) =>
   command(`${action} ${args}`.trim(), api, "/app_builder") ?? "用法　/app_builder、change 应用标识 要改什么、suggestions、yes 编号、no 编号、review 应用标识、install 应用标识、undo 应用标识";
 const remoteSwap = (action: "install" | "undo") => (args: string, api: AppApi) =>
-  /^\S+$/.test(args) ? swapCommand(action, args, api, true) : remote("")("?", api);
+  /^(?:\S+|@\S+ \d+)$/.test(args) ? swapCommand(action, args, api, true) : remote("")("?", api);
 /** 第一项是命令菜单里的入口。 */
 export const telegramActions: AppTelegramAction[] = [
   {
@@ -302,8 +303,8 @@ export const telegramActions: AppTelegramAction[] = [
 ];
 
 type Host = Pick<AppApi, "submit" | "queue">;
-function submitSwap(api: Host, target: Made, undo: boolean, phone: boolean) {
-  const text = JSON.stringify({ undo, code: target.code, phone } satisfies Swap);
+function submitSwap(api: Host, target: Made, undo: boolean, approved?: string[]) {
+  const text = JSON.stringify({ undo, code: target.code, ...(approved && { approved }) } satisfies Swap);
   if (api.queue().some((job) => job.kind === "install" && job.text === text)) return "已经在办了，好了告诉你。";
   const job = api.submit("install", text);
   return `好，任务 #${job}，${undo ? "正在退回" : "正在装"} ${target.name}。它手上有事的话，会等做完再换。好了告诉你。`;
@@ -315,20 +316,27 @@ function swapCommand(action: "install" | "undo", value: string, api: Host, phone
   const undo = action === "undo";
   if (value === "later") return "好，先放着。想装时发 /app_builder install 应用标识。";
   if (value.startsWith("@")) {
-    const target = made().find(({ code }) => "@" + code === value);
+    const [which, digits] = value.split(" ");
+    const target = made().find(({ code }) => "@" + code === which);
     if (!target) return "找不到这一份了，可能已经删掉。";
     if (undo !== isInstalled(target)) return undo ? "这一份没装着，不用退。" : "这一份已经装着了。";
     const last = undo && undoable(target.id);
     if (last && last.code !== target.code) return newer(last);
-    if (undo || !phone) return submitSwap(api, target, undo, phone);
-    const blockers = phoneBlockers(target);
-    return blockers.length ? `这一份要回电脑上装：${blockers.join("；")}。` : submitSwap(api, target, undo, phone);
+    if (undo || !phone) return submitSwap(api, target, undo);
+    if (outdated(target)) return redo;
+    const dangers = phoneRisks(target);
+    if (!dangers.length) return submitSwap(api, target, undo, []);
+    if (!hasCode()) return setup;
+    if (digits === undefined) return codeCard(target, dangers);
+    const wrong = redeem(digits);
+    if (wrong) return wrong.again ? codeCard(target, dangers, wrong.reason) : wrong.reason;
+    return submitSwap(api, target, undo, dangers);
   }
   const target = undo ? undoable(value) : made(value)[0];
   if (!target) return undo ? `${value} 没有能退回的。可能没装，或装好后代码又改过，那要用 git 退回。` : `没有做好的 ${value}。`;
   if (!undo && isInstalled(target)) return `已经装着最新的一份：${label(target)}。`;
   if (phone) return undo ? undoCard(target) : offerCard(target);
-  return submitSwap(api, target, undo, phone);
+  return submitSwap(api, target, undo);
 }
 
 /** 隔一阵才看要不要自查，免得每秒读一遍应用代码。 */

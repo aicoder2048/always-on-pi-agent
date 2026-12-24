@@ -1,6 +1,8 @@
 import { installing, isInstalled, label, made, markInstalled, removing, settle, undoable } from "../install.ts";
 
 // 用法 just install-app <标识> [--undo]。装上或撤销应用生成器交出的最近一份结果。青鸟没开时用，开着时在青鸟里装，不用重启。
+// 改文件时按 Ctrl-C，等这一步做完或复原好再说，不留下半份。
+process.on("SIGINT", () => {});
 try {
   const [id, flag, ...rest] = process.argv.slice(2);
   if (!id || rest.length || (flag && flag !== "--undo")) throw new Error("用法 just install-app <应用标识> [--undo]");

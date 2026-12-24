@@ -15,6 +15,8 @@ import { taskNumber } from "./inbox.ts";
 import { installed } from "./registry.ts";
 import { fallbackAppButtons } from "./telegram-nav.ts";
 import {
+  setAsk,
+  takeAsk,
   consumeConfirmation,
   createConfirmation,
   encodeRichMessage,
@@ -381,8 +383,10 @@ export function createTelegramRouter(options: RouterOptions) {
         });
         if (!accepted) return;
         const showPrefix = (source === "nl-rule" || source === "nl-llm") && accepted.kind === "reply";
+        const { ask, ...rest } = accepted;
+        if (ask && input.manager) setAsk(db, { bot, chat: input.chat, ask, now: now() });
         reply = {
-          ...accepted,
+          ...rest,
           app: accepted.app ?? target.app,
           body: showPrefix ? `🧭 ${canonicalSlash}\n${accepted.body}` : accepted.body,
         };
@@ -668,6 +672,12 @@ export function createTelegramRouter(options: RouterOptions) {
     // Stage 1: Pending confirmation / disambiguation text replies ("确认" / "取消" / "1")
     const pendingReply = handlePendingTextReply(input);
     if (pendingReply) return pendingReply;
+
+    // 应用在等的数字，如验证码。直接交给它，不进聊天。
+    const digits = text.replace(/\s/g, "");
+    const ask = manager && /^\d{4,}$/.test(digits) ? takeAsk(db, { bot, chat: input.chat, now: now() }) : undefined;
+    const asking = ask && registry.get(ask.action);
+    if (asking) return executeCanonical(asking, `${ask.args} ${digits}`.trim(), input, "confirm") ?? say("这个应用没有启用，数字没有用上。");
 
     // Stage 2: Local-only security guard (both Slash & NL)
     const blocked = checkLocalOnlyGuard(text, manager, grant);

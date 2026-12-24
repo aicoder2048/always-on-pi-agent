@@ -75,7 +75,7 @@ export function loadApp(id: string): AppModule | undefined {
 /** 运行中换上的代码。Pi 执行 /reload 会重新挂载宿主，但 `require` 只给最初那一版，所以记下来。 */
 const adopted = new Map<string, Record<string, unknown>>();
 export function adoptApp(id: string, code: AppModule | undefined) {
-  if (code) adopted.set(id, code);
+  if (code) adopted.set(id, sources.get(code) ?? code);
   else adopted.delete(id);
 }
 
@@ -92,8 +92,12 @@ function verified(manifest: AppManifest, code: Record<string, unknown>): AppModu
   for (const [key, value] of Object.entries(manifest))
     if (key in code && !isDeepStrictEqual(code[key], value))
       throw new Error(`${manifest.id} 代码里的 ${key} 与 app.json 不符`);
-  return { ...code, ...manifest };
+  const app = { ...code, ...manifest };
+  sources.set(app, code);
+  return app;
 }
+/** 合并清单之前的应用代码。清单以后可能改，记住的代码不能带着旧清单。 */
+const sources = new WeakMap<object, Record<string, unknown>>();
 
 const appsRoot = new URL("../apps/", import.meta.url).href;
 /** 运行中重新加载过的应用，值是第几次。 */

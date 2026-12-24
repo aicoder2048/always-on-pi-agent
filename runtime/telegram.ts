@@ -153,7 +153,11 @@ export function addonReceiver(
           const body = typeof result === "string" ? result : result?.text;
           if (typeof body !== "string" || !body.trim()) throw new Error("应用未提供 Telegram 文本回执。");
           if (typeof result === "string") return { managed: true, kind: "receipt", job: null, body };
-          return { app: "core", managed: true, kind: "rich", job: null, body: encodeRichMessage(appReply(app.id, result)) };
+          const { ask } = result;
+          return {
+            app: "core", managed: true, kind: "rich", job: null, body: encodeRichMessage(appReply(app.id, result)),
+            ...(ask && { ask: { action: `${app.id}.${ask.action}`, args: ask.args ?? "" } }),
+          };
         });
       } catch {
         return { managed: true, kind: "reply", job: null, body: name + " 执行失败，请在本机检查应用。" };

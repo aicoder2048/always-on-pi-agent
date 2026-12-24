@@ -131,6 +131,23 @@ export function resolveNavToken(
   return { kind: String(row.kind), target: String(row.target) };
 }
 
+/** 应用在等对方发数字。一个私聊只等最近的一次，存在库里，重启后也有效。 */
+export function setAsk(db: DB, { bot, chat, ask, now }: { bot: string; chat: string; ask: { action: string; args: string }; now: number }) {
+  clearAsk(db, { bot, chat });
+  createNavToken(db, { bot, chat, kind: "ask", target: JSON.stringify(ask), ttlMs: 5 * 60_000, now });
+}
+export function clearAsk(db: DB, { bot, chat }: { bot: string; chat: string }) {
+  installTelegramActionTables(db);
+  db.prepare("DELETE FROM telegram_nav_tokens WHERE kind='ask' AND bot=? AND chat=?").run(bot, chat);
+}
+/** 取出正在等的那一次，取过就没有了。 */
+export function takeAsk(db: DB, { bot, chat, now }: { bot: string; chat: string; now: number }): { action: string; args: string } | undefined {
+  installTelegramActionTables(db);
+  const row = db.prepare("SELECT target FROM telegram_nav_tokens WHERE kind='ask' AND bot=? AND chat=? AND expires>?").get(bot, chat, now);
+  clearAsk(db, { bot, chat });
+  return row && JSON.parse(String(row.target));
+}
+
 /** 应用回复里的按钮。Telegram 限定按钮数据最多 64 字节。 */
 export function appReply(app: string, { text, buttons = [] }: AppTelegramReply): TelegramMessagePayload {
   if (!buttons.length) return { text };

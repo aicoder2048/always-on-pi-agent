@@ -81,6 +81,8 @@ export type AcceptReply = {
   toast?: string;
   react?: string;
   typing?: boolean;
+  /** 接下来 5 分钟内发来的数字，接在参数后面交给这个动作。 */
+  ask?: { action: string; args: string };
   /** 仅用于导航回调原地编辑原消息；推送、提醒和聊天回复不设置。 */
   editMessageId?: number;
 };

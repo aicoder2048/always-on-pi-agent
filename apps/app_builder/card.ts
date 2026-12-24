@@ -1,6 +1,7 @@
 import type { AppTelegramReply } from "../../runtime/app-api.ts";
+import { hasCode } from "./otp.ts";
 import { explain } from "./scan.ts";
-import { isInstalled, isNew, label, phoneBlockers, type Made } from "./install.ts";
+import { isInstalled, isNew, label, outdated, phoneRisks, redo, type Made } from "./install.ts";
 
 const cut = (text: string, limit: number) => (text.length > limit ? text.slice(0, limit) + "…" : text);
 const list = (items: readonly string[]) => items.map((item) => "· " + item);
@@ -9,7 +10,8 @@ const list = (items: readonly string[]) => items.map((item) => "· " + item);
 export function offerCard(target: Made): AppTelegramReply {
   const { name, id, allow, added = allow, risks = [], summary = "", unmet, includes = [], remoteTools = [] } = target;
   const fresh = isNew(target);
-  const blockers = phoneBlockers(target);
+  const old = outdated(target);
+  const dangers = old ? [] : phoneRisks(target);
   const text = [
     `${name}（${id}）${fresh ? "做好了" : "改好了"}，验证通过，还没有安装。`,
     "",
@@ -25,19 +27,31 @@ export function offerCard(target: Made): AppTelegramReply {
     "制作者的说明",
     cut(summary, 900),
     "",
-    ...(blockers.length
-      ? ["🔒 这一份要回电脑上装，因为", ...list(blockers.map((reason) => cut(reason, 200))), `在青鸟里输入 /aoa:app_builder install ${id}，马上能用。`]
-      : ["装上后马上能用。它会直接在青鸟里运行，没有沙箱。"]),
+    ...(dangers.length ? ["🔐 有风险的写法", ...list(dangers.map((danger) => cut(danger, 200))), "点按钮后要发动态验证码。", ...(hasCode() ? [] : [setup]), ""] : []),
+    old ? redo : "装上后马上能用。它会直接在青鸟里运行，没有沙箱。",
   ].join("\n");
-  if (blockers.length) return { text };
+  if (old) return { text };
   return {
     text,
     buttons: [
-      { text: fresh ? "✅ 安装" : "✅ 更新", action: "install", args: "@" + target.code },
+      { text: (dangers.length ? "🔐 " : "✅ ") + (fresh ? "安装" : "更新"), action: "install", args: "@" + target.code },
       { text: "先不装", action: "install", args: "later" },
     ],
   };
 }
+
+export const setup = "还没设置验证码。先在电脑的仓库目录里运行一次 just app-code，以后就能一直在手机上装。";
+/** 等对方发验证码。`note` 说明上一次为什么不行。 */
+export const codeCard = (target: Made, dangers: readonly string[], note = ""): AppTelegramReply => ({
+  text: [
+    ...(note ? [note, ""] : []),
+    `要装 ${label(target)}，它有这些有风险的写法`,
+    ...list(dangers.map((danger) => cut(danger, 200))),
+    "",
+    "同意就把验证器里的 6 位数字发给我，5 分钟内有效。不想装就不用理。",
+  ].join("\n"),
+  ask: { action: "install", args: "@" + target.code },
+});
 
 /** 退回之前再给看一眼。 */
 export const undoCard = (target: Made): AppTelegramReply => ({

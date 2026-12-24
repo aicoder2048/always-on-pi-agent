@@ -1,8 +1,8 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
 import ts from "typescript";
 
-// 判断一份代码能不能在手机上装。scan.ts 只列给人看，这里决定放不放行，所以按语法树查，没见过的模块一律不放行。
+// 判断一份代码在手机上装要不要先授权。scan.ts 只列给人看，这里决定放不放行，所以按语法树查，没见过的模块一律不放行。
 // 防误伤，防不住刻意隐藏的代码。
 
 const files = "读写电脑上的文件";
@@ -31,6 +31,9 @@ const members = new Map(Object.entries({ constructor: dynamic, __proto__: dynami
 const safeProcess = new Set(["cwd", "platform", "hrtime", "uptime", "nextTick"]);
 /** 能碰到其他应用和会话的能力。 */
 const strong = new Map(Object.entries({ apps: "安装和更换其他应用", sessions: "操作任何聊天会话" }));
+
+/** 只是内容、不会被当作程序运行的文件。 */
+const data = /(?:\.(?:md|txt|json|jsonl|csv|tsv|ya?ml|html|css|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|mp3|wav|m4a)|(?:^|\/)(?:\.gitignore|LICENSE))$/i;
 
 type Finding = { what: string; place: string };
 
@@ -99,7 +102,7 @@ function check(path: string, source: string): Finding[] {
 function sources(app: string): string[] {
   if (!existsSync(app)) return [];
   return readdirSync(app, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.[cm]?[jt]sx?$/.test(entry.name))
+    .filter((entry) => !entry.isDirectory())
     .map((entry) => relative(app, join(entry.parentPath, entry.name)))
     .filter((path) => !path.startsWith("tests/"));
 }
@@ -108,15 +111,20 @@ const capabilities = (app: string): string[] =>
   existsSync(join(app, "app.json")) ? JSON.parse(readFileSync(join(app, "app.json"), "utf8")).capabilities ?? [] : [];
 
 /**
- * 要回电脑装的原因，没有就能在手机上装。`next` 和 `before` 都是应用目录。
+ * 有风险的写法。有的话，在手机上装要先授权。`next` 和 `before` 都是应用目录。
  * 和装着的一字不差的文件不算。有风险的文件只要改过就算，因为旧的导入也能有新的危险用法。
  */
 export function localOnly(next: string, before?: string): string[] {
   const reasons = new Map<string, string[]>();
   for (const path of sources(next)) {
+    if (lstatSync(join(next, path)).isSymbolicLink()) {
+      reasons.set("指向别处的链接", [...(reasons.get("指向别处的链接") ?? []), path]);
+      continue;
+    }
     const source = readFileSync(join(next, path), "utf8");
     if (before && existsSync(join(before, path)) && readFileSync(join(before, path), "utf8") === source) continue;
-    for (const { what, place } of check(path, source)) reasons.set(what, [...(reasons.get(what) ?? []), place]);
+    const found = /\.[cm]?[jt]sx?$/.test(path) ? check(path, source) : data.test(path) ? [] : [{ what: "看不懂的文件，可能是别的语言写的程序", place: path }];
+    for (const { what, place } of found) reasons.set(what, [...(reasons.get(what) ?? []), place]);
   }
   const old = before ? capabilities(before) : [];
   return [

@@ -31,6 +31,10 @@ apps *args:
 install-app *args:
     @node apps/app_builder/just/install.ts "$@"
 
+# 设置在手机上装有风险的应用时用的动态验证码，重新运行就换一个
+app-code:
+    @node apps/app_builder/just/code.ts
+
 # 查看主模型，或切换到 deepseek / openai-codex
 main-model provider='':
     @node just/model.ts core/models/main-agent.md "$1"
