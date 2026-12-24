@@ -237,6 +237,7 @@ export type ConnectTelegramOptions = {
   pushes?: readonly { app: string; title: string }[];
   remote?: RemoteChatBridge & {
     sourceLabel?(binding: string, eventId: number): string | undefined;
+    wakes?(binding: string): number[];
   };
   warn(message: string): void;
   /** 连接成功且能发消息时调用。 */
@@ -417,7 +418,7 @@ function buildCoreHostReceiver(
     acceptCallback: router.acceptCallback,
     processAsync: router.processAsync,
     finished: (event) => !!chat?.finished(event),
-    scheduled: () => [],
+    scheduled: (binding) => (chat && options.remote?.wakes?.(binding)) || [],
     message({ kind, body, job, binding, resend }) {
       if (kind === "rich") return decodeRichMessage(body);
       if (kind === "reply") return job !== null && !chat ? false : { text: body };

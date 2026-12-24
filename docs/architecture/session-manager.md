@@ -6,13 +6,13 @@
 
 > 多会话已在 `d5ed428` 实现。单会话模式和 `AOA_SESSIONS=off` 已在[应用解耦](../specs/app-decoupling.md)第一阶段退役。本文保留设计时的约定和验收计划。实际操作见 [README](../../README.md#在多个话题之间切换) 和[会话切换时序图](../archify/09-sessions.html)。
 >
-> 2026-12-23 起与本文不同：同一会话里排队的输入会合并成一次运行，中断和恢复也按整批处理；Telegram 用 `/bot new` 换话题，对应关系存在 `sm_routes`；各话题共用 `agent_memory` 里的长期记忆。`wake` 可以投递定时和任务事件，但还没有应用使用。
+> 2026-12-23 起与本文不同：同一会话里排队的输入会合并成一次运行，中断和恢复也按整批处理；Telegram 用 `/bot new` 换话题，对应关系存在 `sm_routes`；各话题共用 `agent_memory` 里的长期记忆。`wake` 可以投递定时和任务事件，但还没有应用直接调用。
 >
 > 后来又有四点变化：
 >
 > - 用户主动停止时，如果这次没有用过工具，会话不暂停，事件记为 `stopped`。
 > - 每次运行在 `sm_wakes` 里记一行，用 `/aoa:alwayson wake` 查看。
-> - 源自对话的任务结束后，结果以 `context` 事件写回原会话，不叫醒模型。
+> - 源自对话的任务结束后，结果以 `context` 事件写回原会话，不叫醒模型。应用用 `followUp` 声明了要跟进的任务，以 `input` 事件写回，叫醒青鸟一次。
 > - 每日检查使用单独的 `morning` 会话，只有 `memory_list`、`memory_read` 和 `morning_report` 三个工具。这类会话只能查看，不能切进去。
 >
 > 四个系统现在怎样衔接，见[核心架构](core-architecture.md)。

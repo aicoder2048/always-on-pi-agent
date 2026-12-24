@@ -173,6 +173,8 @@ export type HostOptions = {
   absence?(app: string): string;
   /** 把 (app, kind, source) 转成可读的任务名称。 */
   jobLabel?(app: string, kind: string, source: string): string;
+  /** 这类任务做完后，应用要不要主智能体跟进。 */
+  followUp?: (app: string, kind: string) => boolean;
   runtime?: Runtime;
   modelRuntime?: ModelRuntime;
   identityVersion?: string;
@@ -189,6 +191,9 @@ function completions(values: string[], prefix: string) {
 function card(title: string, text: string): Card {
   return { title, rows: [{ text }] };
 }
+
+/** 会话历史里，由任务结果叫醒主智能体的输入。单独一条或混在一批里，写法见 pi-runtime.ts 的 formatRunText。 */
+const JOB_REPORT_LINES = /^(?:\[来源: job\]\n|\d+\. \[job\] )?\[系统记录，非用户输入\].*\n?/gm;
 
 export async function openSessionHost(opts: HostOptions) {
   const { db, ctx, pi, show } = opts;
@@ -257,7 +262,8 @@ export async function openSessionHost(opts: HostOptions) {
           throw new Error(`${app.id} 的工具与登记不一致，本次不提供`);
         const wrapTool = (tool: ToolDefinition): ToolDefinition => ({
           ...tool,
-          execute: (...args) => withOriginSession(attempt.sessionId, () => tool.execute(...args)),
+          execute: (...args) =>
+            withOriginSession(attempt.sessionId, () => tool.execute(...args), !startedByUser(attempt.runId)),
         });
         if (!isRemote) {
           tools.push(...own.map(wrapTool));
@@ -295,12 +301,17 @@ export async function openSessionHost(opts: HostOptions) {
   function isBackgroundSource(source: string | undefined): boolean {
     return source === "job" || source === "timer" || source === "system";
   }
+  /** 这次运行里有没有用户说的话，而不只是任务、定时等后台事件。 */
+  function startedByUser(runId: string) {
+    return !!db.prepare("SELECT 1 FROM sm_events WHERE batch_id=? AND source IN ('user','remote')").get(runId);
+  }
+  /** 手机话题里会有回复的事件：手机发来的消息，或叫醒主智能体的任务结果。 */
   function remoteEvent(eventId: number) {
     return db
       .prepare(
         `
       SELECT e.session_id, e.status, e.run_id, e.batch_id FROM sm_events e JOIN sm_sessions s ON s.id=e.session_id
-      WHERE e.id=? AND e.kind='input' AND s.kind='remote' AND e.source_key LIKE 'remote:%'
+      WHERE e.id=? AND e.kind='input' AND s.kind='remote' AND (e.source_key LIKE 'remote:%' OR e.source='job')
     `,
       )
       .get(eventId);
@@ -384,6 +395,22 @@ export async function openSessionHost(opts: HostOptions) {
       if (!claimPauseNotice(db, sessionId, interrupted, now())) return undefined;
       return `当前会话 #${sessionId} 已暂停（事件 ${interrupted}），你的话已排队。请回本机终端检查后用 /aoa:bot thread resolve ${interrupted} 继续，或发 /bot new 开新话题。`;
     },
+    /** 由任务结果叫醒、已经结束的运行，等着把回复发到手机。过了 7 天不再补发。 */
+    wakes(binding: string): number[] {
+      return db
+        .prepare(
+          `
+        SELECT e.id, e.session_id FROM sm_events e JOIN sm_sessions s ON s.id=e.session_id
+        WHERE e.source='job' AND e.kind='input' AND e.run_id IS NOT NULL AND s.kind='remote'
+          AND e.status NOT IN ('queued','running') AND e.created_at>?
+          AND NOT EXISTS (SELECT 1 FROM sm_events m WHERE m.batch_id=e.batch_id AND m.source_key LIKE 'remote:%')
+        ORDER BY e.id
+      `,
+        )
+        .all(Date.now() - 7 * 86_400_000)
+        .filter((row) => isRemoteSessionOwnedBy(db, binding, Number(row.session_id)))
+        .map((row) => Number(row.id));
+    },
     finished(event: number) {
       const row = remoteEvent(event);
       return !!row && !["queued", "running"].includes(String(row.status));
@@ -403,8 +430,13 @@ export async function openSessionHost(opts: HostOptions) {
     result(event: number) {
       const row = remoteEvent(event);
       if (!row) return;
-      // Batch followers share the leader's run; suppress duplicate replies on remote channels.
-      if (row.batch_id !== null && row.run_id === null) return undefined;
+      // 一批输入只有一条回复。批里有手机消息时由第一条手机消息带回，否则由领头的任务结果带回。
+      if (row.batch_id !== null) {
+        const answers = db
+          .prepare("SELECT id FROM sm_events WHERE batch_id=? ORDER BY source_key LIKE 'remote:%' DESC, id LIMIT 1")
+          .get(String(row.batch_id));
+        if (Number(answers?.id) !== event) return undefined;
+      }
       const id = Number(row.session_id);
       if (row.status === "completed") {
         try {
@@ -665,8 +697,11 @@ export async function openSessionHost(opts: HostOptions) {
   function displayHistory(id: number, preview: Preview[]) {
     for (const item of preview) {
       if (item.role === "context" && item.text.startsWith("[系统记录，非用户输入]")) continue;
+      // 叫醒主智能体的任务结果也以输入的身份存着，那不是用户说的话。
+      const text = item.role === "user" ? item.text.replace(JOB_REPORT_LINES, "") : item.text;
+      if (!text) continue;
       const heading = item.role === "assistant" ? agentName : item.role === "user" ? "你" : "历史输出";
-      show(card(heading, item.text));
+      show(card(heading, text));
       if (item.role === "assistant") sm.seen(id, item.eventId);
     }
     const interrupted = sm.snapshot().sessions.find((s) => s.id === id)?.interrupted;
@@ -898,7 +933,7 @@ export async function openSessionHost(opts: HostOptions) {
     denied: "已拒绝",
     unknown: "结果未知，待本机核对",
   };
-  function formatJobReport(id: number, app: string, kind: string, source: string, status: string): string {
+  function formatJobReport(id: number, app: string, kind: string, source: string, status: string, followUp: boolean) {
     const rawLabel = (opts.jobLabel?.(app, kind, source) ?? `${app} · 任务`).replace(/\s+/g, " ").trim();
     const name = appName(app);
     const hasAppName =
@@ -913,7 +948,7 @@ export async function openSessionHost(opts: HostOptions) {
           ? `请在终端用 /aoa:alwayson inbox ${id} 核对。`
           : "";
     const prefix = `[系统记录，非用户输入] 任务 #${id}（`;
-    const suffix = `）${statusClause}。${hint}`;
+    const suffix = `）${statusClause}。${hint}${followUp ? "请简短告诉用户，需要时接着做。" : ""}`;
     const budget = Math.max(1, 200 - Array.from(prefix).length - Array.from(suffix).length);
     const chars = Array.from(fullLabel);
     const label = chars.length > budget ? chars.slice(0, Math.max(0, budget - 1)).join("") + "…" : fullLabel;
@@ -922,22 +957,35 @@ export async function openSessionHost(opts: HostOptions) {
   const REPORT_RETRY_MS = [5_000, 30_000, 120_000, 600_000];
   /** 写回失败、等待重试的任务。只存在内存里，重启后重新计次。 */
   const reportRetries = new Map<number, { tries: number; errors: number; due: number }>();
-  /** 把源自对话的任务终态以被动上下文写回原会话（不唤醒模型）。 */
+  /**
+   * 把源自对话的任务终态写回原会话。一般只留一条记录，等用户下次说话。
+   * 应用声明了要跟进的，做完或失败时叫醒主智能体一次。
+   */
   function reportFinishedJobs(): number {
     if (closed) return 0;
     const rows = db
       .prepare(
         `
-        SELECT id, app, kind, payload, status, origin_session_id FROM inbox
+        SELECT id, app, kind, payload, status, origin_session_id, origin_background FROM inbox
         WHERE origin_session_id IS NOT NULL
           AND status IN ('done','failed','cancelled','denied','unknown')
           AND (reported_status IS NULL OR (reported_status='unknown' AND status<>'unknown'))
         ORDER BY id
         `,
       )
-      .all() as { id: number; app: string; kind: string; payload: string; status: string; origin_session_id: number }[];
+      .all() as { id: number; app: string; kind: string; payload: string; status: string; origin_session_id: number; origin_background: number }[];
     if (!rows.length) return 0;
     const sessions = new Map(sm.snapshot().sessions.map((s) => [s.id, s]));
+    // 用户自己停下的不用跟进。结果未知的等核对完再说，免得叫醒两次。
+    // 主智能体被叫醒后自己派的任务不再叫醒它，免得没完没了。
+    // 会话已暂停时排队的输入会让宿主一直算忙，所以也只留记录。
+    const wakesModel = (row: (typeof rows)[number]) =>
+      ["done", "failed"].includes(row.status) &&
+      !row.origin_background &&
+      !sessions.get(Number(row.origin_session_id))?.interrupted &&
+      !!opts.followUp?.(row.app, row.kind);
+    // 只留记录的先写。夹在两个叫醒之间的记录会把它们断成两次运行。
+    rows.sort((a, b) => Number(wakesModel(a)) - Number(wakesModel(b)));
     let reported = 0;
     for (const row of rows) {
       if ((reportRetries.get(row.id)?.due ?? 0) > now()) continue;
@@ -961,11 +1009,12 @@ export async function openSessionHost(opts: HostOptions) {
       }
       try {
         transaction(db, () => {
-          const text = formatJobReport(Number(row.id), String(row.app), String(row.kind), source, status);
+          const followUp = wakesModel(row);
+          const text = formatJobReport(Number(row.id), String(row.app), String(row.kind), source, status, followUp);
           sm.accept({
             id: originId,
             key: `job-result:${row.id}:${status}`,
-            kind: "context",
+            kind: followUp ? "input" : "context",
             source: "job",
             text,
           });

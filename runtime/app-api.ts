@@ -83,6 +83,11 @@ export type AppModule = Omit<AppManifest, "name"> & {
   queue?: AppQueue;
   /** 任务来源说明，键为 `种类` 或更具体的 `种类:来源`。 */
   jobLabels?: Record<string, string>;
+  /**
+   * 做完或失败后要主智能体跟进的任务种类。从对话里派出的这类任务一结束，就叫醒主智能体一次，多用一次主模型。
+   * 省略时只留一条记录，等用户下次说话。
+   */
+  followUp?: readonly string[];
   /** 交给主智能体的工具和用途，与 `AppRuntime.tools` 实际给出的一致。能力 `tools`。 */
   tools?: Record<string, string>;
   /** 画出 `stats` 等返回的 `{ app, view }`。 */

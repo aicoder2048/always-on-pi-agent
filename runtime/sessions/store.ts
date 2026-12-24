@@ -113,6 +113,7 @@ export function openStore(db: DatabaseSync) {
         CREATE INDEX sm_batch ON sm_events(batch_id);
       `);
     }
+    db.exec("CREATE INDEX IF NOT EXISTS sm_source ON sm_events(source,created_at)");
     db.exec(`
       CREATE TABLE IF NOT EXISTS sm_wakes(
         id INTEGER PRIMARY KEY AUTOINCREMENT,

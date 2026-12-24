@@ -88,6 +88,14 @@ export function start({ api }: AppHost): AppRuntime {
 
 模块还可导出 `jobLabels`（Inbox 中的任务来源，键为 `种类` 或 `种类:来源`）和 `preflight()`（启动前检查，`just aoa` 和宿主各调用一次，此时没有数据库。抛错只停用这个应用，原因写在启动提示和 `/aoa:help`，数据不变）。
 
+任务做完后要青鸟主动跟进时，导出 `followUp`，写上任务种类：
+
+```ts
+export const followUp = ["greet"];
+```
+
+从对话里派出的这类任务做完或失败后，青鸟会被叫醒一次，在原会话里告诉用户，每次多用一次主模型。它只知道任务号、名称和状态，看不到结果正文。省略时只留一条记录，等用户下次说话。已经用 `api.deliver` 主动送结果的任务一般不用声明，否则用户会收到两条。
+
 应用引用宿主代码只能经过 [app-api.ts](../runtime/app-api.ts)，仅类型引用也一样。`transaction`、`connection` 等数据库函数只能在应用自己的 `database/` 目录里使用。宿主不引用任何应用。这几条由[依赖测试](../tests/dependencies.test.ts)检查。
 
 `start` 的参数还提供 `show`、`notify`、`report`、`unit`、`identityVersion` 等，见 `AppHost`。应用自己起的定时器和请求要监听 `signal`，退出或启动失败时立即停下。

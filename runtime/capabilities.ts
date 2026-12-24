@@ -128,6 +128,8 @@ export function openApp(
   context: Partial<HostContext> = {},
   started?: (own: AppRuntime) => void,
 ) {
+  const strays = (app.followUp ?? []).filter((kind) => app.tasks && !Object.hasOwn(app.tasks, kind));
+  if (strays.length) throw new Error(`${app.id} 的 followUp 写了没登记的任务 ${strays.join("、")}`);
   const api = capabilities(db, app, signal);
   version(db, app.id, app.version);
   // 由宿主执行的任务由宿主恢复。自己执行任务的应用，在 start 中自己恢复。

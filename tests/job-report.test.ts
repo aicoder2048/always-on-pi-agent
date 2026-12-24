@@ -19,7 +19,7 @@ import { TelegramActionRegistry } from "../runtime/telegram-actions.ts";
 import { createTelegramRouter } from "../runtime/telegram-router.ts";
 import { workspace } from "./host-fixture.ts";
 
-async function setupJobHost(t: TestContext, opts: { enableApp?: boolean; now?: () => number } = {}) {
+async function setupJobHost(t: TestContext, opts: { enableApp?: boolean; now?: () => number; followUp?: string[] } = {}) {
   const cwd = process.cwd();
   const dir = mkdtempSync(join(tmpdir(), "aoa-job-report-"));
   cpSync("core/prompts", join(dir, "core/prompts"), { recursive: true });
@@ -37,6 +37,7 @@ async function setupJobHost(t: TestContext, opts: { enableApp?: boolean; now?: (
   const requests: TranscriptContext[] = [];
   const reports: unknown[] = [];
   const notifications: string[] = [];
+  const shown: string[] = [];
   let appSessions: AppSessions | undefined;
   let appEnabled = opts.enableApp ?? true;
 
@@ -54,8 +55,9 @@ async function setupJobHost(t: TestContext, opts: { enableApp?: boolean; now?: (
         },
       } as unknown as ExtensionContext,
       pi: { getThinkingLevel: () => "off" } as ExtensionAPI,
-      show() {},
+      show: (content) => shown.push(JSON.stringify(content)),
       paint() {},
+      followUp: (_app, kind) => !!opts.followUp?.includes(kind),
       now: opts.now,
       busy: () => false,
       report(error) {
@@ -127,6 +129,7 @@ async function setupJobHost(t: TestContext, opts: { enableApp?: boolean; now?: (
     requests,
     reports,
     notifications,
+    shown,
     responses,
     idle,
     restart,
@@ -452,4 +455,218 @@ test("a database outage never gives up on the write-back, and a restart retries 
   await c.restart();
   assert.equal(c.after(0), 1);
   assert.equal(c.notes(), 1);
+});
+
+/** 在新会话里派出几项已经结束的任务，返回会话编号和添加任务的函数。 */
+function finished(c: Awaited<ReturnType<typeof setupJobHost>>) {
+  c.host.thread("new 跟进会话");
+  const sid = Number(c.db.prepare("SELECT selected_id AS id FROM sm_selection").get()!.id);
+  const add = (kind: string, status = "done", origin = sid) => {
+    const id = enqueue(c.db, "words", { kind });
+    c.db.prepare("UPDATE inbox SET status=?, origin_session_id=? WHERE id=?").run(status, origin, id);
+    return id;
+  };
+  return { sid, add };
+}
+const runs = (c: Awaited<ReturnType<typeof setupJobHost>>) =>
+  c.db.prepare("SELECT sources, count FROM sm_wakes ORDER BY id").all().map((row) => `${row.sources} ${row.count}`);
+
+test("声明跟进的任务做完，用户没说话也叫醒青鸟一次，重启后不再叫", async (t) => {
+  const c = await setupJobHost(t, { followUp: ["quiz"] });
+  const { add } = finished(c);
+  const job = add("quiz");
+  c.responses(fauxAssistantMessage("练习出好了"));
+  assert.equal(c.host.reportFinishedJobs(), 1);
+  await c.idle();
+  assert.equal(c.requests.length, 1);
+  assert.match(JSON.stringify(c.requests[0].messages), new RegExp(`系统记录，非用户输入\\] 任务 #${job}（.*已完成`));
+  assert.match(c.shown.join("\n"), /练习出好了/);
+  assert.equal(c.host.reportFinishedJobs(), 0);
+
+  await c.restart();
+  // 就算没来得及记下已汇报，同一个事件键也只叫醒一次。
+  c.db.prepare("UPDATE inbox SET reported_status=NULL WHERE id=?").run(job);
+  c.host.reportFinishedJobs();
+  await c.idle();
+  assert.equal(runs(c).length, 1);
+});
+
+test("几项任务同时做完只叫醒一次，其中不用跟进的只作背景", async (t) => {
+  const c = await setupJobHost(t, { followUp: ["quiz"] });
+  const { add } = finished(c);
+  // 不用跟进的夹在中间，也不能把一次断成两次。
+  const [first, plain, last] = [add("quiz"), add("other"), add("quiz")];
+  c.responses(fauxAssistantMessage("都好了"));
+  assert.equal(c.host.reportFinishedJobs(), 3);
+  await c.idle();
+  assert.deepEqual(runs(c), ['["job"] 2']);
+  const seen = JSON.stringify(c.requests[0].messages);
+  for (const id of [first, plain, last]) assert.match(seen, new RegExp(`任务 #${id}（`));
+});
+
+test("两次回写之间夹了不用跟进的记录时，分成两次运行，各看到自己那份", async (t) => {
+  const c = await setupJobHost(t, { followUp: ["quiz"] });
+  const { add } = finished(c);
+  c.responses(fauxAssistantMessage("第一项好了"), fauxAssistantMessage("第二项好了"));
+  // 三次回写都赶在模型开始之前。记录按先后插入，不能越过后面的输入。
+  for (const kind of ["quiz", "other", "quiz"]) {
+    add(kind);
+    c.host.reportFinishedJobs();
+  }
+  await c.idle();
+  assert.deepEqual(runs(c), ['["job"] 1', '["job"] 1']);
+  assert.doesNotMatch(JSON.stringify(c.requests[0].messages), /other/);
+  assert.match(JSON.stringify(c.requests[1].messages), /other/);
+});
+
+test("取消、拒绝和结果未知不叫醒，核对出结果后才叫醒一次", async (t) => {
+  const c = await setupJobHost(t, { followUp: ["quiz"] });
+  const { add } = finished(c);
+  add("quiz", "cancelled");
+  add("quiz", "denied");
+  const unknown = add("quiz", "unknown");
+  assert.equal(c.host.reportFinishedJobs(), 3);
+  await c.idle();
+  assert.deepEqual(runs(c), []);
+  c.responses(fauxAssistantMessage("核对过了"));
+  c.db.prepare("UPDATE inbox SET status='failed' WHERE id=?").run(unknown);
+  assert.equal(c.host.reportFinishedJobs(), 1);
+  await c.idle();
+  assert.equal(c.requests.length, 1);
+});
+
+test("青鸟被叫醒后自己派的任务，做完不再叫醒它", async (t) => {
+  const c = await setupJobHost(t, { followUp: ["quiz"] });
+  const { add } = finished(c);
+  add("quiz");
+  c.responses(
+    fauxAssistantMessage(fauxToolCall("make_job", { kind: "quiz" }, { id: "again" }), { stopReason: "toolUse" }),
+    fauxAssistantMessage("又派了一项"),
+  );
+  c.host.reportFinishedJobs();
+  await c.idle();
+  assert.equal(Number(c.db.prepare("SELECT count(*) AS n FROM inbox").get()!.n), 2);
+  c.db.prepare("UPDATE inbox SET status='done'").run();
+  assert.equal(c.host.reportFinishedJobs(), 1);
+  await c.idle();
+  assert.equal(runs(c).length, 1);
+
+  // 用户自己开口派的，照常叫醒。
+  c.responses(
+    fauxAssistantMessage(fauxToolCall("make_job", { kind: "quiz" }, { id: "user" }), { stopReason: "toolUse" }),
+    fauxAssistantMessage("派好了"),
+    fauxAssistantMessage("做完了"),
+  );
+  c.host.input("再来一套");
+  await c.idle();
+  c.db.prepare("UPDATE inbox SET status='done'").run();
+  c.host.reportFinishedJobs();
+  await c.idle();
+  assert.equal(c.requests.length, 5);
+});
+
+test("会话已暂停时只留记录，不让宿主一直算忙", async (t) => {
+  const c = await setupJobHost(t, { followUp: ["quiz"] });
+  const { sid, add } = finished(c);
+  c.db
+    .prepare(
+      `INSERT INTO sm_events(session_id,source_key,kind,payload,digest,status,run_id,batch_id,created_at)
+       VALUES (?,'paused','input','卡住了','d','interrupted','run-p','run-p',1)`,
+    )
+    .run(sid);
+  add("quiz");
+  assert.equal(c.host.reportFinishedJobs(), 1);
+  assert.equal(c.host.activity().busy, false);
+  assert.equal(c.requests.length, 0);
+});
+
+test("手机话题里叫醒后的回复送到手机；和手机消息合成一批时，只由那条消息带回", async (t) => {
+  const c = await setupJobHost(t, { followUp: ["quiz"] });
+  const { add } = finished(c);
+  const binding = "telegram:b1:u1";
+  const topic = c.host.remote.newTopic(binding, "手机话题");
+  add("quiz", "done", topic);
+  c.responses(fauxAssistantMessage("练习出好了"), fauxAssistantMessage("一起回答"));
+  c.host.reportFinishedJobs();
+  await c.idle();
+  const [wake, ...more] = c.host.remote.wakes(binding);
+  assert.deepEqual(more, []);
+  assert.equal(c.host.remote.result(wake), "练习出好了");
+  assert.deepEqual(c.host.remote.wakes("telegram:b1:other"), []);
+
+  add("quiz", "done", topic);
+  c.host.reportFinishedJobs();
+  const asked = c.host.remote.submit(binding, "m1", "好了吗");
+  await c.idle();
+  assert.deepEqual(runs(c), ['["job"] 1', '["job","remote"] 2']);
+  assert.equal(c.host.remote.result(asked), "一起回答");
+  assert.deepEqual(c.host.remote.wakes(binding), [wake]);
+});
+
+test("重看历史时，任务记录不显示成用户说的话", async (t) => {
+  const c = await setupJobHost(t, { followUp: ["quiz"] });
+  const { sid, add } = finished(c);
+  c.responses(fauxAssistantMessage("练习出好了"), fauxAssistantMessage("一起回答"));
+  add("quiz");
+  c.host.reportFinishedJobs();
+  await c.idle();
+  add("quiz");
+  c.host.reportFinishedJobs();
+  c.host.input("顺便问一句");
+  await c.idle();
+  // 换到别的会话再回来，未读的全部重看一遍。
+  c.host.thread("new 别的会话");
+  c.db.prepare("UPDATE sm_sessions SET last_seen_event_id=0 WHERE id=?").run(sid);
+  c.shown.length = 0;
+  c.host.thread(String(sid));
+  const text = c.shown.join("\n");
+  assert.match(text, /练习出好了/);
+  assert.match(text, /顺便问一句/);
+  assert.doesNotMatch(text, /系统记录/);
+});
+
+test("从真实入口：手机上派的任务做完后，手机没再说话也收到一次回复，重启后不重发", async (t) => {
+  const source = `
+    import { existsSync } from "node:fs";
+    import { defineTool } from "@earendil-works/pi-coding-agent";
+    export const tools = { fire: "烧一窑" };
+    export const followUp = ["fire"];
+    export const tasks = { async fire(_, signal) {
+      while (!existsSync("context/fired")) {
+        if (signal.aborted) throw new Error("停了");
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      return "窑里的细节";
+    } };
+    export const start = ({ api }) => ({ tools: () => [defineTool({
+      name: "fire", label: "fire", description: "烧一窑", parameters: { type: "object", properties: {} },
+      async execute() { return { content: [{ type: "text", text: "任务 #" + api.submit("fire", "") }], details: {} }; },
+    })] });`;
+  const c = workspace(
+    t,
+    { AOA_WORDS: "off", AOA_TELEGRAM: "on", AOA_TELEGRAM_CHAT: "on", TELEGRAM_BOT_TOKEN: "123:stub" },
+    { kiln: { allow: ["tools", "jobs"], manifest: { remoteTools: ["fire"] }, source } },
+  );
+  writeFileSync("context/channels.json", JSON.stringify({ telegram: { chatIds: ["7"], notify: true } }));
+  let h = await c.boot();
+  c.replies.push({ tool: "fire", args: {} }, "开始烧了", "窑烧好了");
+  c.telegram(1, "替我烧一窑吧");
+  await c.until(() => assert.ok(c.sent.includes("开始烧了"), c.sent.join("\n")));
+  writeFileSync("context/fired", "");
+  await c.until(() => assert.ok(c.sent.includes("窑烧好了"), c.sent.join("\n")));
+  assert.doesNotMatch(JSON.stringify(c.requests.at(-1)), /窑里的细节/);
+  await h.close();
+  h = await c.boot();
+  const polled = c.polled();
+  await c.until(() => assert.ok(c.polled() > polled + 2));
+  assert.equal(c.sent.filter((text) => text === "窑烧好了").length, 1);
+  assert.equal(c.requests.length, 3);
+  await h.close();
+});
+
+test("followUp 里写了没登记的任务，不启动这个应用", async (t) => {
+  const source = `export const followUp = ["ghost"]; export const tasks = { fire: () => "" };`;
+  const c = workspace(t, { AOA_WORDS: "off" }, { kiln: { allow: ["jobs"], source } });
+  const h = await c.boot();
+  assert.match(await h.command("help"), /Kiln[^}]*启动失败.*ghost/);
 });

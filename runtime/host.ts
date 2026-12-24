@@ -389,6 +389,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         open: startApps,
         absence: (id) => (failed.has(id) ? "启动失败" : "已停用"),
         jobLabel: (app, kind, source) => jobLabel(modules.get(app) ?? { id: app }, kind, source),
+        followUp: (app, kind) => !!modules.get(app)?.followUp?.includes(kind),
         identityVersion: workspace.identity.version,
         memoryTools: true,
       });

@@ -1,10 +1,11 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DatabaseSync as DB } from "node:sqlite";
 
-const originStorage = new AsyncLocalStorage<number | undefined>();
+const originStorage = new AsyncLocalStorage<{ sessionId?: number; background: boolean }>();
 
-export function withOriginSession<T>(sessionId: number | undefined, fn: () => T): T {
-  return originStorage.run(sessionId, fn);
+/** `background` 表示这次运行不是用户说话引起的，期间派出的任务做完后不再叫醒模型。 */
+export function withOriginSession<T>(sessionId: number | undefined, fn: () => T, background = false): T {
+  return originStorage.run({ sessionId, background }, fn);
 }
 
 export type Action = { tool: string; input: unknown };
@@ -96,6 +97,9 @@ export function openDb(path = "context/memory.db") {
       if (!db.prepare("SELECT 1 FROM pragma_table_info('inbox') WHERE name='reported_status'").get()) {
         db.exec("ALTER TABLE inbox ADD COLUMN reported_status TEXT;");
       }
+      if (!db.prepare("SELECT 1 FROM pragma_table_info('inbox') WHERE name='origin_background'").get()) {
+        db.exec("ALTER TABLE inbox ADD COLUMN origin_background INTEGER NOT NULL DEFAULT 0;");
+      }
       version(db, "runtime", 1);
     });
     return db;
@@ -140,15 +144,15 @@ export function enqueue<T extends { kind: string }>(
   task: T,
   now = Date.now(),
 ): number {
-  const origin = originStorage.getStore() ?? null;
+  const origin = originStorage.getStore();
   return Number(
     db
       .prepare(
         `
-    INSERT INTO inbox(app,kind,payload,status,created,updated,origin_session_id) VALUES (?,?,?,'pending',?,?,?)
+    INSERT INTO inbox(app,kind,payload,status,created,updated,origin_session_id,origin_background) VALUES (?,?,?,'pending',?,?,?,?)
   `,
       )
-      .run(app, task.kind, JSON.stringify(task), now, now, origin).lastInsertRowid,
+      .run(app, task.kind, JSON.stringify(task), now, now, origin?.sessionId ?? null, Number(origin?.background ?? false)).lastInsertRowid,
   );
 }
 

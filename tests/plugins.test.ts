@@ -180,11 +180,12 @@ test("接得上 · 示例应用的每个成员都由宿主接通，宿主代码�
   await h.command("alwayson", "memory set atlas.scale 1比100");
   assert.match(await h.command("alwayson", "memory"), /atlas\.scale.*1比100/);
 
-  c.replies.push({ tool: "draw_map", args: { place: "加急山顶" } }, "画了");
+  c.replies.push({ tool: "draw_map", args: { place: "加急山顶" } }, "画了", "山顶那张画完了");
   h.input("画一张");
   await c.until(() => assert.match(c.log.join("\n"), /新地图.*画好了 加急山顶/));
   assert.match(JSON.stringify(c.requests[0]), /你会画地图/);
   await c.until(() => assert.equal(c.count("inbox WHERE app='atlas' AND status='done'"), 1));
+  await c.until(() => assert.match(c.log.join("\n"), /山顶那张画完了/));
   assert.match(await h.command("alwayson", "inbox"), /地图册 → 绘图/);
   const stats = await h.command("atlas");
   assert.ok(stats, c.notices.join("\n"));
@@ -193,7 +194,9 @@ test("接得上 · 示例应用的每个成员都由宿主接通，宿主代码�
   assert.deepEqual(await page.state(), { maps: 1 });
   assert.equal(await page.act("archive", 1, {}, "1"), "已archive");
 
+  c.replies.push("湖边那张也画完了");
   await h.command("atlas", "pin 湖边");
+  await c.until(() => assert.match(c.log.join("\n"), /湖边那张也画完了/));
   await c.until(() => assert.equal(c.count("outbox WHERE status='unread'"), 1));
   assert.match(await h.command("alwayson", "outbox"), /新地图.*画好了 湖边/);
   await c.until(() => assert.match(c.sent.join("\n"), /画好了 湖边/));
@@ -224,7 +227,7 @@ test("接得上 · 示例应用的每个成员都由宿主接通，宿主代码�
 
   c.replies.push({ tool: "draw_map", args: { place: "迷路" } }, { hang: true });
   h.input("再画一张");
-  await c.until(() => assert.equal(c.requests.length, 4));
+  await c.until(() => assert.equal(c.requests.length, 6));
   await h.close();
   assert.match(c.log.join("\n"), /收到退出信号[\s\S]*地图册已收好/);
 
