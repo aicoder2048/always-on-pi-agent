@@ -165,7 +165,6 @@ export function morningDeadlineMs(time: string, nowMs: number): number {
 }
 
 export function readMorningState(db: DatabaseSync): MorningState {
-  installMorning(db);
   const row = db
     .prepare(
       `SELECT enabled, time, start_date, last_date, last_result, last_note, last_run_at, seen_at,
@@ -193,7 +192,6 @@ export function configureMorning(
   args: string,
   nowMs = Date.now(),
 ): { ok: true; state: MorningState; message: string } | { ok: false; message: string } {
-  installMorning(db);
   const trimmed = args.trim().toLowerCase();
   const current = readMorningState(db);
 
@@ -258,7 +256,6 @@ export function markMorningOutcome(
   runAt: number,
   seenAt?: number,
 ): void {
-  installMorning(db);
   if (seenAt !== undefined) {
     db.prepare(
       "UPDATE morning_check SET last_date=?, last_result=?, last_note=?, last_run_at=?, seen_at=? WHERE id=1",
@@ -276,7 +273,6 @@ export function markManualOutcome(
   note: string | null,
   runAt: number,
 ): void {
-  installMorning(db);
   db.prepare(
     "UPDATE morning_check SET last_manual_at=?, last_manual_result=?, last_manual_note=? WHERE id=1",
   ).run(runAt, result, note);
@@ -301,7 +297,6 @@ export function recordMorningRun(
   db: DatabaseSync,
   run: { runKey: string; date: string; trigger: MorningTrigger; sessionId: number; eventId: number; digestAt: number },
 ): void {
-  installMorning(db);
   db.prepare(
     `INSERT OR IGNORE INTO morning_runs (run_key, date, trigger, session_id, event_id, digest_at, action, body, reason, settled)
      VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, NULL, 0)`,
@@ -313,7 +308,6 @@ export function submitMorningRun(
   runKey: string,
   submission: MorningSubmission,
 ): boolean {
-  installMorning(db);
   const body = submission.action === "notify" ? submission.body : null;
   const reason = submission.reason ?? null;
   const result = db
@@ -328,7 +322,6 @@ export function getMorningRunBySession(
   db: DatabaseSync,
   sessionId: number,
 ): MorningRunRow | undefined {
-  installMorning(db);
   const row = db
     .prepare("SELECT * FROM morning_runs WHERE session_id=? ORDER BY digest_at DESC LIMIT 1")
     .get(sessionId) as Record<string, unknown> | undefined;
@@ -336,7 +329,6 @@ export function getMorningRunBySession(
 }
 
 export function unsettledMorningRuns(db: DatabaseSync): MorningRunRow[] {
-  installMorning(db);
   const rows = db
     .prepare("SELECT * FROM morning_runs WHERE settled = 0 ORDER BY digest_at ASC")
     .all() as Record<string, unknown>[];
@@ -344,7 +336,6 @@ export function unsettledMorningRuns(db: DatabaseSync): MorningRunRow[] {
 }
 
 export function markMorningRunSettled(db: DatabaseSync, runKey: string): void {
-  installMorning(db);
   db.prepare("UPDATE morning_runs SET settled = 1 WHERE run_key = ?").run(runKey);
 }
 

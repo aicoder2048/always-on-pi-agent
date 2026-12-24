@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { constants, DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import {
@@ -1066,4 +1066,27 @@ test("用户停止每日检查时，终端说已停止，不说没看成", async
   assert.equal(readMorningState(c.db).lastManualResult, "failed");
   assert.equal(c.host.wakes(1)[0].note, "没看成");
   assert.equal(c.db.prepare("SELECT count(*) n FROM outbox").get()!.n, 0);
+});
+
+test("每秒检查是否该运行时不写数据库，别的程序占着写锁也不报错", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "aoa-morning-lock-"));
+  const db = openDb(join(dir, "memory.db"));
+  const other = new DatabaseSync(join(dir, "memory.db"));
+  t.after(() => {
+    db.close();
+    other.close();
+    rmSync(dir, { recursive: true });
+  });
+  installMorning(db);
+  db.exec("PRAGMA busy_timeout=0");
+  other.exec("BEGIN IMMEDIATE");
+  const actions = new Set<number>();
+  db.setAuthorizer((action) => {
+    actions.add(action);
+    return constants.SQLITE_OK;
+  });
+  for (let i = 0; i < 10; i++) assert.equal(shouldRunMorning(db, dec(24, 9)), "disabled");
+  db.setAuthorizer(null);
+  other.exec("ROLLBACK");
+  assert.deepEqual([...actions].sort((a, b) => a - b), [constants.SQLITE_READ, constants.SQLITE_SELECT]);
 });
