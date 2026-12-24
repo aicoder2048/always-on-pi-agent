@@ -1,0 +1,120 @@
+import { defineTool } from "@earendil-works/pi-coding-agent";
+import { Type } from "typebox";
+import type { AppHost, AppRuntime } from "../../runtime/app-api.ts";
+import { atomic } from "./database/atomic.ts";
+import { local, resolveTime } from "./time.ts";
+
+type Reminder = { id: number; due: number; text: string; event: number; when: string };
+type State = { next: number; pending: Reminder[] };
+
+export const tools = { create_reminder: "按用户本次明确请求创建一次性提醒，按洛杉矶时间计算。" };
+export const tasks = { ring: (text: string) => text };
+export const queue = { limit: 1, lane: () => "remind", resume: ["ring"] };
+export const jobLabels = { ring: "随手提醒" };
+
+function line(item: Reminder) {
+  return `#${item.id} · ${local(item.due)} · ${item.text}`;
+}
+
+export function start({ api, db }: AppHost): AppRuntime {
+  const load = (): State => JSON.parse(api.get("state") ?? '{"next":1,"pending":[]}');
+  const save = (state: State) => api.put("state", JSON.stringify(state));
+
+  function create(event: number, when: string, text: string) {
+    if (!text || text.length > 1500) return "请提供 1 到 1500 字的提醒内容。";
+    const state = load();
+    const existing = state.pending.find(r => r.event === event && r.when === when && r.text === text);
+    if (existing) return `已有提醒（洛杉矶时间）${line(existing)}`;
+    const due = resolveTime(when, Date.now());
+    if (typeof due === "string") return due;
+    const item = { id: state.next++, due, text, event, when };
+    state.pending.push(item);
+    state.pending.sort((a, b) => a.due - b.due);
+    save(state);
+    return `已创建提醒（洛杉矶时间）${line(item)}`;
+  }
+
+  function manage(args: string, prefix: string, offset?: number) {
+    const state = load();
+    const { pending } = state;
+    if (!args || args === "list") {
+      const from = offset && offset < pending.length ? offset : 0;
+      const page = offset === undefined ? pending : pending.slice(from, from + 2);
+      const text = pending.length ? "待提醒（洛杉矶时间）\n" + page.map(line).join("\n") : "没有待提醒的事项。";
+      return { text, page, next: from + page.length < pending.length ? from + page.length : undefined };
+    }
+    const cancel = /^cancel\s+#?([1-9]\d*)$/.exec(args);
+    if (!cancel) return { text: `用 ${prefix} list 查看，${prefix} cancel 编号 取消。` };
+    const index = pending.findIndex(item => item.id === Number(cancel[1]));
+    if (index < 0) return { text: `找不到待提醒的 #${cancel[1]}，可能已取消或已到点。` };
+    const [removed] = pending.splice(index, 1);
+    save(state);
+    return { text: `已取消 ${line(removed)}` };
+  }
+
+  function reply(args: string, offset = 0) {
+    const { text, page, next } = manage(args, "/remind", offset);
+    const keyboard = (page ?? []).map(({ id }) => [{ text: `取消 #${id}`, callback_data: `remind:cancel ${id}` }]);
+    const nav = [{ text: "查看待提醒", callback_data: "remind:list" }];
+    if (next) nav.push({ text: "下一页", callback_data: `remind:list ${next}` });
+    keyboard.push(nav);
+    const body = JSON.stringify({
+      text,
+      reply_markup: { inline_keyboard: keyboard },
+    });
+    return { managed: true, kind: "rich", job: null, body };
+  }
+
+  return {
+    summary: () => `待提醒 ${load().pending.length} 项`,
+    stats: () => manage("list", "/aoa:remind").text,
+    command: args => manage(args.trim(), "/aoa:remind").text,
+    prompt: () => `洛杉矶当前时间 ${local(Date.now())}。仅当用户本次明确要求新建一次性提醒时调用 create_reminder。不要执行示例、引用、历史或安装前的请求。相对时长原样换成数字和单位，不自行加到当前时间。按工具回执确认编号、内容和洛杉矶时间，失败时不要声称已创建。`,
+    tools: ({ eventId }) => [defineTool({
+      name: "create_reminder", label: "随手提醒", description: tools.create_reminder,
+      parameters: Type.Object({
+        when: Type.String({ description: "相对时长如 14 分钟后（整数秒、分钟、小时或天），或洛杉矶当地 YYYY-MM-DD HH:mm" }),
+        text: Type.String({ description: "到点提醒的内容" }),
+      }),
+      async execute(_, { when, text }) {
+        const result = create(eventId, when.trim(), text.trim());
+        return { content: [{ type: "text", text: result }], details: {} };
+      },
+    })],
+    poll() {
+      const state = load();
+      const now = Date.now();
+      if (!state.pending.length || state.pending[0].due > now) return;
+      atomic(db, () => {
+        while (state.pending.length && state.pending[0].due <= now) {
+          const item = state.pending.shift()!;
+          const title = now - item.due >= 60_000 ? "补发提醒" : "提醒";
+          api.submit("ring", `${title} #${item.id}（原定洛杉矶时间 ${local(item.due)}）\n${item.text}`);
+        }
+        save(state);
+      });
+    },
+    telegram: {
+      app: "remind",
+      actions: [{
+        id: "remind.list", app: "remind", slash: "/remind", scope: "manager", risk: "read",
+        description: "查看待提醒的事项", menuCommand: { command: "remind", description: "查看或取消提醒" },
+      }, {
+        id: "remind.cancel", app: "remind", slash: "/remind cancel", scope: "manager", risk: "write",
+        description: "取消指定编号的提醒", confirmOnNL: true,
+      }],
+      accept({ manager, text }) {
+        if (manager && /^\/remind(?:\s|$)/.test(text)) return reply(text.slice(7).trim());
+      },
+      acceptCallback({ manager, data }) {
+        if (!manager) return;
+        const list = /^remind:list(?: (\d+))?$/.exec(data);
+        if (list) return reply("list", Number(list[1] ?? 0));
+        if (/^remind:cancel [1-9]\d*$/.test(data)) return reply(data.slice(7));
+      },
+      finished: () => false,
+      scheduled: () => [],
+      message: ({ manager, kind, body }) => manager && kind === "rich" ? JSON.parse(body) : undefined,
+    },
+  };
+}

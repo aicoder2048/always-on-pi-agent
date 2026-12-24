@@ -3,5 +3,6 @@
   { "id": "news", "enabled": true, "allow": ["database", "goals", "jobs", "mail", "files", "tts", "model", "telegram", "web"] },
   { "id": "app_builder", "enabled": false, "allow": ["jobs", "mail", "deliver", "tools", "telegram"] },
   { "id": "meds", "enabled": false, "allow": ["storage", "jobs", "mail", "deliver", "web", "telegram"] },
-  { "id": "wildgoose", "enabled": false, "allow": ["database", "jobs", "mail", "tools", "telegram"] }
+  { "id": "wildgoose", "enabled": false, "allow": ["database", "jobs", "mail", "tools", "telegram"] },
+  { "id": "remind", "enabled": false, "allow": ["storage", "database", "jobs", "mail", "deliver", "tools", "telegram"] }
 ]

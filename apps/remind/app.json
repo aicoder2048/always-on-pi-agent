@@ -1,0 +1,8 @@
+{
+  "id": "remind",
+  "name": "随手提醒",
+  "version": 1,
+  "capabilities": ["storage", "database", "jobs", "mail", "deliver", "tools", "telegram"],
+  "channels": ["tui", "telegram"],
+  "remoteTools": ["create_reminder"]
+}
