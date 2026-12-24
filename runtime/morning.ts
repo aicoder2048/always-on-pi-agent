@@ -157,8 +157,10 @@ export function morningDeadlineMs(time: string, nowMs: number): number {
   const d = new Date(nowMs);
   const slotMinutes = parsed.hour * 60 + parsed.minute;
   const deadlineMinutes =
-    slotMinutes <= 12 * 60 ? 12 * 60 : Math.min(slotMinutes + 4 * 60, 23 * 60 + 59);
+    slotMinutes < 12 * 60 ? 12 * 60 : Math.min(slotMinutes + 4 * 60, 23 * 60 + 59);
   d.setHours(Math.floor(deadlineMinutes / 60), deadlineMinutes % 60, 0, 0);
+  // 23:59 没有更晚的分钟可用，期限就是这一分钟结束。
+  if (deadlineMinutes === slotMinutes) d.setSeconds(59, 999);
   return d.getTime();
 }
 

@@ -993,3 +993,32 @@ test("以前切进每日检查会话的，重启后自动退出来", async (t) =
   await c.until(() => assert.match(c.log.join("\n"), /在这里回答/));
   assert.notEqual(c.db.prepare("SELECT session_id id FROM sm_events WHERE kind='input'").get()!.id, check);
 });
+
+const dec = (day: number, hour: number, minute = 0, second = 0, ms = 0) =>
+  new Date(2026, 11, day, hour, minute, second, ms).getTime();
+
+test("设为 12:00 和 23:59 也有时间可以运行，其他时间的期限不变", () => {
+  for (const [time, hour, minute] of [
+    ["08:00", 12, 0],
+    ["11:55", 12, 0],
+    ["12:00", 16, 0],
+    ["12:01", 16, 1],
+    ["15:00", 19, 0],
+    ["22:30", 23, 59],
+  ] as const)
+    assert.equal(morningDeadlineMs(time, dec(24, 10)), dec(24, hour, minute), time);
+
+  const db = openDb(":memory:");
+  installMorning(db);
+  configureMorning(db, "on", dec(24, 7));
+  configureMorning(db, "12:00", dec(24, 7));
+  assert.equal(shouldRunMorning(db, dec(24, 12, 0, 0, 500)), "run");
+  assert.equal(shouldRunMorning(db, dec(24, 16)), "run");
+  assert.equal(shouldRunMorning(db, dec(24, 16, 0, 1)), "skip");
+  configureMorning(db, "23:59", dec(24, 7));
+  assert.equal(shouldRunMorning(db, dec(24, 23, 58, 59)), "wait");
+  assert.equal(shouldRunMorning(db, dec(24, 23, 59, 30)), "run");
+  assert.equal(shouldRunMorning(db, dec(24, 23, 59, 59, 999)), "run");
+  assert.equal(shouldRunMorning(db, dec(25, 0)), "wait");
+  db.close();
+});
