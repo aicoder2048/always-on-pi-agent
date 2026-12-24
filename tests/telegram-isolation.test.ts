@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { parseTelegram } from "../channels/telegram/config.ts";
-import { openTelegram, type Receiver } from "../channels/telegram/index.ts";
+import { openTelegram, type OpenTelegramOptions, type Receiver } from "../channels/telegram/index.ts";
 import { isTransientDbError, transaction } from "../runtime/db.ts";
 import {
   consumeConfirmation,
@@ -50,9 +50,10 @@ function fixture(t: TestContext, api: Api = () => undefined) {
     calls,
     warnings,
     terminal,
-    start: (receivers: Receiver[], notify = true) =>
+    start: (receivers: Receiver[], notify = true, options: OpenTelegramOptions = {}) =>
       openTelegram(db, parseTelegram({ chatIds: ["11", "22"], interestChatId: "11", notify }), receivers, {
         warn: (text) => terminal.warn(text),
+        ...options,
       }),
     async poll(client: ReturnType<typeof openTelegram>, rounds = 1) {
       for (let i = 0; i < rounds; i++) {
@@ -529,6 +530,47 @@ test("expired button numbers are deleted when a new one is made, live ones stay"
   assert.equal(consumeConfirmation(db, { bot: "123", chat: "甲", token: old, now: 100 }), undefined);
   assert.equal(consumeConfirmation(db, { bot: "123", chat: "乙", token: good, now: 100 })?.token, good);
   assert.equal(consumeConfirmation(db, { bot: "123", chat: "乙", token: good, now: 100 }), undefined);
+});
+
+test("a failed menu sync is retried with growing pauses and stops once it worked", async (t) => {
+  let answer: object = { ok: false, error_code: 429, parameters: { retry_after: 90 } };
+  const f = fixture(t, (method) => (method === "setMyCommands" ? answer : undefined));
+  t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+  const client = f.start([receiver("app")], true, { syncMenu: true, menuCommands: [{ command: "help", description: "h" }] });
+  const syncs = () => f.calls.filter(([m]) => m === "setMyCommands").length;
+  const after = async (seconds: number) => {
+    t.mock.timers.setTime(Date.now() + seconds * 1000);
+    await f.poll(client);
+  };
+  await f.poll(client, 3);
+  assert.equal(syncs(), 1);
+  await after(89);
+  assert.equal(syncs(), 1, "Telegram 要求等 90 秒");
+  answer = { ok: false };
+  await after(1);
+  assert.equal(syncs(), 2);
+  await after(119);
+  assert.equal(syncs(), 2);
+  await after(1);
+  assert.equal(syncs(), 3);
+  for (let i = 0; i < 8; i++) await after(3600);
+  assert.equal(syncs(), 11, "间隔最长一小时");
+  answer = { ok: true };
+  f.push(text(1, "/app"));
+  await after(3600);
+  assert.equal(syncs(), 12);
+  assert.deepEqual(f.sent(), [["11", "/app"]]);
+  await after(7200);
+  assert.equal(syncs(), 12);
+  await client.close();
+});
+
+test("the menu is left alone when syncing is off", async (t) => {
+  const f = fixture(t);
+  const client = f.start([receiver("app")], true, { syncMenu: false, menuCommands: [{ command: "help", description: "h" }] });
+  await f.poll(client, 3);
+  assert.ok(!f.calls.some(([m]) => m === "setMyCommands"));
+  await client.close();
 });
 
 test("a failing new-topic button explains itself and offers a way back", (t) => {

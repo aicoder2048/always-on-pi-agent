@@ -325,6 +325,8 @@ export function openTelegram(
   const { signal } = controller;
   let work: Promise<void> | undefined;
   let menuSynced = false;
+  let menuDue = 0;
+  let menuWait = 60_000;
   const noticeApp = routes.has("core") ? "core" : (receivers[0]?.app ?? "");
   /** 处理失败过一次的更新编号。再失败就跳过。 */
   const failedUpdates = new Set<number>();
@@ -590,13 +592,19 @@ export function openTelegram(
 
   async function syncMenu() {
     if (!config.notify || !options.menuCommands?.length || signal.aborted) return false;
+    let retryAfter = 0;
     try {
       const result = await api("setMyCommands", { commands: options.menuCommands });
-      menuSynced = true;
-      return result?.ok === true;
+      menuSynced = result.ok === true;
+      retryAfter = Number(result.parameters?.retry_after) || 0;
     } catch {
-      return false;
+      menuSynced = false;
     }
+    if (!menuSynced) {
+      menuDue = Date.now() + Math.max(menuWait, retryAfter * 1000);
+      menuWait = Math.min(menuWait * 2, 3_600_000);
+    }
+    return menuSynced;
   }
 
   const asyncSink: AsyncSink = {
@@ -1045,10 +1053,7 @@ export function openTelegram(
       .then(async () => {
         state = config.notify ? "收件与回执已开启" : "仅接收";
         if (config.notify && !signal.aborted) {
-          if (options.syncMenu && !menuSynced && options.menuCommands?.length) {
-            menuSynced = true;
-            await api("setMyCommands", { commands: options.menuCommands }).catch(() => {});
-          }
+          if (options.syncMenu && !menuSynced && Date.now() >= menuDue) await syncMenu();
           for (const receiver of routes.values()) {
             if (signal.aborted) return;
             if (!receiver.processAsync) continue;
