@@ -812,7 +812,7 @@ export async function openSessionHost(opts: HostOptions) {
       markMorningRunSettled(db, runKey);
     });
     if (outcome.runId) sm.noteWake(outcome.runId, "没看成");
-    show(card("每日检查", MORNING_FAILURE_TEXT));
+    show(userStopped ? "每日检查已停止。" : card("每日检查", MORNING_FAILURE_TEXT));
   }
   // 旧版本能切进每日检查的会话，那里的回答不会显示。
   db.exec("UPDATE sm_selection SET selected_id=NULL WHERE selected_id IN (SELECT id FROM sm_sessions WHERE kind='morning')");

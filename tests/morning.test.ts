@@ -1052,3 +1052,18 @@ test("零点前开始、零点后结束的检查照常送达，第二天的检�
   assert.deepEqual(bodies(), ["昨晚的提醒", "今晚的提醒"]);
   assert.equal(readMorningState(c.db).lastDate, "2026-12-25");
 });
+
+test("用户停止每日检查时，终端说已停止，不说没看成", async (t) => {
+  const c = await setupMorningHost(t, { now: () => dec(24, 9) });
+  c.responseHandlers(() => {
+    c.host.cancel(Number(c.db.prepare("SELECT id FROM sm_sessions WHERE kind='morning'").get()!.id));
+    return fauxAssistantMessage("很长很长的回答");
+  });
+  c.host.runCheckNow();
+  await c.idle();
+  assert.match(c.display.at(-1)!, /每日检查已停止。/);
+  assert.doesNotMatch(c.display.join("\n"), /没看成/);
+  assert.equal(readMorningState(c.db).lastManualResult, "failed");
+  assert.equal(c.host.wakes(1)[0].note, "没看成");
+  assert.equal(c.db.prepare("SELECT count(*) n FROM outbox").get()!.n, 0);
+});
