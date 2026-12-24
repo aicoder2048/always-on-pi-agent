@@ -335,6 +335,7 @@ type PendingIntent = {
   binding: string;
   managed: number;
   text: string;
+  state: string;
 };
 
 export function createTelegramRouter(options: RouterOptions) {
@@ -342,6 +343,7 @@ export function createTelegramRouter(options: RouterOptions) {
   const now = options.now ?? (() => Date.now());
   const grant = localOnlyGrant();
   installTelegramActionTables(db);
+
   function executeCanonical(
     action: TelegramActionSpec,
     args: string,
@@ -350,6 +352,7 @@ export function createTelegramRouter(options: RouterOptions) {
   ): AcceptReply | undefined {
     if (action.risk === "local_only") return undefined;
     if (action.scope === "manager" && !input.manager) return undefined;
+    if (action.id === "core.thread" && args.trim() && source !== "nl-llm") flushToChat(input);
     const bot = parseBotFromBinding(input.binding);
     const canonicalSlash = canonicalSlashFor(action, args);
 
@@ -513,10 +516,18 @@ export function createTelegramRouter(options: RouterOptions) {
     return { kind: "match", ...hits[0] };
   }
 
+  /** 确认卡已经发出去了。还在排队的，用户没见过，他说的「好」不是在答应它。 */
+  function shown(token: string, bot: string, chatId: string) {
+    if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='telegram_events'").get()) return true;
+    return !db
+      .prepare("SELECT 1 FROM telegram_events WHERE bot=? AND chat=? AND state='pending' AND instr(body,?)")
+      .get(bot, chatId, token);
+  }
+
   function handlePendingTextReply(input: Incoming): AcceptReply | undefined {
     const bot = parseBotFromBinding(input.binding);
     const pending = peekLatestConfirmation(db, { bot, chat: input.chat, now: now() });
-    if (!pending) return undefined;
+    if (!pending || !shown(pending.token, bot, input.chat)) return undefined;
 
     if (CONFIRM_NO.test(input.text)) {
       consumeConfirmation(db, { token: pending.token, bot, chat: input.chat, now: now() });
@@ -578,6 +589,7 @@ export function createTelegramRouter(options: RouterOptions) {
     const { manager } = input;
     if (manager && chat?.newTopic && (text === "/bot new" || text.startsWith("/bot new "))) {
       const title = text.slice("/bot new".length).trim() || undefined;
+      flushToChat(input);
       try {
         const sessionId = chat.newTopic(input.binding, title);
         recordAudit(db, {
@@ -597,6 +609,7 @@ export function createTelegramRouter(options: RouterOptions) {
     }
     const thread = manager && chat && /^\/bot\s+thread(?:\s+#?([1-9]\d{0,14}))?$/.exec(text);
     if (thread) {
+      if (thread[1]) flushToChat(input);
       const body = remoteThread(chat, input.binding, Number(thread[1] ?? 0));
       recordAudit(db, {
         eventKey: input.key,
@@ -751,6 +764,7 @@ export function createTelegramRouter(options: RouterOptions) {
     }
 
     // Stage 6: Safe fallback to isolated Qingniao remote chat (manager only, tools: [])
+    if (manager) flushToChat(input);
     return submitChat(input, text);
   }
 
@@ -979,54 +993,94 @@ export function createTelegramRouter(options: RouterOptions) {
     return undefined;
   }
 
+  /** 正在等模型判断的那条消息。 */
+  let judging: { chat: string; controller: AbortController } | undefined;
+
+  /**
+   * 换话题，或后面的话要直接进聊天时，先把前面没判断完的交给原来的话题，免得进错话题或颠倒顺序。
+   * 回执由 processAsync 补上，相同的键不会重复提交。
+   */
+  function flushToChat(input: { chat: string; binding: string }) {
+    if (!classifier || !chat) return;
+    const bot = parseBotFromBinding(input.binding);
+    const rows = db
+      .prepare(
+        "SELECT event_key, text FROM telegram_pending_intents WHERE bot=? AND chat=? AND state IN ('pending','processing') ORDER BY rowid",
+      )
+      .all(bot, input.chat);
+    for (const row of rows) {
+      try {
+        chat.submit(input.binding, `${row.event_key}:nl`, String(row.text));
+      } catch {
+        // 现在交不进去的，由 processAsync 再试并告诉用户。
+      }
+      db.prepare("UPDATE telegram_pending_intents SET state='chat' WHERE event_key=?").run(row.event_key);
+    }
+    if (judging?.chat === input.chat) judging.controller.abort();
+  }
+
+  async function judge(row: PendingIntent, signal: AbortSignal): Promise<IntentClassification> {
+    const manager = Boolean(row.managed);
+    const controller = new AbortController();
+    judging = { chat: row.chat, controller };
+    try {
+      return await classifier!({
+        text: row.text,
+        manager,
+        actions: registry.buildClassifierCatalog(manager),
+        signal: AbortSignal.any([signal, controller.signal, AbortSignal.timeout(15000)]),
+      });
+    } catch {
+      return { kind: "chat" };
+    } finally {
+      judging = undefined;
+    }
+  }
+
   async function processAsync(signal: AbortSignal, sink: AsyncSink) {
     if (!classifier) return;
     // 同时只跑一轮，所以还停在 processing 的，是上次退出或出错时没做完的。
     db.prepare("UPDATE telegram_pending_intents SET state='pending' WHERE bot=? AND state='processing'").run(sink.bot);
-    const rows = db
-      .prepare(
-        `SELECT event_key, bot, chat, binding, managed, text FROM telegram_pending_intents
-         WHERE bot=? AND state='pending' ORDER BY created ASC LIMIT 5`,
-      )
-      .all(sink.bot) as PendingIntent[];
-
-    for (const row of rows) {
+    const next = db.prepare(
+      `SELECT event_key, bot, chat, binding, managed, text, state FROM telegram_pending_intents
+       WHERE bot=? AND state IN ('pending','chat') ORDER BY rowid`,
+    );
+    const stateOf = db.prepare("SELECT state FROM telegram_pending_intents WHERE event_key=?");
+    let failure: unknown;
+    while (!signal.aborted) {
+      const rows = next.all(sink.bot) as PendingIntent[];
+      if (!rows.length) break;
+      const [first] = rows;
+      // 连着说的几句是在聊天，不逐句判断，一起交过去才会合成一次回答。
+      const together = rows.filter((row) => row.chat === first.chat && row.state === first.state);
+      if (first.state === "chat" || !chat || together.length > 1) {
+        for (const row of together) failure = settleOrGiveUp(row, { kind: "chat" }, sink) ?? failure;
+        continue;
+      }
+      db.prepare("UPDATE telegram_pending_intents SET state='processing' WHERE event_key=?").run(first.event_key);
+      const decision = await judge(first, signal);
+      // 退出时留着 processing，下次启动重新判断。
       if (signal.aborted) return;
-      const claimed = db
-        .prepare("UPDATE telegram_pending_intents SET state='processing' WHERE event_key=? AND state='pending'")
-        .run(row.event_key);
-      if (!claimed.changes) continue;
+      const flushed = stateOf.get(first.event_key)?.state === "chat";
+      failure = settleOrGiveUp(first, flushed ? { kind: "chat" } : decision, sink) ?? failure;
+    }
+    if (failure) throw failure;
+  }
 
-      const manager = Boolean(row.managed);
-      const catalog = registry.buildClassifierCatalog(manager);
-      let decision: IntentClassification = { kind: "chat" };
+  /** 处理不了的消息只放弃它自己，返回原因，不挡住后面的。 */
+  function settleOrGiveUp(row: PendingIntent, decision: IntentClassification, sink: AsyncSink): unknown {
+    // 命令没做成会整个回滚，再交给聊天，不让这条消息没有回音。
+    for (const attempt of [decision, { kind: "chat" } as const]) {
       try {
-        decision = await classifier({
-          text: row.text,
-          manager,
-          actions: catalog,
-          signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-        });
-      } catch {
-        if (signal.aborted) {
-          db.prepare("UPDATE telegram_pending_intents SET state='pending' WHERE event_key=?").run(row.event_key);
-          return;
-        }
-        decision = { kind: "chat" };
-      }
-
-      if (signal.aborted) {
-        db.prepare("UPDATE telegram_pending_intents SET state='pending' WHERE event_key=?").run(row.event_key);
-        return;
-      }
-
-      try {
-        settleIntent(row, decision, sink);
+        settleIntent(row, attempt, sink);
+        return undefined;
       } catch (error) {
         // 数据库暂时写不了，留到下一轮。
         if (isTransientDbError(error)) throw error;
-        // 命令没做成，已经回滚。交给聊天，不让这条消息没有回音。
-        settleIntent(row, { kind: "chat" }, sink);
+        if (attempt !== decision || decision.kind === "chat") {
+          db.prepare("UPDATE telegram_pending_intents SET state='failed', text='' WHERE event_key=?").run(row.event_key);
+          return error;
+        }
       }
     }
   }
@@ -1046,12 +1100,17 @@ export function createTelegramRouter(options: RouterOptions) {
       let reply: AcceptReply | undefined;
 
       if (decision.kind === "action" && validIds.has(decision.actionId)) {
-        const action = registry.get(decision.actionId)!;
-        const args = (decision.args ?? "").trim();
-        const canonicalSlash = canonicalSlashFor(action, args);
+        const named = registry.get(decision.actionId)!;
+        const canonicalSlash = canonicalSlashFor(named, (decision.args ?? "").trim());
+        // 参数可能把它变成另一条命令，例如统计后面跟上出题。按实际会执行的那条来看。
+        const { action, args } = matchSlash(canonicalSlash, registry.executable(manager)) ?? {
+          action: named,
+          args: (decision.args ?? "").trim(),
+        };
         const confidence = Number.isFinite(decision.confidence) ? decision.confidence : 0;
 
-        if (confidence >= 0.85 && action.risk === "read" && options.confirmMode !== "always") {
+        // 应用收到参数后做什么，宿主无从得知，所以带参数的都先确认。
+        if (confidence >= 0.85 && action.risk === "read" && !args && options.confirmMode !== "always") {
           reply = executeCanonical(action, args, syntheticInput, "nl-llm");
         } else if (confidence >= 0.55) {
           const token = createConfirmation(db, {
@@ -1074,8 +1133,6 @@ export function createTelegramRouter(options: RouterOptions) {
             job: null,
             body: encodeRichMessage(formatConfirmCard(action.description, canonicalSlash, token)),
           };
-        } else {
-          reply = submitChat(syntheticInput, row.text);
         }
       } else if (decision.kind === "clarify") {
         const candidates: PendingClarifyCandidate[] = [];
@@ -1128,14 +1185,12 @@ export function createTelegramRouter(options: RouterOptions) {
             job: null,
             body: encodeRichMessage(formatConfirmCard(only.label, only.canonicalSlash, token)),
           };
-        } else {
-          reply = submitChat(syntheticInput, row.text);
         }
-      } else if (decision.kind !== "ignore") {
-        reply = submitChat(syntheticInput, row.text);
       }
+      // 普通聊天、命令没执行成、模型说不用理会，都交给聊天。
+      reply ??= submitChat(syntheticInput, row.text) ?? say("远程对话已关闭，刚才那条消息没有处理。");
 
-      if (reply && reply.kind !== "deferred") {
+      if (reply.kind !== "deferred") {
         sink.enqueue({
           key: syntheticInput.key,
           app: reply.app ?? "core",

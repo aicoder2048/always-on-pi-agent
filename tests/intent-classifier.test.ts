@@ -111,5 +111,15 @@ test("从真实入口启动后，手机上的一句话由主模型判断：执�
   assert.equal(c.count("model_calls WHERE role='classifier' AND state='已返回'"), 3);
   assert.match(await h.command("agent", "log classifier"), /已返回/);
   assert.match(await h.command("agent", "classifier last"), /意图路由器/);
+    // 最近一次的提示词含聊天原文，手机上不给看。
+  c.telegram(4, "/agent classifier");
+  await c.until(() => assert.match(c.sent.at(-1)!, /本机/));
+  assert.doesNotMatch(c.sent.at(-1)!, /意图路由器|长远打算/);
+  // 一口气说的几句，合成一次回答。
+  const runs = c.requests.length;
+  c.replies.push("一起回答");
+  for (const [i, text] of ["第一句闲话", "第二句闲话", "第三句闲话"].entries()) c.telegram(5 + i, text);
+  await c.until(() => assert.equal(c.sent.at(-1), "一起回答"));
+  assert.equal(c.requests.length, runs + 1);
   await h.close();
 });

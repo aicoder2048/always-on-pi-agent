@@ -566,12 +566,25 @@ test("二级异步模型分类器（mock）：高置信度直行、中置信度�
   await bot.close();
 });
 
-/** 把每次聊天都记下来的远程对话替身。 */
+/** 把每次聊天都记下来的远程对话替身。相同的键只收一次。 */
 function chatRemote() {
   const texts: string[] = [];
+  const topics: number[] = [];
+  const keys: string[] = [];
+  let topic = 1;
   return {
     texts,
-    submit: (_binding: string, _key: string, text: string) => texts.push(text),
+    /** 每句话进了第几个话题。 */
+    topics,
+    newTopic: () => ++topic,
+    submit(_binding: string, key: string, text: string) {
+      if (!keys.includes(key)) {
+        keys.push(key);
+        texts.push(text);
+        topics.push(topic);
+      }
+      return keys.indexOf(key) + 1;
+    },
     finished: () => true,
     result: (event: number) => `聊天回复 #${event}`,
   };
@@ -630,6 +643,163 @@ test("判断出的命令执行时报错，改为聊天，消息有回音", async
   await pollMessages(bot, [10, "我立过哪些长期的东西来着"]);
   assert.deepEqual(remote.texts, ["我立过哪些长期的东西来着"]);
   await bot.close();
+});
+
+/** 一个只认 `/x` 和 `/x del 名称` 的应用。 */
+function strictApp(ran: string[]): Receiver {
+  const action = { app: "x", scope: "manager", description: "看一眼" } as const;
+  return {
+    app: "x",
+    actions: [
+      { ...action, id: "x.look", slash: "/x", risk: "read" },
+      { ...action, id: "x.del", slash: "/x del", risk: "write", description: "删除一项" },
+    ],
+    accept({ text }) {
+      if (text !== "/x" && !text.startsWith("/x del ")) return undefined;
+      ran.push(text);
+      return { managed: true, kind: "reply", job: null, body: "做了 " + text };
+    },
+    finished: () => false,
+    scheduled: () => [],
+    message: ({ body }) => ({ text: body }),
+  };
+}
+
+test("只读命令带上参数会变成写操作时，先请用户确认；参数不对时有回音", async (t) => {
+  const { path, sent, connect, pollMessages } = makeFixture(t);
+  const ran: string[] = [];
+  let args = "del 甲";
+  const classifier: IntentClassifier = async () => ({ kind: "action", actionId: "x.look", args, confidence: 0.99 });
+  const bot = connect({ receivers: [strictApp(ran)], remote: chatRemote(), classifier }, { AOA_TELEGRAM: "on", AOA_CHANNELS: path });
+  await pollMessages(bot);
+  await pollMessages(bot, [10, "那个甲我不想要了"]);
+  assert.deepEqual(ran, []);
+  assert.match(sent.at(-1)!.text, /请确认执行[^]*删除一项[^]*\/x del 甲/);
+  await pollMessages(bot, [10, "确认"]);
+  assert.deepEqual(ran, ["/x del 甲"]);
+  args = "多余的词";
+  await pollMessages(bot, [10, "帮我瞧瞧那个"]);
+  await pollMessages(bot, [10, "确认"]);
+  assert.match(sent.at(-1)!.text, /参数无效/);
+  await bot.close();
+});
+
+test("命令没执行成，或模型说不用理会，都转为聊天", async (t) => {
+  const { path, connect, pollMessages } = makeFixture(t);
+  const remote = chatRemote();
+  const refuses: Receiver = { ...strictApp([]), accept: () => undefined };
+  const answers = [
+    { kind: "action", actionId: "x.look", args: "", confidence: 0.99 } as const,
+    { kind: "ignore" } as const,
+  ];
+  const bot = connect(
+    { receivers: [refuses], remote, classifier: async () => answers.shift()! },
+    { AOA_TELEGRAM: "on", AOA_CHANNELS: path },
+  );
+  await pollMessages(bot);
+  await pollMessages(bot, [10, "帮我瞧瞧那个"]);
+  await pollMessages(bot, [10, "今天有点累"]);
+  assert.deepEqual(remote.texts, ["帮我瞧瞧那个", "今天有点累"]);
+  await bot.close();
+});
+
+test("没判断完就换话题或接着说，前面的话留在原话题，顺序不变，每句都有回执", async (t) => {
+  const { db, path, connect, pollMessages } = makeFixture(t);
+  const remote = chatRemote();
+  const hang: IntentClassifier = ({ signal }) =>
+    new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+  const bot = connect({ remote, classifier: hang }, { AOA_TELEGRAM: "on", AOA_CHANNELS: path });
+  await pollMessages(bot);
+  await pollMessages(bot, [10, "接着说方案甲"]);
+  await pollMessages(bot, [10, "/bot new 新话题"], [10, "你好"]);
+  await pollMessages(bot);
+  assert.deepEqual(remote.texts, ["接着说方案甲", "你好"]);
+  assert.deepEqual(remote.topics, [1, 2]);
+  assert.equal(db.prepare("SELECT count(*) n FROM telegram_events WHERE kind='ack'").get()!.n, 2);
+  await bot.close();
+});
+
+test("一次收到几句时不逐句判断，按顺序一起交给聊天", async (t) => {
+  const { path, connect, pollMessages } = makeFixture(t);
+  const remote = chatRemote();
+  let calls = 0;
+  const classifier: IntentClassifier = async () => {
+    calls++;
+    return { kind: "chat" };
+  };
+  const bot = connect({ remote, classifier }, { AOA_TELEGRAM: "on", AOA_CHANNELS: path });
+  await pollMessages(bot);
+  await pollMessages(bot, [10, "第一句闲话"], [10, "第二句闲话"], [10, "第三句闲话"]);
+  assert.deepEqual(remote.texts, ["第一句闲话", "第二句闲话", "第三句闲话"]);
+  assert.equal(calls, 0);
+  await bot.close();
+});
+
+test("确认卡还没发到手机时，说「好」不会执行", async (t) => {
+  const { path, sent, connect, pollMessages } = makeFixture(t);
+  const ran: string[] = [];
+  let answer!: (value: Awaited<ReturnType<IntentClassifier>>) => void;
+  // 只有第一句判断得慢。
+  const classifier: IntentClassifier = async ({ text }) =>
+    text === "好" ? { kind: "chat" } : new Promise((done) => (answer = done));
+  const bot = connect(
+    { receivers: [strictApp(ran)], remote: chatRemote(), classifier },
+    { AOA_TELEGRAM: "on", AOA_CHANNELS: path },
+  );
+  await pollMessages(bot);
+  await pollMessages(bot, [10, "那个甲我不想要了"]);
+  answer({ kind: "action", actionId: "x.del", args: "甲", confidence: 0.9 });
+  await new Promise((done) => setTimeout(done, 20));
+  assert.equal(sent.length, 0);
+  await pollMessages(bot, [10, "好"]);
+  assert.deepEqual(ran, []);
+  assert.match(sent.map((m) => m.text).join("\n"), /请确认执行/);
+  await pollMessages(bot, [10, "确认"]);
+  assert.deepEqual(ran, ["/x del 甲"]);
+  await bot.close();
+});
+
+test("管理账号换了人，旧账号没判断完的消息放弃掉，不反复问模型，也不挡住新账号", async (t) => {
+  const { db, path, connect, pollMessages } = makeFixture(t);
+  const env = { AOA_TELEGRAM: "on", AOA_CHANNELS: path };
+  const remote = chatRemote();
+  const first = connect({ remote, classifier: () => new Promise(() => {}) }, env);
+  await pollMessages(first);
+  await pollMessages(first, [10, "旧账号的话"]);
+  writeFileSync(path, JSON.stringify({ telegram: { chatIds: ["10", "11"], interestChatId: "11", notify: true } }));
+  const asked: string[] = [];
+  const classifier: IntentClassifier = async ({ text }) => {
+    asked.push(text);
+    return { kind: "chat" };
+  };
+  const second = connect({ remote, classifier }, env);
+  await pollMessages(second, [11, "新账号的话"]);
+  for (let i = 0; i < 3; i++) await pollMessages(second);
+  assert.deepEqual(asked, ["旧账号的话", "新账号的话"]);
+  assert.equal(remote.texts.at(-1), "新账号的话");
+  assert.deepEqual(db.prepare("SELECT state,text FROM telegram_pending_intents ORDER BY rowid").all().map((r) => ({ ...r })), [
+    { state: "failed", text: "" },
+    { state: "done", text: "" },
+  ]);
+  await second.close();
+});
+
+test("重启时关掉了远程对话，没判断完的消息不问模型，并说明没有处理", async (t) => {
+  const { path, sent, connect, pollMessages } = makeFixture(t);
+  const env = { AOA_TELEGRAM: "on", AOA_CHANNELS: path };
+  const first = connect({ remote: chatRemote(), classifier: () => new Promise(() => {}) }, env);
+  await pollMessages(first);
+  await pollMessages(first, [10, "没判断完的话"]);
+  let calls = 0;
+  const classifier: IntentClassifier = async () => {
+    calls++;
+    return { kind: "chat" };
+  };
+  const second = connect({ remote: chatRemote(), classifier }, { ...env, AOA_TELEGRAM_CHAT: "off" });
+  await pollMessages(second);
+  assert.equal(calls, 0);
+  assert.match(sent.at(-1)!.text, /远程对话已关闭.*没有处理/);
+  await second.close();
 });
 
 test("其他人的消息，以及关闭远程对话后的消息，不问主模型", async (t) => {
