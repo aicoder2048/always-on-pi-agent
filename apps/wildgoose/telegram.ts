@@ -13,13 +13,13 @@ export type Desk = {
 
 const entry = "/wildgoose";
 const back: Button = { text: "🪿 自选股", callback_data: "wildgoose:home" };
-/** 明说趋势时，任何大写代码都认；只说「看看 X」时，X 要在自选股里。 */
+/** 点名双均线或归雁时，任何大写代码都认。只说「看看 X」「X 趋势怎么样」时，X 要在自选股里，其余交给聊天。 */
 const code = String.raw`([A-Z]{1,5}(?:[.-][A-Z]{1,2})?)`;
 const explicit = [
   new RegExp(String.raw`^(?:帮我|请)?用?(?:双均线|归雁)(?:看看|看一下|分析一下|分析)\s*${code}[。！!？?]*$`, "u"),
-  new RegExp(String.raw`^(?:帮我|请)?(?:看看|看一下|分析一下|分析|查一下)?\s*${code}\s*(?:现在)?(?:是什么|的)?(?:趋势|均线|双均线|走势)(?:怎么样|如何)?[。！!？?]*$`, "u"),
+  new RegExp(String.raw`^(?:帮我|请)?(?:看看|看一下|分析一下|分析|查一下)?\s*${code}\s*(?:现在)?(?:是什么|的)?(?:双均线|均线)(?:怎么样|如何)?[。！!？?]*$`, "u"),
 ];
-const casual = new RegExp(String.raw`^(?:帮我|请)?(?:看看|看一下|分析一下|分析)?\s*${code}\s*(?:怎么样|如何)?(?:了)?[。！!？?]*$`, "u");
+const casual = new RegExp(String.raw`^(?:帮我|请)?(?:看看|看一下|分析一下|分析)?\s*${code}\s*(?:现在)?(?:是什么|的)?(?:趋势|走势)?(?:怎么样|如何)?(?:了)?[。！!？?]*$`, "u");
 
 const actions: readonly TelegramActionSpec[] = [
   {

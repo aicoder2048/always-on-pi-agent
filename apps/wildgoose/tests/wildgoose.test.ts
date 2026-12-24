@@ -116,8 +116,9 @@ test("Telegram 只听管理私聊，按钮数据不超长，自然说法不抢�
 
   const said = (text: string) => app.actions!.flatMap(({ nlRules = [] }) => nlRules.map((rule) => rule.match(text)?.args)).find((args) => args !== undefined);
   assert.equal(said("看看自选股"), "");
-  assert.equal(said("AMD 趋势怎么样？"), "AMD");
+  assert.equal(said("AMD 均线怎么样？"), "AMD");
   assert.equal(said("用双均线看看 TSLA"), "TSLA");
   assert.equal(said("看看 NVDA"), "NVDA");
-  for (const chat of ["看看 GPT", "AI 怎么样", "看看进度", "NVDA 是做什么的公司", "nvda"]) assert.equal(said(chat), undefined, chat);
+  assert.equal(said("NVDA 趋势怎么样？"), "NVDA");
+  for (const chat of ["看看 GPT", "AI 怎么样", "AI 趋势怎么样", "GDP 走势如何", "ETF 走势怎么样", "看看进度", "NVDA 是做什么的公司", "nvda"]) assert.equal(said(chat), undefined, chat);
 });
