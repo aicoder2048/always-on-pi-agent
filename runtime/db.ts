@@ -1,11 +1,11 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DatabaseSync as DB } from "node:sqlite";
 
-const originStorage = new AsyncLocalStorage<{ sessionId?: number; background: boolean }>();
+const originStorage = new AsyncLocalStorage<{ sessionId?: number; followUp: boolean }>();
 
-/** `background` 表示这次运行不是用户说话引起的，期间派出的任务做完后不再叫醒模型。 */
-export function withOriginSession<T>(sessionId: number | undefined, fn: () => T, background = false): T {
-  return originStorage.run({ sessionId, background }, fn);
+/** `followUp` 表示期间派出的任务做完后可以叫醒主智能体，只给用户在对话里引出的工具调用。 */
+export function withOriginSession<T>(sessionId: number | undefined, fn: () => T, followUp = false): T {
+  return originStorage.run({ sessionId, followUp }, fn);
 }
 
 export type Action = { tool: string; input: unknown };
@@ -97,8 +97,8 @@ export function openDb(path = "context/memory.db") {
       if (!db.prepare("SELECT 1 FROM pragma_table_info('inbox') WHERE name='reported_status'").get()) {
         db.exec("ALTER TABLE inbox ADD COLUMN reported_status TEXT;");
       }
-      if (!db.prepare("SELECT 1 FROM pragma_table_info('inbox') WHERE name='origin_background'").get()) {
-        db.exec("ALTER TABLE inbox ADD COLUMN origin_background INTEGER NOT NULL DEFAULT 0;");
+      if (!db.prepare("SELECT 1 FROM pragma_table_info('inbox') WHERE name='origin_followup'").get()) {
+        db.exec("ALTER TABLE inbox ADD COLUMN origin_followup INTEGER NOT NULL DEFAULT 0;");
       }
       version(db, "runtime", 1);
     });
@@ -149,10 +149,10 @@ export function enqueue<T extends { kind: string }>(
     db
       .prepare(
         `
-    INSERT INTO inbox(app,kind,payload,status,created,updated,origin_session_id,origin_background) VALUES (?,?,?,'pending',?,?,?,?)
+    INSERT INTO inbox(app,kind,payload,status,created,updated,origin_session_id,origin_followup) VALUES (?,?,?,'pending',?,?,?,?)
   `,
       )
-      .run(app, task.kind, JSON.stringify(task), now, now, origin?.sessionId ?? null, Number(origin?.background ?? false)).lastInsertRowid,
+      .run(app, task.kind, JSON.stringify(task), now, now, origin?.sessionId ?? null, Number(origin?.followUp ?? false)).lastInsertRowid,
   );
 }
 

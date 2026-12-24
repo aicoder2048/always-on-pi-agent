@@ -13,7 +13,7 @@ import {
 } from "@earendil-works/pi-ai";
 import { defineTool, ModelRuntime, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { enqueue, openDb } from "../runtime/db.ts";
+import { enqueue, openDb, withOriginSession } from "../runtime/db.ts";
 import { openSessionHost, type AppSessions } from "../runtime/session-host.ts";
 import { TelegramActionRegistry } from "../runtime/telegram-actions.ts";
 import { createTelegramRouter } from "../runtime/telegram-router.ts";
@@ -463,7 +463,7 @@ function finished(c: Awaited<ReturnType<typeof setupJobHost>>) {
   const sid = Number(c.db.prepare("SELECT selected_id AS id FROM sm_selection").get()!.id);
   const add = (kind: string, status = "done", origin = sid) => {
     const id = enqueue(c.db, "words", { kind });
-    c.db.prepare("UPDATE inbox SET status=?, origin_session_id=? WHERE id=?").run(status, origin, id);
+    c.db.prepare("UPDATE inbox SET status=?, origin_session_id=?, origin_followup=1 WHERE id=?").run(status, origin, id);
     return id;
   };
   return { sid, add };
@@ -578,6 +578,33 @@ test("会话已暂停时只留记录，不让宿主一直算忙", async (t) => {
   assert.equal(c.host.reportFinishedJobs(), 1);
   assert.equal(c.host.activity().busy, false);
   assert.equal(c.requests.length, 0);
+});
+
+test("叫醒在排队时会话暂停了，改成普通记录，不让宿主一直算忙", async (t) => {
+  const c = await setupJobHost(t, { followUp: ["quiz"] });
+  const { sid } = finished(c);
+  c.db
+    .prepare(
+      `INSERT INTO sm_events(session_id,source_key,kind,payload,digest,status,run_id,batch_id,source,created_at)
+       VALUES (?,'paused','input','卡住了','d','interrupted','run-p','run-p','user',1),
+              (?,'job-result:77:done','input','[系统记录，非用户输入] 任务 #77 已完成。','d','queued',NULL,NULL,'job',2)`,
+    )
+    .run(sid, sid);
+  assert.equal(c.host.activity().busy, true);
+  c.host.reportFinishedJobs();
+  assert.equal(c.host.activity().busy, false);
+  const row = c.db.prepare("SELECT kind,status FROM sm_events WHERE source_key='job-result:77:done'").get();
+  assert.deepEqual({ ...row }, { kind: "context", status: "pending" });
+});
+
+test("用命令派出的任务做完，只留记录，不叫醒", async (t) => {
+  const c = await setupJobHost(t, { followUp: ["quiz"] });
+  const { sid } = finished(c);
+  withOriginSession(sid, () => enqueue(c.db, "words", { kind: "quiz" }));
+  c.db.prepare("UPDATE inbox SET status='done'").run();
+  assert.equal(c.host.reportFinishedJobs(), 1);
+  await c.idle();
+  assert.deepEqual(runs(c), []);
 });
 
 test("手机话题里叫醒后的回复送到手机；和手机消息合成一批时，只由那条消息带回", async (t) => {

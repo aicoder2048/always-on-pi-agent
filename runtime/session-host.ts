@@ -263,7 +263,7 @@ export async function openSessionHost(opts: HostOptions) {
         const wrapTool = (tool: ToolDefinition): ToolDefinition => ({
           ...tool,
           execute: (...args) =>
-            withOriginSession(attempt.sessionId, () => tool.execute(...args), !startedByUser(attempt.runId)),
+            withOriginSession(attempt.sessionId, () => tool.execute(...args), startedByUser(attempt.runId)),
         });
         if (!isRemote) {
           tools.push(...own.map(wrapTool));
@@ -963,25 +963,31 @@ export async function openSessionHost(opts: HostOptions) {
    */
   function reportFinishedJobs(): number {
     if (closed) return 0;
+    // 叫醒还在排队、会话却暂停了，就改成普通记录，否则宿主会一直算忙。
+    db.prepare(
+      `UPDATE sm_events SET kind='context', status='pending'
+       WHERE kind='input' AND status='queued' AND source_key LIKE 'job-result:%'
+         AND session_id IN (SELECT session_id FROM sm_events WHERE status='interrupted')`,
+    ).run();
     const rows = db
       .prepare(
         `
-        SELECT id, app, kind, payload, status, origin_session_id, origin_background FROM inbox
+        SELECT id, app, kind, payload, status, origin_session_id, origin_followup FROM inbox
         WHERE origin_session_id IS NOT NULL
           AND status IN ('done','failed','cancelled','denied','unknown')
           AND (reported_status IS NULL OR (reported_status='unknown' AND status<>'unknown'))
         ORDER BY id
         `,
       )
-      .all() as { id: number; app: string; kind: string; payload: string; status: string; origin_session_id: number; origin_background: number }[];
+      .all() as { id: number; app: string; kind: string; payload: string; status: string; origin_session_id: number; origin_followup: number }[];
     if (!rows.length) return 0;
     const sessions = new Map(sm.snapshot().sessions.map((s) => [s.id, s]));
     // 用户自己停下的不用跟进。结果未知的等核对完再说，免得叫醒两次。
-    // 主智能体被叫醒后自己派的任务不再叫醒它，免得没完没了。
+    // 只有用户在对话里引出的任务才跟进。命令派出的用户自己会看，被叫醒后自己派的再叫醒会没完没了。
     // 会话已暂停时排队的输入会让宿主一直算忙，所以也只留记录。
     const wakesModel = (row: (typeof rows)[number]) =>
       ["done", "failed"].includes(row.status) &&
-      !row.origin_background &&
+      !!row.origin_followup &&
       !sessions.get(Number(row.origin_session_id))?.interrupted &&
       !!opts.followUp?.(row.app, row.kind);
     // 只留记录的先写。夹在两个叫醒之间的记录会把它们断成两次运行。

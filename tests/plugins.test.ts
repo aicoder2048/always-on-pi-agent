@@ -194,9 +194,7 @@ test("接得上 · 示例应用的每个成员都由宿主接通，宿主代码�
   assert.deepEqual(await page.state(), { maps: 1 });
   assert.equal(await page.act("archive", 1, {}, "1"), "已archive");
 
-  c.replies.push("湖边那张也画完了");
   await h.command("atlas", "pin 湖边");
-  await c.until(() => assert.match(c.log.join("\n"), /湖边那张也画完了/));
   await c.until(() => assert.equal(c.count("outbox WHERE status='unread'"), 1));
   assert.match(await h.command("alwayson", "outbox"), /新地图.*画好了 湖边/);
   await c.until(() => assert.match(c.sent.join("\n"), /画好了 湖边/));
@@ -227,7 +225,7 @@ test("接得上 · 示例应用的每个成员都由宿主接通，宿主代码�
 
   c.replies.push({ tool: "draw_map", args: { place: "迷路" } }, { hang: true });
   h.input("再画一张");
-  await c.until(() => assert.equal(c.requests.length, 6));
+  await c.until(() => assert.equal(c.requests.length, 5));
   await h.close();
   assert.match(c.log.join("\n"), /收到退出信号[\s\S]*地图册已收好/);
 
