@@ -216,6 +216,8 @@ process.on("SIGTERM", () => { process.kill(-apart.pid, "SIGKILL"); process.exit(
 setInterval(() => {}, 1000);
 setTimeout(() => fs.writeFileSync("pids", stubborn.pid + " " + apart.pid), 200);`;
 const pids = (dir: string) => readFileSync(join(dir, "repo/pids"), "utf8").split(" ").map(Number);
+/** 文件先出现，内容后写进去，所以要等两个进程号都在。 */
+const started = (dir: string) => existsSync(join(dir, "repo/pids")) && pids(dir).length === 2;
 
 test("中止时杀掉 worker 和它的孙进程，不再进行下一轮", async () => {
   const stop = new AbortController();
@@ -223,7 +225,7 @@ test("中止时杀掉 worker 和它的孙进程，不再进行下一轮", async 
   const running = build(request(hang), stop.signal);
   const failed = assert.rejects(running, /已中止/);
   let dir = "";
-  for (let i = 0; i < 300 && !existsSync(join(dir, "repo/pids")); i++) {
+  for (let i = 0; i < 300 && !started(dir); i++) {
     await delay(20);
     dir = join(runs, readdirSync(runs).find((name) => !known.has(name)) ?? "");
   }
