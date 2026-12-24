@@ -106,6 +106,7 @@ export function createNavToken(
     )
     .get(params.bot, params.chat, params.kind, params.target, now);
   if (existing) return String(existing.token);
+  db.prepare("DELETE FROM telegram_nav_tokens WHERE expires<=?").run(now);
   const token = randomBytes(5).toString("hex");
   db.prepare(
     "INSERT INTO telegram_nav_tokens(token,bot,chat,kind,target,created,expires) VALUES (?,?,?,?,?,?,?)",
@@ -187,6 +188,7 @@ export function createConfirmation(
   const now = params.now ?? Date.now();
   const ttl = params.ttlMs ?? 300_000;
   const token = randomBytes(6).toString("hex");
+  db.prepare("DELETE FROM telegram_confirmations WHERE expires<=?").run(now);
   // Supersede older unused confirmations for the same (bot, chat) so plain-text "确认"/"取消" is unambiguous.
   db.prepare("UPDATE telegram_confirmations SET used=1 WHERE bot=? AND chat=? AND used=0").run(
     params.bot,

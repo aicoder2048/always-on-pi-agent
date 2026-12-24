@@ -7,7 +7,14 @@ import { test, type TestContext } from "node:test";
 import { parseTelegram } from "../channels/telegram/config.ts";
 import { openTelegram, type Receiver } from "../channels/telegram/index.ts";
 import { isTransientDbError, transaction } from "../runtime/db.ts";
-import { decodeRichMessage, installTelegramActionTables } from "../runtime/telegram-actions.ts";
+import {
+  consumeConfirmation,
+  createConfirmation,
+  createNavToken,
+  decodeRichMessage,
+  installTelegramActionTables,
+  resolveNavToken,
+} from "../runtime/telegram-actions.ts";
 import { createTelegramNav } from "../runtime/telegram-nav.ts";
 import type { RemoteChatBridge } from "../runtime/telegram-router.ts";
 
@@ -493,6 +500,35 @@ test("starting on an old database clears text that was already delivered and sen
     [["sent", ""], ["failed", "正文 failed"], ["sending", "正文 sending"]],
   );
   assert.deepEqual(f.sent(), []);
+});
+
+test("expired button numbers are deleted when a new one is made, live ones stay", (t) => {
+  const { db } = fixture(t);
+  installTelegramActionTables(db);
+  const base = { bot: "123", chat: "11" };
+  const nav = (target: string, now: number) => createNavToken(db, { ...base, kind: "mem", target, ttlMs: 100, now });
+  const ask = (label: string, now: number) =>
+    createConfirmation(db, {
+      ...base,
+      chat: label,
+      kind: "confirm",
+      payload: { actionId: "a", args: "", canonicalSlash: "/a", label, source: "nl-rule" },
+      ttlMs: 100,
+      now,
+    });
+  nav("旧", 0);
+  const live = nav("还有效", 50);
+  nav("新", 100);
+  assert.deepEqual(db.prepare("SELECT target FROM telegram_nav_tokens ORDER BY created").all().map((r) => r.target), ["还有效", "新"]);
+  assert.equal(resolveNavToken(db, { ...base, token: live, now: 100 })?.target, "还有效");
+
+  const old = ask("甲", 0);
+  const good = ask("乙", 50);
+  ask("丙", 100);
+  assert.deepEqual(db.prepare("SELECT chat FROM telegram_confirmations ORDER BY created").all().map((r) => r.chat), ["乙", "丙"]);
+  assert.equal(consumeConfirmation(db, { bot: "123", chat: "甲", token: old, now: 100 }), undefined);
+  assert.equal(consumeConfirmation(db, { bot: "123", chat: "乙", token: good, now: 100 })?.token, good);
+  assert.equal(consumeConfirmation(db, { bot: "123", chat: "乙", token: good, now: 100 }), undefined);
 });
 
 test("a failing new-topic button explains itself and offers a way back", (t) => {
