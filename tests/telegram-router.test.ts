@@ -704,7 +704,7 @@ test("命令没执行成，或模型说不用理会，都转为聊天", async (t
 });
 
 test("没判断完就换话题或接着说，前面的话留在原话题，顺序不变，每句都有回执", async (t) => {
-  const { db, path, connect, pollMessages } = makeFixture(t);
+  const { db, path, connect, pollMessages, pollCallbacks } = makeFixture(t);
   const remote = chatRemote();
   const hang: IntentClassifier = ({ signal }) =>
     new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
@@ -716,6 +716,11 @@ test("没判断完就换话题或接着说，前面的话留在原话题，顺�
   assert.deepEqual(remote.texts, ["接着说方案甲", "你好"]);
   assert.deepEqual(remote.topics, [1, 2]);
   assert.equal(db.prepare("SELECT count(*) n FROM telegram_events WHERE kind='ack'").get()!.n, 2);
+  // 点按钮换话题也一样。
+  await pollMessages(bot, [10, "再说说方案乙"]);
+  await pollCallbacks(bot, { chat: 10, data: "nav:new" });
+  await pollMessages(bot, [10, "你好"]);
+  assert.deepEqual(remote.topics, [1, 2, 2, 3]);
   await bot.close();
 });
 

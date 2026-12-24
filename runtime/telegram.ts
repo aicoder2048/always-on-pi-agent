@@ -259,10 +259,27 @@ function buildCoreHostReceiver(
   db: DatabaseSync,
   options: ConnectTelegramOptions,
   appReceivers: Receiver[],
-  chat?: RemoteChatBridge,
+  bridge?: RemoteChatBridge,
   site?: string,
   resend?: (chat: string, limit?: number, key?: string) => ResendResult,
 ): { receiver: Receiver; registry: TelegramActionRegistry } {
+  const { newTopic, switchTopic } = bridge ?? {};
+  // 命令和按钮都从这里换话题，换之前先把没判断完的话交给原来的话题。
+  const chat: RemoteChatBridge | undefined = bridge && {
+    ...bridge,
+    newTopic:
+      newTopic &&
+      ((binding, title) => {
+        router.flushToChat(binding);
+        return newTopic(binding, title);
+      }),
+    switchTopic:
+      switchTopic &&
+      ((binding, id) => {
+        router.flushToChat(binding);
+        return switchTopic(binding, id);
+      }),
+  };
   const registry = new TelegramActionRegistry();
   registry.registerMany(buildCoreActions());
   if (!registry.get("core.resend")) {

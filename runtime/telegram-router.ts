@@ -352,7 +352,6 @@ export function createTelegramRouter(options: RouterOptions) {
   ): AcceptReply | undefined {
     if (action.risk === "local_only") return undefined;
     if (action.scope === "manager" && !input.manager) return undefined;
-    if (action.id === "core.thread" && args.trim() && source !== "nl-llm") flushToChat(input);
     const bot = parseBotFromBinding(input.binding);
     const canonicalSlash = canonicalSlashFor(action, args);
 
@@ -516,11 +515,11 @@ export function createTelegramRouter(options: RouterOptions) {
     return { kind: "match", ...hits[0] };
   }
 
-  /** 确认卡已经发出去了。还在排队的，用户没见过，他说的「好」不是在答应它。 */
+  /** 确认卡已经发出去了。还在排队或没发成的，用户没见过，他说的「好」不是在答应它。 */
   function shown(token: string, bot: string, chatId: string) {
     if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='telegram_events'").get()) return true;
     return !db
-      .prepare("SELECT 1 FROM telegram_events WHERE bot=? AND chat=? AND state='pending' AND instr(body,?)")
+      .prepare("SELECT 1 FROM telegram_events WHERE bot=? AND chat=? AND state!='sent' AND instr(body,?)")
       .get(bot, chatId, token);
   }
 
@@ -589,7 +588,6 @@ export function createTelegramRouter(options: RouterOptions) {
     const { manager } = input;
     if (manager && chat?.newTopic && (text === "/bot new" || text.startsWith("/bot new "))) {
       const title = text.slice("/bot new".length).trim() || undefined;
-      flushToChat(input);
       try {
         const sessionId = chat.newTopic(input.binding, title);
         recordAudit(db, {
@@ -609,7 +607,6 @@ export function createTelegramRouter(options: RouterOptions) {
     }
     const thread = manager && chat && /^\/bot\s+thread(?:\s+#?([1-9]\d{0,14}))?$/.exec(text);
     if (thread) {
-      if (thread[1]) flushToChat(input);
       const body = remoteThread(chat, input.binding, Number(thread[1] ?? 0));
       recordAudit(db, {
         eventKey: input.key,
@@ -764,7 +761,7 @@ export function createTelegramRouter(options: RouterOptions) {
     }
 
     // Stage 6: Safe fallback to isolated Qingniao remote chat (manager only, tools: [])
-    if (manager) flushToChat(input);
+    if (manager) flushToChat(input.binding);
     return submitChat(input, text);
   }
 
@@ -994,35 +991,34 @@ export function createTelegramRouter(options: RouterOptions) {
   }
 
   /** 正在等模型判断的那条消息。 */
-  let judging: { chat: string; controller: AbortController } | undefined;
+  let judging: { binding: string; controller: AbortController } | undefined;
 
   /**
    * 换话题，或后面的话要直接进聊天时，先把前面没判断完的交给原来的话题，免得进错话题或颠倒顺序。
    * 回执由 processAsync 补上，相同的键不会重复提交。
    */
-  function flushToChat(input: { chat: string; binding: string }) {
+  function flushToChat(binding: string) {
     if (!classifier || !chat) return;
-    const bot = parseBotFromBinding(input.binding);
     const rows = db
       .prepare(
-        "SELECT event_key, text FROM telegram_pending_intents WHERE bot=? AND chat=? AND state IN ('pending','processing') ORDER BY rowid",
+        "SELECT event_key, text FROM telegram_pending_intents WHERE binding=? AND state IN ('pending','processing') ORDER BY rowid",
       )
-      .all(bot, input.chat);
+      .all(binding);
     for (const row of rows) {
       try {
-        chat.submit(input.binding, `${row.event_key}:nl`, String(row.text));
+        chat.submit(binding, `${row.event_key}:nl`, String(row.text));
       } catch {
         // 现在交不进去的，由 processAsync 再试并告诉用户。
       }
       db.prepare("UPDATE telegram_pending_intents SET state='chat' WHERE event_key=?").run(row.event_key);
     }
-    if (judging?.chat === input.chat) judging.controller.abort();
+    if (judging?.binding === binding) judging.controller.abort();
   }
 
   async function judge(row: PendingIntent, signal: AbortSignal): Promise<IntentClassification> {
     const manager = Boolean(row.managed);
     const controller = new AbortController();
-    judging = { chat: row.chat, controller };
+    judging = { binding: row.binding, controller };
     try {
       return await classifier!({
         text: row.text,
@@ -1208,6 +1204,7 @@ export function createTelegramRouter(options: RouterOptions) {
   return {
     accept,
     acceptCallback,
+    flushToChat,
     processAsync,
   };
 }
