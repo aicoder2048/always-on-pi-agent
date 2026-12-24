@@ -724,6 +724,54 @@ test("没判断完就换话题或接着说，前面的话留在原话题，顺�
   await bot.close();
 });
 
+test("前面的话交不进原话题时，先不换话题", async (t) => {
+  const { path, sent, connect, pollMessages } = makeFixture(t);
+  const remote = chatRemote();
+  let broken = true;
+  const flaky = {
+    ...remote,
+    submit(...args: Parameters<typeof remote.submit>) {
+      if (broken) {
+        broken = false;
+        throw new Error("偶发");
+      }
+      return remote.submit(...args);
+    },
+  };
+  const hang: IntentClassifier = ({ signal }) =>
+    new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+  const bot = connect({ remote: flaky, classifier: hang }, { AOA_TELEGRAM: "on", AOA_CHANNELS: path });
+  await pollMessages(bot);
+  await pollMessages(bot, [10, "接着说方案甲"]);
+  await pollMessages(bot, [10, "/bot new 新话题"]);
+  assert.match(sent.at(-1)!.text, /无法创建新话题/);
+  await pollMessages(bot, [10, "/bot new 新话题"]);
+  assert.deepEqual([remote.texts, remote.topics], [["接着说方案甲"], [1]]);
+  assert.ok(sent.some((m) => /已开启新话题/.test(m.text)));
+  await bot.close();
+});
+
+for (const [name, state, resent, runs] of [
+  ["发送结果未知", "sending", null, true],
+  ["没发成但重发过", "failed", 1, true],
+  ["没发成也没重发", "failed", null, false],
+] as const)
+  test(`确认卡${name}时，回「确认」${runs ? "有效" : "无效"}`, async (t) => {
+    const { db, path, connect, pollMessages } = makeFixture(t);
+    const ran: string[] = [];
+    const classifier: IntentClassifier = async ({ text }) =>
+      text === "确认" ? { kind: "chat" } : { kind: "action", actionId: "x.del", args: "甲", confidence: 0.9 };
+    const bot = connect({ receivers: [strictApp(ran)], remote: chatRemote(), classifier }, { AOA_TELEGRAM: "on", AOA_CHANNELS: path });
+    await pollMessages(bot);
+    await pollMessages(bot, [10, "那个甲我不想要了"]);
+    const { token } = db.prepare("SELECT token FROM telegram_confirmations WHERE used=0").get()!;
+    // 发出后正文会清空，照没有确认送达的样子放回去。
+    db.prepare("UPDATE telegram_events SET state=?, resent_at=?, body=? WHERE event LIKE '%:nl'").run(state, resent, `{"text":"${token}"}`);
+    await pollMessages(bot, [10, "确认"]);
+    assert.deepEqual(ran, runs ? ["/x del 甲"] : []);
+    await bot.close();
+  });
+
 test("一次收到几句时不逐句判断，按顺序一起交给聊天", async (t) => {
   const { path, connect, pollMessages } = makeFixture(t);
   const remote = chatRemote();

@@ -515,11 +515,11 @@ export function createTelegramRouter(options: RouterOptions) {
     return { kind: "match", ...hits[0] };
   }
 
-  /** 确认卡已经发出去了。还在排队或没发成的，用户没见过，他说的「好」不是在答应它。 */
+  /** 确认卡可能已经到了手机上。还在排队，或没发成也没重发过的，用户没见过，他说的「好」不是在答应它。 */
   function shown(token: string, bot: string, chatId: string) {
     if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='telegram_events'").get()) return true;
     return !db
-      .prepare("SELECT 1 FROM telegram_events WHERE bot=? AND chat=? AND state!='sent' AND instr(body,?)")
+      .prepare("SELECT 1 FROM telegram_events WHERE bot=? AND chat=? AND (state='pending' OR (state='failed' AND resent_at IS NULL)) AND instr(body,?)")
       .get(bot, chatId, token);
   }
 
@@ -996,9 +996,10 @@ export function createTelegramRouter(options: RouterOptions) {
   /**
    * 换话题，或后面的话要直接进聊天时，先把前面没判断完的交给原来的话题，免得进错话题或颠倒顺序。
    * 回执由 processAsync 补上，相同的键不会重复提交。
+   * 有交不进去的就返回 false，留给 processAsync 再试并告诉用户，这时不能换话题。
    */
-  function flushToChat(binding: string) {
-    if (!classifier || !chat) return;
+  function flushToChat(binding: string): boolean {
+    if (!classifier || !chat) return true;
     const rows = db
       .prepare(
         "SELECT event_key, text FROM telegram_pending_intents WHERE binding=? AND state IN ('pending','processing') ORDER BY rowid",
@@ -1008,11 +1009,12 @@ export function createTelegramRouter(options: RouterOptions) {
       try {
         chat.submit(binding, `${row.event_key}:nl`, String(row.text));
       } catch {
-        // 现在交不进去的，由 processAsync 再试并告诉用户。
+        return false;
       }
       db.prepare("UPDATE telegram_pending_intents SET state='chat' WHERE event_key=?").run(row.event_key);
     }
     if (judging?.binding === binding) judging.controller.abort();
+    return true;
   }
 
   async function judge(row: PendingIntent, signal: AbortSignal): Promise<IntentClassification> {

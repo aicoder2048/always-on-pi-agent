@@ -270,13 +270,13 @@ function buildCoreHostReceiver(
     newTopic:
       newTopic &&
       ((binding, title) => {
-        router.flushToChat(binding);
+        if (!router.flushToChat(binding)) throw new Error("前面的话还没交给原话题。");
         return newTopic(binding, title);
       }),
     switchTopic:
       switchTopic &&
       ((binding, id) => {
-        router.flushToChat(binding);
+        if (!router.flushToChat(binding)) return { ok: false, message: "刚才的话还没处理完，没有切换。请稍后再试。" };
         return switchTopic(binding, id);
       }),
   };
