@@ -207,7 +207,7 @@ Words 网页「学习进度」中的「今日新词」能解释当天的数字�
 | `/aoa:bot thread`、`/aoa:bot thread new 标题`、`/aoa:bot thread 12` | 查看和切换聊天话题（列表标出 `▶ 终端当前` 和 `📱 手机当前`；手机会话在终端只读查看） |
 | `/aoa:alwayson inbox`、`/aoa:alwayson inbox 42` | 任务清单，待审批和未读排在前面。加任务号看结果 |
 | `/aoa:alwayson inbox stop 42`、`approve`、`deny` | 停止任务，批准或拒绝待审批的动作 |
-| `/aoa:agent log 42`、`/aoa:agent log main` | 回查任务和主会话用的模型、提示词版本、上下文来源及工具结果 |
+| `/aoa:agent log 42`、`/aoa:agent log main`、`/aoa:agent log classifier` | 回查任务、主会话和 Telegram 意图判断用的模型、提示词版本、上下文来源及工具结果 |
 | `/aoa:alwayson timer` | 查看所有启用应用的定时计划和每日检查状态，调整应用计划请到相应应用网页 |
 | `/aoa:alwayson check`、`/aoa:alwayson check on`、`off`、`08:00`、`now` | 查看、设置或立即运行每日检查（默认关闭，默认 08:00 本机时区）。有事只推一条通知并写入当前远程会话上下文；没事不打扰，终端显示「每日检查：看过了，没事」，醒睡记录写「看过了，没事」 |
 | `/aoa:alwayson outbox` | 只列未读结果 |

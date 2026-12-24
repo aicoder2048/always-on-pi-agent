@@ -308,6 +308,9 @@ function install(db: DB) {
   db.exec("UPDATE telegram_events SET body='' WHERE state='sent' AND body<>''");
 }
 
+/** 每轮收发最多等异步处理这么久。很快做完的当轮就能回复。 */
+const ASYNC_WAIT_MS = 1000;
+
 export function openTelegram(
   db: DB,
   config: TelegramConfig,
@@ -324,6 +327,7 @@ export function openTelegram(
   const controller = new AbortController();
   const { signal } = controller;
   let work: Promise<void> | undefined;
+  let background: Promise<void> | undefined;
   let menuSynced = false;
   let menuDue = 0;
   let menuWait = 60_000;
@@ -1047,6 +1051,24 @@ export function openTelegram(
     }
   }
 
+  /** 应用的异步处理，例如等模型判断。同时只跑一轮，没跑完时收发照常。 */
+  function processAsync() {
+    return (background ??= (async () => {
+      for (const receiver of routes.values()) {
+        if (signal.aborted) return;
+        if (!receiver.processAsync) continue;
+        try {
+          await receiver.processAsync(signal, asyncSink);
+          record(receiver.app, "processAsync");
+        } catch (error) {
+          if (!signal.aborted) record(receiver.app, "processAsync", errorType(error));
+        }
+      }
+    })().finally(() => {
+      background = undefined;
+    }));
+  }
+
   function poll() {
     if (work || signal.aborted) return;
     work = receive()
@@ -1054,16 +1076,9 @@ export function openTelegram(
         state = config.notify ? "收件与回执已开启" : "仅接收";
         if (config.notify && !signal.aborted) {
           if (options.syncMenu && !menuSynced && Date.now() >= menuDue) await syncMenu();
-          for (const receiver of routes.values()) {
-            if (signal.aborted) return;
-            if (!receiver.processAsync) continue;
-            try {
-              await receiver.processAsync(signal, asyncSink);
-              record(receiver.app, "processAsync");
-            } catch (error) {
-              if (!signal.aborted) record(receiver.app, "processAsync", errorType(error));
-            }
-          }
+          let timer: NodeJS.Timeout | undefined;
+          await Promise.race([processAsync(), new Promise<void>((done) => (timer = setTimeout(done, ASYNC_WAIT_MS)))]);
+          clearTimeout(timer);
           if (!signal.aborted) await deliver();
         }
       })
@@ -1125,7 +1140,7 @@ export function openTelegram(
     },
     async close() {
       controller.abort();
-      await work;
+      await Promise.all([work, background]);
     },
   };
 }

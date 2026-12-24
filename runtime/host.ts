@@ -28,6 +28,7 @@ import {
 import { appName, installed, loadApp } from "./registry.ts";
 import { transaction, withOriginSession } from "./db.ts";
 import { complete, type Display, type Host } from "./bridge.ts";
+import { createIntentClassifier } from "./intent-classifier.ts";
 import { openSessionHost, wakesCard } from "./session-host.ts";
 import { configureMorning, morningCard, morningTimerRow, readMorningState } from "./morning.ts";
 import { checkApp, jobLabel, openApp, type App } from "./capabilities.ts";
@@ -414,6 +415,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
           },
           stop: stopJob,
           view,
+          classifier: createIntentClassifier(db, () => ctx),
         });
       }
       if (ctx.mode === "tui" && process.env.AOA_WEB !== "off") {
@@ -889,7 +891,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     const log = /^log\s+(.*)$/.exec(prefix.trimStart());
     if (log)
       return (
-        complete(["main", ...inboxItems(db).map((job) => String(job.id))], log[1])?.map((item) => ({ ...item, value: "log " + item.value })) ?? null
+        complete(["main", "classifier", ...inboxItems(db).map((job) => String(job.id))], log[1])?.map((item) => ({ ...item, value: "log " + item.value })) ?? null
       );
     const roles = completeAgent(prefix, live) ?? [];
     const own = !/\s/.test(prefix.trim()) && "log".startsWith(prefix.trim()) && !prefix.endsWith("log ");

@@ -566,6 +566,89 @@ test("二级异步模型分类器（mock）：高置信度直行、中置信度�
   await bot.close();
 });
 
+/** 把每次聊天都记下来的远程对话替身。 */
+function chatRemote() {
+  const texts: string[] = [];
+  return {
+    texts,
+    submit: (_binding: string, _key: string, text: string) => texts.push(text),
+    finished: () => true,
+    result: (event: number) => `聊天回复 #${event}`,
+  };
+}
+
+test("意图判断没回来时，照样收新消息、发别的回复，退出也不用等", async (t) => {
+  const { path, sent, connect, pollMessages } = makeFixture(t);
+  let calls = 0;
+  const classifier: IntentClassifier = ({ signal }) => {
+    calls++;
+    return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+  };
+  const bot = connect({ remote: chatRemote(), classifier }, { AOA_TELEGRAM: "on", AOA_CHANNELS: path });
+  await pollMessages(bot);
+  await pollMessages(bot, [10, "随便聊点什么吧"]);
+  await pollMessages(bot, [10, "/bot goal"]);
+  assert.match(sent.at(-1)!.text, /bot goal 的内容/);
+  assert.equal(calls, 1);
+  await bot.close();
+});
+
+test("判断到一半退出，重启后重新判断，不丢消息也不重复回复", async (t) => {
+  const { db, path, sent, connect, pollMessages } = makeFixture(t);
+  const env = { AOA_TELEGRAM: "on", AOA_CHANNELS: path };
+  const remote = chatRemote();
+  const hang: IntentClassifier = () => new Promise(() => {});
+  const first = connect({ remote, classifier: hang }, env);
+  await pollMessages(first);
+  await pollMessages(first, [10, "随便聊点什么吧"]);
+  // 进程直接没了，没有机会收尾。
+  assert.equal(db.prepare("SELECT state FROM telegram_pending_intents").get()!.state, "processing");
+
+  const second = connect({ remote, classifier: async () => ({ kind: "chat" }) }, env);
+  await pollMessages(second);
+  await pollMessages(second);
+  assert.deepEqual(remote.texts, ["随便聊点什么吧"]);
+  assert.deepEqual(sent.map((m) => m.text), ["聊天回复 #1"]);
+  assert.deepEqual({ ...db.prepare("SELECT state,text FROM telegram_pending_intents").get() }, { state: "done", text: "" });
+  await second.close();
+});
+
+test("判断出的命令执行时报错，改为聊天，消息有回音", async (t) => {
+  const { path, connect, pollMessages } = makeFixture(t);
+  const remote = chatRemote();
+  const bot = connect(
+    {
+      remote,
+      classifier: async () => ({ kind: "action", actionId: "core.goal", args: "", confidence: 0.95 }),
+      view() {
+        throw new Error("读不出来");
+      },
+    },
+    { AOA_TELEGRAM: "on", AOA_CHANNELS: path },
+  );
+  await pollMessages(bot);
+  await pollMessages(bot, [10, "我立过哪些长期的东西来着"]);
+  assert.deepEqual(remote.texts, ["我立过哪些长期的东西来着"]);
+  await bot.close();
+});
+
+test("其他人的消息，以及关闭远程对话后的消息，不问主模型", async (t) => {
+  const { path, connect, pollMessages } = makeFixture(t);
+  let calls = 0;
+  const classifier: IntentClassifier = async () => {
+    calls++;
+    return { kind: "chat" };
+  };
+  const on = connect({ remote: chatRemote(), classifier }, { AOA_TELEGRAM: "on", AOA_CHANNELS: path });
+  await pollMessages(on);
+  await pollMessages(on, [11, "随便聊点什么吧"]);
+  await on.close();
+  const off = connect({ remote: chatRemote(), classifier }, { AOA_TELEGRAM: "on", AOA_CHANNELS: path, AOA_TELEGRAM_CHAT: "off" });
+  await pollMessages(off, [10, "随便聊点什么吧"]);
+  await off.close();
+  assert.equal(calls, 0);
+});
+
 test("安全边界：本机独占操作（斜杠与自然语言）硬拦截不进模型，伪造 callback_query 被拒绝", async (t) => {
   const { db, path, sent, acks, connect, pollMessages, pollCallbacks } = makeFixture(t);
   const remoteCalls: string[][] = [];

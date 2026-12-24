@@ -128,6 +128,8 @@ export function workspace(
   const sent: string[] = [];
   /** 每次同步的 Telegram 命令菜单。 */
   const menus: string[][] = [];
+  /** 主模型怎样回答 Telegram 意图判断。不设时判断失败，消息当作聊天。 */
+  const classify: { reply?: (prompt: string) => string } = {};
   let limited = 0;
   let polls = 0;
   const real = globalThis.fetch;
@@ -213,7 +215,14 @@ export function workspace(
         mode: "tui",
         isIdle: () => true,
         model,
-        modelRegistry: { getAvailable: () => [model] },
+        modelRegistry: {
+          getAvailable: () => [model],
+          streamSimple(_: unknown, context: { messages: { content: unknown }[] }) {
+            assert.ok(classify.reply, "没有准备意图判断的回答");
+            const text = classify.reply(String(context.messages.at(-1)!.content));
+            return { result: async () => ({ stopReason: "stop", content: [{ type: "text", text }] }) };
+          },
+        },
         shutdown() {
           down = true;
         },
@@ -273,6 +282,7 @@ export function workspace(
     editor,
     requests,
     replies,
+    classify,
     sent,
     menus,
     /** 让接下来几次发送被 Telegram 限流。 */

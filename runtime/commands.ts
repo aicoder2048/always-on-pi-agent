@@ -72,7 +72,7 @@ export const hostCommands: readonly HostCommand[] = [
   {
     path: "agent",
     about: "四大基石与最近调用",
-    usage: ["main", "main model|prompt|context|tools|last", "last", "log 335", "log main"],
+    usage: ["main", "main model|prompt|context|tools|last", "last", "log 335", "log main", "log classifier"],
     remote: /^\S+(?:\s+(?:model|prompt|context|tools))?$/i,
     // 最近调用含本机聊天原文。planner 只有这一种内容。
     local: /^(?:last|log|planner)(?:\s|$)|\slast$/i,

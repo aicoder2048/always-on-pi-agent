@@ -182,6 +182,7 @@ export function agentCard(
   const roleTitles: Record<string, string> = {
     main: `主智能体 · ${agentName}`,
     planner: "自主试验规划器 (Planner)",
+    classifier: "Telegram 意图分类器 (Classifier)",
     ...Object.fromEntries(subs.map((sub) => [sub.id, `${sub.title} (${sub.role})`])),
   };
 
@@ -194,11 +195,11 @@ export function agentCard(
     );
   }
 
-  if (agent === "planner") {
+  if (agent === "planner" || agent === "classifier") {
     if (extra || (corner && corner !== "last")) {
-      return guide(mainModel, apps, "查看规划器最近输入请用 /aoa:agent planner last。");
+      return guide(mainModel, apps, `查看最近输入请用 /aoa:agent ${agent} last。`);
     }
-    return lastPromptCard("planner", roleTitles.planner, lastPrompt(db, "planner"));
+    return lastPromptCard(agent, roleTitles[agent], lastPrompt(db, agent));
   }
 
   if (extra) return guide(mainModel, apps, "只需输入角色和一项基石。");

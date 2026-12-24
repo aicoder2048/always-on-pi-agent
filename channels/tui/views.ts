@@ -120,7 +120,7 @@ export function lastPromptCard(
             ]
           : []),
       ],
-      hint: `/aoa:agent last 查看全部角色最近 Prompt    /aoa:agent ${agentId === "planner" ? "main" : agentId} 查看四大基石`,
+      hint: `/aoa:agent last 查看全部角色最近 Prompt    /aoa:agent ${["planner", "classifier"].includes(agentId) ? "main" : agentId} 查看四大基石`,
     };
   }
   const time = new Date(record.started).toLocaleString("zh-CN");
@@ -161,7 +161,7 @@ export function lastPromptCard(
     badgeTone: "brand",
     collapsible: true,
     rows,
-    hint: `/aoa:agent ${agentId === "planner" ? "main" : agentId} 查看下次配置    /aoa:agent last 汇总全部角色`,
+    hint: `/aoa:agent ${["planner", "classifier"].includes(agentId) ? "main" : agentId} 查看下次配置    /aoa:agent last 汇总全部角色`,
   };
 }
 

@@ -9,7 +9,7 @@ export type Request = {
 };
 
 type Source = {
-  role: "main" | "worker" | "planner";
+  role: "main" | "worker" | "planner" | "classifier";
   agent?: string;
   app?: string;
   reference: string;
@@ -132,11 +132,12 @@ export function forgetJobDetails(db: DB, app: string) {
 }
 
 export function callHistory(db: DB, args: string) {
-  if (!/^(?:#?\d+|main)$/i.test(args)) return "用法 /aoa:agent log 任务号 · /aoa:agent log main";
-  const main = args.toLowerCase() === "main";
+  if (!/^(?:#?\d+|main|classifier)$/i.test(args))
+    return "用法 /aoa:agent log 任务号 · /aoa:agent log main · /aoa:agent log classifier";
+  const role = args.toLowerCase();
   const ref = args.replace(/^#/, "").toUpperCase();
-  const rows = main
-    ? db.prepare("SELECT * FROM model_calls WHERE role='main' ORDER BY id DESC LIMIT 8").all()
+  const rows = role === "main" || role === "classifier"
+    ? db.prepare("SELECT * FROM model_calls WHERE role=? ORDER BY id DESC LIMIT 8").all(role)
     : db.prepare("SELECT * FROM model_calls WHERE ref=? ORDER BY id").all(ref);
   const lines: string[] = [];
   if (/^\d+$/.test(ref)) {
