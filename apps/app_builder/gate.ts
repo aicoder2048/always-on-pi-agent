@@ -35,6 +35,9 @@ const strong = new Map(Object.entries({ apps: "安装和更换其他应用", ses
 /** 只是内容、不会被当作程序运行的文件。 */
 const data = /(?:\.(?:md|txt|json|jsonl|csv|tsv|ya?ml|html|css|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|mp3|wav|m4a)|(?:^|\/)(?:\.gitignore|LICENSE))$/i;
 
+/** 写着哪些工具不用再问用户的文件。 */
+const permissions = /(?:^|\/)tools\/.*\.md$/i;
+
 type Finding = { what: string; place: string };
 
 function imported(from: string, path: string, names: readonly string[] | undefined): string[] {
@@ -123,7 +126,7 @@ export function localOnly(next: string, before?: string): string[] {
     }
     const source = readFileSync(join(next, path), "utf8");
     if (before && existsSync(join(before, path)) && readFileSync(join(before, path), "utf8") === source) continue;
-    const found = /\.[cm]?[jt]sx?$/.test(path) ? check(path, source) : data.test(path) ? [] : [{ what: "看不懂的文件，可能是别的语言写的程序", place: path }];
+    const found = permissions.test(path) ? [{ what: approvals, place: path }] : /\.[cm]?[jt]sx?$/.test(path) ? check(path, source) : data.test(path) ? [] : [{ what: "看不懂的文件，可能是别的语言写的程序", place: path }];
     for (const { what, place } of found) reasons.set(what, [...(reasons.get(what) ?? []), place]);
   }
   const old = before ? capabilities(before) : [];

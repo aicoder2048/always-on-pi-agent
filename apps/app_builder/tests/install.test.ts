@@ -164,6 +164,49 @@ test("有风险写法的，点了按钮还要发验证码，对了才装", async
   await h.close();
 });
 
+test("选了先不装，等验证码的那次就作废", async (t) => {
+  const { c, h, make, press, say } = await start(t);
+  setSecret(secret, 0);
+  make(risky);
+  await press("安装", /6 位数字发给我/);
+  await press("先不装", /先放着/);
+  c.replies.push("这是什么数字");
+  await say(fresh(), /这是什么数字/);
+  assert.equal(c.count("inbox WHERE app='app_builder' AND kind='install'"), 0);
+  await h.close();
+});
+
+test("验证时多出来的文件不影响授权", async (t) => {
+  const { h, make } = await start(t);
+  const { check } = make({ ...first, "run.py": "print(1)" });
+  mkdirSync(join(check, "apps/sample_tea/__pycache__"));
+  writeFileSync(join(check, "apps/sample_tea/__pycache__/run.pyc"), "缓存");
+  const { made, installing, phoneRisks } = await import("../install.ts");
+  const risks = phoneRisks(made()[0]);
+  assert.deepEqual(risks, ["看不懂的文件，可能是别的语言写的程序（run.py）"]);
+  installing(made()[0], risks).apply();
+  assert.ok(existsSync("apps/sample_tea/run.py"));
+  await h.close();
+});
+
+test("文件刚换好就被强行关掉，下次能自动复原再装", async (t) => {
+  const { h, make } = await start(t);
+  make(first);
+  const { made, installing } = await import("../install.ts");
+  const [target] = made();
+  // 换好文件后，写本机选择这一步停住不走，这时强行关掉。
+  const real = readFileSync("just/apps.ts", "utf8");
+  writeFileSync("just/apps.ts", 'process.kill(Number(process.env.AOA_KILL), "SIGKILL");');
+  const install = pathToFileURL(join(import.meta.dirname, "../install.ts")).href;
+  const run = `process.env.AOA_KILL = process.pid; const { made, installing } = await import(${JSON.stringify(install)}); installing(made()[0]).apply();`;
+  assert.throws(() => execFileSync(process.execPath, ["--input-type=module", "-e", run], { stdio: "ignore" }), { signal: "SIGKILL" });
+  writeFileSync("just/apps.ts", real);
+  assert.ok(existsSync("apps/sample_tea/index.ts") && existsSync(join(target.dir, "before")));
+  installing(target).apply();
+  assert.ok(existsSync("apps/sample_tea/index.ts"));
+  await h.close();
+});
+
 test("没设置验证码时说明怎么设置，不装", async (t) => {
   const { c, h, make, press } = await start(t);
   make(risky);
@@ -476,6 +519,9 @@ test("放行检查认得出各种写法，只算新出现的", (t) => {
   assert.deepEqual(localOnly(same, before), [], "没动有风险的文件");
   writeFileSync(join(same, "notes.md"), "说明");
   assert.deepEqual(localOnly(same, before), [], "只是内容");
+  mkdirSync(join(same, "tools"));
+  writeFileSync(join(same, "tools/custom.md"), "delete_word: allow");
+  assert.match(localOnly(same, before).join(), /自己批准或授权（tools\/custom\.md）/);
   writeFileSync(join(same, "run.py"), "import os");
   assert.match(localOnly(same, before).join(), /别的语言写的程序（run\.py）/);
   assert.match(localOnly(write("a", exec + 'execFile("rm", []);\n', ["sessions"]), before).join(), /运行其他程序/, "旧导入的新用法");

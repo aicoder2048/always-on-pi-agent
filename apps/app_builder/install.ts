@@ -56,19 +56,19 @@ export const undoable = (id: string) => made(id).find(isInstalled);
 export const label = ({ name, id, kind, created }: Made) =>
   `${name}（${id}），${new Date(created).toLocaleString("zh-CN")} ${kind === "change" ? "修改" : "新建"}的`;
 
-/** 把应用现在的文件复制一份，不含被忽略的。 */
-function copyApp(id: string, to: string) {
+/** 把应用的文件复制一份，不含被忽略的。 */
+function copyApp(id: string, to: string, root: string, files: string[]) {
   mkdirSync(to, { recursive: true });
-  for (const path of appFiles(".", id)) {
+  for (const path of files) {
     const target = join(to, relative(join("apps", id), path));
     mkdirSync(dirname(target), { recursive: true });
-    copyFileSync(path, target);
+    copyFileSync(join(root, path), target);
   }
 }
-function withCopy<T>(id: string, run: (dir: string) => T): T {
+function withCopy<T>(id: string, run: (dir: string) => T, root = ".", files = appFiles(root, id)): T {
   const dir = mkdtempSync(join(tmpdir(), "aoa-app-"));
   try {
-    copyApp(id, dir);
+    copyApp(id, dir, root, files);
     return run(dir);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -182,8 +182,12 @@ export function settle(target: Made) {
 export const outdated = (target: Made) => !target.digest;
 export const redo = "这一份是旧版应用生成器做的，手机上核对不了。请让青鸟重做一次，或回电脑上装。";
 /** 有风险的写法，按现在装着的版本来看。没有就能直接在手机上装，有就要先授权。 */
-export const phoneRisks = (target: Made): string[] =>
-  withCopy(target.id, (now) => localOnly(join(target.dir, "check/apps", target.id), now));
+export function phoneRisks({ id, dir }: Made): string[] {
+  const check = join(dir, "check");
+  // 验证时可能多出缓存之类的文件，它们不会装上。做好的文件当时都已 git add。
+  const files = appFiles(check, id, "-c");
+  return withCopy(id, (now) => withCopy(id, (next) => localOnly(next, now), check, files));
+}
 
 /** 改文件的一次尝试。中途出错或被打断，都能回到动手之前。做成后要调用 `settle`。`plan` 先查能不能做，返回要动哪几份和怎么做。 */
 function attempt(target: Made, plan: () => { uses: Made[]; act: () => void } | undefined): Pick<AppChange, "apply" | "undo"> {
@@ -228,6 +232,8 @@ export function installing(target: Made, approved?: readonly string[]): AppChang
     if (previous) take(previous);
     if (!fits(target)) throw new Error(`装不上 ${label(target)}。做好之后代码又变了，请让青鸟重做一次。什么都没有改动。`);
     put(target);
+    // 换好文件马上记下，之后不管停在哪一步，下次都认得出来。
+    mark(target);
     if (isNew(target)) choose("add", id);
   };
   const steps = attempt(target, () => {

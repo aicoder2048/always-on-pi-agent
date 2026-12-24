@@ -246,11 +246,11 @@ export type AppTelegramAction = {
   confirm?: boolean;
   run(args: string, api: AppApi): string | AppTelegramReply;
 };
-/** `ask` 表示等对方发来数字（至少 4 位，5 分钟内有效）。收到后执行 `action`，数字接在 `args` 后面，不会进聊天。只对命令和按钮的回复有效。 */
+/** `ask` 表示等对方发来数字（至少 4 位，5 分钟内有效）。收到后执行 `action`，数字接在 `args` 后面，不会进聊天。`null` 表示不等了。只对命令和按钮的回复有效。 */
 export type AppTelegramReply = {
   text: string;
   buttons?: readonly AppTelegramButton[];
-  ask?: Pick<AppTelegramButton, "action" | "args">;
+  ask?: Pick<AppTelegramButton, "action" | "args"> | null;
 };
 /** 点了等于在管理私聊发出这条命令。`action` 是自己的 `telegramActions` 的 id，和参数合起来要短，最多约 40 个字母。 */
 export type AppTelegramButton = { text: string; action: string; args?: string };

@@ -78,9 +78,9 @@ async function git(cwd: string, signal: AbortSignal, ...args: string[]) {
   return (await promisify(execFile)("git", args, { cwd, signal, env, maxBuffer: 1 << 26 })).stdout;
 }
 /** 应用目录里的全部文件，不含被忽略的。 */
-export function appFiles(root: string, id: string): string[] {
+export function appFiles(root: string, id: string, which: "-c" | "-co" = "-co"): string[] {
   const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
-  const list = execFileSync("git", ["ls-files", "-z", "-co", "--exclude-standard", "--", `apps/${id}`], { cwd: root, env, encoding: "utf8" });
+  const list = execFileSync("git", ["ls-files", "-z", which, "--exclude-standard", "--", `apps/${id}`], { cwd: root, env, encoding: "utf8" });
   return [...new Set(lines(list))].filter((path) => existsSync(join(root, path))).sort();
 }
 /** 这些文件的指纹。验证前和装上后各算一次，应当相同。 */

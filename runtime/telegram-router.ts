@@ -15,6 +15,7 @@ import { taskNumber } from "./inbox.ts";
 import { installed } from "./registry.ts";
 import { fallbackAppButtons } from "./telegram-nav.ts";
 import {
+  clearAsk,
   setAsk,
   takeAsk,
   consumeConfirmation,
@@ -385,6 +386,7 @@ export function createTelegramRouter(options: RouterOptions) {
         const showPrefix = (source === "nl-rule" || source === "nl-llm") && accepted.kind === "reply";
         const { ask, ...rest } = accepted;
         if (ask && input.manager) setAsk(db, { bot, chat: input.chat, ask, now: now() });
+        if (ask === null) clearAsk(db, { bot, chat: input.chat });
         reply = {
           ...rest,
           app: accepted.app ?? target.app,
