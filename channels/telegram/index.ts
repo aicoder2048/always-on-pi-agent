@@ -151,6 +151,30 @@ function truncateText(text: string, maxUnits: number): string {
   return text.slice(0, end) + TRUNCATE_SUFFIX;
 }
 
+/** 去掉超出正文范围的格式标记。 */
+function entitiesWithin(entities: unknown[], length: number) {
+  return entities.filter((e) => {
+    if (!e || typeof e !== "object") return false;
+    const item = e as { offset?: unknown; length?: unknown };
+    return (
+      typeof item.offset === "number" &&
+      typeof item.length === "number" &&
+      item.offset >= 0 &&
+      item.length > 0 &&
+      item.offset + item.length <= length
+    );
+  });
+}
+
+/** 发送前截断到 Telegram 的长度上限。 */
+function fitPayload(payload: TelegramMessagePayload): TelegramMessagePayload {
+  if (payload.text.length <= 4000) return payload;
+  const text = truncateText(payload.text, 4000);
+  const { entities, ...rest } = payload;
+  const kept = entities && entitiesWithin(entities, text.length);
+  return { ...rest, text, ...(kept?.length ? { entities: kept } : {}) };
+}
+
 /** 存库前截断：rich JSON 只缩短 text 字段，绝不直接截断 JSON 字符串，保留全部按钮。 */
 function normalizeStoredBody(kind: string, body: string): string {
   if (kind === "rich" || body.startsWith("{")) {
@@ -160,17 +184,7 @@ function normalizeStoredBody(kind: string, body: string): string {
         if (parsed.text.length > 4000) {
           const text = truncateText(parsed.text, 4000);
           const entities = Array.isArray(parsed.entities)
-            ? parsed.entities.filter((e) => {
-                if (!e || typeof e !== "object") return false;
-                const item = e as { offset?: unknown; length?: unknown };
-                return (
-                  typeof item.offset === "number" &&
-                  typeof item.length === "number" &&
-                  item.offset >= 0 &&
-                  item.length > 0 &&
-                  item.offset + item.length <= text.length
-                );
-              })
+            ? entitiesWithin(parsed.entities, text.length)
             : undefined;
           return JSON.stringify({
             ...parsed,
@@ -312,6 +326,11 @@ export function openTelegram(
   const noticeApp = routes.has("core") ? "core" : (receivers[0]?.app ?? "");
   /** 处理失败过一次的更新编号。再失败就跳过。 */
   const failedUpdates = new Set<number>();
+  type Hook = "finished" | "scheduled" | "processAsync" | "message";
+  /** 正在出错的应用环节。恢复前不重复提示。 */
+  const faults = new Set<string>();
+  /** 本轮各环节的结果，同一环节有一次出错就算出错。 */
+  let round = new Map<string, { app: string; error?: string }>();
   let state = "等待首次轮询";
   transaction(db, () => {
     install(db);
@@ -425,6 +444,44 @@ export function openTelegram(
     }
   }
 
+  /** 终端提示失败不能打断收发。 */
+  function warn(message: string) {
+    try {
+      options.warn?.(message);
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  function record(app: string, hook: Hook, error?: string) {
+    const key = `${app}:${hook}`;
+    if (!round.get(key)?.error) round.set(key, { app, error });
+  }
+
+  function reportFaults() {
+    const results = round;
+    round = new Map();
+    for (const [key, { app, error }] of results) {
+      if (error && !faults.has(key)) warn(`${app} 的 Telegram 消息处理出错（${error}），其他应用不受影响。`);
+      if (error) faults.add(key);
+      else faults.delete(key);
+    }
+  }
+
+  /** 应用出错只回滚它自己的写入，并返回 undefined。数据库本身出问题时照常抛出。 */
+  function isolate<T>(app: string, hook: Hook, run: () => T): { value: T } | undefined {
+    const nested = db.isTransaction;
+    try {
+      const value = transaction(db, run);
+      // 推送和说明不经过应用，发送成功不代表应用已恢复，由 buildPayload 自己记。
+      if (hook !== "message") record(app, hook);
+      return { value };
+    } catch (error) {
+      if ((nested && !db.isTransaction) || isTransientDbError(error)) throw error;
+      record(app, hook, errorType(error));
+    }
+  }
+
   function skipUpdate(update: { message?: unknown; callback_query?: unknown }, acks: Array<{ id: string; text?: string }>) {
     if (update.message) {
       const input = authenticate(config, bot, manager, update.message);
@@ -489,10 +546,12 @@ export function openTelegram(
         const chat = String(row.chat);
         const managed = Boolean(row.managed);
         const job = Number(row.job);
-        if (authorized(chat, managed) && receiver.finished(job)) queue(receiver.app, chat, managed, job);
+        if (authorized(chat, managed) && isolate(receiver.app, "finished", () => receiver.finished(job))?.value)
+          queue(receiver.app, chat, managed, job);
       }
       if (manager && authorized(manager, true))
-        for (const job of receiver.scheduled(`telegram:${bot}:${manager}`))
+        for (const job of isolate(receiver.app, "scheduled", () => receiver.scheduled(`telegram:${bot}:${manager}`))
+          ?.value ?? [])
           queue(receiver.app, manager, true, job);
     }
   }
@@ -602,7 +661,7 @@ export function openTelegram(
       db.prepare("INSERT OR REPLACE INTO telegram_offsets VALUES(?,?)").run(bot, next);
     });
     failedUpdates.clear();
-    for (const warning of warnings) options.warn?.(warning);
+    for (const warning of warnings) warn(warning);
     for (const ack of acks) {
       if (signal.aborted) break;
       await api(
@@ -689,6 +748,7 @@ export function openTelegram(
         binding: `telegram:${bot}:${chat}`,
         ...(resend || isResend ? { resend: true as const } : {}),
       });
+      record(String(source.app), "message");
     }
     if (!payload) return payload;
     if ((resend || isResend) && payload.reply_markup && options.refreshMarkup) {
@@ -730,7 +790,8 @@ export function openTelegram(
     for (const row of rows) {
       if (!routes.has(row.app) || !authorized(row.chat, Boolean(row.managed))) continue;
       // 提示了就能取回，取不回就不要提示。
-      const retrievable = buildPayload(row, true);
+      const built = isolate(row.app, "message", () => buildPayload(row, true));
+      const retrievable = built ? built.value : false;
       if (retrievable === false || (retrievable !== undefined && !retrievable.text)) {
         markNotified.run(now, row.event);
         continue;
@@ -773,9 +834,9 @@ export function openTelegram(
         .prepare(
           `SELECT event, app, chat, managed, job, kind, body, resend_of FROM telegram_events
            WHERE bot=? AND chat=? AND resent_at IS NULL AND ${RESEND_ELIGIBLE_SQL}
-           ORDER BY rowid ASC LIMIT ?`,
+           ORDER BY rowid ASC`,
         )
-        .all(bot, chat, max) as Array<{
+        .all(bot, chat) as Array<{
         event: string;
         app: string;
         chat: string;
@@ -798,6 +859,7 @@ export function openTelegram(
         return { resent: 0, message: "没有需要重发的回复" };
       }
       let resent = 0;
+      let handled = 0;
       const markResent = db.prepare("UPDATE telegram_events SET resent_at=? WHERE event=?");
       const insertResend = db.prepare(
         `INSERT OR IGNORE INTO telegram_events(event,app,bot,chat,managed,job,kind,body,state,track_unknown,resend_of)
@@ -805,8 +867,16 @@ export function openTelegram(
       );
       const markSilent = db.prepare("UPDATE telegram_events SET resent_at=?, state='silent', body='' WHERE event=?");
       for (const row of rows) {
+        if (handled === max) break;
+        handled++;
         if (!authorized(chat, Boolean(row.managed))) continue;
-        const rebuilt = buildPayload(row, true);
+        const built = isolate(row.app, "message", () => buildPayload(row, true));
+        if (!built) {
+          // 生成不了的不占名额，否则最早的几条会一直挡住后面的。
+          handled--;
+          continue;
+        }
+        const rebuilt = built.value;
         if (!rebuilt || !rebuilt.text) {
           markSilent.run(now, row.event);
           continue;
@@ -844,7 +914,7 @@ export function openTelegram(
       queueResults();
       return queueUnknownNotices();
     });
-    for (const warning of notices) options.warn?.(warning);
+    for (const warning of notices) warn(warning);
     const pending = db
       .prepare(
         `SELECT event,app,chat,managed,job,kind,body,attempts,track_unknown,notice_for,resend_of,edit_message_id FROM telegram_events
@@ -858,45 +928,28 @@ export function openTelegram(
       const isNotice = row.kind === "notice" || row.notice_for !== null;
       if (!isNotice && !routes.has(String(row.app))) continue;
       if (!authorized(chat, Boolean(row.managed))) continue;
-      const rawMessage = buildPayload(
-        {
-          event: row.event,
-          app: row.app,
-          chat: row.chat,
-          managed: row.managed,
-          job: row.job,
-          kind: row.kind,
-          body: row.body,
-          resend_of: row.resend_of,
-        },
-        false,
-      );
-      if (rawMessage === false) {
+      const built = isolate(String(row.app), "message", () => {
+        const payload = buildPayload(row as EventRow);
+        return payload && fitPayload(payload);
+      });
+      const attempts = Number(row.attempts) + 1;
+      if (!built) {
+        const status = attempts >= 3 ? "failed" : "pending";
+        const now = Date.now();
+        db.prepare(
+          `UPDATE telegram_events SET state=?,attempts=?,due=?,error_at=?,error_kind='render',
+            body=CASE WHEN ?='pending' OR track_unknown=1 THEN body ELSE '' END WHERE event=? AND state='pending'`,
+        ).run(status, attempts, now + 15_000 * attempts, now, status, row.event);
+        continue;
+      }
+      const message = built.value;
+      if (message === false) {
         db.prepare("UPDATE telegram_events SET state='silent',body='' WHERE event=? AND state='pending'").run(
           row.event,
         );
         continue;
       }
-      if (!rawMessage) continue;
-      const message: TelegramMessagePayload =
-        rawMessage.text.length > 4000
-          ? (() => {
-              const text = truncateText(rawMessage.text, 4000);
-              const entities = rawMessage.entities?.filter((e) => {
-                if (!e || typeof e !== "object") return false;
-                const item = e as { offset?: unknown; length?: unknown };
-                return (
-                  typeof item.offset === "number" &&
-                  typeof item.length === "number" &&
-                  item.offset >= 0 &&
-                  item.length > 0 &&
-                  item.offset + item.length <= text.length
-                );
-              });
-              const { entities: _old, ...rest } = rawMessage;
-              return { ...rest, text, ...(entities?.length ? { entities } : {}) };
-            })()
-          : rawMessage;
+      if (!message) continue;
       // Bot API 没有幂等发送键。先落盘，网络中断或崩溃时保留未知状态，避免重发。
       const claimed = db
         .prepare(
@@ -905,7 +958,6 @@ export function openTelegram(
         .run(row.event);
       if (!claimed.changes) continue;
       budget--;
-      const attempts = Number(row.attempts) + 1;
       let result: Record<string, any>;
       const editMessageId =
         row.edit_message_id !== null && row.edit_message_id !== undefined
@@ -996,7 +1048,13 @@ export function openTelegram(
           }
           for (const receiver of routes.values()) {
             if (signal.aborted) return;
-            if (receiver.processAsync) await receiver.processAsync(signal, asyncSink);
+            if (!receiver.processAsync) continue;
+            try {
+              await receiver.processAsync(signal, asyncSink);
+              record(receiver.app, "processAsync");
+            } catch (error) {
+              if (!signal.aborted) record(receiver.app, "processAsync", errorType(error));
+            }
           }
           if (!signal.aborted) await deliver();
         }
@@ -1005,6 +1063,7 @@ export function openTelegram(
         state = "轮询或投递失败，请检查网络和机器人配置。";
       })
       .finally(() => {
+        reportFaults();
         work = undefined;
       });
   }

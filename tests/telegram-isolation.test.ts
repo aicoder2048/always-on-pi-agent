@@ -28,6 +28,7 @@ function fixture(t: TestContext, api: Api = () => undefined) {
   let updates: { update_id: number }[] = [];
   const calls: [string, Record<string, any>][] = [];
   const warnings: string[] = [];
+  const terminal = { warn: (text: string) => void warnings.push(text) };
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     const method = url.split("/").pop()!;
     const body = JSON.parse(String(init.body));
@@ -41,9 +42,10 @@ function fixture(t: TestContext, api: Api = () => undefined) {
     push: (...batch: { update_id: number }[]) => updates.push(...batch),
     calls,
     warnings,
+    terminal,
     start: (receivers: Receiver[], notify = true) =>
       openTelegram(db, parseTelegram({ chatIds: ["11", "22"], interestChatId: "11", notify }), receivers, {
-        warn: (text) => warnings.push(text),
+        warn: (text) => terminal.warn(text),
       }),
     async poll(client: ReturnType<typeof openTelegram>, rounds = 1) {
       for (let i = 0; i < rounds; i++) {
@@ -170,6 +172,8 @@ test("a failing button is answered once so it stops spinning", async (t) => {
   const answers = f.calls.filter(([m]) => m === "answerCallbackQuery").map(([, b]) => b);
   assert.deepEqual(answers, [{ callback_query_id: "cb-1", text: "处理出错，没有执行。请重试，或在本机查看。" }]);
   assert.deepEqual(f.sent(), [["11", "/app"]]);
+  assert.equal(f.warnings.length, 1);
+  assert.match(f.warnings[0], /1.*Error/);
   await client.close();
 });
 
@@ -252,6 +256,199 @@ test("transaction reports the original error when SQLite already rolled back", (
   };
   assert.throws(() => transaction(db, lost), /original/);
   assert.throws(() => transaction(db, () => transaction(db, lost)), /original/);
+});
+
+test("one app failing in any outbound hook leaves the other apps' messages flowing", async (t) => {
+  for (const hook of ["finished", "scheduled", "processAsync", "message"] as const) {
+    await t.test(hook, async (t) => {
+      const f = fixture(t);
+      const bad = receiver("bad", {
+        accept: (input) => (input.text === "/bad" ? { managed: false, job: 1, kind: "reply", body: "bad" } : undefined),
+        [hook]() {
+          throw new Error(SECRET);
+        },
+      });
+      const client = f.start([bad, receiver("ok")]);
+      await f.poll(client);
+      f.push(text(1, "/bad"), text(2, "/ok"));
+      await f.poll(client, 5);
+      assert.ok(f.sent().some(([, body]) => body === "/ok"));
+      assert.equal(f.warnings.length, 1, f.warnings.join("\n"));
+      assert.match(f.warnings[0], /bad/);
+      assert.doesNotMatch(f.warnings[0], new RegExp(SECRET));
+      await client.close();
+    });
+  }
+});
+
+test("an outbound failure warns again only after the app recovered", async (t) => {
+  const f = fixture(t);
+  let fail = true;
+  const client = f.start([
+    receiver("app", {
+      scheduled() {
+        f.db.exec("INSERT INTO tasks VALUES('half')");
+        if (fail) throw new Error(SECRET);
+        return [];
+      },
+    }),
+  ]);
+  await f.poll(client, 3);
+  assert.equal(f.warnings.length, 1);
+  assert.deepEqual(f.tasks(), [], "抛错前写入的数据要回滚");
+  fail = false;
+  await f.poll(client);
+  fail = true;
+  await f.poll(client, 3);
+  assert.equal(f.warnings.length, 2);
+  await client.close();
+});
+
+test("a message that cannot be rendered is tried three times and never advertised", async (t) => {
+  const f = fixture(t);
+  let renders = 0;
+  let broken = true;
+  const client = f.start([
+    receiver("app", {
+      message({ body, resend }) {
+        if (!resend) renders++;
+        if (!broken) return { text: body };
+        throw new Error(SECRET);
+      },
+    }),
+  ]);
+  await f.poll(client);
+  f.push(text(1, "/app"));
+  await f.poll(client, 4);
+  assert.equal(renders, 1, "没到重试时间不再生成");
+  for (let i = 0; i < 4; i++) {
+    f.db.exec("UPDATE telegram_events SET due=0");
+    await f.poll(client);
+  }
+  assert.equal(renders, 3);
+  assert.deepEqual({ ...f.db.prepare("SELECT state,attempts FROM telegram_events").get()! }, { state: "failed", attempts: 3 });
+  await f.poll(client, 2);
+  assert.deepEqual(f.sent(), []);
+  assert.equal(f.warnings.length, 1);
+  broken = false;
+  assert.equal(client.enqueueResends("11").resent, 1);
+  await f.poll(client);
+  assert.deepEqual(f.sent(), [["11", "重发\n/app"]], "应用恢复后仍能取回原文");
+  await client.close();
+});
+
+test("a busy database during sending consumes no attempt and sends once after it recovers", async (t) => {
+  const f = fixture(t);
+  let busy = true;
+  const client = f.start([
+    receiver("app", {
+      message({ body }) {
+        if (busy) throw Object.assign(new Error("busy"), { code: "ERR_SQLITE_ERROR", errcode: 5 });
+        return { text: body };
+      },
+    }),
+  ]);
+  await f.poll(client);
+  f.push(text(1, "/app"));
+  await f.poll(client, 5);
+  assert.equal(f.db.prepare("SELECT attempts FROM telegram_events").get()!.attempts, 0);
+  busy = false;
+  await f.poll(client, 2);
+  assert.deepEqual(f.sent(), [["11", "/app"]]);
+  await client.close();
+});
+
+test("a terminal warning that throws does not stop polling", async (t) => {
+  const f = fixture(t);
+  const errors = t.mock.method(console, "error", () => {});
+  f.terminal.warn = () => {
+    throw new Error("界面已关闭");
+  };
+  const client = f.start([
+    receiver("bad", {
+      acceptCallback() {
+        throw new Error(SECRET);
+      },
+      scheduled() {
+        throw new Error(SECRET);
+      },
+    }),
+    receiver("ok"),
+  ]);
+  await f.poll(client);
+  f.push(tap(1, "x"));
+  await f.poll(client, 3);
+  f.push(text(2, "/ok"));
+  await f.poll(client, 2);
+  assert.equal(f.calls.filter(([m]) => m === "answerCallbackQuery").length, 1);
+  assert.deepEqual(f.sent(), [["11", "/ok"]]);
+  assert.equal(errors.mock.callCount(), 2);
+  await client.close();
+});
+
+test("closing while an app is working is not reported as its fault", async (t) => {
+  const f = fixture(t);
+  let started!: () => void;
+  const working = new Promise<void>((resolve) => (started = resolve));
+  const client = f.start([
+    receiver("app", {
+      processAsync: (signal) =>
+        new Promise((_, reject) => {
+          signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+          started();
+        }),
+    }),
+  ]);
+  client.poll();
+  await working;
+  await client.close();
+  assert.deepEqual(f.warnings, []);
+});
+
+test("an over-long message is cut and drops entities that no longer fit", async (t) => {
+  const f = fixture(t);
+  const inside = { type: "bold", offset: 0, length: 5 };
+  const client = f.start([
+    receiver("app", {
+      message: () => ({ text: "长".repeat(5000), entities: [inside, { type: "bold", offset: 3990, length: 100 }] }),
+    }),
+  ]);
+  await f.poll(client);
+  f.push(text(1, "/app"));
+  await f.poll(client, 2);
+  const [, body] = f.calls.find(([m]) => m === "sendMessage")!;
+  assert.equal(body.text.length, 4000);
+  assert.deepEqual(body.entities, [inside]);
+  await client.close();
+});
+
+test("resend skips replies that cannot be rendered, however many are ahead", async (t) => {
+  let online = false;
+  const f = fixture(t, (method) => (method === "sendMessage" && !online ? { ok: false, error_code: 400 } : undefined));
+  let broken = false;
+  const client = f.start([
+    receiver("app", {
+      message({ body }) {
+        if (broken && body !== "/app good") throw new Error(SECRET);
+        return { text: body };
+      },
+    }),
+  ]);
+  await f.poll(client);
+  for (let i = 1; i <= 5; i++) f.push(text(i, `/app bad${i}`));
+  f.push(text(6, "/app good"));
+  for (let i = 0; i < 5; i++) {
+    await f.poll(client);
+    f.db.exec("UPDATE telegram_events SET due=0");
+  }
+  broken = true;
+  online = true;
+  assert.equal(client.enqueueResends("11").resent, 1);
+  await f.poll(client);
+  assert.ok(f.sent().some(([, body]) => body === "重发\n/app good"));
+  broken = false;
+  assert.equal(client.enqueueResends("11").resent, 5, "应用恢复后仍能取回");
+  await client.close();
 });
 
 test("a failing new-topic button explains itself and offers a way back", (t) => {

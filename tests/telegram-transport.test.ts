@@ -161,6 +161,7 @@ test("migration preserves explicit legacy ownership and omitted routes keep thei
   const client = start([active]);
   await poll(client);
   assert.equal(db.prepare("SELECT count(*) n FROM telegram_events WHERE state='pending'").get()!.n, 5);
+  assert.equal(db.prepare("SELECT max(attempts) n FROM telegram_events").get()!.n, 0);
   assert.equal(sent.length, 0);
   assert.match(client.status(), /收件与回执已开启/);
   assert.equal(db.prepare("SELECT app FROM telegram_events WHERE event='disabled-stale'").get()!.app, "disabled");
