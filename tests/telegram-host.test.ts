@@ -115,6 +115,17 @@ test("已退役的 News 开关和渠道路径不连接任何机器人，提示�
   await bot.close();
 });
 
+test("AOA_TELEGRAM_MENU=off 时一次也不同步命令菜单", async (t) => {
+  const { path, menus, poll, connect } = fixture(t);
+  for (const [menu, count] of [["off", 0], [undefined, 1]] as const) {
+    const bot = connect([], { AOA_TELEGRAM: "on", AOA_CHANNELS: path, AOA_TELEGRAM_MENU: menu });
+    await poll(bot);
+    await poll(bot);
+    await bot.close();
+    assert.equal(menus.length, count);
+  }
+});
+
 test("管理者明确开启远程聊天，仅回复原会话，不把未知命令或本机审批命令交给模型", async (t) => {
   const { path, sent, menus, reactions, actions, poll, connect } = fixture(t);
   const received: string[][] = [];

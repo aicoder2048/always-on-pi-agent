@@ -565,6 +565,30 @@ test("a failed menu sync is retried with growing pauses and stops once it worked
   await client.close();
 });
 
+test("messages still flow in the round where the menu sync breaks off, and the sync is tried again", async (t) => {
+  let broken = true;
+  const f = fixture(t, (method) => {
+    if (method === "setMyCommands" && broken) throw new Error("socket hang up");
+    return undefined;
+  });
+  t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+  const client = f.start([receiver("app")], true, { syncMenu: true, menuCommands: [{ command: "help", description: "h" }] });
+  const syncs = () => f.calls.filter(([m]) => m === "setMyCommands").length;
+  await f.poll(client);
+  f.push(text(1, "/app 一"));
+  t.mock.timers.setTime(Date.now() + 60_000);
+  await f.poll(client);
+  assert.equal(syncs(), 2);
+  assert.deepEqual(f.sent(), [["11", "/app 一"]]);
+  broken = false;
+  t.mock.timers.setTime(Date.now() + 120_000);
+  await f.poll(client);
+  t.mock.timers.setTime(Date.now() + 7_200_000);
+  await f.poll(client);
+  assert.equal(syncs(), 3);
+  await client.close();
+});
+
 test("the menu is left alone when syncing is off", async (t) => {
   const f = fixture(t);
   const client = f.start([receiver("app")], true, { syncMenu: false, menuCommands: [{ command: "help", description: "h" }] });
