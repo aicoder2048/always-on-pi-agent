@@ -69,7 +69,14 @@ export function appName(id: string) {
 /** 先核对清单和准许的能力，再执行应用代码。停用或未安装时返回空。 */
 export function loadApp(id: string): AppModule | undefined {
   const found = approved(id);
-  return found && verified(found.manifest, requireModule(found.path));
+  return found && verified(found.manifest, adopted.get(id) ?? requireModule(found.path));
+}
+
+/** 运行中换上的代码。Pi 执行 /reload 会重新挂载宿主，但 `require` 只给最初那一版，所以记下来。 */
+const adopted = new Map<string, Record<string, unknown>>();
+export function adoptApp(id: string, code: AppModule | undefined) {
+  if (code) adopted.set(id, code);
+  else adopted.delete(id);
 }
 
 function approved(id: string) {

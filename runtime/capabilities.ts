@@ -2,6 +2,8 @@ import type { DatabaseSync as DB } from "node:sqlite";
 import { readFileSync, lstatSync } from "node:fs";
 import { join } from "node:path";
 import type { AppHost, AppModule, AppRuntime, HostContext } from "./app-api.ts";
+import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
+import type { Attempt } from "./sessions/index.ts";
 import { registerGoalApp } from "../core/goals.ts";
 import { scopedDatabase } from "./storage.ts";
 import { claim, claimJob, enqueue, mail, transaction, updateJob, version, type Job } from "./db.ts";
@@ -171,6 +173,20 @@ export function openApp(
   let polling: Promise<void> | undefined;
   /** 正在做的任务和它们的队。 */
   const working = new Map<Promise<void>, string | undefined>();
+  /** 主智能体正在用的工具。 */
+  const using = new Set<Promise<unknown>>();
+  const tracked = (tool: ToolDefinition): ToolDefinition => ({
+    ...tool,
+    async execute(...args) {
+      const run = tool.execute(...args);
+      using.add(run);
+      try {
+        return await run;
+      } finally {
+        using.delete(run);
+      }
+    },
+  });
   function launch(kind: string, job: Job, lane?: string) {
     const running = work(kind, job).finally(() => working.delete(running));
     working.set(running, lane);
@@ -243,6 +259,7 @@ export function openApp(
       return result.changes ? "已核对，不再重试。" : "没有这项待核对的操作。";
     },
     ...own,
+    ...(own.tools && { tools: (attempt: Attempt) => own.tools!(attempt).map(tracked) }),
     id: app.id,
     capabilities: app.capabilities,
     channels: app.channels,
@@ -265,9 +282,9 @@ export function openApp(
       }
       await Promise.all([polling, ...working.keys()]);
     },
-    /** 等手上的任务和轮询做完。调用方先停止轮询，否则会一直有新的。 */
+    /** 等手上的任务、轮询和工具做完。调用方先停止轮询，否则会一直有新的。 */
     async idle() {
-      await Promise.allSettled([polling, ...working.keys()]);
+      while (polling || working.size || using.size) await Promise.allSettled([polling, ...working.keys(), ...using]);
     },
     async close() {
       await Promise.all([...working.keys(), polling?.catch(() => {}), own.close?.()]);

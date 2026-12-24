@@ -77,13 +77,16 @@ async function git(cwd: string, signal: AbortSignal, ...args: string[]) {
   const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
   return (await promisify(execFile)("git", args, { cwd, signal, env, maxBuffer: 1 << 26 })).stdout;
 }
-/** 应用目录里全部文件的指纹，不含被忽略的。验证前和装上后各算一次，应当相同。 */
-export function digest(root: string, id: string) {
+/** 应用目录里的全部文件，不含被忽略的。 */
+export function appFiles(root: string, id: string): string[] {
   const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
   const list = execFileSync("git", ["ls-files", "-z", "-co", "--exclude-standard", "--", `apps/${id}`], { cwd: root, env, encoding: "utf8" });
+  return [...new Set(lines(list))].filter((path) => existsSync(join(root, path))).sort();
+}
+/** 这些文件的指纹。验证前和装上后各算一次，应当相同。 */
+export function digest(root: string, id: string) {
   const hash = createHash("sha256");
-  for (const path of [...new Set(lines(list))].sort()) {
-    if (!existsSync(join(root, path))) continue;
+  for (const path of appFiles(root, id)) {
     const content = readFileSync(join(root, path));
     hash.update(`${path}\0${content.length}\0`).update(content);
   }
@@ -146,7 +149,6 @@ async function stack(id: string, repo: string, signal: AbortSignal): Promise<str
   const made = reports().filter((report) => report.ok && report.id === id && existsSync(join(report.dir, "app.patch")));
   const [last, ...earlier] = made;
   if (last?.kind !== "change" || existsSync(installedMark(last.dir))) return [];
-  const items = (report: Report) => report.includes ?? [(report.request as Change).change];
   const apply = (report: { dir: string }, ...args: string[]) =>
     git(repo, signal, "apply", exceptList, ...args, join(report.dir, "app.patch"));
   const fits = async (report: { dir: string }, ...args: string[]) => {
@@ -160,10 +162,10 @@ async function stack(id: string, repo: string, signal: AbortSignal): Promise<str
   };
   let skip = 0;
   if (!(await fits(last))) {
-    const all = items(last);
+    const all = itemsOf(last);
     let before: (typeof made)[number] | undefined;
     for (const report of earlier) {
-      const part = report.kind === "change" ? items(report) : [];
+      const part = report.kind === "change" ? itemsOf(report) : [];
       if (part.length && part.length < all.length && part.every((item, i) => item === all[i]) && (await fits(report, "-R"))) {
         before = report;
         break;
@@ -176,15 +178,17 @@ async function stack(id: string, repo: string, signal: AbortSignal): Promise<str
       await apply(before);
       return [];
     }
-    skip = items(before).length;
+    skip = itemsOf(before).length;
   }
   await apply(last);
   permit(join(repo, listPath), id, last.allow);
   await commit(repo, signal);
-  return items(last).slice(skip);
+  return itemsOf(last).slice(skip);
 }
 
 type Options = { timeoutMs?: number };
+/** 一份修改包含的各项要求。 */
+export const itemsOf = (report: Report) => report.includes ?? (report.kind === "change" ? [(report.request as Change).change] : []);
 export const build = (text: string, signal: AbortSignal, options?: Options) => {
   const request = parseRequest(text);
   return produce("new", request, request.name, signal, options);

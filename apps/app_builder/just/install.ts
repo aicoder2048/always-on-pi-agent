@@ -1,4 +1,4 @@
-import { installing, isInstalled, label, made, markInstalled, removing, undoable } from "../install.ts";
+import { installing, isInstalled, label, made, markInstalled, removing, settle, undoable } from "../install.ts";
 
 // 用法 just install-app <标识> [--undo]。装上或撤销应用生成器交出的最近一份结果。青鸟没开时用，开着时在青鸟里装，不用重启。
 try {
@@ -12,6 +12,7 @@ try {
     const installed = undoable(id);
     if (!installed) throw new Error(`${id} 没有能撤销的。可能没装，或装好后代码又改过，那要用 git 退回。`);
     removing(installed).apply();
+    settle(installed);
     console.log(`已撤销 ${label(installed)}。你的数据还在。${restart}`);
   } else {
     if (isInstalled(target)) throw new Error(`已经装过了：${label(target)}。${restart}`);

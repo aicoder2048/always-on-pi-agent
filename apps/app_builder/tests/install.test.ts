@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { test, type TestContext } from "node:test";
+import { pathToFileURL } from "node:url";
 import { workspace } from "../../../tests/host-fixture.ts";
 import { digest } from "../build.ts";
 import { localOnly } from "../gate.ts";
@@ -143,7 +144,7 @@ test("新出现高风险写法的，手机上没有安装按钮，发命令也�
   assert.match(await h.command("app_builder", "install sample_tea"), /正在装 喝茶/);
   await c.until(() => assert.match(c.log.join("\n"), /装好了，现在就能用/));
   // 已经有的写法不算新出现，改别处可以在手机上更新。
-  make({ "index.ts": code("乙", 'import { execSync } from "node:child_process";') });
+  make({ "word.ts": "export {};" });
   await c.until(() => assert.ok(find("更新")));
   assert.match(source(), /甲/);
   await h.close();
@@ -195,6 +196,101 @@ test("按钮认准卡片上那一份，重复点不重复装，别的私聊点�
   assert.match(source(), /乙/);
   assert.equal(c.count("inbox WHERE app='app_builder' AND kind='install'"), 2);
   await h.close();
+});
+
+/** 装上一份，不经手机。 */
+async function put(c: Awaited<ReturnType<typeof start>>["c"], h: Awaited<ReturnType<typeof start>>["h"], count: number) {
+  await h.command("app_builder", "install sample_tea");
+  await c.until(() => assert.equal(c.count("inbox WHERE app='app_builder' AND kind='install' AND status='done'"), count));
+}
+const stateOf = () => git(".", "status", "--porcelain", "-uall", "apps") + readFileSync("apps/installed.json", "utf8");
+
+test("只能从最近一份退起，旧消息上的退回按钮不会抽掉中间一份", async (t) => {
+  const { c, h, make, press, find } = await start(t);
+  make(first);
+  await put(c, h, 1);
+  make({ "a.ts": "export {};" }, { includes: ["甲"] });
+  await put(c, h, 2);
+  await c.until(() => assert.ok(find("退回上一版")));
+  const old = find("退回上一版")!.callback_data!;
+  make({ "b.ts": "export {};" }, { includes: ["乙"] });
+  await put(c, h, 3);
+  await c.until(() => assert.notEqual(find("退回上一版")!.callback_data, old));
+  c.press(800, old);
+  await c.until(() => assert.match(c.sent.join("\n"), /之后又装了更新的一份/));
+  assert.ok(existsSync("apps/sample_tea/a.ts"));
+  await h.close();
+});
+
+test("点旧卡片不会悄悄去掉后来的修改", async (t) => {
+  const { c, h, make, press, find, source } = await start(t);
+  make(first);
+  await put(c, h, 1);
+  make({ "index.ts": code("乙") }, { includes: ["乙"] });
+  await c.until(() => assert.ok(find("更新")));
+  const old = find("更新")!.callback_data!;
+  make({ "index.ts": code("丙") }, { includes: ["乙", "丙"] });
+  await put(c, h, 2);
+  c.press(800, old);
+  await c.until(() => assert.match(c.sent.join("\n"), /没有装上 喝茶[^]*会丢掉/));
+  assert.match(source(), /丙/);
+  await h.close();
+});
+
+test("安装中途出错，什么都不留下", async (t) => {
+  const { c, h, make, press } = await start(t);
+  const before = stateOf();
+  make(first);
+  writeFileSync("context/apps.json", "坏的");
+  await press("安装", /没有装上 喝茶/);
+  assert.equal(stateOf(), before);
+  assert.equal(readFileSync("context/apps.json", "utf8"), "坏的");
+  await h.close();
+});
+
+test("两份新建的，后一份起不来时换回前一份，重启后前一份仍启用", async (t) => {
+  const { c, h, make, press, source } = await start(t);
+  make(first);
+  make({ ...first, "index.ts": code("乙") + 'export function start() { throw new Error("起不来"); }\n' });
+  const { made } = await import("../install.ts");
+  const [second, one] = made();
+  await say(c, 700, "/app_builder install @" + one.code, /装好了/);
+  await say(c, 701, "/app_builder install @" + second.code, /没有装上 喝茶[^]*起不来/);
+  assert.match(source(), /甲/);
+  assert.equal(JSON.parse(readFileSync("context/apps.json", "utf8")).sample_tea, true);
+  await h.close();
+});
+async function say(c: Awaited<ReturnType<typeof start>>["c"], id: number, text: string, reply: RegExp) {
+  c.telegram(id, text);
+  await c.until(() => assert.match(c.sent.join("\n"), reply));
+}
+
+test("换到一半退出，重启后重做又失败，仍回到动手之前的样子并启动", async (t) => {
+  const { c, h, make, source } = await start(t);
+  make(first);
+  await put(c, h, 1);
+  // 两份都从「甲」改起，后一份包含前一份，所以换的时候要先退掉前一份。
+  make({ "index.ts": code("乙") }, { includes: ["乙"] });
+  make({ "index.ts": code("丙") + 'export function start() { throw new Error("丙起不来"); }\n' }, { includes: ["乙", "丙"] });
+  const { made, installing, markInstalled } = await import("../install.ts");
+  const [later, earlier] = made();
+  installing(earlier).apply();
+  markInstalled(earlier);
+  const before = stateOf() + source();
+  await h.close();
+  installing(later).apply();
+  assert.match(source(), /丙/);
+  const text = JSON.stringify({ undo: false, code: later.code, phone: true });
+  c.db.prepare("INSERT INTO inbox(app,kind,payload,status,attempts,created,updated) VALUES('app_builder','install',?,'running',1,1,1)").run(JSON.stringify({ text }));
+  process.env.AOA_SAMPLE_TEA = "on";
+  // 真正重启后是新进程，不记得运行中换上的代码。
+  const { adoptApp } = (await import(pathToFileURL(resolve("runtime/registry.ts")).href)) as typeof import("../../../runtime/registry.ts");
+  adoptApp("sample_tea", undefined);
+  const again = await c.boot();
+  await c.until(() => assert.match(c.sent.join("\n"), /没有装上 喝茶[^]*丙起不来/));
+  assert.equal(stateOf() + source(), before);
+  await say(c, 700, "/sample_tea", /乙收到/);
+  await again.close();
 });
 
 test("主智能体没有安装工具，提示词写明要用户自己来", async (t) => {
@@ -250,7 +346,10 @@ test("放行检查认得出各种写法，只算新出现的", (t) => {
   assert.deepEqual(localOnly(write("a", "", ["apps", "jobs"])), ["安装和更换其他应用（能力 apps）"]);
   assert.deepEqual(localOnly(write("a", 'import "node:fs";', [], "tests/a.ts")), [], "测试代码不拦");
 
-  const before = write("before", 'import "node:fs";\n', ["sessions"]);
-  assert.deepEqual(localOnly(write("a", '// 上面多一行\nimport "node:fs";\n', ["sessions"]), before), []);
-  assert.match(localOnly(write("a", 'import "node:fs";\nimport "fs";\n', ["sessions"]), before).join(), /index\.ts:2/);
+  const risky = 'import { execFile } from "node:child_process";\n';
+  const before = write("before", risky, ["sessions"]);
+  const same = write("a", risky, ["sessions"]);
+  writeFileSync(join(same, "other.ts"), "export const x = 1;");
+  assert.deepEqual(localOnly(same, before), [], "没动有风险的文件");
+  assert.match(localOnly(write("a", risky + 'execFile("rm", []);\n', ["sessions"]), before).join(), /运行其他程序/, "旧导入的新用法");
 });

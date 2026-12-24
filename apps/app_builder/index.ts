@@ -7,7 +7,7 @@ import {
 import { Type } from "typebox";
 import { build, change, installedMark, reports } from "./build.ts";
 import { doneCard, offerCard, undoCard } from "./card.ts";
-import { installing, isInstalled, isNew, label, made, markInstalled, phoneBlockers, removing, undoable, type Made } from "./install.ts";
+import { installing, isInstalled, isNew, isUnfinished, label, made, markInstalled, newer, phoneBlockers, removing, settle, undoable, type Made } from "./install.ts";
 import { appName } from "./installed.ts";
 import { Change, changeable, parseChange, parseRequest, Request } from "./request.ts";
 import { due, review } from "./review.ts";
@@ -80,13 +80,14 @@ async function swap(text: string): Promise<string> {
   if (!target) throw new Error("没有找到要装的那一份，可能已经删掉了。什么都没有改动。");
   const { id, name, channels = [] } = target;
   // 撤销做完时正好被重启打断，会再来一次。
-  if (undo && !isInstalled(target)) return `${label(target)}已经不在了，不用再退。`;
+  if (undo && !isInstalled(target) && !isUnfinished(target)) return `${label(target)}已经不在了，不用再退。`;
   let on: boolean;
   try {
     on = await installer!.replace(id, undo ? removing(target) : installing(target, phone));
   } catch (error) {
     throw new Error(`没有${undo ? "退回" : "装上"} ${name}（${id}）。${(error as Error).message}`, { cause: error });
   }
+  if (undo) settle(target);
   if (undo) return isNew(target) ? `已卸载 ${name}（${id}），数据还在。` : `${name}（${id}）已退回改之前的版本，现在就能用，数据没动。`;
   markInstalled(target);
   const entries = [channels.includes("telegram") && `Telegram 里 /${id}`, channels.includes("tui") && `终端里 /aoa:${id}`].filter(Boolean);
@@ -314,6 +315,8 @@ function swapCommand(action: "install" | "undo", value: string, api: Host, phone
     const target = made().find(({ code }) => "@" + code === value);
     if (!target) return "找不到这一份了，可能已经删掉。";
     if (undo !== isInstalled(target)) return undo ? "这一份没装着，不用退。" : "这一份已经装着了。";
+    const last = undo && undoable(target.id);
+    if (last && last.code !== target.code) return newer(last);
     if (undo || !phone) return submitSwap(api, target, undo, phone);
     const blockers = phoneBlockers(target);
     return blockers.length ? `这一份要回电脑上装：${blockers.join("；")}。` : submitSwap(api, target, undo, phone);

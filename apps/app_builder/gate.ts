@@ -32,7 +32,7 @@ const safeProcess = new Set(["cwd", "platform", "hrtime", "uptime", "nextTick"])
 /** 能碰到其他应用和会话的能力。 */
 const strong = new Map(Object.entries({ apps: "安装和更换其他应用", sessions: "操作任何聊天会话" }));
 
-type Finding = { what: string; place: string; code: string };
+type Finding = { what: string; place: string };
 
 function imported(from: string, path: string, names: readonly string[] | undefined): string[] {
   if (from.startsWith(".")) {
@@ -52,11 +52,10 @@ function imported(from: string, path: string, names: readonly string[] | undefin
 
 function check(path: string, source: string): Finding[] {
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
-  const text = source.split("\n");
   const found: Finding[] = [];
   const add = (node: ts.Node, what: string) => {
     const { line } = file.getLineAndCharacterOfPosition(node.getStart(file));
-    found.push({ what, place: `${path}:${line + 1}`, code: text[line].trim() });
+    found.push({ what, place: `${path}:${line + 1}` });
   };
   function visit(node: ts.Node) {
     if (ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node)) return;
@@ -97,28 +96,27 @@ function check(path: string, source: string): Finding[] {
   return found;
 }
 
-function findings(app: string): Finding[] {
+function sources(app: string): string[] {
   if (!existsSync(app)) return [];
-  return readdirSync(app, { recursive: true, withFileTypes: true }).flatMap((entry) => {
-    const path = relative(app, join(entry.parentPath, entry.name));
-    if (!entry.isFile() || path.startsWith("tests/") || !/\.[cm]?[jt]sx?$/.test(path)) return [];
-    return check(path, readFileSync(join(app, path), "utf8"));
-  });
+  return readdirSync(app, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && /\.[cm]?[jt]sx?$/.test(entry.name))
+    .map((entry) => relative(app, join(entry.parentPath, entry.name)))
+    .filter((path) => !path.startsWith("tests/"));
 }
 
 const capabilities = (app: string): string[] =>
   existsSync(join(app, "app.json")) ? JSON.parse(readFileSync(join(app, "app.json"), "utf8")).capabilities ?? [] : [];
 
-/** 要回电脑装的原因，没有就能在手机上装。只算 `next` 比 `before` 多出来的，两者都是应用目录。 */
+/**
+ * 要回电脑装的原因，没有就能在手机上装。`next` 和 `before` 都是应用目录。
+ * 和装着的一字不差的文件不算。有风险的文件只要改过就算，因为旧的导入也能有新的危险用法。
+ */
 export function localOnly(next: string, before?: string): string[] {
-  const known = new Map<string, number>();
-  const key = ({ what, code }: Finding) => what + "\n" + code;
-  for (const item of before ? findings(before) : []) known.set(key(item), (known.get(key(item)) ?? 0) + 1);
   const reasons = new Map<string, string[]>();
-  for (const item of findings(next)) {
-    const left = known.get(key(item)) ?? 0;
-    if (left) known.set(key(item), left - 1);
-    else reasons.set(item.what, [...(reasons.get(item.what) ?? []), item.place]);
+  for (const path of sources(next)) {
+    const source = readFileSync(join(next, path), "utf8");
+    if (before && existsSync(join(before, path)) && readFileSync(join(before, path), "utf8") === source) continue;
+    for (const { what, place } of check(path, source)) reasons.set(what, [...(reasons.get(what) ?? []), place]);
   }
   const old = before ? capabilities(before) : [];
   return [

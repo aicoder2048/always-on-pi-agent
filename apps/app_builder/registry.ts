@@ -8,6 +8,7 @@ export const exceptList = "--exclude=" + listPath;
 type Entry = { id: string; allow: string[] };
 const quoted = (names: string[]) => names.map((name) => JSON.stringify(name)).join(", ");
 const entryOf = (text: string, id: string): Entry | undefined => JSON.parse(text).find((entry: Entry) => entry.id === id);
+export const isListed = (path: string, id: string) => !!entryOf(readFileSync(path, "utf8"), id);
 export const granted = (path: string, id: string) => entryOf(readFileSync(path, "utf8"), id)?.allow ?? [];
 
 /** 在末尾加一项，默认停用。已有就不动。 */

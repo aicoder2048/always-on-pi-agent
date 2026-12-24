@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { test, type TestContext } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import type { AppInstaller } from "../runtime/app-api.ts";
 import { installApp, workspace, type FixtureApp } from "./host-fixture.ts";
 
@@ -28,7 +29,12 @@ const garden = (word: string, extra = ""): FixtureApp => ({
         summary: () => word + "花园开过 " + api.get("opened") + " 次",
         prompt: () => word + "花园的说明",
         web: { page: word, snapshot: () => ({}), act: () => "" },
-        tools: () => [{ name: "water", label: "浇水", description: "", parameters: { type: "object", properties: {} }, execute: async () => ({ content: [], details: {} }) }],
+        tools: () => [{ name: "water", label: "浇水", description: "", parameters: { type: "object", properties: {} }, execute: async () => {
+          globalThis.watering = 1;
+          await globalThis.rain;
+          return { content: [], details: {} };
+        } }],
+        close: () => (globalThis.stuck ? (globalThis.stuck = false, new Promise(() => {})) : undefined),
       };
     }
     // ${word}
@@ -159,6 +165,67 @@ test("新应用起不来时什么都不留下", async (t) => {
   assert.equal(process.env.AOA_GARDEN, undefined);
   assert.doesNotMatch(await h.command("help"), /garden/);
   assert.match(await h.command("bot", "identity"), /身份/);
+  await h.close();
+});
+
+test("旧版关不掉时不一直等，手机照常能用", async (t) => {
+  const { h, c, say } = await start(t);
+  const first = global.shop!.replace("garden", fresh("甲", "globalThis.stuck = true;"));
+  await first;
+  const change = global.shop!.replace("garden", { apply: () => write("乙"), undo: () => write("甲") });
+  assert.equal(await change, true);
+  assert.match(c.notices.join("\n"), /旧版没有按时停下/);
+  await say("/garden", /乙花园/);
+  await h.close();
+});
+
+test("更新后重新挂载宿主，用的仍是新版", async (t) => {
+  const { c, h, swap } = await start(t);
+  await swap(fresh("甲"));
+  await swap(update("甲", "乙"));
+  assert.ok(await swap(update("乙", "坏", 'throw new Error("起不来");')) instanceof Error);
+  await h.close();
+  const again = await c.boot();
+  assert.match(await again.command("garden"), /乙花园/);
+  await again.close();
+});
+
+test("新旧两版都起不来时，手机上的入口也一并撤掉", async (t) => {
+  const { c, h, swap } = await start(t);
+  await swap(fresh("甲", "if (globalThis.gardenClosed) throw new Error('旧版也起不来');"));
+  assert.match(String(await swap(update("甲", "乙", 'throw new Error("新版起不来");'))), /新版起不来[^]*换回旧版也没成功/);
+  await c.until(() => assert.ok(!c.menus.at(-1)!.includes("garden")));
+  assert.match(await h.command("garden"), /旧版也起不来/);
+  await h.close();
+});
+
+test("启动时就失败的应用，更新又失败后退回的版本能用，就把它启动起来", async (t) => {
+  const { h, c, swap } = await start(t);
+  await h.close();
+  delete global.shop;
+  add("坏", 'throw new Error("一开始就坏");');
+  process.env.AOA_GARDEN = "on";
+  const again = await c.boot();
+  assert.match(await again.command("garden"), /一开始就坏/);
+  assert.match(String(await swap({ apply: () => write("更坏", 'throw new Error("还是坏");'), undo: () => write("甲") })), /还是坏/);
+  assert.match(await again.command("garden"), /甲花园/);
+  await again.close();
+});
+
+test("等聊天里正在用的工具做完再换", async (t) => {
+  const { c, h, swap } = await start(t);
+  await swap(fresh("甲"));
+  let stop!: () => void;
+  global.rain = new Promise((done) => (stop = done));
+  c.replies.push({ tool: "water", args: {} }, "浇好了");
+  h.input("浇水");
+  await c.until(() => assert.equal((globalThis as { watering?: number }).watering, 1));
+  const change = swap(update("甲", "乙"));
+  await delay(100);
+  assert.match(await h.command("garden"), /甲花园/);
+  stop();
+  assert.equal(await change, true);
+  assert.match(await h.command("garden"), /乙花园/);
   await h.close();
 });
 

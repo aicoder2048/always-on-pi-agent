@@ -25,7 +25,7 @@ import {
   suggestMemoryPaths,
   type MemoryLoadMode,
 } from "../core/memory.ts";
-import { appFlag, appName, installed, loadApp, reloadApp } from "./registry.ts";
+import { adoptApp, appFlag, appName, installed, loadApp, reloadApp } from "./registry.ts";
 import { transaction, withOriginSession } from "./db.ts";
 import { complete, type Display, type Host } from "./bridge.ts";
 import { createIntentClassifier } from "./intent-classifier.ts";
@@ -383,7 +383,14 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     halts.delete(id);
     forgetGoalApp(db, id);
     forgetJobDetails(db, id);
-    await app?.close().catch(report);
+    if (!app) return;
+    // 收发 Telegram 正停着，不能陪一个关不掉的旧版一直等。
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<void>((done) => {
+      timer = setTimeout(() => done(report(new Error(`${appName(id)} 的旧版没有按时停下，不再等它。`))), 5000);
+    });
+    await Promise.race([app.close().catch(report), late]);
+    clearTimeout(timer);
   }
 
   /** 更换应用的唯一入口。`by` 是发起的应用，它不能换自己，否则会一直等自己做完。 */
@@ -401,6 +408,17 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       if (before.flag === undefined) delete process.env[flag];
       else process.env[flag] = before.flag;
     };
+    /** 文件已经退回，让原来的版本接着运行。启动时就失败的，按退回后的文件再试一次。 */
+    const revive = async (reason: unknown) => {
+      try {
+        use(id, before.module ?? (before.failure === undefined ? undefined : await reloadApp(id)));
+      } catch (error) {
+        fail(id, error);
+        useRunning();
+        if (before.module) throw new Error(`${reason instanceof Error ? reason.message : reason}。换回旧版也没成功，${failure(id)}`, { cause: error });
+      }
+      throw reason;
+    };
     paused.add(id);
     try {
       await calm(id);
@@ -417,6 +435,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         if (next) checkApp(next);
       } catch (error) {
         restore();
+        if (before.failure !== undefined) await revive(error);
         throw error;
       }
       stop.signal.throwIfAborted();
@@ -427,14 +446,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       } catch (error) {
         await closeOne(id);
         restore();
-        try {
-          use(id, before.module);
-          if (before.failure !== undefined) failed.set(id, before.failure);
-        } catch (again) {
-          fail(id, again);
-          throw new Error(`${(error as Error).message}。换回旧版也没成功，${failure(id)}`, { cause: again });
-        }
-        throw error;
+        await revive(error);
       }
       return !!next;
     } finally {
@@ -456,9 +468,15 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       clearTimeout(timer);
     }
   }
+  /** 让会话和 Telegram 改用现在运行的应用。 */
+  function useRunning() {
+    entries = installed();
+    live = entries.flatMap(({ id }) => running.get(id) ?? []);
+    host.useApps(live);
+    telegram?.replace(telegramApps());
+  }
   /** 启动这个版本，再让各处改用现在的应用清单。没有传入版本就是卸载或停用。 */
   function use(id: string, app: App | undefined) {
-    entries = installed();
     failed.delete(id);
     if (app) modules.set(id, app);
     else {
@@ -467,9 +485,8 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       if (completing.includes(id)) completing.splice(completing.indexOf(id), 1);
     }
     const started = app && openOne(app);
-    live = entries.flatMap(({ id }) => running.get(id) ?? []);
-    host.useApps(live);
-    telegram?.replace(telegramApps());
+    useRunning();
+    adoptApp(id, app);
     if (!started) return;
     if (started.web && ctx.mode === "tui" && process.env.AOA_WEB !== "off") pages.set(id, started.web);
     appCommand(id);
