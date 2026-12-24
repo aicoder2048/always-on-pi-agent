@@ -314,7 +314,10 @@ function swapCommand(action: "install" | "undo", value: string, api: Host, phone
 function swapCommand(action: "install" | "undo", value: string, api: Host, phone: boolean): string | AppTelegramReply;
 function swapCommand(action: "install" | "undo", value: string, api: Host, phone: boolean): string | AppTelegramReply {
   const undo = action === "undo";
-  if (value === "later") return { text: "好，先放着。想装时发 /app_builder install 应用标识。", ask: null };
+  if (value === "later") {
+    const text = `好，先放着。想装时${phone ? "发 /app_builder" : "输入 /aoa:app_builder"} install 应用标识。`;
+    return phone ? { text, ask: null } : text;
+  }
   if (value.startsWith("@")) {
     const [which, digits] = value.split(" ");
     const target = made().find(({ code }) => "@" + code === which);

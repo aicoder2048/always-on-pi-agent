@@ -136,9 +136,10 @@ function mark(target: Made) {
 /**
  * 复原到动手之前。没有动过手就什么都不做，所以可以重复执行。
  * 文件后来又被改过就停下，不去盖掉。`sure` 表示刚刚改到一半出错，是自己改的。
+ * 返回有没有真的退回文件。
  */
-function restore(target: Made, sure = false) {
-  if (!isUnfinished(target)) return;
+function restore(target: Made, sure = false): boolean {
+  if (!isUnfinished(target)) return false;
   const { id } = target;
   const { paths, before, after, list, listAfter, chosen: choice } = read(target);
   const now = stateOf(paths);
@@ -161,6 +162,7 @@ function restore(target: Made, sure = false) {
   else if (listed !== list) relist(listPath, id, list);
   setChoice(id, choice);
   settle(target);
+  return now !== before;
 }
 /** 从这里往上，去掉空的目录，到应用目录为止。 */
 function dropEmpty(dir: string) {
@@ -192,19 +194,20 @@ export function phoneRisks({ id, dir }: Made): string[] {
 /** 改文件的一次尝试。中途出错或被打断，都能回到动手之前。做成后要调用 `settle`。`plan` 先查能不能做，返回要动哪几份和怎么做。 */
 function attempt(target: Made, plan: () => { uses: Made[]; act: () => void } | undefined): Pick<AppChange, "apply" | "undo"> {
   return {
-    undo: () => restore(target),
+    undo: () => void restore(target),
     apply() {
       // 上次可能换到一半就退出了，不管是哪一份，先复原。
-      for (const other of made(target.id)) restore(other);
-      const planned = plan();
-      if (!planned) return;
-      save(target, [...new Set(planned.uses.flatMap(touchedBy))].sort());
+      const undone = made(target.id).filter((other) => restore(other) && other.code !== target.code);
       try {
+        const planned = plan();
+        if (!planned) return;
+        save(target, [...new Set(planned.uses.flatMap(touchedBy))].sort());
         planned.act();
         mark(target);
       } catch (error) {
         restore(target, true);
-        throw error;
+        const state = undone.length ? `上次没换完的 ${undone.map(label).join("、")}已经退回，想用请重新装。` : "什么都没有改动。";
+        throw new Error(`${(error as Error).message}\n${state}`, { cause: error });
       }
     },
   };
@@ -213,10 +216,10 @@ function attempt(target: Made, plan: () => { uses: Made[]; act: () => void } | u
 /** 装着的是哪一份，要先退掉才能装 `target`。装着的比它新就报错，不悄悄去掉后来的修改。 */
 function replaced(target: Made): Made {
   const previous = made(target.id).find((other) => other.code !== target.code && isInstalled(other));
-  if (!previous) throw new Error(`装不上 ${label(target)}。做好之后代码又变了，请让青鸟重做一次。什么都没有改动。`);
+  if (!previous) throw new Error(`装不上 ${label(target)}。做好之后代码又变了，请让青鸟重做一次。`);
   const [had, will] = [itemsOf(previous), itemsOf(target)];
   if (previous.created > target.created || previous.kind !== target.kind || had.some((item, i) => item !== will[i]))
-    throw new Error(`装着的 ${label(previous)}，装这一份会丢掉那次的修改。想要这一份，请先退回，或让青鸟重做一次。什么都没有改动。`);
+    throw new Error(`装着的 ${label(previous)}，装这一份会丢掉那次的修改。想要这一份，请先退回，或让青鸟重做一次。`);
   return previous;
 }
 
@@ -233,7 +236,7 @@ export function installing(target: Made, approved?: readonly string[]): AppChang
       take(previous);
       mark(target);
     }
-    if (!fits(target)) throw new Error(`装不上 ${label(target)}。做好之后代码又变了，请让青鸟重做一次。什么都没有改动。`);
+    if (!fits(target)) throw new Error(`装不上 ${label(target)}。做好之后代码又变了，请让青鸟重做一次。`);
     put(target);
     // 换好文件马上记下，之后不管停在哪一步，下次都认得出来。
     mark(target);

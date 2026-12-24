@@ -207,6 +207,33 @@ test("文件刚换好就被强行关掉，下次能自动复原再装", async (t
   await h.close();
 });
 
+test("先退回了别的没换完的一份，这次又没装上时，两件事都说清楚", async (t) => {
+  const { h, make, source } = await start(t);
+  const { made, installing, markInstalled } = await import("../install.ts");
+  make(first);
+  installing(made()[0]).apply();
+  markInstalled(made()[0]);
+  make({ "index.ts": code("乙") }, { includes: ["乙"] });
+  make({ "index.ts": code("丙") }, { includes: ["乙", "丙"], digest: "对不上" });
+  const [later, earlier] = made();
+  assert.throws(() => installing(later, []).apply(), /不一样[^]*什么都没有改动/);
+  // 换好了文件，没来得及收尾就被强行关掉。
+  installing(earlier).apply();
+  assert.throws(() => installing(later, []).apply(), (error: Error) => {
+    assert.match(error.message, /不一样[^]*上次没换完的 喝茶[^]*已经退回，想用请重新装/);
+    assert.doesNotMatch(error.message, /什么都没有改动/);
+    return true;
+  });
+  assert.match(source(), /甲/);
+  await h.close();
+});
+
+test("终端里输入 install later，回一句话", async (t) => {
+  const { h } = await start(t);
+  assert.match(await h.command("app_builder", "install later"), /^"好，先放着。[^{}]*"$/);
+  await h.close();
+});
+
 test("没设置验证码时说明怎么设置，不装", async (t) => {
   const { c, h, make, press } = await start(t);
   make(risky);
