@@ -1053,6 +1053,55 @@ test("零点前开始、零点后结束的检查照常送达，第二天的检�
   assert.equal(readMorningState(c.db).lastDate, "2026-12-25");
 });
 
+for (const [outcome, title] of [
+  ["failed", "零点后才失败的检查写明是哪一天"],
+  ["silent", "零点后才看完、没事的检查只在终端说"],
+] as const)
+  test(title, async (t) => {
+    let clock = dec(24, 23, 58, 30);
+    const c = await setupMorningHost(t, { now: () => clock });
+    configureMorning(c.db, "on", dec(24, 7));
+    configureMorning(c.db, "23:58", dec(24, 7));
+    c.responseHandlers(
+      () => {
+        clock = dec(25, 0, 0, 20);
+        return outcome === "failed"
+          ? fauxAssistantMessage("忘了交结果")
+          : fauxAssistantMessage(fauxToolCall("morning_report", { action: "silent", reason: "没事" }, { id: "s" }), { stopReason: "toolUse" });
+      },
+      () => fauxAssistantMessage("done"),
+    );
+    assert.equal(c.host.runMorningCheck(), true);
+    await c.idle();
+    const text = "2026-12-24 的检查没看成，请在本机查看";
+    assert.deepEqual(c.db.prepare("SELECT body FROM outbox").all().map((r) => r.body), outcome === "failed" ? [text] : []);
+    assert.match(c.display.at(-1)!, outcome === "failed" ? new RegExp(text) : /看过了，没事/);
+    assert.equal(readMorningState(c.db).lastDate, "2026-12-24");
+    assert.equal(readMorningState(c.db).lastResult, outcome);
+  });
+
+test("用过工具后停止每日检查，也说已停止，查看后能解除暂停", async (t) => {
+  const c = await setupMorningHost(t, { now: () => dec(24, 9) });
+  c.host.thread("new 日常");
+  const check = () => Number(c.db.prepare("SELECT id FROM sm_sessions WHERE kind='morning'").get()!.id);
+  c.responseHandlers(
+    () => fauxAssistantMessage(fauxToolCall("memory_list", {}, { id: "m" }), { stopReason: "toolUse" }),
+    () => {
+      c.host.cancel(check());
+      return fauxAssistantMessage("很长很长的回答");
+    },
+  );
+  c.host.runCheckNow();
+  await c.idle();
+  const event = () => c.db.prepare("SELECT id,status FROM sm_events WHERE session_id=? AND kind='input'").get(check())!;
+  assert.equal(event().status, "interrupted");
+  assert.match(c.display.at(-1)!, /每日检查已停止。/);
+  assert.equal(c.db.prepare("SELECT count(*) n FROM outbox").get()!.n, 0);
+  c.host.thread(String(check()));
+  c.host.thread("resolve " + event().id);
+  assert.equal(event().status, "resolved");
+});
+
 test("用户停止每日检查时，终端说已停止，不说没看成", async (t) => {
   const c = await setupMorningHost(t, { now: () => dec(24, 9) });
   c.responseHandlers(() => {

@@ -801,18 +801,19 @@ export async function openSessionHost(opts: HostOptions) {
       (outcome.eventType === "interrupted" &&
         !!db.prepare("SELECT stop_notice FROM sm_sessions WHERE id=?").get(sessionId)?.stop_notice);
 
+    const failure = dateKey === localDateKey(runNow) ? MORNING_FAILURE_TEXT : `${dateKey} 的检查没看成，请在本机查看`;
     transaction(db, () => {
       if (!userStopped) {
         db.prepare(
           "INSERT INTO outbox(app, job_id, kind, body, status, created) VALUES ('core', NULL, 'morning', ?, 'read', ?)",
-        ).run(MORNING_FAILURE_TEXT, runNow);
+        ).run(failure, runNow);
       }
       if (isManual) markManualOutcome(db, "failed", "没看成", runNow);
       else markMorningOutcome(db, dateKey, "failed", "没看成", runNow);
       markMorningRunSettled(db, runKey);
     });
     if (outcome.runId) sm.noteWake(outcome.runId, "没看成");
-    show(userStopped ? "每日检查已停止。" : card("每日检查", MORNING_FAILURE_TEXT));
+    show(userStopped ? "每日检查已停止。" : card("每日检查", failure));
   }
   // 旧版本能切进每日检查的会话，那里的回答不会显示。
   db.exec("UPDATE sm_selection SET selected_id=NULL WHERE selected_id IN (SELECT id FROM sm_sessions WHERE kind='morning')");
