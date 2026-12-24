@@ -14,3 +14,5 @@ context/apps.json
 context-backup-*/
 .codegraph/
 wechat/
+__pycache__/
+.pytest_cache/

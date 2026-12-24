@@ -2,5 +2,6 @@
   { "id": "words", "enabled": true, "allow": ["database", "goals", "sessions", "jobs", "mail", "files", "tts", "model", "tools", "telegram", "web"] },
   { "id": "news", "enabled": true, "allow": ["database", "goals", "jobs", "mail", "files", "tts", "model", "telegram", "web"] },
   { "id": "app_builder", "enabled": false, "allow": ["jobs", "mail", "deliver", "tools", "telegram"] },
-  { "id": "meds", "enabled": false, "allow": ["storage", "jobs", "mail", "deliver", "web", "telegram"] }
+  { "id": "meds", "enabled": false, "allow": ["storage", "jobs", "mail", "deliver", "web", "telegram"] },
+  { "id": "wildgoose", "enabled": false, "allow": ["database", "jobs", "mail", "tools", "telegram"] }
 ]

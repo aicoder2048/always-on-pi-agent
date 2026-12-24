@@ -1,0 +1,8 @@
+{
+  "id": "wildgoose",
+  "name": "归雁",
+  "version": 1,
+  "capabilities": ["database", "jobs", "mail", "tools", "telegram"],
+  "channels": ["tui", "telegram"],
+  "remoteTools": ["wildgoose_analyze"]
+}
