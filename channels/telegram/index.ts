@@ -53,6 +53,8 @@ export type TelegramActionSpec = {
   scope: ActionScope;
   risk: ActionRisk;
   confirmOnNL?: boolean;
+  /** 只认打出来的命令。平常说的话交给主智能体，不拿来猜这条命令。 */
+  typed?: boolean;
   description: string;
   examples?: readonly string[];
   nlRules?: readonly NLRule[];

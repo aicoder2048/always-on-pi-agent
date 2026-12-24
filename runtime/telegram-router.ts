@@ -1131,7 +1131,9 @@ export function createTelegramRouter(options: RouterOptions) {
         const confidence = Number.isFinite(decision.confidence) ? decision.confidence : 0;
 
         // 应用收到参数后做什么，宿主无从得知，所以带参数的都先确认。
-        if (confidence >= 0.85 && action.risk === "read" && !args && options.confirmMode !== "always") {
+        if (action.typed) {
+          // 借别的命令绕过来的，也交给聊天。
+        } else if (confidence >= 0.85 && action.risk === "read" && !args && options.confirmMode !== "always") {
           reply = executeCanonical(action, args, syntheticInput, "nl-llm");
         } else if (confidence >= 0.55) {
           const token = createConfirmation(db, {
@@ -1161,6 +1163,7 @@ export function createTelegramRouter(options: RouterOptions) {
           if (!validIds.has(c.actionId)) continue;
           const action = registry.get(c.actionId)!;
           const args = (c.args ?? "").trim();
+          if (matchSlash(canonicalSlashFor(action, args), registry.executable(manager))?.action.typed) continue;
           candidates.push({
             actionId: action.id,
             args,

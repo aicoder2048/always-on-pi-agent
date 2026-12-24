@@ -355,7 +355,7 @@ export class TelegramActionRegistry {
   }
 
   buildClassifierCatalog(manager: boolean) {
-    return this.executable(manager).map((a) => ({
+    return this.executable(manager).filter((a) => !a.typed).map((a) => ({
       id: a.id,
       app: a.app,
       slash: a.slash,

@@ -244,6 +244,8 @@ export type AppTelegramAction = {
   keywords?: readonly string[];
   risk?: "read" | "write" | "costly";
   confirm?: boolean;
+  /** 只认打出来的命令。参数要写准、平常说的话凑不出来时用，这些话会交给主智能体，由它问清后用工具办。 */
+  typed?: boolean;
   run(args: string, api: AppApi): string | AppTelegramReply;
 };
 /** `ask` 表示等对方发来数字（至少 4 位，5 分钟内有效）。收到后执行 `action`，数字接在 `args` 后面，不会进聊天。`null` 表示不等了。只对命令和按钮的回复有效。 */

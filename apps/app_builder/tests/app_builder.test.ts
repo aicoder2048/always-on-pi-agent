@@ -630,6 +630,40 @@ test("聊天里提修改，做好后收到卡片，点更新就换上，全程�
   await h.close();
 });
 
+test("平常说的修改要求交给主智能体，不会被当成缺了应用标识的命令", async (t) => {
+  install(t);
+  const { c, h } = await host(t, "on", true, { AOA_SAMPLE_MEDS: "on", AOA_TELEGRAM: "on", AOA_TELEGRAM_CHAT: "on", TELEGRAM_BOT_TOKEN: "123:stub" });
+  const wish = "帮我改一下吃药提醒应用：查看列表时，第一行加上「共 N 条」，别的不动，直接改。";
+  const asked: string[] = [];
+  // 判断的人仍可能硬塞给它，包括借总入口绕过去。
+  for (const [i, answer] of [
+    { kind: "action", actionId: "app_builder.change", args: wish, confidence: 0.95 },
+    { kind: "action", actionId: "app_builder.overview", args: "change " + wish, confidence: 0.95 },
+  ].entries()) {
+    c.classify.reply = (prompt) => {
+      asked.push(prompt);
+      return JSON.stringify(answer);
+    };
+    c.replies.push("好，我来改" + i);
+    c.telegram(i + 1, wish);
+    await c.until(() => assert.match(c.sent.join("\n"), new RegExp("好，我来改" + i)));
+  }
+  assert.equal(asked.length, 2);
+  assert.doesNotMatch(asked.join("\n"), /app_builder\.change/);
+  assert.doesNotMatch(c.sent.join("\n"), /请确认执行|需求有误/);
+  await h.close();
+});
+
+test("命令里可以写应用的显示名称，认不出时说清怎么写", async (t) => {
+  install(t);
+  const { c, h } = await host(t, "on", true, { AOA_SAMPLE_MEDS: "on" });
+  assert.match(await h.command("app_builder", "change 说清楚点 别的不动"), /没认出要改哪个应用[^]*sample_meds/);
+  assert.match(await h.command("app_builder", "change 吃药提醒 说清楚点"), /没认出要改哪个应用/, "两个应用重名");
+  assert.match(await h.command("app_builder", "change 随手提醒 说清楚点"), /任务 #\d+/);
+  assert.equal(JSON.parse(JSON.parse(String(c.db.prepare("SELECT payload FROM inbox WHERE app='app_builder' AND kind='change'").get()!.payload)).text).id, "remind");
+  await h.close();
+});
+
 test("说清在做什么、谁在等，重启后接着做被打断的", async (t) => {
   install(t);
   const { c, h } = await host(t, "on", true);

@@ -205,18 +205,28 @@ function submitChange(api: Submit, request: Change) {
   return "任务 #" + job;
 }
 
+/** 写显示名称也认得，如「随手提醒」。认不出或有重名时原样返回。 */
+function idOf(name: string) {
+  const same = changeable().filter((id) => appName(id) === name);
+  return same.length === 1 ? same[0] : name;
+}
+
 /** 终端和 Telegram 共用。不认识时返回 undefined。 */
 function command(args: string, api: Submit, entry: string): string | undefined {
   const wish = /^change\s+(\S+)\s+(\S[^]*)$/.exec(args.trim());
   if (wish) {
-    const [, id, change] = wish;
+    const [, app, change] = wish;
+    const id = idOf(app);
+    if (!/^[a-z][a-z0-9_]*$/.test(id))
+      return `没认出要改哪个应用。写成 ${entry} change ${changeable()[0] ?? "应用标识"} 要改什么，能改的有 ${changeable().join("、") || "无"}。也可以直接跟我说要改什么。`;
     try {
       return `好，${submitChange(api, { id, change, details: [], constraints: [] })}，照你的原话修改${appName(id)}。做好后会告诉你，装不装由你决定。`;
     } catch (error) {
       return (error as Error).message;
     }
   }
-  const [action, value, ...rest] = args.trim().split(/\s+/);
+  const [action, word, ...rest] = args.trim().split(/\s+/);
+  const value = action === "review" && word ? idOf(word) : word;
   if (rest.length) return;
   if (args === "suggestions") {
     const list = suggestions.pending();
@@ -294,7 +304,7 @@ export const telegramActions: AppTelegramAction[] = [
     id: "suggestions", subcommand: "suggestions", description: "等你决定的改进建议", risk: "read",
     keywords: ["应用建议", "看看应用建议"], examples: ["应用建议"], run: remote("suggestions"),
   },
-  { id: "change", subcommand: "change", description: "照你的原话修改一个应用", risk: "costly", confirm: true, run: remote("change") },
+  { id: "change", subcommand: "change", description: "照你的原话修改一个应用", risk: "costly", typed: true, run: remote("change") },
   { id: "yes", subcommand: "yes", description: "同意一条建议，开始修改", risk: "costly", confirm: true, run: remote("yes") },
   { id: "no", subcommand: "no", description: "不做这条建议", risk: "write", confirm: true, run: remote("no") },
   { id: "install", subcommand: "install", description: "看做好的应用，决定装不装", risk: "write", confirm: true, run: remoteSwap("install") },
@@ -335,7 +345,8 @@ function swapCommand(action: "install" | "undo", value: string, api: Host, phone
     if (wrong) return wrong.again ? codeCard(target, dangers, wrong.reason) : wrong.reason;
     return submitSwap(api, target, undo, dangers);
   }
-  const target = undo ? undoable(value) : made(value)[0];
+  const id = idOf(value);
+  const target = undo ? undoable(id) : made(id)[0];
   if (!target) return undo ? `${value} 没有能退回的。可能没装，或装好后代码又改过，那要用 git 退回。` : `没有做好的 ${value}。`;
   if (!undo && isInstalled(target)) return `已经装着最新的一份：${label(target)}。`;
   if (phone) return undo ? undoCard(target) : offerCard(target);

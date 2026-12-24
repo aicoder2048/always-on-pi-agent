@@ -131,7 +131,7 @@ export const followUp = ["greet"];
 
 宿主没有通用定时。到点提醒由应用在 `poll()` 中判断，再用 `api.submit()` 提交任务，任务结果就是提醒内容。
 
-想在推送里带按钮，返回 `mail.push(mail)`，给出 `{ text, buttons }`。按钮等于管理私聊发出这个应用的一条命令，`telegramActions` 的 `run` 也可以这样返回，还能用 `ask` 等对方发来数字，如验证码。
+想在推送里带按钮，返回 `mail.push(mail)`，给出 `{ text, buttons }`。按钮等于管理私聊发出这个应用的一条命令，`telegramActions` 的 `run` 也可以这样返回，还能用 `ask` 等对方发来数字，如验证码。参数要写准、平常说的话凑不出来的命令，写上 `typed: true`，这些话就交给主智能体。
 
 ## 接入 Telegram
 

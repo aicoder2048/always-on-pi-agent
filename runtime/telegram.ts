@@ -94,9 +94,10 @@ export function addonReceiver(
         scope: "manager",
         risk: act.risk ?? "write",
         confirmOnNL: Boolean(act.confirm),
+        typed: act.typed,
         description: act.description,
         examples: act.examples,
-        nlRules: [addonNlRule(app.id, act.subcommand, act.keywords)],
+        nlRules: act.typed ? [] : [addonNlRule(app.id, act.subcommand, act.keywords)],
       }))
     : [
         {
