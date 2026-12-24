@@ -24,6 +24,7 @@
 | 只读最关键的转折 | [「不着力」](qingniao-dialogue.md#tui) → [鸡和蛋、Identity](qingniao-dialogue.md#identity) → [News、泛化与 Shapes](qingniao-dialogue.md#transfer) → [为什么要留下这段话](qingniao-dialogue.md#record) |
 | 引用原话，或核对某一句有没有改过 | [按时间排列的完整文字原文](qingniao-transcript.txt)，含中间的发布、提交、安装问答与文字进度 |
 | 查看这场讨论之前已经写下的工程计划 | [第一版路线与交接](roadmap-handoff.md)和[多会话设计](session-manager.md) |
+| 了解现在的代码怎样处理一条消息和一个后台任务 | [核心架构：四个系统如何衔接](core-architecture.md) |
 
 引文保留原有措辞。其余文字是根据对话所作的整理。文末把进一步推演的实验与当时达成的共识分开，便于以后回看时分辨哪些话说过，哪些事做过，哪些还要验证。
 
