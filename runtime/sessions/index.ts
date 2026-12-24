@@ -14,6 +14,9 @@ export function openSessionManager({ db, root, runtime }: Options) {
   let draining: Promise<void> | undefined;
   let closing: Promise<void> | undefined;
   let requested = false;
+  let retry: NodeJS.Timeout | undefined;
+  /** 领取失败后等多久再试。0 表示上次领取成功。 */
+  let retryMs = 0;
 
   function write<T>(body: () => T) {
     if (closing) throw new Error("会话管理器已关闭。");
@@ -160,6 +163,7 @@ export function openSessionManager({ db, root, runtime }: Options) {
       }
       requested = false;
       const next = store.atomic(store.claim);
+      retryMs = 0;
       if (!next) return;
       const { text, eventIds, messages, ...attempt } = next;
       await execute(attempt, text, eventIds, messages);
@@ -170,9 +174,14 @@ export function openSessionManager({ db, root, runtime }: Options) {
     // 调用方可能还在事务中。只在事务结束后从库里重新领取。
     requested = true;
     if (draining || closing) return;
+    clearTimeout(retry);
     draining = Promise.resolve()
       .then(drain)
-      .catch((error) => console.error(error))
+      .catch((error) => {
+        if (!retryMs) console.error(error);
+        retryMs = Math.min(retryMs * 2 || 500, 30_000);
+        if (!closing) retry = setTimeout(wake, retryMs).unref();
+      })
       .finally(() => {
         draining = undefined;
         if (requested) wake();
@@ -249,6 +258,7 @@ export function openSessionManager({ db, root, runtime }: Options) {
       if (!closing) {
         closing = Promise.resolve(draining).finally(() => listeners.clear());
         active?.controller.abort();
+        clearTimeout(retry);
       }
       return closing;
     },

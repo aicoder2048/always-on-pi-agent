@@ -930,3 +930,74 @@ test("hasRunnableQueued 忽略已暂停与不可用会话的排队消息，仅�
   ).run(ok, "hq-ok-1", "input", "可执行", "d-hq", "queued", Date.now(), "user");
   assert.equal(sm.hasRunnableQueued(), true);
 });
+
+/** 领取排队消息时抛错，直到 `broken` 变回 false。 */
+function failingClaims(t: TestContext) {
+  const f = fixture(t);
+  const errors = t.mock.method(console, "error", () => {});
+  const state = { broken: true, tries: 0 };
+  f.db.function("maybe_fail", () => {
+    state.tries++;
+    if (state.broken) throw new Error("领取失败");
+    return 0;
+  });
+  f.db.exec(
+    "CREATE TEMP TRIGGER fail_claim BEFORE UPDATE ON sm_events WHEN NEW.status='running' BEGIN SELECT maybe_fail(); END",
+  );
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const id = f.sm.ensure("topic", "测试");
+  return { ...f, id, state, errors };
+}
+
+test("领取失败后自动重试，间隔逐次加长，恢复后只运行一次", async (t) => {
+  const { sm, id, runs, state, errors } = failingClaims(t);
+  sm.accept(input(id, "你好"));
+  await setImmediate();
+  assert.equal(state.tries, 1);
+  for (const wait of [500, 1000, 2000, 4000, 8000, 16000, 30000, 30000]) {
+    const before: number = state.tries;
+    t.mock.timers.tick(wait - 1);
+    await setImmediate();
+    assert.equal(state.tries, before, `${wait} 毫秒前不重试`);
+    t.mock.timers.tick(1);
+    await setImmediate();
+    assert.equal(state.tries, before + 1);
+  }
+  assert.equal(errors.mock.callCount(), 1);
+  state.broken = false;
+  t.mock.timers.tick(30000);
+  await setImmediate();
+  assert.deepEqual(runs.map((r) => r.text), ["你好"]);
+  t.mock.timers.tick(60000);
+  await setImmediate();
+  assert.equal(runs.length, 1);
+
+  state.broken = true;
+  sm.accept(input(id, "再来"));
+  await setImmediate();
+  state.broken = false;
+  t.mock.timers.tick(500);
+  await setImmediate();
+  assert.equal(runs.length, 2, "成功后间隔重新从 500 毫秒算起");
+});
+
+test("等待重试时有新消息会立即再试", async (t) => {
+  const { sm, id, runs, state } = failingClaims(t);
+  sm.accept(input(id, "一"));
+  await setImmediate();
+  state.broken = false;
+  sm.accept(input(id, "二"));
+  await setImmediate();
+  assert.equal(runs.length, 1);
+  assert.match(runs[0].text, /一[\s\S]*二/);
+});
+
+test("等待重试时关闭，之后不再领取", async (t) => {
+  const { sm, id, state } = failingClaims(t);
+  sm.accept(input(id, "你好"));
+  await setImmediate();
+  await sm.close();
+  t.mock.timers.tick(60000);
+  await setImmediate();
+  assert.equal(state.tries, 1);
+});
