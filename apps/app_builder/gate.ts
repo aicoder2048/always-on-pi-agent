@@ -124,8 +124,9 @@ export function localOnly(next: string, before?: string): string[] {
       reasons.set("指向别处的链接", [...(reasons.get("指向别处的链接") ?? []), path]);
       continue;
     }
-    const source = readFileSync(join(next, path), "utf8");
-    if (before && existsSync(join(before, path)) && readFileSync(join(before, path), "utf8") === source) continue;
+    const bytes = readFileSync(join(next, path));
+    if (before && existsSync(join(before, path)) && readFileSync(join(before, path)).equals(bytes)) continue;
+    const source = bytes.toString("utf8");
     const found = permissions.test(path) ? [{ what: approvals, place: path }] : /\.[cm]?[jt]sx?$/.test(path) ? check(path, source) : data.test(path) ? [] : [{ what: "看不懂的文件，可能是别的语言写的程序", place: path }];
     for (const { what, place } of found) reasons.set(what, [...(reasons.get(what) ?? []), place]);
   }

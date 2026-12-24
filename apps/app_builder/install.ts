@@ -229,7 +229,10 @@ export function installing(target: Made, approved?: readonly string[]): AppChang
     if (more.length) throw new Error(`有风险的写法还没授权：${more.join("；")}。请重新点一次卡片上的按钮。`);
   };
   const act = (previous?: Made) => {
-    if (previous) take(previous);
+    if (previous) {
+      take(previous);
+      mark(target);
+    }
     if (!fits(target)) throw new Error(`装不上 ${label(target)}。做好之后代码又变了，请让青鸟重做一次。什么都没有改动。`);
     put(target);
     // 换好文件马上记下，之后不管停在哪一步，下次都认得出来。

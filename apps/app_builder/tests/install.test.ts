@@ -522,7 +522,11 @@ test("放行检查认得出各种写法，只算新出现的", (t) => {
   mkdirSync(join(same, "tools"));
   writeFileSync(join(same, "tools/custom.md"), "delete_word: allow");
   assert.match(localOnly(same, before).join(), /自己批准或授权（tools\/custom\.md）/);
+  // 不是 UTF-8 的字节解码后会变成同一个字，要按字节比。
+  writeFileSync(join(before, "blob.bin"), Buffer.from([0xff]));
+  writeFileSync(join(same, "blob.bin"), Buffer.from([0xfe]));
+  assert.match(localOnly(same, before).join(), /blob\.bin/);
   writeFileSync(join(same, "run.py"), "import os");
-  assert.match(localOnly(same, before).join(), /别的语言写的程序（run\.py）/);
+  assert.match(localOnly(same, before).join(), /别的语言写的程序（[^）]*run\.py/);
   assert.match(localOnly(write("a", exec + 'execFile("rm", []);\n', ["sessions"]), before).join(), /运行其他程序/, "旧导入的新用法");
 });
