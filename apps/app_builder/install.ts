@@ -106,8 +106,9 @@ function restore(target: Made) {
   const { id } = target;
   const saved: Saved = JSON.parse(readFileSync(join(snapshot(target), "saved.json"), "utf8"));
   for (const path of appFiles(".", id)) rmSync(path);
+  // 没登记的目录里也可能有用户手写的代码，一样要放回去。
+  cpSync(join(snapshot(target), "app"), join("apps", id), { recursive: true });
   if (saved.allow) {
-    cpSync(join(snapshot(target), "app"), join("apps", id), { recursive: true });
     register(listPath, id, saved.allow);
     permit(listPath, id, saved.allow, granted(listPath, id).filter((name) => !saved.allow!.includes(name)));
   }

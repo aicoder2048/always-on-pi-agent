@@ -248,6 +248,18 @@ test("安装中途出错，什么都不留下", async (t) => {
   await h.close();
 });
 
+test("目录里有还没登记的代码时不装，也不动它", async (t) => {
+  const { c, h, make, press, source } = await start(t);
+  make(first);
+  mkdirSync("apps/sample_tea");
+  writeFileSync("apps/sample_tea/index.ts", "// 手写到一半");
+  const before = stateOf();
+  await press("安装", /没有装上 喝茶/);
+  assert.equal(source(), "// 手写到一半");
+  assert.equal(stateOf(), before);
+  await h.close();
+});
+
 test("两份新建的，后一份起不来时换回前一份，重启后前一份仍启用", async (t) => {
   const { c, h, make, press, source } = await start(t);
   make(first);

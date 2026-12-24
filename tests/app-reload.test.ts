@@ -28,6 +28,7 @@ const garden = (word: string, extra = ""): FixtureApp => ({
       return {
         summary: () => word + "花园开过 " + api.get("opened") + " 次",
         prompt: () => word + "花园的说明",
+        poll: () => void globalThis.polls?.push(word),
         web: { page: word, snapshot: () => ({}), act: () => "" },
         tools: () => [{ name: "water", label: "浇水", description: "", parameters: { type: "object", properties: {} }, execute: async () => {
           globalThis.watering = 1;
@@ -210,6 +211,18 @@ test("启动时就失败的应用，更新又失败后退回的版本能用，�
   assert.match(String(await swap({ apply: () => write("更坏", 'throw new Error("还是坏");'), undo: () => write("甲") })), /还是坏/);
   assert.match(await again.command("garden"), /甲花园/);
   await again.close();
+});
+
+test("一直在轮询的应用也能换，换完接着轮询", async (t) => {
+  const { c, h, swap } = await start(t);
+  const polls = globalThis as { polls?: string[] };
+  polls.polls = [];
+  t.after(() => delete polls.polls);
+  await swap(fresh("甲"));
+  await c.until(() => assert.ok(polls.polls!.includes("甲")));
+  assert.equal(await swap(update("甲", "乙")), true);
+  await c.until(() => assert.equal(polls.polls!.at(-1), "乙"));
+  await h.close();
 });
 
 test("等聊天里正在用的工具做完再换", async (t) => {

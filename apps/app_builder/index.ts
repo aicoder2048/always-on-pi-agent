@@ -81,10 +81,13 @@ async function swap(text: string): Promise<string> {
   const { id, name, channels = [] } = target;
   // 撤销做完时正好被重启打断，会再来一次。
   if (undo && !isInstalled(target) && !isUnfinished(target)) return `${label(target)}已经不在了，不用再退。`;
+  const change = undo ? removing(target) : installing(target, phone);
   let on: boolean;
   try {
-    on = await installer!.replace(id, undo ? removing(target) : installing(target, phone));
+    on = await installer!.replace(id, change);
   } catch (error) {
+    // 宿主没来得及动手就放弃时，上次换到一半的也要复原。
+    change.undo();
     throw new Error(`没有${undo ? "退回" : "装上"} ${name}（${id}）。${(error as Error).message}`, { cause: error });
   }
   if (undo) settle(target);
