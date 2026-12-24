@@ -75,7 +75,7 @@ function makeFixture(t: TestContext) {
       actions.push(body);
       return Response.json({ ok: true, result: true });
     }
-    assert.ok(url.endsWith("/sendMessage"), url);
+    assert.ok(url.endsWith("/sendMessage") || url.endsWith("/editMessageText"), url);
     sent.push(body);
     return Response.json({ ok: true });
   });

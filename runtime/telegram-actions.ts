@@ -71,15 +71,90 @@ export function installTelegramActionTables(db: DB) {
       created INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS telegram_pending_intents_state ON telegram_pending_intents(bot, state);
+    CREATE TABLE IF NOT EXISTS telegram_nav_tokens(
+      token TEXT PRIMARY KEY,
+      bot TEXT NOT NULL,
+      chat TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      target TEXT NOT NULL,
+      created INTEGER NOT NULL,
+      expires INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS telegram_nav_tokens_chat ON telegram_nav_tokens(bot, chat, expires);
   `);
 }
 
+export function createNavToken(
+  db: DB,
+  params: {
+    bot: string;
+    chat: string;
+    kind: string;
+    target: string;
+    ttlMs?: number;
+    now?: number;
+  },
+): string {
+  installTelegramActionTables(db);
+  const now = params.now ?? Date.now();
+  const ttl = params.ttlMs ?? 24 * 60 * 60 * 1000;
+  const existing = db
+    .prepare(
+      `SELECT token FROM telegram_nav_tokens
+       WHERE bot=? AND chat=? AND kind=? AND target=? AND expires>?
+       ORDER BY expires DESC LIMIT 1`,
+    )
+    .get(params.bot, params.chat, params.kind, params.target, now);
+  if (existing) return String(existing.token);
+  const token = randomBytes(5).toString("hex");
+  db.prepare(
+    "INSERT INTO telegram_nav_tokens(token,bot,chat,kind,target,created,expires) VALUES (?,?,?,?,?,?,?)",
+  ).run(token, params.bot, params.chat, params.kind, params.target, now, now + ttl);
+  return token;
+}
+
+export function resolveNavToken(
+  db: DB,
+  params: { token: string; bot: string; chat: string; now?: number },
+): { kind: string; target: string } | undefined {
+  installTelegramActionTables(db);
+  const now = params.now ?? Date.now();
+  const row = db
+    .prepare(
+      `SELECT kind, target FROM telegram_nav_tokens
+       WHERE token=? AND bot=? AND chat=? AND expires>?`,
+    )
+    .get(params.token, params.bot, params.chat, now);
+  if (!row) return undefined;
+  return { kind: String(row.kind), target: String(row.target) };
+}
+
+const RICH_TEXT_SUFFIX = "\n…完整内容请到本机查看。";
+const MAX_RICH_TEXT = 3900;
+const MAX_RICH_JSON = 4000;
+
 export function encodeRichMessage(payload: TelegramMessagePayload): string {
-  const text =
-    payload.text.length > 3400
-      ? Array.from(payload.text).slice(0, 3350).join("") + "\n…完整内容请到本机查看。"
-      : payload.text;
-  return JSON.stringify({ ...payload, text });
+  const full = JSON.stringify(payload);
+  if (payload.text.length <= MAX_RICH_TEXT && full.length <= MAX_RICH_JSON) return full;
+
+  const chars = Array.from(payload.text);
+  let lo = 0;
+  let hi = chars.length;
+  let best = RICH_TEXT_SUFFIX;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const candidate = chars.slice(0, mid).join("") + RICH_TEXT_SUFFIX;
+    if (
+      candidate.length <= MAX_RICH_TEXT &&
+      JSON.stringify({ ...payload, text: candidate }).length <= MAX_RICH_JSON
+    ) {
+      best = candidate;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return JSON.stringify({ ...payload, text: best });
 }
 
 export function decodeRichMessage(body: string): TelegramMessagePayload {
@@ -304,8 +379,8 @@ export class TelegramActionRegistry {
     lines.push("🔒 审批、授权、修改目标与长期记忆、切换历史话题，请在本机做。");
 
     const row1: TelegramInlineButton[] = [
-      { text: "📊 系统状态", callback_data: "cb:run:core.alwayson" },
-      { text: "📋 任务 / 审批", callback_data: "cb:run:core.inbox" },
+      { text: "📊 系统状态", callback_data: "nav:h:core.alwayson" },
+      { text: "📋 任务 / 审批", callback_data: "nav:c:alwayson:inbox" },
     ];
     const row2: TelegramInlineButton[] = [];
     for (const [app, actions] of byApp.entries()) {
@@ -313,8 +388,8 @@ export class TelegramActionRegistry {
       const primary = actions.find((a) => a.risk === "read") ?? actions[0];
       if (!primary) continue;
       const label = appName(app);
-      const cb = `cb:run:${primary.id}`;
-      if (cb.length <= 64) row2.push({ text: `🔹 ${label}`, callback_data: cb });
+      const cb = `nav:h:${primary.id}`;
+      if (Buffer.byteLength(cb, "utf8") <= 64) row2.push({ text: `🔹 ${label}`, callback_data: cb });
     }
     const keyboard = row2.length ? [row1, row2.slice(0, 3)] : [row1];
 

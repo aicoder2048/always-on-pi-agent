@@ -81,6 +81,8 @@ export type AcceptReply = {
   toast?: string;
   react?: string;
   typing?: boolean;
+  /** 仅用于导航回调原地编辑原消息；推送、提醒和聊天回复不设置。 */
+  editMessageId?: number;
 };
 
 export type SendErrorKind = "connect" | "timeout" | "bad_response" | "interrupted" | "unknown";
@@ -128,6 +130,56 @@ export function classifySendError(err: unknown, abortedByClose = false): SendErr
     if (err instanceof SyntaxError) return "bad_response";
   }
   return "unknown";
+}
+
+const TRUNCATE_SUFFIX = "\n…完整内容请到本机查看。";
+
+/** 按 Unicode 码点安全截断，不拆代理对，保留尾部提示。 */
+function truncateText(text: string, maxUnits: number): string {
+  if (text.length <= maxUnits) return text;
+  const limit = Math.max(0, maxUnits - TRUNCATE_SUFFIX.length);
+  let end = 0;
+  for (const ch of text) {
+    if (end + ch.length > limit) break;
+    end += ch.length;
+  }
+  return text.slice(0, end) + TRUNCATE_SUFFIX;
+}
+
+/** 存库前截断：rich JSON 只缩短 text 字段，绝不直接截断 JSON 字符串，保留全部按钮。 */
+function normalizeStoredBody(kind: string, body: string): string {
+  if (kind === "rich" || body.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(body) as TelegramMessagePayload;
+      if (parsed && typeof parsed === "object" && typeof parsed.text === "string") {
+        if (parsed.text.length > 4000) {
+          const text = truncateText(parsed.text, 4000);
+          const entities = Array.isArray(parsed.entities)
+            ? parsed.entities.filter((e) => {
+                if (!e || typeof e !== "object") return false;
+                const item = e as { offset?: unknown; length?: unknown };
+                return (
+                  typeof item.offset === "number" &&
+                  typeof item.length === "number" &&
+                  item.offset >= 0 &&
+                  item.length > 0 &&
+                  item.offset + item.length <= text.length
+                );
+              })
+            : undefined;
+          return JSON.stringify({
+            ...parsed,
+            text,
+            ...(entities ? (entities.length ? { entities } : { entities: undefined }) : {}),
+          });
+        }
+        return JSON.stringify(parsed);
+      }
+    } catch {
+      // 不是合法 JSON，按普通文本处理。
+    }
+  }
+  return truncateText(body, 4000);
 }
 
 function shiftEntities(entities: unknown[] | undefined, prefixLength: number): unknown[] | undefined {
@@ -193,6 +245,7 @@ function ensureTelegramEventColumns(db: DB) {
     ["resent_at", "INTEGER"],
     ["notice_for", "INTEGER"],
     ["resend_of", "TEXT"],
+    ["edit_message_id", "INTEGER"],
   ];
   for (const [name, definition] of additions) {
     if (!existing.has(name)) {
@@ -285,11 +338,13 @@ export function openTelegram(
     job: number | null,
     kind: string,
     body: string,
+    editMessageId?: number,
   ) {
     if (!routes.has(targetApp)) throw new Error("未知的 Telegram 应用路由。");
     const nextState = eventState(kind);
+    const trackUnknown = editMessageId === undefined ? 1 : 0;
     db.prepare(
-      "INSERT INTO telegram_events(event,app,bot,chat,managed,job,kind,body,state,track_unknown) VALUES (?,?,?,?,?,?,?,?,?,1)",
+      "INSERT INTO telegram_events(event,app,bot,chat,managed,job,kind,body,state,track_unknown,edit_message_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       eventKey,
       targetApp,
@@ -298,8 +353,10 @@ export function openTelegram(
       Number(managed),
       job,
       kind,
-      nextState === "pending" ? body.slice(0, 4000) : "",
+      nextState === "pending" ? normalizeStoredBody(kind, body) : "",
       nextState,
+      trackUnknown,
+      editMessageId ?? null,
     );
   }
 
@@ -322,6 +379,7 @@ export function openTelegram(
         reply.job,
         reply.kind,
         reply.body,
+        reply.editMessageId,
       );
       if (config.notify) {
         if (reply.react && input.messageId !== undefined)
@@ -351,6 +409,7 @@ export function openTelegram(
         reply.job,
         reply.kind,
         reply.body,
+        reply.editMessageId,
       );
       acks.push({ id: input.callbackId, text: reply.toast });
       if (config.notify && reply.typing) typingChats.add(input.chat);
@@ -415,6 +474,7 @@ export function openTelegram(
     method:
       | "getUpdates"
       | "sendMessage"
+      | "editMessageText"
       | "answerCallbackQuery"
       | "setMyCommands"
       | "setMessageReaction"
@@ -467,7 +527,7 @@ export function openTelegram(
         Number(entry.managed),
         entry.job,
         entry.kind,
-        nextState === "pending" ? entry.body.slice(0, 4000) : "",
+        nextState === "pending" ? normalizeStoredBody(entry.kind, entry.body) : "",
         nextState,
       );
     },
@@ -744,7 +804,7 @@ export function openTelegram(
     for (const warning of notices) options.warn?.(warning);
     const pending = db
       .prepare(
-        `SELECT event,app,chat,managed,job,kind,body,attempts,track_unknown,notice_for,resend_of FROM telegram_events
+        `SELECT event,app,chat,managed,job,kind,body,attempts,track_unknown,notice_for,resend_of,edit_message_id FROM telegram_events
       WHERE bot=? AND state='pending' AND due<=? ORDER BY rowid`,
       )
       .all(bot, Date.now());
@@ -755,7 +815,7 @@ export function openTelegram(
       const isNotice = row.kind === "notice" || row.notice_for !== null;
       if (!isNotice && !routes.has(String(row.app))) continue;
       if (!authorized(chat, Boolean(row.managed))) continue;
-      const message = buildPayload(
+      const rawMessage = buildPayload(
         {
           event: row.event,
           app: row.app,
@@ -768,13 +828,32 @@ export function openTelegram(
         },
         false,
       );
-      if (message === false) {
+      if (rawMessage === false) {
         db.prepare("UPDATE telegram_events SET state='silent',body='' WHERE event=? AND state='pending'").run(
           row.event,
         );
         continue;
       }
-      if (!message) continue;
+      if (!rawMessage) continue;
+      const message: TelegramMessagePayload =
+        rawMessage.text.length > 4000
+          ? (() => {
+              const text = truncateText(rawMessage.text, 4000);
+              const entities = rawMessage.entities?.filter((e) => {
+                if (!e || typeof e !== "object") return false;
+                const item = e as { offset?: unknown; length?: unknown };
+                return (
+                  typeof item.offset === "number" &&
+                  typeof item.length === "number" &&
+                  item.offset >= 0 &&
+                  item.length > 0 &&
+                  item.offset + item.length <= text.length
+                );
+              });
+              const { entities: _old, ...rest } = rawMessage;
+              return { ...rest, text, ...(entities?.length ? { entities } : {}) };
+            })()
+          : rawMessage;
       // Bot API 没有幂等发送键。先落盘，网络中断或崩溃时保留未知状态，避免重发。
       const claimed = db
         .prepare(
@@ -785,13 +864,44 @@ export function openTelegram(
       budget--;
       const attempts = Number(row.attempts) + 1;
       let result: Record<string, any>;
+      const editMessageId =
+        row.edit_message_id !== null && row.edit_message_id !== undefined
+          ? Number(row.edit_message_id)
+          : undefined;
       try {
-        result = await api("sendMessage", {
-          ...message,
-          chat_id: chat,
-          link_preview_options: { is_disabled: true },
-        });
-        if (result.ok !== true && result.ok !== false) throw new BadResponseError();
+        if (editMessageId !== undefined) {
+          result = await api("editMessageText", {
+            ...message,
+            chat_id: chat,
+            message_id: editMessageId,
+            link_preview_options: { is_disabled: true },
+          });
+          if (result.ok !== true && result.ok !== false) throw new BadResponseError();
+          const desc = String(result.description ?? "");
+          if (result.ok === false && /message is not modified/i.test(desc)) {
+            result = { ok: true };
+          } else if (
+            result.ok === false &&
+            result.error_code === 400 &&
+            /message to edit not found|message can't be edited|MESSAGE_ID_INVALID|no text in the message to edit/i.test(
+              desc,
+            )
+          ) {
+            result = await api("sendMessage", {
+              ...message,
+              chat_id: chat,
+              link_preview_options: { is_disabled: true },
+            });
+            if (result.ok !== true && result.ok !== false) throw new BadResponseError();
+          }
+        } else {
+          result = await api("sendMessage", {
+            ...message,
+            chat_id: chat,
+            link_preview_options: { is_disabled: true },
+          });
+          if (result.ok !== true && result.ok !== false) throw new BadResponseError();
+        }
         if (
           result.ok === false &&
           result.error_code === 400 &&

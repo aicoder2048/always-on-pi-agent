@@ -24,6 +24,7 @@ import {
   type IntentSource,
 } from "./telegram-actions.ts";
 import { createTelegramRouter, type IntentClassifier, type RemoteChatBridge } from "./telegram-router.ts";
+import { createTelegramNav } from "./telegram-nav.ts";
 import { formatTelegramMarkdown } from "./telegram-format.ts";
 
 export type { IntentClassification, IntentClassifier } from "./telegram-router.ts";
@@ -346,6 +347,14 @@ function buildCoreHostReceiver(
     return { app: "core", managed: true, kind: "rich", job: null, body: encodeRichMessage(payload) };
   }
 
+  const nav = createTelegramNav({
+    db,
+    chat,
+    view: options.view,
+    openTask,
+    now: options.now,
+  });
+
   /** 只能在本机做的参数已由路由器拦下，这里只放行命令表写明的写法。 */
   function coreExecute(
     actionId: string,
@@ -354,8 +363,8 @@ function buildCoreHostReceiver(
     source: IntentSource,
   ): AcceptReply {
     const path = registry.get(actionId)!.slash.slice(1);
-    // 自然语言分类可能带出多余的词，只有明确输入的命令才核对参数。
-    const args = source === "slash" ? given : "";
+    // 自然语言分类可能带出多余的词，只有明确输入的命令或按钮确认才核对并透传参数。
+    const args = source === "slash" || source === "confirm" ? given : "";
     const command = hostCommands.find((item) => item.path === path);
     if (args && !command?.remote?.test(args))
       return respond(`无法执行「/${path} ${args.slice(0, 80)}」。${usageOf(path, "/")}`);
@@ -364,6 +373,9 @@ function buildCoreHostReceiver(
       const result = resend?.(input.chat, 5, input.key);
       if (!result || result.resent === 0) return respond("没有需要重发的回复");
       return { app: "core", managed: true, kind: "ack", job: null, body: "" };
+    }
+    if (input.manager && !args && (path === "alwayson" || path === "bot" || path === "agent")) {
+      return rich(nav.groupMenu(path));
     }
     if (path === "alwayson inbox") {
       const job = /^stop\s+#?(\d+)$/i.exec(args);
@@ -393,6 +405,7 @@ function buildCoreHostReceiver(
     classifier: options.classifier,
     confirmMode: options.confirmMode,
     now: options.now,
+    nav,
   });
 
   const receiver: Receiver = {

@@ -988,7 +988,7 @@ test("停用 Words 后，宿主收件箱仍可查看、批准和拒绝待审批�
   const completions = commands.get("aoa:alwayson")!.getArgumentCompletions?.("inbox ") ?? [];
   assert.deepEqual(
     completions.map((c) => c.value),
-    ["inbox 2", "inbox 1", "inbox approve 2", "inbox deny 2", "inbox approve 1", "inbox deny 1"],
+    ["inbox", "inbox 2", "inbox 1", "inbox approve 2", "inbox deny 2", "inbox approve 1", "inbox deny 1"],
   );
 
   // Listing shows both tasks

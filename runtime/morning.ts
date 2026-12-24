@@ -381,7 +381,7 @@ export function morningCard(state: MorningState): Card {
     badge: state.enabled ? state.time : "已关闭",
     badgeTone: state.enabled ? "brand" : "muted",
     rows,
-    hint: "/aoa:alwayson check on|off|08:00|now",
+    hint: "不带参数直接查看 · on 开启 · off 关闭 · HH:MM 改时间 · now 立刻看一遍",
   };
 }
 

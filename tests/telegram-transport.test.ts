@@ -1275,3 +1275,357 @@ test("Batch D round 2 #1: queuePushes(connecting=true) catches up core/morning s
   );
   await client.close();
 });
+
+test("Batch E slice 2: editMessageText edits nav replies in place, treats not-modified as success, falls back once on reject, deduplicates callbacks across reopen", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  const previous = process.env.TELEGRAM_BOT_TOKEN;
+  process.env.TELEGRAM_BOT_TOKEN = "123:fake";
+  t.after(() => {
+    db.close();
+    if (previous === undefined) delete process.env.TELEGRAM_BOT_TOKEN;
+    else process.env.TELEGRAM_BOT_TOKEN = previous;
+  });
+
+  let counter = 0;
+  let updates: unknown[] = [];
+  let editBehavior: "ok" | "not_modified" | "reject" = "ok";
+  let acceptCalls = 0;
+  const calls: Array<{ method: string; body: Record<string, unknown> }> = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    const method = url.split("/").pop()!;
+    const body = JSON.parse(String(init.body));
+    calls.push({ method, body });
+    if (method === "getUpdates") return Response.json({ ok: true, result: updates.splice(0) });
+    if (method === "editMessageText") {
+      if (editBehavior === "not_modified") {
+        return Response.json({
+          ok: false,
+          error_code: 400,
+          description: "Bad Request: message is not modified",
+        });
+      }
+      if (editBehavior === "reject") {
+        return Response.json({
+          ok: false,
+          error_code: 400,
+          description: "Bad Request: message to edit not found",
+        });
+      }
+      return Response.json({ ok: true, result: true });
+    }
+    return Response.json({ ok: true, result: true });
+  });
+
+  const nav: Receiver = {
+    app: "core",
+    accept: (input) =>
+      input.text === "/plain" ? { managed: true, kind: "reply", job: null, body: "plain send" } : undefined,
+    acceptCallback(cb) {
+      acceptCalls++;
+      return {
+        managed: true,
+        kind: "reply",
+        job: null,
+        body: `nav:${cb.data}`,
+        editMessageId: cb.messageId,
+        toast: "ok",
+      };
+    },
+    finished: () => false,
+    scheduled: () => [],
+    message: ({ body }) => ({
+      text: body,
+      reply_markup: { inline_keyboard: [[{ text: "← 返回", callback_data: "nav:back" }]] },
+    }),
+  };
+
+  const client = openTelegram(db, parseTelegram(settings), [nav]);
+  await client.idle();
+  client.poll();
+  await client.idle();
+
+  // 1. Normal editMessageText succeeds (no sendMessage)
+  updates = [
+    {
+      update_id: ++counter,
+      callback_query: {
+        id: "cb-edit-1",
+        from: { id: 11, is_bot: false },
+        message: { message_id: 42, chat: { id: 11, type: "private" } },
+        data: "menu:1",
+      },
+    },
+  ];
+  client.poll();
+  await client.idle();
+  assert.equal(calls.filter((c) => c.method === "editMessageText").length, 1);
+  assert.equal(calls.filter((c) => c.method === "editMessageText")[0].body.message_id, 42);
+  assert.equal(calls.filter((c) => c.method === "sendMessage").length, 0);
+  assert.equal(calls.filter((c) => c.method === "answerCallbackQuery").length, 1);
+
+  // 2. Duplicate callback_query id (even after reopen) executes only once
+  await client.close();
+  const reopened = openTelegram(db, parseTelegram(settings), [nav]);
+  calls.length = 0;
+  updates = [
+    {
+      update_id: ++counter,
+      callback_query: {
+        id: "cb-edit-1",
+        from: { id: 11, is_bot: false },
+        message: { message_id: 42, chat: { id: 11, type: "private" } },
+        data: "menu:1",
+      },
+    },
+  ];
+  reopened.poll();
+  await reopened.idle();
+  assert.equal(acceptCalls, 1);
+  assert.equal(calls.filter((c) => c.method === "editMessageText").length, 0);
+  assert.equal(calls.filter((c) => c.method === "sendMessage").length, 0);
+
+  // 3. "message is not modified" treated as success (no fallback sendMessage)
+  calls.length = 0;
+  editBehavior = "not_modified";
+  updates = [
+    {
+      update_id: ++counter,
+      callback_query: {
+        id: "cb-edit-2",
+        from: { id: 11, is_bot: false },
+        message: { message_id: 42, chat: { id: 11, type: "private" } },
+        data: "menu:2",
+      },
+    },
+  ];
+  reopened.poll();
+  await reopened.idle();
+  assert.equal(calls.filter((c) => c.method === "editMessageText").length, 1);
+  assert.equal(calls.filter((c) => c.method === "sendMessage").length, 0);
+  assert.equal(
+    db.prepare("SELECT state FROM telegram_events WHERE event LIKE '%:cb:cb-edit-2'").get()!.state,
+    "sent",
+  );
+
+  // 4. Edit failure falls back to EXACTLY ONE sendMessage
+  calls.length = 0;
+  editBehavior = "reject";
+  updates = [
+    {
+      update_id: ++counter,
+      callback_query: {
+        id: "cb-edit-3",
+        from: { id: 11, is_bot: false },
+        message: { message_id: 42, chat: { id: 11, type: "private" } },
+        data: "menu:3",
+      },
+    },
+  ];
+  reopened.poll();
+  await reopened.idle();
+  assert.equal(calls.filter((c) => c.method === "editMessageText").length, 1);
+  assert.equal(calls.filter((c) => c.method === "sendMessage").length, 1);
+  assert.equal(calls.filter((c) => c.method === "sendMessage")[0].body.text, "nav:menu:3");
+  assert.equal(
+    db.prepare("SELECT state FROM telegram_events WHERE event LIKE '%:cb:cb-edit-3'").get()!.state,
+    "sent",
+  );
+
+  // 5. Regular message without editMessageId still calls sendMessage
+  calls.length = 0;
+  updates = [{ update_id: ++counter, message: message(99, "/plain") }];
+  reopened.poll();
+  await reopened.idle();
+  assert.equal(calls.filter((c) => c.method === "editMessageText").length, 0);
+  assert.equal(calls.filter((c) => c.method === "sendMessage").length, 1);
+  assert.equal(calls.filter((c) => c.method === "sendMessage")[0].body.text, "plain send");
+
+  await reopened.close();
+});
+
+test("Batch E fix #5: editMessageText 429 retries editMessageText without sendMessage; timeout adds no notice/status/resend", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  const previous = process.env.TELEGRAM_BOT_TOKEN;
+  process.env.TELEGRAM_BOT_TOKEN = "123:fake";
+  t.after(() => {
+    db.close();
+    if (previous === undefined) delete process.env.TELEGRAM_BOT_TOKEN;
+    else process.env.TELEGRAM_BOT_TOKEN = previous;
+  });
+
+  let counter = 0;
+  let updates: unknown[] = [];
+  let mode: "429" | "ok" | "timeout" = "429";
+  const calls: Array<{ method: string; body: Record<string, unknown> }> = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    const method = url.split("/").pop()!;
+    const body = JSON.parse(String(init.body));
+    calls.push({ method, body });
+    if (method === "getUpdates") return Response.json({ ok: true, result: updates.splice(0) });
+    if (method === "editMessageText") {
+      if (mode === "429") {
+        return Response.json({ ok: false, error_code: 429, description: "Too Many Requests", parameters: { retry_after: 5 } });
+      }
+      if (mode === "timeout") {
+        const err = new Error("timeout");
+        err.name = "TimeoutError";
+        throw err;
+      }
+      return Response.json({ ok: true, result: true });
+    }
+    return Response.json({ ok: true, result: true });
+  });
+
+  const nav: Receiver = {
+    app: "core",
+    accept: () => undefined,
+    acceptCallback: (cb) => ({
+      managed: true,
+      kind: "reply",
+      job: null,
+      body: `nav:${cb.data}`,
+      editMessageId: cb.messageId,
+    }),
+    finished: () => false,
+    scheduled: () => [],
+    message: ({ body }) => ({ text: body }),
+  };
+
+  const client = openTelegram(db, parseTelegram(settings), [nav]);
+  client.poll();
+  await client.idle();
+
+  // 1. HTTP 429 retries editMessageText and never calls sendMessage
+  updates = [
+    {
+      update_id: ++counter,
+      callback_query: {
+        id: "cb-429",
+        from: { id: 11, is_bot: false },
+        message: { message_id: 50, chat: { id: 11, type: "private" } },
+        data: "m:429",
+      },
+    },
+  ];
+  client.poll();
+  await client.idle();
+  assert.equal(calls.filter((c) => c.method === "editMessageText").length, 1);
+  assert.equal(calls.filter((c) => c.method === "sendMessage").length, 0);
+  assert.equal(
+    db.prepare("SELECT state FROM telegram_events WHERE event LIKE '%:cb:cb-429'").get()!.state,
+    "pending",
+  );
+
+  // Retry succeeds via editMessageText
+  mode = "ok";
+  db.exec("UPDATE telegram_events SET due=0");
+  client.poll();
+  await client.idle();
+  assert.equal(calls.filter((c) => c.method === "editMessageText").length, 2);
+  assert.equal(calls.filter((c) => c.method === "sendMessage").length, 0);
+  assert.equal(
+    db.prepare("SELECT state FROM telegram_events WHERE event LIKE '%:cb:cb-429'").get()!.state,
+    "sent",
+  );
+
+  // 2. Timeout on editMessageText -> NO recovery notice, 0 in status(), empty /bot resend
+  calls.length = 0;
+  mode = "timeout";
+  updates = [
+    {
+      update_id: ++counter,
+      callback_query: {
+        id: "cb-to",
+        from: { id: 11, is_bot: false },
+        message: { message_id: 50, chat: { id: 11, type: "private" } },
+        data: "m:to",
+      },
+    },
+  ];
+  client.poll();
+  await client.idle();
+  mode = "ok";
+  client.poll();
+  await client.idle();
+  assert.equal(calls.filter((c) => c.method === "sendMessage").length, 0);
+  assert.doesNotMatch(client.status(), /投递失败或结果未知/);
+  assert.deepEqual(client.enqueueResends("11", 5, "edit-to-resend"), {
+    resent: 0,
+    message: "没有需要重发的回复",
+  });
+
+  await client.close();
+});
+
+test("Batch E round 2 #1: rich JSON bodies with 1100 lines, quotes, and emoji are never sliced raw and keep reply_markup intact on send and resend", async (t) => {
+  const { db, poll, sent, behavior } = fixture(t);
+  const cases = [
+    { name: "lines", text: Array.from({ length: 1100 }, (_, i) => `L${i}`).join("\n") },
+    { name: "quotes", text: `"quoted" `.repeat(600) },
+    { name: "emoji", text: "😀🚀🎉".repeat(900) },
+  ];
+  const buttons = { inline_keyboard: [[{ text: "← 返回", callback_data: "nav:back" }]] };
+  const route = receiver("app", {
+    accept: (input) => {
+      const found = cases.find((c) => input.text === `/${c.name}`);
+      if (!found) return undefined;
+      return {
+        managed: false,
+        job: cases.indexOf(found) + 1,
+        kind: "rich",
+        body: JSON.stringify({ text: found.text, reply_markup: buttons }),
+      };
+    },
+    finished: () => false,
+    message: ({ body }) => JSON.parse(body),
+  });
+  const client = openTelegram(db, parseTelegram(settings), [route]);
+  await poll(client);
+
+  // 1. Normal send: all 3 cases arrive as plain truncated text (NOT raw JSON) with buttons intact
+  for (const c of cases) {
+    sent.length = 0;
+    await poll(client, message(10 + cases.indexOf(c), `/${c.name}`, 11));
+    assert.equal(sent.length, 1, c.name);
+    const out = sent[0] as unknown as { text: string; reply_markup?: unknown };
+    assert.ok(!out.text.trimStart().startsWith('{"text":'), `${c.name} leaked raw JSON`);
+    assert.ok(out.text.endsWith("…完整内容请到本机查看。"), `${c.name} missing truncation suffix`);
+    assert.ok(out.text.length <= 4000, `${c.name} length=${out.text.length}`);
+    assert.deepEqual(out.reply_markup, buttons, `${c.name} lost reply_markup`);
+  }
+
+  // 2. Resend after timeout: still valid text + buttons intact
+  const quoteCase = cases[1];
+  const route2 = receiver("app2", {
+    accept: (input) =>
+      input.text === "/resendrich"
+        ? {
+            managed: false,
+            job: 99,
+            kind: "rich",
+            body: JSON.stringify({ text: quoteCase.text, reply_markup: buttons }),
+          }
+        : undefined,
+    finished: () => false,
+    message: ({ body }) => JSON.parse(body),
+  });
+  await client.close();
+  const client2 = openTelegram(db, parseTelegram(settings), [route2]);
+  behavior.send = async () => {
+    const err = new Error("timeout");
+    err.name = "TimeoutError";
+    throw err;
+  };
+  await poll(client2, message(50, "/resendrich", 11));
+  behavior.send = async () => Response.json({ ok: true });
+  sent.length = 0;
+  assert.equal(client2.enqueueResends("11", 5, "rich-resend-1").resent, 1);
+  await poll(client2);
+  const resentOut = sent[0] as unknown as { text: string; reply_markup?: unknown };
+  assert.ok(resentOut.text.startsWith("重发\n"));
+  assert.ok(!resentOut.text.includes('{"text":'));
+  assert.ok(resentOut.text.endsWith("…完整内容请到本机查看。"));
+  assert.ok(resentOut.text.length <= 4000);
+  assert.deepEqual(resentOut.reply_markup, buttons);
+  await client2.close();
+});

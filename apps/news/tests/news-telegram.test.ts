@@ -299,3 +299,122 @@ test("旧渠道游标原地迁移，授权撤回后不补发积压通知", async
   assert.match(sent[0].text, /新委托/);
   await client.close();
 });
+
+test("/news 按钮导航：最近简报、单期打开（保留阅读按钮）、兴趣清单、返回、64 字节上限与非管理员拒绝", async (t) => {
+  const { db, start, commands, sent } = fixture(t);
+  db.exec(`
+    INSERT INTO news_interests(id,name,state) VALUES(1,'机器人','active'),(2,'卫星','paused');
+    INSERT INTO news_runs(job_id,topic,outcome) VALUES(101,'人形机器人进展','report'),(102,'固态电池动态','report');
+    INSERT INTO news_reports(id,job_id,body) VALUES(201,101,'主题 · 机器人\n\n秘密正文一'),(202,102,'主题 · 电池\n\n秘密正文二');
+    INSERT INTO inbox(id,updated) VALUES(101,1000),(102,2000);
+  `);
+
+  const edits: Array<{ chat_id: string; message_id: number; text: string; reply_markup?: { inline_keyboard: Array<Array<{ text: string; callback_data?: string; url?: string }>> } }> = [];
+  let counter = 0;
+  let updates: unknown[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if (url.endsWith("/getUpdates")) return Response.json({ ok: true, result: updates.splice(0) });
+    if (url.endsWith("/answerCallbackQuery")) return Response.json({ ok: true, result: true });
+    if (url.endsWith("/editMessageText")) {
+      edits.push(body);
+      return Response.json({ ok: true, result: true });
+    }
+    sent.push(body);
+    return Response.json({ ok: true, result: { message_id: 99 } });
+  });
+
+  function checkButtons(kb: Array<Array<{ text: string; callback_data?: string; url?: string }>> | undefined) {
+    assert.ok(kb && kb.length > 0);
+    for (const row of kb) {
+      for (const btn of row) {
+        if (btn.callback_data !== undefined) {
+          assert.ok(Buffer.byteLength(btn.callback_data, "utf8") <= 64, `callback_data too long: ${btn.callback_data}`);
+        }
+      }
+    }
+  }
+
+  const client = start();
+  async function sendMsg(...msgs: unknown[]) {
+    updates = msgs.map((m) => ({ update_id: ++counter, message: m }));
+    client.poll();
+    await client.idle();
+  }
+  // Initial watermark poll
+  await sendMsg();
+
+  // 1. Bare /news returns nav buttons AND keeps web-reading buttons
+  await sendMsg(message(1, "/news"));
+  assert.equal(sent.length, 1);
+  const homeKb = (sent[0].reply_markup as { inline_keyboard: Array<Array<{ text: string; callback_data?: string; url?: string }>> }).inline_keyboard;
+  checkButtons(homeKb);
+  const flatHome = homeKb.flat();
+  assert.ok(flatHome.some((b) => b.callback_data === "nav:news:latest"));
+  assert.ok(flatHome.some((b) => b.callback_data === "nav:news:interests"));
+  assert.ok(flatHome.some((b) => b.url === `https://${site}/201.html`));
+  assert.ok(flatHome.some((b) => b.url === `https://${site}/202.html`));
+  assert.ok(flatHome.some((b) => b.url === `https://${site}/index.html`));
+
+  async function click(id: string, data: string, chat = 11, messageId = 99) {
+    updates = [
+      {
+        update_id: ++counter + 100,
+        callback_query: {
+          id,
+          data,
+          from: { id: chat, is_bot: false },
+          message: { message_id: messageId, chat: { id: chat, type: "private" } },
+        },
+      },
+    ];
+    client.poll();
+    await client.idle();
+  }
+
+  // 2. Non-manager callback is rejected with zero edits/sends/commands
+  await click("cb-nonmgr", "nav:news:latest", 22, 99);
+  assert.equal(edits.length, 0);
+  assert.equal(sent.length, 1);
+  assert.equal(commands.length, 0);
+
+  // 3. Manager clicks 最近简报 -> edits in place, shows per-issue buttons + ← 返回
+  await click("cb-latest", "nav:news:latest", 11, 99);
+  assert.equal(edits.length, 1);
+  assert.equal(edits[0].message_id, 99);
+  checkButtons(edits[0].reply_markup?.inline_keyboard);
+  const latestFlat = edits[0].reply_markup!.inline_keyboard.flat();
+  assert.ok(latestFlat.some((b) => b.callback_data === "nav:news:open:102"));
+  assert.ok(latestFlat.some((b) => b.callback_data === "nav:news:open:101"));
+  assert.ok(latestFlat.some((b) => b.url === `https://${site}/index.html`));
+  assert.ok(latestFlat.some((b) => b.callback_data === "nav:news:home"));
+  assert.equal(commands.length, 0);
+
+  // 4. Manager opens issue #102 -> keeps web-reading buttons + ← 返回, never leaks full body
+  await click("cb-open", "nav:news:open:102", 11, 99);
+  assert.equal(edits.length, 2);
+  assert.match(edits[1].text, /固态电池动态/);
+  assert.doesNotMatch(edits[1].text, /秘密正文二/);
+  checkButtons(edits[1].reply_markup?.inline_keyboard);
+  const openFlat = edits[1].reply_markup!.inline_keyboard.flat();
+  assert.ok(openFlat.some((b) => b.url === `https://${site}/202.html`));
+  assert.ok(openFlat.some((b) => b.url === `https://${site}/index.html`));
+  assert.ok(openFlat.some((b) => b.callback_data === "nav:news:latest"));
+
+  // 5. Manager clicks 兴趣清单 -> lists interests + ← 返回
+  await click("cb-int", "nav:news:interests", 11, 99);
+  assert.equal(edits.length, 3);
+  assert.match(edits[2].text, /机器人/);
+  assert.match(edits[2].text, /卫星（已暂停）/);
+  checkButtons(edits[2].reply_markup?.inline_keyboard);
+  assert.ok(edits[2].reply_markup!.inline_keyboard.flat().some((b) => b.callback_data === "nav:news:home"));
+  assert.equal(commands.length, 0);
+
+  // 6. Manager clicks ← 返回 -> returns to /news home overview
+  await click("cb-home", "nav:news:home", 11, 99);
+  assert.equal(edits.length, 4);
+  assert.match(edits[3].text, /最近简报/);
+  checkButtons(edits[3].reply_markup?.inline_keyboard);
+
+  await client.close();
+});

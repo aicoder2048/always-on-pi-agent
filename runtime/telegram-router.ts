@@ -13,6 +13,7 @@ import { transaction, withOriginSession } from "./db.ts";
 import { localOnly } from "./commands.ts";
 import { taskNumber } from "./inbox.ts";
 import { installed } from "./registry.ts";
+import { fallbackAppButtons } from "./telegram-nav.ts";
 import {
   consumeConfirmation,
   createConfirmation,
@@ -164,6 +165,9 @@ export type RouterOptions = {
   classifier?: IntentClassifier;
   confirmMode?: "smart" | "always";
   now?: () => number;
+  nav?: {
+    handleCallback(input: IncomingCallback): AcceptReply | undefined;
+  };
 };
 
 const CASUAL_GREETING =
@@ -345,6 +349,27 @@ export function createTelegramRouter(options: RouterOptions) {
     });
 
     if (reply) {
+      if (
+        source === "slash" &&
+        input.manager &&
+        action.app !== "core" &&
+        !args.trim() &&
+        !action.slash.slice(1).includes(" ") &&
+        reply.kind === "reply"
+      ) {
+        const kb = fallbackAppButtons(registry.all().filter((a) => a.app === action.app));
+        if (kb.length > 0) {
+          reply = {
+            ...reply,
+            app: "core",
+            kind: "rich",
+            body: encodeRichMessage({
+              text: reply.body,
+              reply_markup: { inline_keyboard: kb },
+            }),
+          };
+        }
+      }
       recordAudit(db, {
         eventKey: input.key,
         bot,
@@ -725,63 +750,170 @@ export function createTelegramRouter(options: RouterOptions) {
     const bot = parseBotFromBinding(input.binding);
     const data = input.data;
 
+    const edit = input.messageId !== undefined ? { editMessageId: input.messageId } : {};
+    const withBack = (reply: AcceptReply, backData = "nav:c:alwayson:inbox", toast?: string): AcceptReply => {
+      if (reply.kind === "reply") {
+        return {
+          ...reply,
+          ...edit,
+          ...(toast ? { toast } : {}),
+          app: "core",
+          kind: "rich",
+          body: encodeRichMessage({
+            text: reply.body,
+            reply_markup: { inline_keyboard: [[{ text: "← 返回", callback_data: backData }]] },
+          }),
+        };
+      }
+      return { ...reply, ...edit, ...(toast ? { toast } : {}) };
+    };
+
+    if (data === "nav:help") {
+      if (!input.manager) return undefined;
+      const helpReply = coreExecute("core.help", "", input, "callback");
+      return helpReply ? { ...helpReply, ...edit } : undefined;
+    }
+
+    if (data.startsWith("nav:h:")) {
+      if (!input.manager) return undefined;
+      const actionId = data.slice("nav:h:".length);
+      const action = registry.get(actionId);
+      if (!action || action.risk !== "read") return undefined;
+      const reply = executeCanonical(action, "", input, "callback");
+      if (!reply) return undefined;
+      if (reply.kind === "rich") {
+        try {
+          const parsed = JSON.parse(reply.body) as TelegramMessagePayload;
+          const kb = parsed.reply_markup?.inline_keyboard ?? [];
+          const hasHelpBack = kb.flat().some((b) => b.callback_data === "nav:help");
+          return {
+            ...reply,
+            ...edit,
+            app: "core",
+            body: encodeRichMessage({
+              ...parsed,
+              reply_markup: {
+                inline_keyboard: hasHelpBack
+                  ? kb
+                  : [...kb, [{ text: "← 返回", callback_data: "nav:help" }]],
+              },
+            }),
+            toast: action.description,
+          };
+        } catch {
+          return withBack(reply, "nav:help", action.description);
+        }
+      }
+      return withBack(reply, "nav:help", action.description);
+    }
+
+    if (data.startsWith("nav:")) {
+      return options.nav?.handleCallback(input);
+    }
+
     if (data.startsWith("cb:run:")) {
       const actionId = data.slice("cb:run:".length);
       const action = registry.get(actionId);
       if (!action || action.risk !== "read") return undefined;
       if (action.scope === "manager" && !input.manager) return undefined;
       const reply = executeCanonical(action, "", input, "callback");
-      return reply ? { ...reply, toast: action.description } : undefined;
+      if (!reply) return undefined;
+      if (action.app !== "core" && reply.kind === "reply" && input.manager) {
+        const appActions = registry.all().filter((a) => a.app === action.app);
+        const home = appActions.find(
+          (a) => a.slash === "/" + action.app && a.risk === "read" && a.scope === "manager",
+        );
+        if (home && action.id === home.id) {
+          const kb = fallbackAppButtons(appActions);
+          if (kb.length > 0) {
+            return {
+              ...reply,
+              ...edit,
+              app: "core",
+              kind: "rich",
+              body: encodeRichMessage({
+                text: reply.body,
+                reply_markup: { inline_keyboard: kb },
+              }),
+              toast: action.description,
+            };
+          }
+        } else if (home) {
+          const backData = `cb:run:${home.id}`;
+          if (Buffer.byteLength(backData, "utf8") <= 64) {
+            return withBack(reply, backData, action.description);
+          }
+        }
+      }
+      return { ...reply, ...edit, toast: action.description };
     }
 
     if (data.startsWith("cb:cancel:")) {
       const token = data.slice("cb:cancel:".length);
       const consumed = consumeConfirmation(db, { token, bot, chat: input.chat, now: now() });
-      return {
-        app: "core",
-        managed: input.manager,
-        kind: "reply",
-        job: null,
-        body: consumed ? "已取消操作。" : "该确认已过期或已处理。",
-        toast: consumed ? "已取消" : "已过期",
-      };
+      const backData =
+        consumed?.kind === "confirm" && consumed.payload.actionId === "core.inbox"
+          ? "nav:c:alwayson:inbox"
+          : "nav:g:alwayson";
+      return withBack(
+        {
+          app: "core",
+          managed: input.manager,
+          kind: "reply",
+          job: null,
+          body: consumed ? "已取消操作。" : "该确认已过期或已处理。",
+        },
+        backData,
+        consumed ? "已取消" : "已过期",
+      );
     }
 
     if (data.startsWith("cb:confirm:")) {
       const token = data.slice("cb:confirm:".length);
       const consumed = consumeConfirmation(db, { token, bot, chat: input.chat, now: now() });
       if (!consumed || consumed.kind !== "confirm") {
-        return {
-          app: "core",
-          managed: input.manager,
-          kind: "reply",
-          job: null,
-          body: "该确认已过期或已执行，请重新发起。",
-          toast: "确认已过期",
-        };
-      }
-      const action = registry.get(consumed.payload.actionId);
-      if (!action) {
-        return {
-          app: "core",
-          managed: input.manager,
-          kind: "reply",
-          job: null,
-          body: "对应功能已停用，操作已取消。",
-          toast: "功能已停用",
-        };
-      }
-      const reply = executeCanonical(action, consumed.payload.args, input, "confirm");
-      return reply
-        ? { ...reply, toast: "已执行" }
-        : {
+        return withBack(
+          {
             app: "core",
             managed: input.manager,
             kind: "reply",
             job: null,
-            body: "参数无效或无权执行该操作。",
-            toast: "无法执行",
-          };
+            body: "该确认已过期或已执行，请重新发起。",
+          },
+          "nav:c:alwayson:inbox",
+          "确认已过期",
+        );
+      }
+      const backData =
+        consumed.payload.actionId === "core.inbox" ? "nav:c:alwayson:inbox" : "nav:g:alwayson";
+      const action = registry.get(consumed.payload.actionId);
+      if (!action) {
+        return withBack(
+          {
+            app: "core",
+            managed: input.manager,
+            kind: "reply",
+            job: null,
+            body: "对应功能已停用，操作已取消。",
+          },
+          backData,
+          "功能已停用",
+        );
+      }
+      const reply = executeCanonical(action, consumed.payload.args, input, "confirm");
+      return reply
+        ? withBack(reply, backData, "已执行")
+        : withBack(
+            {
+              app: "core",
+              managed: input.manager,
+              kind: "reply",
+              job: null,
+              body: "参数无效或无权执行该操作。",
+            },
+            backData,
+            "无法执行",
+          );
     }
 
     if (data.startsWith("cb:pick:")) {

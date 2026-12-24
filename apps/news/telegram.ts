@@ -179,6 +179,14 @@ const newsActions: readonly TelegramActionSpec[] = [
   },
 ];
 
+function shortTopic(text: unknown, max = 14) {
+  const clean = String(text)
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]+/gu, " ")
+    .trim();
+  const chars = Array.from(clean);
+  return chars.length > max ? chars.slice(0, max - 1).join("") + "…" : clean;
+}
+
 export function telegramReceiver(db: NewsStore, hooks: Hooks): Receiver {
   const store = notices(db);
   return {
@@ -187,11 +195,81 @@ export function telegramReceiver(db: NewsStore, hooks: Hooks): Receiver {
     actions: newsActions,
     origin: hooks.origin,
     accept: (input) => accept(store, hooks, input),
+    acceptCallback(input) {
+      if (!input.manager) return;
+      if (input.data === "nav:news:home")
+        return { managed: true, job: null, kind: "latest", body: "", editMessageId: input.messageId };
+      if (input.data === "nav:news:latest")
+        return { managed: true, job: null, kind: "nav_latest", body: "", editMessageId: input.messageId };
+      if (input.data === "nav:news:interests")
+        return { managed: true, job: null, kind: "nav_interests", body: "", editMessageId: input.messageId };
+      const open = /^nav:news:open:([1-9]\d*)$/.exec(input.data);
+      if (open)
+        return {
+          managed: true,
+          job: Number(open[1]),
+          kind: "nav_open",
+          body: "",
+          editMessageId: input.messageId,
+        };
+    },
     finished: store.finished,
     scheduled: store.scheduled,
     message({ kind, job, manager, site, body }) {
       // 用户点名查看的任务可能很早，不受「只通知本次启动后的任务」限制。
       if (kind === "open" && job !== null) return completion(store, job, hooks, site, manager, false);
+      if (kind === "nav_open" && job !== null) {
+        const view = completion(store, job, hooks, site, manager, false);
+        if (!view) {
+          return {
+            text: `找不到简报 #${job}。`,
+            reply_markup: { inline_keyboard: [[{ text: "← 返回", callback_data: "nav:news:latest" }]] },
+          };
+        }
+        const existing = view.reply_markup?.inline_keyboard ?? [];
+        return {
+          ...view,
+          reply_markup: {
+            inline_keyboard: [...existing, [{ text: "← 返回", callback_data: "nav:news:latest" }]],
+          },
+        };
+      }
+      if (kind === "nav_latest") {
+        const items = store.latestReports(8);
+        const lines = items.length
+          ? [
+              "📰 最近简报",
+              ...items.map(
+                (item) =>
+                  `• #${item.job_id} · ${shortTopic(item.topic, 32)}（${new Date(item.updated).toLocaleString("zh-CN")}）`,
+              ),
+            ]
+          : ["📰 暂无简报"];
+        const keyboard = [
+          ...items.map((item) => [
+            {
+              text: `📄 #${item.job_id} · ${shortTopic(item.topic)}`,
+              callback_data: `nav:news:open:${item.job_id}`,
+            },
+          ]),
+          ...(site ? [[{ text: "📚 查看全部历史报告", url: `${site}/index.html` }]] : []),
+          [{ text: "← 返回", callback_data: "nav:news:home" }],
+        ];
+        return {
+          text: lines.join("\n"),
+          reply_markup: { inline_keyboard: keyboard },
+        };
+      }
+      if (kind === "nav_interests") {
+        const interests = store.interests();
+        const text = interests.length
+          ? ["⭐ 兴趣清单", ...interests.map((name, i) => `${i + 1}. ${name}`)].join("\n")
+          : "⭐ 暂无兴趣，用 /news add 机器人 添加。";
+        return {
+          text,
+          reply_markup: { inline_keyboard: [[{ text: "← 返回", callback_data: "nav:news:home" }]] },
+        };
+      }
       if (job !== null && !hooks.canNotify(job)) return false;
       if (kind === "done" && job !== null) return completion(store, job, hooks, site, manager);
       // index 是升级前排队的旧消息。
@@ -199,11 +277,16 @@ export function telegramReceiver(db: NewsStore, hooks: Hooks): Receiver {
         const items = store.latestReports();
         const lines = [overview(store, items)];
         if (body) lines.push(body);
+        const menuRow = [
+          { text: "📰 最近简报", callback_data: "nav:news:latest" },
+          { text: "⭐ 兴趣清单", callback_data: "nav:news:interests" },
+        ];
         if (site)
           return {
             text: [...lines, `📚 历史简报：${site}/index.html`].join("\n"),
             reply_markup: {
               inline_keyboard: [
+                menuRow,
                 ...items.map((item) => [{ text: `📖 阅读 #${item.job_id}`, url: `${site}/${item.id}.html` }]),
                 [{ text: "📚 查看全部历史报告", url: `${site}/index.html` }],
               ],
@@ -212,7 +295,10 @@ export function telegramReceiver(db: NewsStore, hooks: Hooks): Receiver {
         lines.push("📁 全文请在 Pi 中用 /aoa:news open 查看。");
         if (hooks.siteError?.())
           lines.push("⚠️ 私有网页暂未连接（请检查本机 Tailscale 状态及 443 端口）。");
-        return { text: lines.join("\n") };
+        return {
+          text: lines.join("\n"),
+          reply_markup: { inline_keyboard: [menuRow] },
+        };
       }
       if (kind === "reply") return { text: body };
       return false;

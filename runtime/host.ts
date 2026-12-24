@@ -954,18 +954,32 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     const path = `${group} ${name.toLowerCase()}`;
     return sections[path] ? runSection(path, args.slice(name.length).trim()) : usageOf(group, "/aoa:");
   }
+  const DIRECT_VIEW = { value: "", label: "直接查看", description: "不带参数直接查看" };
   function completeGroup(group: string, prefix: string) {
     if (!ready) return null;
-    if (sections[group]) return sections[group].complete?.(prefix) ?? null;
+    if (sections[group]) {
+      const items = sections[group].complete?.(prefix) ?? null;
+      if (prefix === "" || prefix.trim() === "") {
+        return items ? [DIRECT_VIEW, ...items] : null;
+      }
+      return items;
+    }
     const typed = prefix.trimStart();
     const [name] = typed.split(/\s+/, 1);
     if (/\s/.test(typed)) {
-      const items = sections[`${group} ${name}`]?.complete?.(typed.slice(name.length).trimStart());
-      return items?.map((item) => ({ ...item, value: `${name} ${item.value}` })) ?? null;
+      const rest = typed.slice(name.length).trimStart();
+      const items = sections[`${group} ${name}`]?.complete?.(rest);
+      const mapped = items?.map((item) => ({ ...item, value: `${name} ${item.value}` })) ?? null;
+      if (rest === "" && hostCommands.some((item) => item.path === `${group} ${name}` && !item.telegramOnly)) {
+        return [{ value: name, label: "直接查看", description: "不带参数直接查看" }, ...(mapped ?? [])];
+      }
+      return mapped;
     }
-    const next = children(group).filter(
-      (item) => !item.telegramOnly && item.name.startsWith(typed) && (item.name !== typed || item.usage),
-    );
+    // Exact match on a complete command name with NO trailing space: return null so Enter executes immediately.
+    if (typed && children(group).some((item) => !item.telegramOnly && item.name === typed)) {
+      return null;
+    }
+    const next = children(group).filter((item) => !item.telegramOnly && item.name.startsWith(typed));
     return next.length
       ? next.map((item) => ({ value: item.name + (item.usage ? " " : ""), label: item.name, description: item.about }))
       : null;

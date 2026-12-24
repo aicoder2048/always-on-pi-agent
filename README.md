@@ -134,7 +134,7 @@ Pi 的 `--offline` 跳过启动时的联网检查，实际出题和聊天仍需�
 
 ## 两处 Tab 补全
 
-**在 Pi 输入框**，输入 `/aoa:` 按 Tab 查看常驻智能体的命令。输入 `/aoa:agent `，在空格后用 Tab 选择 `main` 或 `worker`，再选 `model`、`prompt`、`context` 或 `tools`。也可以输入 `/aoa:agent wo` 按 Tab，再输入 `to` 按 Tab，回车查看子 Agent 的工具。输入 `/aoa:alwayson inbox ` 可补全任务号，有待审批的任务时还可补全 `approve` 和 `deny`。
+**在 Pi 输入框**，输入 `/aoa:` 按 Tab 查看常驻智能体的命令。输入 `/aoa:agent `，在空格后用 Tab 选择 `main` 或 `worker`，再选 `model`、`prompt`、`context` 或 `tools`。也可以输入 `/aoa:agent wo` 按 Tab，再输入 `to` 按 Tab，回车查看子 Agent 的工具。输入 `/aoa:alwayson inbox ` 可补全任务号，有待审批的任务时还可补全 `approve` 和 `deny`。完整打出命令且末尾不带空格时，直接回车即可执行；末尾带空格且该命令可不带参数查看时，补全列表第一项为「直接查看」，避免误选修改参数。
 
 **在 zsh 终端**，进入仓库根目录，运行 `source just/complete.zsh`。这只影响当前 shell。输入 `just words ` 后按 Tab 选择词表，选好后再加空格按 Tab 补全 `demo`。输入 `just aoa ` 后按 Tab 补全 `demo`。输入 `just main-model ` 或 `just worker-model ` 后按 Tab 可选服务商。无需补全时，直接运行 `just words` 也能查看所有选择。
 
@@ -201,6 +201,7 @@ Words 网页「学习进度」中的「今日新词」能解释当天的数字�
 | `/aoa:agent`、`/aoa:agent main`、`/aoa:agent worker tools` | 四大基石的导航、单个 Agent 概览和单项详情。长提示词用 Ctrl+O 展开或收起 |
 | `/aoa:alwayson heartbeat` | 查看主进程的心跳快照、运行状态、更新频率和超时规则 |
 | `/aoa:alwayson wake` | 查看最近 10 次醒睡记录（唤醒来源、会话、合并条数、用时与结果，不含聊天原文） |
+| `/aoa:alwayson check` | 查看每日检查开关、时间和上次结果（Telegram 可点按钮逐级浏览） |
 | `/aoa:bot thread`、`/aoa:bot thread new 标题`、`/aoa:bot thread 12` | 查看和切换聊天话题（列表标出 `▶ 终端当前` 和 `📱 手机当前`；手机会话在终端只读查看） |
 | `/aoa:alwayson inbox`、`/aoa:alwayson inbox 42` | 任务清单，待审批和未读排在前面。加任务号看结果 |
 | `/aoa:alwayson inbox stop 42`、`approve`、`deny` | 停止任务，批准或拒绝待审批的动作 |

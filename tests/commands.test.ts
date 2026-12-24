@@ -222,11 +222,32 @@ test("输入空格后补全下一级", async (t) => {
   assert.match(await c.remote("/help"), /resend/);
   assert.deepEqual(names("alwayson", ""), ["heartbeat", "wake", "timer", "check", "inbox", "outbox", "memory", "permission"]);
   assert.deepEqual(names("alwayson", "me"), ["memory"]);
-  assert.deepEqual(names("alwayson", "memory "), ["memory set", "memory show", "memory delete"]);
+  assert.deepEqual(names("alwayson", "memory "), ["memory", "memory set", "memory show", "memory delete"]);
   await c.local("bot goal new 了解机器人");
   assert.deepEqual(names("bot", "goal pause "), ["goal pause G1"]);
   assert.ok(names("agent", "")!.includes("log"));
-  assert.deepEqual(names("help", ""), ["menu", "version"]);
+  assert.deepEqual(names("help", ""), ["", "menu", "version"]);
+
+  // Batch E Slice 1 & #3: exact command name with NO trailing space returns null (Enter executes directly);
+  // WITH trailing space prepends { value: sub, label: "直接查看" } so Pi's "/aoa:" + group + " " + value runs the subcommand!
+  for (const [group, sub] of [
+    ["alwayson", "check"],
+    ["alwayson", "memory"],
+    ["alwayson", "inbox"],
+    ["alwayson", "outbox"],
+    ["bot", "thread"],
+    ["bot", "goal"],
+  ] as const) {
+    assert.equal(c.h.complete(group, sub), null, `${group} ${sub} without trailing space should return null`);
+    const items = c.h.complete(group, `${sub} `) as { value: string; label: string; description?: string }[];
+    assert.ok(items?.length, `${group} ${sub} with trailing space should return items`);
+    assert.equal(items[0].value, sub, `${group} ${sub} first item value`);
+    assert.equal(items[0].label, "直接查看", `${group} ${sub} first item label`);
+    assert.equal(`/aoa:${group} ${items[0].value}`, `/aoa:${group} ${sub}`);
+  }
+  const checkCard = await c.local("alwayson check");
+  assert.match(checkCard, /不带参数直接查看/);
+  assert.match(checkCard, /on.*off.*HH:MM.*now/);
 });
 
 test("alwayson memory show/delete：看全文、预览确认、删除后提示词更新、提醒 index.md、Telegram 拒绝删除、补全路径", async (t) => {

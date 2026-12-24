@@ -137,7 +137,11 @@ export function authenticateCallback(
     key: `${binding}:cb:${callbackQuery.id}`,
     manager: manager === chat,
     data: callbackQuery.data.trim(),
+    messageId: callbackQuery.message.message_id,
   };
 }
 
-export type IncomingCallback = NonNullable<ReturnType<typeof authenticateCallback>>;
+export type IncomingCallback = Omit<
+  NonNullable<ReturnType<typeof authenticateCallback>>,
+  "messageId"
+> & { messageId?: number };
