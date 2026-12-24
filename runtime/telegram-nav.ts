@@ -8,6 +8,7 @@ import type {
 } from "../channels/telegram/index.ts";
 import { listMemory } from "../core/memory.ts";
 import { children, hostCommands } from "./commands.ts";
+import { isTransientDbError } from "./db.ts";
 import { jobStatus } from "../channels/tui/views.ts";
 import { inboxItem, inboxItems } from "./inbox.ts";
 import { appName } from "./registry.ts";
@@ -427,10 +428,16 @@ export function createTelegramNav(options: TelegramNavOptions) {
 
     // New topic immediately: nav:new
     if (data === "nav:new" && chat?.newTopic) {
-      const sid = chat.newTopic(input.binding);
+      let text: string;
+      try {
+        text = `已开启新话题 #${chat.newTopic(input.binding)}，后续消息将发往这个会话。`;
+      } catch (error) {
+        if (isTransientDbError(error)) throw error;
+        text = "无法创建新话题，请在本机检查远程私聊。";
+      }
       return richReply(
         {
-          text: `已开启新话题 #${sid}，后续消息将发往这个会话。`,
+          text,
           reply_markup: { inline_keyboard: [[{ text: "← 返回", callback_data: "nav:c:bot:thread" }]] },
         },
         editId,

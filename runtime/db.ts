@@ -113,9 +113,18 @@ export function transaction<T>(db: DB, run: () => T): T {
     db.exec(nested ? "RELEASE aoa_nested" : "COMMIT");
     return result;
   } catch (error) {
-    db.exec(nested ? "ROLLBACK TO aoa_nested; RELEASE aoa_nested" : "ROLLBACK");
+    // 磁盘满等错误会让 SQLite 自行回滚整个事务，这时再回滚会掩盖原来的错误。
+    if (db.isTransaction) db.exec(nested ? "ROLLBACK TO aoa_nested; RELEASE aoa_nested" : "ROLLBACK");
     throw error;
   }
+}
+
+/** BUSY、LOCKED、READONLY、IOERR、CORRUPT、FULL、CANTOPEN。数据库本身的问题，稍后重试才有意义。 */
+const TRANSIENT_DB_CODES = new Set([5, 6, 8, 10, 11, 13, 14]);
+
+export function isTransientDbError(error: unknown) {
+  const { code, errcode } = (error ?? {}) as { code?: unknown; errcode?: unknown };
+  return code === "ERR_SQLITE_ERROR" && TRANSIENT_DB_CODES.has(Number(errcode) & 0xff);
 }
 
 export function version(db: DB, module: string, version: number) {

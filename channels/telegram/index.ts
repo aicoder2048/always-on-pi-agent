@@ -1,5 +1,5 @@
 import type { DatabaseSync as DB } from "node:sqlite";
-import { transaction } from "../../runtime/db.ts";
+import { isTransientDbError, transaction } from "../../runtime/db.ts";
 import {
   authenticate,
   authenticateCallback,
@@ -130,6 +130,11 @@ export function classifySendError(err: unknown, abortedByClose = false): SendErr
     if (err instanceof SyntaxError) return "bad_response";
   }
   return "unknown";
+}
+
+/** 只给错误类型。原文里可能有消息正文。 */
+function errorType(error: unknown) {
+  return error instanceof Error ? error.name : typeof error;
 }
 
 const TRUNCATE_SUFFIX = "\n…完整内容请到本机查看。";
@@ -304,6 +309,9 @@ export function openTelegram(
   const { signal } = controller;
   let work: Promise<void> | undefined;
   let menuSynced = false;
+  const noticeApp = routes.has("core") ? "core" : (receivers[0]?.app ?? "");
+  /** 处理失败过一次的更新编号。再失败就跳过。 */
+  const failedUpdates = new Set<number>();
   let state = "等待首次轮询";
   transaction(db, () => {
     install(db);
@@ -414,6 +422,25 @@ export function openTelegram(
       acks.push({ id: input.callbackId, text: reply.toast });
       if (config.notify && reply.typing) typingChats.add(input.chat);
       return;
+    }
+  }
+
+  function skipUpdate(update: { message?: unknown; callback_query?: unknown }, acks: Array<{ id: string; text?: string }>) {
+    if (update.message) {
+      const input = authenticate(config, bot, manager, update.message);
+      if (input)
+        insertEvent(
+          input.key,
+          noticeApp,
+          input.chat,
+          false,
+          null,
+          "notice",
+          "这条消息处理出错，没有执行。请重发，或在本机查看。",
+        );
+    } else {
+      const input = authenticateCallback(config, bot, manager, update.callback_query);
+      if (input) acks.push({ id: input.callbackId, text: "处理出错，没有执行。请重试，或在本机查看。" });
     }
   }
 
@@ -544,20 +571,38 @@ export function openTelegram(
     const acks: Array<{ id: string; text?: string }> = [];
     const reactions: Array<{ chat: string; messageId: number; emoji: string }> = [];
     const typingChats = new Set<string>();
+    const warnings: string[] = [];
     transaction(db, () => {
       // 首次只记录水位。空响应意味着旧消息均已确认，允许 Telegram 在长期闲置后换序号。
       let next = 0;
+      let retry = false;
       for (const update of data.result) {
         if (!Number.isSafeInteger(update.update_id) || update.update_id < next)
           throw new Error("更新编号无效");
         next = update.update_id + 1;
-        if (cursor !== undefined && update.update_id >= Number(cursor)) {
-          if (update.message) receiveMessage(update.message, reactions, typingChats);
-          else if (update.callback_query) receiveCallback(update.callback_query, acks, typingChats);
+        if (cursor === undefined || update.update_id < Number(cursor)) continue;
+        try {
+          transaction(db, () => {
+            if (update.message) receiveMessage(update.message, reactions, typingChats);
+            else if (update.callback_query) receiveCallback(update.callback_query, acks, typingChats);
+          });
+        } catch (error) {
+          if (!db.isTransaction || isTransientDbError(error)) throw error;
+          if (failedUpdates.has(update.update_id)) {
+            skipUpdate(update, acks);
+            warnings.push(`Telegram 更新 ${update.update_id} 处理出错（${errorType(error)}），已跳过。`);
+          } else {
+            failedUpdates.add(update.update_id);
+            retry = true;
+          }
         }
       }
+      // 第一次出错可能只是偶发。整批回滚，下一轮再试一次。
+      if (retry) throw new Error("有更新处理出错，下一轮重试");
       db.prepare("INSERT OR REPLACE INTO telegram_offsets VALUES(?,?)").run(bot, next);
     });
+    failedUpdates.clear();
+    for (const warning of warnings) options.warn?.(warning);
     for (const ack of acks) {
       if (signal.aborted) break;
       await api(
@@ -698,15 +743,13 @@ export function openTelegram(
       `INSERT OR IGNORE INTO telegram_events(event,app,bot,chat,managed,job,kind,body,state,track_unknown,notice_for)
        VALUES (?,?,?,?,?,NULL,'notice',?,'pending',0,?)`,
     );
-    const defaultApp = routes.has("core") ? "core" : routes.keys().next().value;
     for (const [chat, group] of byChat.entries()) {
       const count = group.length;
       const managed = group.some((r) => Boolean(r.managed)) ? 1 : 0;
-      const app = defaultApp ?? group[0].app;
       const firstId = group[0].rowid;
       insertNotice.run(
         `notice:${bot}:${chat}:${now}:${firstId}`,
-        app,
+        noticeApp,
         bot,
         chat,
         managed,
