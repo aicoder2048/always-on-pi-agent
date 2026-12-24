@@ -19,7 +19,7 @@ import { TelegramActionRegistry } from "../runtime/telegram-actions.ts";
 import { createTelegramRouter } from "../runtime/telegram-router.ts";
 import { workspace } from "./host-fixture.ts";
 
-async function setupJobHost(t: TestContext, opts: { enableApp?: boolean } = {}) {
+async function setupJobHost(t: TestContext, opts: { enableApp?: boolean; now?: () => number } = {}) {
   const cwd = process.cwd();
   const dir = mkdtempSync(join(tmpdir(), "aoa-job-report-"));
   cpSync("core/prompts", join(dir, "core/prompts"), { recursive: true });
@@ -56,6 +56,7 @@ async function setupJobHost(t: TestContext, opts: { enableApp?: boolean } = {}) 
       pi: { getThinkingLevel: () => "off" } as ExtensionAPI,
       show() {},
       paint() {},
+      now: opts.now,
       busy: () => false,
       report(error) {
         reports.push(error);
@@ -364,4 +365,91 @@ test("real host wraps local terminal command and polls reportFinishedJobs()", as
       .get(localId);
     assert.ok(row && String(row.payload).includes(`任务 #${job.id}`));
   }, 3000);
+});
+
+/** 让写回会话的下一步抛出指定错误，直到 `error` 清空。 */
+async function setupFailingReport(t: TestContext) {
+  let clock = 1_800_000_000_000;
+  const c = await setupJobHost(t, { now: () => clock });
+  c.host.thread("new 任务会话");
+  const sid = Number(c.db.prepare("SELECT selected_id AS id FROM sm_selection").get()!.id);
+  const fault: { error?: Error } = {};
+  let tries = 0;
+  c.db.function("maybe_fail", (payload) => {
+    if (!String(payload).includes("k_bad")) return 0;
+    tries++;
+    if (fault.error) throw fault.error;
+    return 0;
+  });
+  c.db.exec(
+    "CREATE TEMP TRIGGER fail_report BEFORE INSERT ON sm_events WHEN NEW.kind='context' BEGIN SELECT maybe_fail(NEW.payload); END",
+  );
+  const add = (kind: string) => {
+    const id = enqueue(c.db, "words", { kind });
+    c.db.prepare("UPDATE inbox SET status='done', origin_session_id=? WHERE id=?").run(sid, id);
+    return id;
+  };
+  return Object.assign(c, {
+    add,
+    fault,
+    tries: () => tries,
+    /** 过一段时间后再检查一次。 */
+    after(ms: number) {
+      clock += ms;
+      return c.host.reportFinishedJobs();
+    },
+    notes: () => Number(c.db.prepare("SELECT count(*) n FROM sm_events WHERE kind='context'").get()!.n),
+    reportedStatus: (id: number) => c.db.prepare("SELECT reported_status s FROM inbox WHERE id=?").get(id)!.s,
+  });
+}
+
+test("a failed write-back is retried later and lands exactly once, without holding up other jobs", async (t) => {
+  const c = await setupFailingReport(t);
+  c.fault.error = new Error("偶发");
+  const bad = c.add("k_bad");
+  c.add("k_good");
+  assert.equal(c.after(0), 1, "另一个任务照常写回");
+  assert.equal(c.reportedStatus(bad), null);
+  assert.equal(c.reports.length, 1);
+  c.fault.error = undefined;
+  assert.equal(c.after(4_999), 0, "没到重试时间");
+  assert.equal(c.after(1), 1);
+  assert.equal(c.after(600_000), 0);
+  assert.equal(c.notes(), 2);
+  assert.equal(c.reports.length, 1);
+});
+
+test("a write-back that keeps failing stops after five tries and says so once", async (t) => {
+  const c = await setupFailingReport(t);
+  c.fault.error = new Error("一直坏");
+  const bad = c.add("k_bad");
+  c.after(0);
+  for (const wait of [5_000, 30_000, 120_000]) {
+    c.after(wait - 1);
+    c.after(1);
+  }
+  assert.equal(c.tries(), 4);
+  assert.equal(c.reportedStatus(bad), null);
+  assert.equal(c.reports.length, 1);
+  c.after(600_000);
+  assert.equal(c.tries(), 5);
+  assert.equal(c.reportedStatus(bad), "done");
+  assert.equal(c.reports.length, 2);
+  c.after(600_000);
+  assert.equal(c.tries(), 5);
+  assert.equal(c.reports.length, 2);
+});
+
+test("a database outage never gives up on the write-back, and a restart retries at once", async (t) => {
+  const c = await setupFailingReport(t);
+  c.fault.error = Object.assign(new Error("database is locked"), { code: "ERR_SQLITE_ERROR", errcode: 5 });
+  const bad = c.add("k_bad");
+  for (let i = 0; i < 12; i++) c.after(600_000);
+  assert.equal(c.tries(), 12);
+  assert.equal(c.reportedStatus(bad), null);
+  assert.equal(c.reports.length, 1);
+  c.fault.error = undefined;
+  await c.restart();
+  assert.equal(c.after(0), 1);
+  assert.equal(c.notes(), 1);
 });

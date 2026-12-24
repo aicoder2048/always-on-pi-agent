@@ -15,7 +15,7 @@ import { clean, type Card } from "../channels/tui/cards.ts";
 import { systemPrompt } from "../core/agent.ts";
 import { agentName, readModel } from "../core/config.ts";
 import { installMemory, recordReported } from "../core/memory.ts";
-import { transaction, withOriginSession } from "./db.ts";
+import { isTransientDbError, transaction, withOriginSession } from "./db.ts";
 import type { Display, LiveApp } from "./app-api.ts";
 import { createMemoryTools } from "./memory-tools.ts";
 import { appName } from "./registry.ts";
@@ -915,6 +915,9 @@ export async function openSessionHost(opts: HostOptions) {
     const label = chars.length > budget ? chars.slice(0, Math.max(0, budget - 1)).join("") + "…" : fullLabel;
     return `${prefix}${label}${suffix}`;
   }
+  const REPORT_RETRY_MS = [5_000, 30_000, 120_000, 600_000];
+  /** 写回失败、等待重试的任务。只存在内存里，重启后重新计次。 */
+  const reportRetries = new Map<number, { tries: number; errors: number; due: number }>();
   /** 把源自对话的任务终态以被动上下文写回原会话（不唤醒模型）。 */
   function reportFinishedJobs(): number {
     if (closed) return 0;
@@ -933,6 +936,7 @@ export async function openSessionHost(opts: HostOptions) {
     const sessions = new Map(sm.snapshot().sessions.map((s) => [s.id, s]));
     let reported = 0;
     for (const row of rows) {
+      if ((reportRetries.get(row.id)?.due ?? 0) > now()) continue;
       const originId = Number(row.origin_session_id);
       const status = String(row.status);
       const targetSession = sessions.get(originId);
@@ -963,14 +967,24 @@ export async function openSessionHost(opts: HostOptions) {
           });
           db.prepare("UPDATE inbox SET reported_status=? WHERE id=?").run(status, row.id);
         });
+        reportRetries.delete(row.id);
         reported++;
       } catch (error) {
-        try {
-          db.prepare("UPDATE inbox SET reported_status=? WHERE id=?").run(status, row.id);
-        } catch {
-          // ignore
+        const last = reportRetries.get(row.id) ?? { tries: 0, errors: 0 };
+        const wait = REPORT_RETRY_MS[Math.min(last.tries, REPORT_RETRY_MS.length - 1)];
+        const errors = last.errors + Number(!isTransientDbError(error));
+        reportRetries.set(row.id, { tries: last.tries + 1, errors, due: now() + wait });
+        if (errors >= 5) {
+          try {
+            db.prepare("UPDATE inbox SET reported_status=? WHERE id=?").run(status, row.id);
+          } catch {
+            continue;
+          }
+          reportRetries.delete(row.id);
+          opts.report?.(`任务 #${row.id} 无法回写原会话 #${originId}，不再重试：${error}`);
+        } else if (!last.tries) {
+          opts.report?.(`任务 #${row.id} 暂时无法回写原会话 #${originId}，稍后重试：${error}`);
         }
-        opts.report?.(`任务 #${row.id} 无法回写原会话 #${originId}：${error}`);
       }
     }
     return reported;
