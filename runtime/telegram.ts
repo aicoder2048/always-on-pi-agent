@@ -157,6 +157,7 @@ export function addonReceiver(
           const { ask } = result;
           return {
             app: "core", managed: true, kind: "rich", job: null, body: encodeRichMessage(appReply(app.id, result)),
+            ...(result.authorization && { authorization: result.authorization }),
             ...(ask !== undefined && { ask: ask && { action: `${app.id}.${ask.action}`, args: ask.args ?? "" } }),
           };
         });

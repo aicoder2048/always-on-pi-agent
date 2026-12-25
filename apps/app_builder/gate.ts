@@ -30,7 +30,7 @@ const names = new Map(Object.entries({
 const members = new Map(Object.entries({ constructor: dynamic, __proto__: dynamic, getBuiltinModule: dynamic }));
 const safeProcess = new Set(["cwd", "platform", "hrtime", "uptime", "nextTick"]);
 /** 能碰到其他应用和会话的能力。 */
-const strong = new Map(Object.entries({ apps: "安装和更换其他应用", sessions: "操作任何聊天会话" }));
+const strong = new Map(Object.entries({ authorization: "请求平台授权", apps: "安装和更换其他应用", sessions: "操作任何聊天会话" }));
 
 /** 只是内容、不会被当作程序运行的文件。 */
 const data = /(?:\.(?:md|txt|json|jsonl|csv|tsv|ya?ml|html|css|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|mp3|wav|m4a)|(?:^|\/)(?:\.gitignore|LICENSE))$/i;

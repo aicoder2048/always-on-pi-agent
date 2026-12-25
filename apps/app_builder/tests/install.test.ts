@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { workspace } from "../../../tests/host-fixture.ts";
 import { digest } from "../build.ts";
 import { localOnly } from "../gate.ts";
-import { codeAt, redeem, setSecret } from "../otp.ts";
+import { codeAt, redeem, setSecret } from "../../../runtime/otp.ts";
 
 const git = (dir: string, ...args: string[]) =>
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir, encoding: "utf8" });
@@ -75,9 +75,9 @@ async function start(t: TestContext) {
   }
   let update = 0;
   const wait = async (from: number, reply: RegExp) => c.until(() => assert.match(c.sent.slice(from).join("\n"), reply));
-  const say = async (text: string, reply: RegExp) => {
+  const say = async (text: string, reply: RegExp, replyTo?: number) => {
     const from = c.sent.length;
-    c.telegram(++update, text);
+    c.telegram(++update, text, replyTo);
     await wait(from, reply);
   };
   const find = (text: string) => c.buttons.findLast((button) => button.text.includes(text));
@@ -146,20 +146,21 @@ test("有风险写法的，点了按钮还要发验证码，对了才装", async
   make(risky);
   await c.until(() => assert.match(c.sent.join("\n"), /有风险的写法\n· 运行其他程序（index\.ts:1）\n点按钮后要发动态验证码/));
   assert.match(find("安装")!.text, /🔐/);
-  await press("安装", /运行其他程序（index\.ts:1）[^]*6 位数字发给我/);
+  await press("安装", /运行其他程序（index\.ts:1）[^]*6 位数字/);
   assert.equal(c.count("inbox WHERE app='app_builder' AND kind='install'"), 0);
-  await say(wrongCode(), /验证码不对，还能试 4 次/);
+  const prompt = c.sent.length;
+  await say(wrongCode(), /验证码不对，还能试 4 次/, prompt);
   assert.ok(!existsSync("apps/sample_tea"));
   const code = fresh();
-  await say(code.slice(0, 3) + " " + code.slice(3), /正在装 喝茶/);
+  await say(code.slice(0, 3) + " " + code.slice(3), /正在装 喝茶/, prompt);
   await say("/app_builder", /./);
   await c.until(() => assert.match(c.sent.join("\n"), /装好了，现在就能用/));
   // 数字没有当成聊天交给模型。
   assert.equal(c.requests.length, 0);
 
   make({ "index.ts": risky["index.ts"].replaceAll("甲", "乙") });
-  await press("更新", /6 位数字发给我/);
-  await say(code, /这个验证码用过了/);
+  await press("更新", /6 位数字/);
+  await say(code, /这个验证码用过了/, c.sent.length);
   assert.match(readFileSync("apps/sample_tea/index.ts", "utf8"), /甲/);
   await h.close();
 });
@@ -168,10 +169,11 @@ test("选了先不装，等验证码的那次就作废", async (t) => {
   const { c, h, make, press, say } = await start(t);
   setSecret(secret, 0);
   make(risky);
-  await press("安装", /6 位数字发给我/);
+  await press("安装", /6 位数字/);
+  const prompt = c.sent.length;
   await press("先不装", /先放着/);
-  c.replies.push("这是什么数字");
-  await say(fresh(), /这是什么数字/);
+  await say(fresh(), /已过期/, prompt);
+  assert.equal(c.requests.length, 0);
   assert.equal(c.count("inbox WHERE app='app_builder' AND kind='install'"), 0);
   await h.close();
 });

@@ -10,10 +10,12 @@ function profile(formal: string, cwd: string, writable: string[]) {
   const paths = (list: string[]) => list.map((path) => `(subpath ${JSON.stringify(path)})`).join(" ");
   return [
     "(version 1)(allow default)(deny file-write*)",
+    '(deny process-exec (literal "/usr/bin/security"))',
+    '(deny mach-lookup (global-name "com.apple.securityd") (global-name "com.apple.secd"))',
     `(allow file-write* ${paths(["/dev", cwd, ...writable])})`,
     // 能改 .git 就能借 git 配置让外面的 git 执行代码。cwd 本身也不许改名，否则可以整个搬走再改。
     `(deny file-write* (literal ${JSON.stringify(cwd)}) ${paths([join(cwd, ".git")])})`,
-    `(deny file-read* ${paths([join(formal, "context"), join(realpathSync(homedir()), ".ssh")])})`,
+    `(deny file-read* ${paths([join(formal, "context"), join(realpathSync(homedir()), ".ssh"), join(realpathSync(homedir()), "Library/Keychains")])})`,
   ].join("\n");
 }
 

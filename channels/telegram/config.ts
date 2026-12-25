@@ -58,6 +58,7 @@ export function credential(id?: string) {
 const positive = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
 const privateMessage = Type.Object({
   message_id: positive,
+  reply_to_message: Type.Optional(Type.Object({ message_id: positive })),
   chat: Type.Object({ id: positive, type: Type.Literal("private") }),
   from: Type.Object({ id: positive, is_bot: Type.Literal(false) }),
   text: Type.String({ maxLength: 4096 }),
@@ -70,6 +71,7 @@ export type Incoming = {
   manager: boolean;
   text: string;
   messageId?: number;
+  replyTo?: number;
 };
 
 export function authenticate(
@@ -96,6 +98,7 @@ export function authenticate(
     manager: manager === chat,
     text: message.text.trim(),
     messageId: message.message_id,
+    ...(message.reply_to_message && { replyTo: message.reply_to_message.message_id }),
   };
 }
 

@@ -6,8 +6,7 @@ import {
 } from "../../runtime/app-api.ts";
 import { Type } from "typebox";
 import { build, change, installedMark, reports } from "./build.ts";
-import { codeCard, setup, doneCard, offerCard, undoCard } from "./card.ts";
-import { hasCode, redeem } from "./otp.ts";
+import { doneCard, offerCard, undoCard } from "./card.ts";
 import { installing, isInstalled, isNew, isUnfinished, label, made, markInstalled, newer, outdated, phoneRisks, redo, removing, settle, undoable, type Made } from "./install.ts";
 import { appName } from "./installed.ts";
 import { Change, changeable, parseChange, parseRequest, Request } from "./request.ts";
@@ -67,7 +66,7 @@ export const tools = {
 };
 
 /** 装上或撤销哪一份。`approved` 表示在手机上点的，列出用户用验证码授权过的风险，没有风险就是空的。 */
-type Swap = { undo: boolean; code: string; approved?: string[] };
+type Swap = { undo: boolean; code: string; digest?: string; approved?: string[] };
 const numbered = (text: string, target: Made) => `${text}\n\n编号　${basename(target.dir)}`;
 /** 正文里写的是哪一份结果。制作者的说明里也可能有这几个字，所以取最后一处。 */
 function madeIn(body: string) {
@@ -76,8 +75,9 @@ function madeIn(body: string) {
 }
 
 async function swap(text: string): Promise<string> {
-  const { undo, code, approved }: Swap = JSON.parse(text);
+  const { undo, code, digest, approved }: Swap = JSON.parse(text);
   const target = made().find((item) => item.code === code);
+  if (approved?.length && (!digest || target?.digest !== digest)) throw new Error("安装授权已失效，请重新查看卡片。");
   if (!target) throw new Error("没有找到要装的那一份，可能已经删掉了。什么都没有改动。");
   const { id, name, channels = [] } = target;
   // 撤销做完时正好被重启打断，会再来一次。
@@ -292,7 +292,7 @@ function overview(api: AppApi) {
 const remote = (action: string) => (args: string, api: AppApi) =>
   command(`${action} ${args}`.trim(), api, "/app_builder") ?? "用法　/app_builder、change 应用标识 要改什么、suggestions、yes 编号、no 编号、review 应用标识、install 应用标识、undo 应用标识";
 const remoteSwap = (action: "install" | "undo") => (args: string, api: AppApi) =>
-  /^(?:\S+|@\S+ \d+)$/.test(args) ? swapCommand(action, args, api, true) : remote("")("?", api);
+  /^\S+$/.test(args) ? swapCommand(action, args, api, true) : remote("")("?", api);
 /** 第一项是命令菜单里的入口。 */
 export const telegramActions: AppTelegramAction[] = [
   {
@@ -312,7 +312,7 @@ export const telegramActions: AppTelegramAction[] = [
   { id: "review", subcommand: "review", description: "检查一个应用，看有没有要改进的", risk: "costly", confirm: true, run: remote("review") },
 ];
 
-type Host = Pick<AppApi, "submit" | "queue">;
+type Host = Pick<AppApi, "submit" | "queue" | "authorization">;
 function submitSwap(api: Host, target: Made, undo: boolean, approved?: string[]) {
   const text = JSON.stringify({ undo, code: target.code, ...(approved && { approved }) } satisfies Swap);
   if (api.queue().some((job) => job.kind === "install" && job.text === text)) return "已经在办了，好了告诉你。";
@@ -329,7 +329,7 @@ function swapCommand(action: "install" | "undo", value: string, api: Host, phone
     return phone ? { text, ask: null } : text;
   }
   if (value.startsWith("@")) {
-    const [which, digits] = value.split(" ");
+    const which = value;
     const target = made().find(({ code }) => "@" + code === which);
     if (!target) return "找不到这一份了，可能已经删掉。";
     if (undo !== isInstalled(target)) return undo ? "这一份没装着，不用退。" : "这一份已经装着了。";
@@ -339,11 +339,13 @@ function swapCommand(action: "install" | "undo", value: string, api: Host, phone
     if (outdated(target)) return redo;
     const dangers = phoneRisks(target);
     if (!dangers.length) return submitSwap(api, target, undo, []);
-    if (!hasCode()) return setup;
-    if (digits === undefined) return codeCard(target, dangers);
-    const wrong = redeem(digits);
-    if (wrong) return wrong.again ? codeCard(target, dangers, wrong.reason) : wrong.reason;
-    return submitSwap(api, target, undo, dangers);
+    if (!api.authorization || !target.digest) return "平台授权服务不可用，未安装。";
+    return {
+      text: "请使用安装卡片上的按钮申请授权。",
+      authorization: api.authorization.request({
+        action: "apps.install", code: target.code, digest: target.digest, name: label(target), risks: dangers,
+      }),
+    };
   }
   const id = idOf(value);
   const target = undo ? undoable(id) : made(id)[0];

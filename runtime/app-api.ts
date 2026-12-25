@@ -248,10 +248,12 @@ export type AppTelegramAction = {
   typed?: boolean;
   run(args: string, api: AppApi): string | AppTelegramReply;
 };
-/** `ask` 表示等对方发来数字（至少 4 位，5 分钟内有效）。收到后执行 `action`，数字接在 `args` 后面，不会进聊天。`null` 表示不等了。只对命令和按钮的回复有效。 */
+/** `ask` 表示等待普通数字输入（至少 4 位，5 分钟内有效，六位验证码由平台保留）。收到后执行 `action`，数字接在 `args` 后面，不会进聊天。`null` 表示不等了。只对命令和按钮的回复有效。 */
 export type AppTelegramReply = {
   text: string;
   buttons?: readonly AppTelegramButton[];
+  /** api.authorization.request() 返回的单次请求。只在管理私聊的原始按钮回调中生效。 */
+  authorization?: import("./authorization.ts").AuthorizationTicket;
   ask?: Pick<AppTelegramButton, "action" | "args"> | null;
 };
 /** 点了等于在管理私聊发出这条命令。`action` 是自己的 `telegramActions` 的 id，和参数合起来要短，最多约 40 个字母。 */
@@ -275,3 +277,11 @@ export type SubAgentSpec = {
   toolsRows: readonly SubAgentPillarRow[];
   toolsHint: string;
 };
+
+export {
+  preview as mailPreview, clean as mailClean, line as mailLine, address as mailAddress, reference as mailReference,
+  supported as mailSupported, deliveryKey as mailDeliveryKey, fingerprint as mailFingerprint,
+  type Account as MailAccount, type Draft as MailDraft, type Message as MailMessage,
+} from "../services/mail/messages.ts";
+export { MailError } from "../services/mail/security.ts";
+export type { AuthorizationRequest, AuthorizationTicket, Authorization } from "./authorization.ts";

@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-// 手机上装有风险的应用时用的动态验证码，算法是验证器通用的 TOTP（RFC 6238）。
+// 管理私聊的动态验证码，算法是验证器通用的 TOTP（RFC 6238）。
 // 密钥只在电脑的终端里显示。它在 context/ 里，不进 Git，做应用的 worker 也读不到。
 
 const path = "context/apps/app_builder/code.json";
@@ -15,7 +15,24 @@ const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 /** `used` 是用过的最后一个时段，同一个码不能用两次。 */
 type State = { secret: string; used: number; wrong: number; until: number };
 
-const read = (): State => JSON.parse(readFileSync(path, "utf8"));
+function read(): State {
+  const state = JSON.parse(readFileSync(path, "utf8"));
+  if (!state || typeof state.secret !== "string" || !/^[A-Z2-7]{32}$/.test(state.secret) ||
+      !Number.isSafeInteger(state.used) || state.used < -1 ||
+      !Number.isSafeInteger(state.wrong) || state.wrong < 0 || state.wrong >= tries ||
+      !Number.isSafeInteger(state.until) || state.until < 0) throw Error("验证器状态无效");
+  return state;
+}
+
+export function verifierStatus() {
+  if (!hasCode()) return { bound: false, available: false };
+  try {
+    const state = read();
+    return { bound: true, available: Date.now() >= state.until };
+  } catch {
+    return { bound: true, available: false };
+  }
+}
 function save(state: State) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path + ".tmp", JSON.stringify(state) + "\n", { mode: 0o600 });

@@ -113,10 +113,22 @@ export const followUp = ["greet"];
 | `goals` | 返回 `goals`，让用户能为目标授权。见 `GoalApp` |
 | `model` | `host.models`，自行调用模型 |
 | `database` | `host.db`，管理自己的表 |
+| `authorization` | `api.authorization`。仅限宿主明确准许的应用和动作，见下节 |
 | `apps` | `host.apps.replace(标识, { apply, undo })`，运行中安装、更新或卸载另一个应用。它等于能让任何代码在青鸟里运行，目前只给应用生成器 |
 | `sessions` | `host.sessions`，把任务和输出归到主会话。它能操作任何会话，只准给确实需要的应用 |
 
 任务要审批时，`decided(job, approve)` 可在批准或拒绝后收尾。结果未知的任务由 `/aoa:alwayson inbox resolve` 核对，默认由宿主处理，应用可用 `resolve(job)` 接管。
+
+### 敏感操作授权
+
+在管理私聊安装有风险的代码、逐封发送邮件时，先展示完整操作，再由用户点按钮。只有已登记的应用和操作能用 `api.authorization`。新动作需要宿主登记应用、验证范围和实际执行方法。只改清单无法增加权限。
+
+- 调用 `api.authorization?.status()` 查看绑定和可用状态。未提供接口、未绑定、锁定或管理私聊未连接时拒绝操作。
+- Mail 用 `api.scanMail` 收信。保留 `draftPage` 的完整预览和版本指纹。点授权发送后，通过 `api.authorization.request({ action: "mail.send", token })` 申请授权。把返回对象放进 Telegram 回执的 `authorization` 字段。不要序列化它。
+- 应用生成器用 `apps.install` 提交补丁编号、内容指纹、名称及风险清单。
+- 请求只在管理私聊的原始按钮回调生效。宿主接收验证码、核对范围、执行操作、更新状态并告知用户结果。应用只能展示状态。失败、取消、过期或结果不明时禁止自动重试。
+
+不要导入其他应用的私有模块。不要读写验证器密钥、接收验证码、保存发信凭据或自行投递。不要用 `ask`、聊天、工具、网页或自造的成功回执代替授权。只用模拟凭据和模拟服务商测试。
 
 ### 主动送达
 
@@ -131,7 +143,7 @@ export const followUp = ["greet"];
 
 宿主没有通用定时。到点提醒由应用在 `poll()` 中判断，再用 `api.submit()` 提交任务，任务结果就是提醒内容。
 
-想在推送里带按钮，返回 `mail.push(mail)`，给出 `{ text, buttons }`。按钮等于管理私聊发出这个应用的一条命令，`telegramActions` 的 `run` 也可以这样返回，还能用 `ask` 等对方发来数字，如验证码。参数要写准、平常说的话凑不出来的命令，写上 `typed: true`，这些话就交给主智能体。
+想在推送里带按钮，返回 `mail.push(mail)`，给出 `{ text, buttons }`。按钮等于管理私聊发出这个应用的一条命令，`telegramActions` 的 `run` 也可以这样返回，`ask` 仅供普通数字输入。六位动态码由平台保留。参数要写准、平常说的话凑不出来的命令，写上 `typed: true`，这些话就交给主智能体。
 
 ## 接入 Telegram
 

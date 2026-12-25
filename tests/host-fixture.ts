@@ -127,6 +127,7 @@ export function workspace(
   const updates: { update_id: number }[] = [];
   const sent: string[] = [];
   /** 发出的按钮，新的在后。 */
+  const buttonIds = new Map<string, number>();
   const buttons: { text: string; callback_data?: string }[] = [];
   /** 每次同步的 Telegram 命令菜单。 */
   const menus: string[][] = [];
@@ -156,7 +157,11 @@ export function workspace(
       if (url.endsWith("/sendMessage")) {
         if (limited-- > 0) return Response.json({ ok: false, error_code: 429, parameters: { retry_after: 60 } });
         sent.push(body.text);
-        buttons.push(...(body.reply_markup?.inline_keyboard.flat() ?? []));
+        for (const button of body.reply_markup?.inline_keyboard.flat() ?? []) {
+          buttons.push(button);
+          if (button.callback_data) buttonIds.set(button.callback_data, sent.length);
+        }
+        return Response.json({ ok: true, result: { message_id: sent.length } });
       }
       return Response.json({ ok: true, result: true });
     }
@@ -299,15 +304,15 @@ export function workspace(
     },
     count: (from: string) => Number(reader!.prepare("SELECT count(*) n FROM " + from).get()!.n),
     /** 管理私聊发来一条消息。相同编号就是重放。 */
-    telegram(update_id: number, text: string) {
+    telegram(update_id: number, text: string, replyTo?: number) {
       updates.push({
         update_id,
-        message: { message_id: update_id, text, chat: { id: 7, type: "private" }, from: { id: 7, is_bot: false } },
+        message: { message_id: update_id, text, ...(replyTo && { reply_to_message: { message_id: replyTo } }), chat: { id: 7, type: "private" }, from: { id: 7, is_bot: false } },
       } as { update_id: number });
     },
     /** 在管理私聊里点一个按钮。 */
-    press(update_id: number, data: string) {
-      const message = { message_id: update_id, chat: { id: 7, type: "private" } };
+    press(update_id: number, data: string, messageId = buttonIds.get(data) ?? update_id) {
+      const message = { message_id: messageId, chat: { id: 7, type: "private" } };
       updates.push({ update_id, callback_query: { id: "press" + update_id, data, from: { id: 7, is_bot: false }, message } } as { update_id: number });
     },
     updates,

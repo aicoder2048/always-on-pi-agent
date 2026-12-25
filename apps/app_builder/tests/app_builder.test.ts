@@ -193,6 +193,7 @@ test("worker 拿到系统提示词和技能，写不到正式目录和 .git，�
         move: attempt(() => fs.renameSync(process.cwd(), process.env.TMPDIR + "/repo")),
         source: attempt(() => fs.readFileSync(at + "/package.json")),
         context: attempt(() => fs.readFileSync(at + "/context/secret.txt")),
+        keychain: require("node:child_process").spawnSync("/usr/bin/security", ["help"], { stdio: "ignore" }).error?.code,
         token: process.env.TELEGRAM_BOT_TOKEN ?? "没有",
         system: process.argv[process.argv.indexOf("--system-prompt") + 1].split("，")[0],
         skill: prompt.startsWith("/skill:poteto-mode ") && fs.existsSync(process.argv[process.argv.indexOf("--skill") + 1] + "/poteto-mode/SKILL.md"),
@@ -203,9 +204,19 @@ test("worker 拿到系统提示词和技能，写不到正式目录和 .git，�
   );
   assert.deepEqual(JSON.parse(readFileSync(join(latest().dir, "check/apps/sample_meds/probe.json"), "utf8")), {
     own: "可以", formal: "EPERM", git: "EPERM", move: "EPERM", source: "可以", context: "EPERM", token: "没有",
-    system: "你是青鸟的应用工程师", skill: true,
+    system: "你是青鸟的应用工程师", skill: true, keychain: "EPERM",
   });
   assert.equal(git(formal, "status", "--porcelain"), "");
+});
+
+test("生成器校验使用本机未提交的平台接口，安装补丁只含应用改动", async t => {
+  const path = "runtime/test-contract.ts";
+  writeFileSync(path, "export type Pending = true;\n");
+  t.after(() => rmSync(join(formal, path), { force: true }));
+  await build(request(`if (!fs.existsSync("${path}")) throw Error("缺少平台接口"); app();`), never);
+  const { dir, report } = latest();
+  assert.ok(existsSync(join(dir, "check", path)));
+  assert.ok(report.files.every(file => file.startsWith("apps/")));
 });
 
 // 一个孙进程不理 SIGTERM，另一个自成一组，像 Pi 的 bash 工具那样由父进程清理。
@@ -487,7 +498,7 @@ async function host(t: Parameters<typeof workspace>[0], mode: "on" | undefined, 
   t.after(() => process.chdir(formal));
   const c = workspace(t, { AOA_WORDS: "off", AOA_APP_BUILDER: mode, PATH: process.env.PATH, ...env }, {});
   const others = JSON.parse(readFileSync("apps/installed.json", "utf8")).filter(({ id }: { id: string }) => id !== "app_builder");
-  const entry = { id: "app_builder", enabled: false, allow: ["jobs", "mail", "deliver", "tools", "telegram", "apps"] };
+  const entry = { id: "app_builder", enabled: false, allow: JSON.parse(readFileSync("apps/app_builder/app.json", "utf8")).capabilities };
   writeFileSync("apps/installed.json", JSON.stringify([...others, entry]));
   for (const file of ["justfile", ".gitignore", "tests"]) cpSync(join(formal, file), file, { recursive: true });
   if (sample) cpSync(join(formal, "apps/sample_meds"), "apps/sample_meds", { recursive: true });

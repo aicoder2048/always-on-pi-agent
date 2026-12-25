@@ -1,3 +1,4 @@
+import { looksLikeCode } from "./authorization.ts";
 import type { DatabaseSync as DB } from "node:sqlite";
 import type { Incoming, IncomingCallback } from "../channels/telegram/config.ts";
 import { agentName } from "../core/config.ts";
@@ -662,6 +663,7 @@ export function createTelegramRouter(options: RouterOptions) {
   }
 
   function accept(message: Incoming): AcceptReply | undefined {
+    if (looksLikeCode(message.text)) return { ...say("请仅回复平台专用验证提示。"), managed: message.manager };
     // 带 /aoa: 的终端写法直接粘贴过来也能用。Telegram 打开私聊时固定发 /start，后面可能带附加参数。
     const input = {
       ...message,
@@ -675,7 +677,6 @@ export function createTelegramRouter(options: RouterOptions) {
     const pendingReply = handlePendingTextReply(input);
     if (pendingReply) return pendingReply;
 
-    // 应用在等的数字，如验证码。直接交给它，不进聊天。
     const digits = text.replace(/\s/g, "");
     const ask = manager && /^\d{4,}$/.test(digits) ? takeAsk(db, { bot, chat: input.chat, now: now() }) : undefined;
     const asking = ask && registry.get(ask.action);

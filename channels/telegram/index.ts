@@ -1,3 +1,4 @@
+import { authorizations, type AuthorizationTicket } from "../../runtime/authorization.ts";
 import type { DatabaseSync as DB } from "node:sqlite";
 import { isTransientDbError, transaction } from "../../runtime/db.ts";
 import {
@@ -83,7 +84,8 @@ export type AcceptReply = {
   toast?: string;
   react?: string;
   typing?: boolean;
-  /** 接下来 5 分钟内发来的数字，接在参数后面交给这个动作。为空就是不等了。 */
+  authorization?: AuthorizationTicket;
+  /** 仅用于普通数字。验证码优先交给平台。 */
   ask?: { action: string; args: string } | null;
   /** 仅用于导航回调原地编辑原消息；推送、提醒和聊天回复不设置。 */
   editMessageId?: number;
@@ -328,6 +330,8 @@ export function openTelegram(
   const { bot, token } = credential(config.keychainBotId);
   const owner = config.interestChatId ?? (config.chatIds.length === 1 ? config.chatIds[0] : undefined);
   const manager = config.notify ? owner : undefined;
+  const auth = authorizations(db);
+  auth.connect(manager && routes.has("core") ? `telegram:${bot}:${manager}` : undefined);
   const site = config.tailscaleReports && "https://" + config.tailscaleReports;
   const origin = (receiver: Receiver) => (site && site === receiver.origin?.() ? site : undefined);
   const controller = new AbortController();
@@ -411,11 +415,28 @@ export function openTelegram(
 
   function receiveMessage(
     message: unknown,
+    afterCommit: Array<() => Promise<void>>,
     reactions: Array<{ chat: string; messageId: number; emoji: string }>,
     typingChats: Set<string>,
   ) {
     const input = authenticate(config, bot, manager, message);
     if (!input || db.prepare("SELECT 1 FROM telegram_events WHERE event=?").get(input.key)) return;
+    let sensitive: AcceptReply | undefined;
+    try {
+      sensitive = auth.answer(input, run => afterCommit.push(async () => {
+        const body = await run(signal);
+        asyncSink.enqueue({ key: input.key + ":authorization", app: "core", chat: input.chat,
+          managed: true, job: null, kind: "reply", body });
+      }), () => afterCommit.push(async () => {
+        await api("deleteMessage", { chat_id: input.chat, message_id: input.messageId }).catch(() => {});
+      }));
+    } catch {
+      sensitive = { managed: input.manager, job: null, kind: "reply", body: "平台授权服务不可用，未执行。请重新查看卡片。" };
+    }
+    if (sensitive) {
+      insertEvent(input.key, noticeApp, input.chat, sensitive.managed, null, sensitive.kind, sensitive.body);
+      return;
+    }
     for (const receiver of routes.values()) {
       const reply = receiver.accept(input);
       if (reply === undefined) continue;
@@ -446,10 +467,18 @@ export function openTelegram(
   ) {
     const input = authenticateCallback(config, bot, manager, callbackQuery);
     if (!input || db.prepare("SELECT 1 FROM telegram_events WHERE event=?").get(input.key)) return;
+    const cancel = auth.cancel(input);
     for (const receiver of routes.values()) {
-      const reply = receiver.acceptCallback?.(input);
+      let reply = cancel ?? receiver.acceptCallback?.(input);
       if (reply === undefined) continue;
       if (reply.managed && !input.manager) throw new Error("私聊无管理权限。");
+      if (reply.authorization) {
+        try {
+          reply = auth.begin(input, reply.authorization);
+        } catch {
+          reply = { app: "core", managed: true, job: null, kind: "reply", body: "平台授权服务不可用，未执行。请重新查看卡片。" };
+        }
+      }
       insertEvent(
         input.key,
         reply.app ?? receiver.app,
@@ -581,6 +610,7 @@ export function openTelegram(
   async function api(
     method:
       | "getUpdates"
+      | "deleteMessage"
       | "sendMessage"
       | "editMessageText"
       | "answerCallbackQuery"
@@ -661,6 +691,7 @@ export function openTelegram(
     const reactions: Array<{ chat: string; messageId: number; emoji: string }> = [];
     const typingChats = new Set<string>();
     const warnings: string[] = [];
+    const afterCommit: Array<() => Promise<void>> = [];
     transaction(db, () => {
       // 首次只记录水位。空响应意味着旧消息均已确认，允许 Telegram 在长期闲置后换序号。
       let next = 0;
@@ -670,12 +701,14 @@ export function openTelegram(
           throw new Error("更新编号无效");
         next = update.update_id + 1;
         if (cursor === undefined || update.update_id < Number(cursor)) continue;
+        const scheduled = afterCommit.length;
         try {
           transaction(db, () => {
-            if (update.message) receiveMessage(update.message, reactions, typingChats);
+            if (update.message) receiveMessage(update.message, afterCommit, reactions, typingChats);
             else if (update.callback_query) receiveCallback(update.callback_query, acks, typingChats);
           });
         } catch (error) {
+          afterCommit.length = scheduled;
           if (!db.isTransaction || isTransientDbError(error)) throw error;
           if (failedUpdates.has(update.update_id)) {
             skipUpdate(update, acks);
@@ -691,6 +724,10 @@ export function openTelegram(
       db.prepare("INSERT OR REPLACE INTO telegram_offsets VALUES(?,?)").run(bot, next);
     });
     failedUpdates.clear();
+    await Promise.all(afterCommit.map(run => run()));
+    auth.expire((id, body) => {
+      if (manager) asyncSink.enqueue({ key: "auth-expired:" + id, app: "core", chat: manager, managed: true, job: null, kind: "reply", body });
+    });
     for (const warning of warnings) warn(warning);
     for (const ack of acks) {
       if (signal.aborted) break;
@@ -1064,6 +1101,8 @@ export function openTelegram(
         `UPDATE telegram_events SET state=?,due=?,
           body=CASE WHEN ?='pending' OR (?='failed' AND track_unknown=1) THEN body ELSE '' END WHERE event=?`,
       ).run(status, Date.now() + delay * 1000, status, status, row.event);
+      if (status === "sent" && chat === manager)
+        auth.recordDeliveredCard(`telegram:${bot}:${chat}`, String(row.event), message, result.result?.message_id);
       if (result.error_code === 429) return;
     }
   }
@@ -1184,6 +1223,7 @@ export function openTelegram(
     },
     async close() {
       controller.abort();
+      auth.connect();
       await Promise.all([work, background]);
     },
   };

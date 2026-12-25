@@ -1,5 +1,5 @@
 import { createInterface } from "node:readline/promises";
-import { hasCode, newSecret, setSecret, stepOf } from "../otp.ts";
+import { hasCode, newSecret, setSecret, stepOf } from "../../../runtime/otp.ts";
 
 // 用法 just app-code。设置手机上装有风险的应用时用的动态验证码。核对过一次才保存，中途退出时原来的照旧。
 const secret = newSecret();

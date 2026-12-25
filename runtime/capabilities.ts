@@ -1,3 +1,4 @@
+import { authorizations } from "./authorization.ts";
 import type { DatabaseSync as DB } from "node:sqlite";
 import { readFileSync, lstatSync } from "node:fs";
 import { join } from "node:path";
@@ -32,6 +33,7 @@ export function capabilities(db: DB, app: App, signal: AbortSignal) {
     if (!allowed.has(name)) throw new Error(id + " 未获准使用 " + name);
   }
   return Object.freeze({
+    ...authorizations(db).scope(id, allowed, signal),
     get(key: string) {
       check("storage");
       return db.prepare("SELECT value FROM app_records WHERE app=? AND key=?").get(id, key)?.value as
@@ -48,6 +50,8 @@ export function capabilities(db: DB, app: App, signal: AbortSignal) {
     submit(kind: string, text: string) {
       check("jobs");
       if (!kinds.has(kind)) throw new Error("未登记此任务");
+      if (id === "app_builder" && kind === "install" && JSON.parse(text).approved?.length)
+        throw new Error("安装风险只能由平台授权");
       return enqueue(db, id, { kind, text });
     },
     /** 自己正在做和还在排队的任务，先提交的在前。`since` 是开始或提交的时间。 */

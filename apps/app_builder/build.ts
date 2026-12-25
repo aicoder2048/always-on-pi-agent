@@ -102,10 +102,12 @@ async function clone(from: string, to: string, modules: string, signal: AbortSig
   writeFileSync(join(to, ".git/info/exclude"), "/node_modules\n");
 }
 
-/** 把正式目录里 apps/ 下还没提交的内容带进副本。刚装上、没提交的应用也能改，patch 也只含这一次的改动。 */
-async function carry(formal: string, repo: string, signal: AbortSignal) {
+const mailAuthorizationTest = "tests/mail-authorization-host.test.ts";
+
+async function copyUncommittedBaseline(formal: string, repo: string, signal: AbortSignal) {
   const changed = lines(
-    await git(formal, signal, "--no-optional-locks", "status", "--porcelain", "-uall", "-z", "--no-renames", "--", "apps"),
+    await git(formal, signal, "--no-optional-locks", "status", "--porcelain", "-uall", "-z", "--no-renames", "--",
+      "apps", "runtime/*.ts", "channels/telegram/*.ts", "services/mail/*.ts", "tests/host-fixture.ts", mailAuthorizationTest),
   ).map((line) => line.slice(3));
   if (!changed.length) return;
   for (const path of changed) {
@@ -116,10 +118,10 @@ async function carry(formal: string, repo: string, signal: AbortSignal) {
       copyFileSync(from, join(repo, path));
     }
   }
-  await commit(repo, signal);
+  await commit(repo, signal, ".");
 }
-async function commit(repo: string, signal: AbortSignal) {
-  await git(repo, signal, "add", "-A", "apps");
+async function commit(repo: string, signal: AbortSignal, scope = "apps") {
+  await git(repo, signal, "add", "-A", "--", scope);
   await git(repo, signal, "-c", "user.name=app_builder", "-c", "user.email=app_builder@localhost", "commit", "-q", "--allow-empty", "-m", "基线");
 }
 
@@ -270,6 +272,7 @@ async function produce(
       ? (readdirSync(join(check, root), { recursive: true }) as string[]).filter((path) => path.endsWith(".test.ts")).map((path) => join(root, path))
       : [];
     if (!tests.length) throw new Error(`没有测试，请写在 apps/${id}/tests/*.test.ts`);
+    if (id === "mail") tests.push(mailAuthorizationTest);
     const table: Record<string, string[]> = {
       check: ["just", "check"],
       "verify-plugins": ["just", "verify-plugins"],
@@ -315,7 +318,7 @@ async function produce(
     const before = await formalStatus();
     await clone(formal, repo, modules, signal);
     report.base = (await git(repo, signal, "rev-parse", "HEAD")).trim();
-    await carry(formal, repo, signal);
+    await copyUncommittedBaseline(formal, repo, signal);
     allowed = granted(join(repo, listPath), id);
     installedAt = (await git(repo, signal, "rev-parse", "HEAD")).trim();
     if (kind === "change") {
