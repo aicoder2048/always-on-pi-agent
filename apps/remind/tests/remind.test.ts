@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { scopedDatabase, type AppHost, type Receiver } from "../../../runtime/app-api.ts";
@@ -100,4 +103,49 @@ test("过去、无效日期、夏令时缺失或重复时刻都不猜测", async
   assert.match(await create("2026-03-08 02:30", "跳时"), /没有/);
   assert.match(await create("2026-11-01 01:30", "回拨"), /两次/);
   assert.match(send("/remind list").text, /没有待提醒/);
+});
+
+test("非空列表首行显示待提醒总数，翻页仍显示总数，空列表照旧", async t => {
+  const { app, create, send, click } = fixture(t);
+  assert.equal(send("/remind").text, "没有待提醒的事项。");
+  await create("1分钟后", "关火");
+  assert.equal(app.command!("list"), "共 1 条待提醒\n待提醒（洛杉矶时间）\n#1 · 2025-12-31 23:56:00 · 关火");
+  await create("2分钟后", "喝水");
+  await create("3分钟后", "出门");
+  const first = send("/remind list");
+  assert.match(first.text, /^共 3 条待提醒\n/);
+  const next = first.reply_markup!.inline_keyboard.flat().find(b => b.text === "下一页")!;
+  assert.match(click(next.callback_data!).text, /^共 3 条待提醒\n待提醒（洛杉矶时间）\n#3 .*出门$/);
+});
+
+test("管理私聊导出所有页，取消或清空后再次导出覆盖桌面旧内容", async t => {
+  const { create, send, tg, input, app } = fixture(t);
+  const home = mkdtempSync(join(tmpdir(), "remind-"));
+  const previous = process.env.HOME;
+  t.after(() => {
+    if (previous === undefined) delete process.env.HOME;
+    else process.env.HOME = previous;
+    rmSync(home, { recursive: true, force: true });
+  });
+  process.env.HOME = home;
+  assert.equal(homedir(), home);
+  const desktop = join(home, "Desktop");
+  const file = join(desktop, "reminders.txt");
+  await create("3分钟后", "出门");
+  await create("1分钟后", "关火");
+  await create("2分钟后", "喝水");
+  assert.match(send("/remind export").text, /导出失败/);
+  mkdirSync(desktop);
+  assert.equal(tg.accept({ ...input, manager: false, text: "/remind export" }), undefined);
+  send("/remind export other.txt");
+  assert.equal(existsSync(file), false);
+  assert.match(send("/remind export").text, /已导出 3 条.*reminders\.txt/);
+  assert.equal(readFileSync(file, "utf8"), "共 3 条待提醒\n待提醒（洛杉矶时间）\n#2 · 2025-12-31 23:56:00 · 关火\n#3 · 2025-12-31 23:57:00 · 喝水\n#1 · 2025-12-31 23:58:00 · 出门\n");
+  send("/remind cancel 3");
+  assert.match(send("/remind export").text, /已导出 2 条/);
+  assert.equal(readFileSync(file, "utf8"), app.command!("list") + "\n");
+  t.mock.timers.tick(180_000);
+  app.poll!();
+  assert.match(send("/remind export").text, /已导出 0 条/);
+  assert.equal(readFileSync(file, "utf8"), "没有待提醒的事项。\n");
 });

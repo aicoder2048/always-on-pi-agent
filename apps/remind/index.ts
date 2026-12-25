@@ -1,3 +1,7 @@
+import { randomUUID } from "node:crypto";
+import { renameSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import type { AppHost, AppRuntime } from "../../runtime/app-api.ts";
@@ -14,6 +18,23 @@ export const jobLabels = { ring: "随手提醒" };
 
 function line(item: Reminder) {
   return `#${item.id} · ${local(item.due)} · ${item.text}`;
+}
+
+function exportList(text: string, count: number) {
+  const target = join(homedir(), "Desktop", "reminders.txt");
+  const temp = `${target}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(temp, text + "\n", { flag: "wx", mode: 0o600 });
+    renameSync(temp, target);
+    return `已导出 ${count} 条待提醒到 ~/Desktop/reminders.txt。`;
+  } catch {
+    try {
+      rmSync(temp, { force: true });
+    } catch {
+      return "导出失败，无法清理桌面上的临时文件，请检查写入权限。";
+    }
+    return "导出失败，请检查桌面文件夹是否存在、是否允许写入。";
+  }
 }
 
 export function start({ api, db }: AppHost): AppRuntime {
@@ -37,14 +58,16 @@ export function start({ api, db }: AppHost): AppRuntime {
   function manage(args: string, prefix: string, offset?: number) {
     const state = load();
     const { pending } = state;
-    if (!args || args === "list") {
+    if (!args || args === "list" || args === "export") {
+      if (args === "export") offset = undefined;
       const from = offset && offset < pending.length ? offset : 0;
       const page = offset === undefined ? pending : pending.slice(from, from + 2);
-      const text = pending.length ? "待提醒（洛杉矶时间）\n" + page.map(line).join("\n") : "没有待提醒的事项。";
+      const text = pending.length ? `共 ${pending.length} 条待提醒\n待提醒（洛杉矶时间）\n` + page.map(line).join("\n") : "没有待提醒的事项。";
+      if (args === "export") return { text: exportList(text, pending.length) };
       return { text, page, next: from + page.length < pending.length ? from + page.length : undefined };
     }
     const cancel = /^cancel\s+#?([1-9]\d*)$/.exec(args);
-    if (!cancel) return { text: `用 ${prefix} list 查看，${prefix} cancel 编号 取消。` };
+    if (!cancel) return { text: `用 ${prefix} list 查看，${prefix} export 覆盖导出到桌面，${prefix} cancel 编号 取消。` };
     const index = pending.findIndex(item => item.id === Number(cancel[1]));
     if (index < 0) return { text: `找不到待提醒的 #${cancel[1]}，可能已取消或已到点。` };
     const [removed] = pending.splice(index, 1);
@@ -98,7 +121,10 @@ export function start({ api, db }: AppHost): AppRuntime {
       app: "remind",
       actions: [{
         id: "remind.list", app: "remind", slash: "/remind", scope: "manager", risk: "read",
-        description: "查看待提醒的事项", menuCommand: { command: "remind", description: "查看或取消提醒" },
+        description: "查看待提醒的事项", menuCommand: { command: "remind", description: "查看、导出或取消提醒" },
+      }, {
+        id: "remind.export", app: "remind", slash: "/remind export", scope: "manager", risk: "write",
+        description: "导出全部待提醒，覆盖桌面的 reminders.txt", confirmOnNL: true,
       }, {
         id: "remind.cancel", app: "remind", slash: "/remind cancel", scope: "manager", risk: "write",
         description: "取消指定编号的提醒", confirmOnNL: true,
