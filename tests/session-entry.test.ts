@@ -182,7 +182,7 @@ test("仅青鸟启动时没有词表、教练配置或权限文件，隐藏 Word
   await alone.close();
 });
 
-test("青鸟只注册 4 个主命令，每个应用一个入口，打开应用和读取统计不会新建任务", async (t) => {
+test("青鸟只注册 5 个主命令，每个应用一个入口，打开应用和读取统计不会新建任务", async (t) => {
   workspace(t);
   const previous = process.env.AOA_NEWS;
   process.env.AOA_NEWS = "on";
@@ -193,7 +193,7 @@ test("青鸟只注册 4 个主命令，每个应用一个入口，打开应用�
   const ui = await boot(t);
   assert.deepEqual(
     [...ui.commands.keys()].sort(),
-    ["agent", "alwayson", "bot", "help", "news", "words"].map((name) => "aoa:" + name),
+    ["agent", "alwayson", "bot", "help", "image", "news", "words"].map((name) => "aoa:" + name),
   );
   for (const name of ["words", "news", "help", "bot", "alwayson"]) await ui.command(name);
   await ui.command("alwayson", "inbox");

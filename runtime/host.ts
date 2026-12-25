@@ -1,3 +1,5 @@
+import { imageView } from "./images.ts";
+import { localImage, terminalImages, showPicture } from "../channels/tui/images.ts";
 import { addonReceiver, connectTelegram } from "./telegram.ts";
 import { decide } from "./approvals.ts";
 import type { AppChange, AppRuntime, AppSessions, HostContext, LiveApp } from "./app-api.ts";
@@ -692,7 +694,15 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     }
   }
   pi.on("input", (event) => {
-    return { action: input(event.text) ? "handled" : "continue" };
+    if (!ready) return { action: "handled" };
+    try {
+      const { text, images } = terminalImages(event);
+      if (images.length) host.input(text, images);
+      else return { action: input(text) ? "handled" : "continue" };
+    } catch (error) {
+      ctx.ui.notify(String(error), "error");
+    }
+    return { action: "handled" };
   });
   pi.on("user_bash", (event) => {
     if (!input((event.excludeFromContext ? "!!" : "!") + event.command)) return;
@@ -705,6 +715,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     const handler = async (args: string) => {
       if (!ready) return;
       try {
+        if (name === "bot") ctx.ui.setWidget("aoa-image", undefined);
         const result = await withOriginSession(host?.selectedSessionId(), () => run(args.trim()));
         if (!ready) return;
         if (result !== undefined) show(result);
@@ -1011,7 +1022,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     const rows = menu().map(({ name, about, next }): Row => ({
       label: "/aoa:" + name,
       text: about,
-      detail: next.join(" · "),
+      detail: name === "image" ? "add · " + next.join(" · ") : next.join(" · "),
       tone: "brand",
     }));
     rows.splice(-1, 0, ...apps); // help 放在最后
@@ -1056,6 +1067,25 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     },
     "alwayson memory": { run: memory, complete: completeMemory },
     "alwayson permission": { run: permissions },
+    image: {
+      run(args) {
+        ctx.ui.setWidget("aoa-image", undefined);
+        if (args === "hide") return;
+        const add = /^add\s+(?:"([^"]+)"|'([^']+)'|([^"'\s]+))(?:\s+([\s\S]+))?$/.exec(args);
+        if (add) {
+          host.input(add[4] ?? "", [localImage(add[1] ?? add[2] ?? add[3])]);
+          return;
+        }
+        const save = /^save(?:\s|$)/.test(args);
+        const view = imageView(db, host.selectedSessionId(), save ? "show" + args.slice(4) : args, "/aoa:");
+        if (view.photo) {
+          const hint = showPicture(ctx, view.photo, save);
+          return hint ? view.text + " · " + hint : view.text;
+        }
+        return args ? view.text : view.text + '\n/aoa:image add "图片路径" [问题] · 也可按 Ctrl+V 粘贴图片。';
+      },
+      complete: prefix => complete(["add ", "list", "show", "save", "hide"], prefix),
+    },
     agent: { run: (args) => agents(args), complete: completeAgents },
     help: {
       run: (args) => (args === "version" ? versionText() : args && args !== "menu" ? usageOf("help", "/aoa:") : helpCard()),
@@ -1170,6 +1200,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     const full = `${path} ${args}`.trim();
     if (/^bot\s+thread\b/i.test(full)) return "请在本机终端查看。";
     if (full === "bot") return displayText(botCard(remote.chat ? "发 /bot thread 查看" : "远程对话未开启"));
+    if (path === "image") return "请使用 /image list 或 /image show。";
     if (path === "agent") return displayText(agents(args, ""));
     const result = sections[path] ? runSection(path, args) : runGroup(path, args);
     if (result === undefined || result instanceof Promise) return "请在本机终端查看。";

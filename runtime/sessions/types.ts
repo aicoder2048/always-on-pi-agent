@@ -1,4 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
+export type Picture = { type: "image"; data: string; mimeType: "image/jpeg" | "image/png" };
+export const maxImages = 4;
+export const unsupported = "当前模型不支持图片，请更换支持图片的模型再发送。";
 export type EventSource = "user" | "remote" | "job" | "timer" | "system";
 export type WakeOutcome = "running" | "completed" | "failed" | "interrupted" | "stopped";
 export type WakeRecord = {
@@ -25,6 +28,7 @@ export type History = {
 };
 export type Run = Attempt & {
   root: string;
+  images?: Picture[];
   file?: FileRef;
   reserve(file: FileRef): void;
   context: Message[];

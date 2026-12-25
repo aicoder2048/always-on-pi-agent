@@ -1001,3 +1001,25 @@ test("等待重试时关闭，之后不再领取", async (t) => {
   await setImmediate();
   assert.equal(state.tries, 1);
 });
+
+test("带图输入重启后仍有原附件，同键不能调换图片，前后纯文字仍可各自合并", async (t) => {
+  const { sm, open, runs } = fixture(t);
+  const id = sm.ensure("topic:1", "甲");
+  const image = { type: "image" as const, data: "Bwk=", mimeType: "image/png" as const };
+  sm.accept(input(id, "一"));
+  sm.accept(input(id, "二"));
+  const message = { ...input(id, "看图"), images: [image] };
+  const event = sm.accept(message);
+  assert.equal(sm.accept(message), event);
+  assert.throws(() => sm.accept({ ...message, images: [{ ...image, data: "CA==" }] }));
+  sm.accept(input(id, "四"));
+  sm.accept(input(id, "五"));
+  await sm.close();
+  assert.equal(runs.length, 0);
+  const restarted = open();
+  await setImmediate();
+  assert.deepEqual(runs.map(({ text, images }) => [text, images?.map(i => i.data)]), [
+    ["一\n二", undefined], ["看图", ["Bwk="]], ["四\n五", undefined],
+  ]);
+  await restarted.close();
+});

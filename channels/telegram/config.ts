@@ -1,3 +1,4 @@
+import { imageSource, type TelegramFile } from "./images.ts";
 import childProcess from "node:child_process";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
@@ -52,7 +53,7 @@ export function credential(id?: string) {
   } else token = process.env.TELEGRAM_BOT_TOKEN;
   const bot = token && /^([1-9]\d*):[\w-]+$/.exec(token)?.[1];
   if (!bot || (id && bot !== id)) throw new Error("Telegram Token 缺失、无效或与机器人编号不符。");
-  return { bot, token };
+  return { bot, token: token! };
 }
 
 const positive = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
@@ -61,7 +62,10 @@ const privateMessage = Type.Object({
   reply_to_message: Type.Optional(Type.Object({ message_id: positive })),
   chat: Type.Object({ id: positive, type: Type.Literal("private") }),
   from: Type.Object({ id: positive, is_bot: Type.Literal(false) }),
-  text: Type.String({ maxLength: 4096 }),
+  text: Type.Optional(Type.String({ maxLength: 4096 })),
+  caption: Type.Optional(Type.String({ maxLength: 1024 })),
+  photo: Type.Optional(Type.Unknown()),
+  document: Type.Optional(Type.Unknown()),
 });
 
 export type Incoming = {
@@ -72,6 +76,7 @@ export type Incoming = {
   text: string;
   messageId?: number;
   replyTo?: number;
+  image?: TelegramFile | null;
 };
 
 export function authenticate(
@@ -89,14 +94,18 @@ export function authenticate(
   )
     return;
   const chat = String(message.chat.id);
-  if (!config.chatIds.includes(chat) || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(message.text)) return;
+  const media = "photo" in message || "document" in message;
+  if (media && (chat !== manager || message.text !== undefined)) return;
+  const text = media ? message.caption ?? "" : message.text;
+  if (text === undefined || !config.chatIds.includes(chat) || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text)) return;
   const binding = `telegram:${bot}:${chat}`;
   return {
     chat,
     binding,
     key: `${binding}:${message.message_id}`,
     manager: manager === chat,
-    text: message.text.trim(),
+    text: text.trim(),
+    ...(media && { image: imageSource(message) }),
     messageId: message.message_id,
     ...(message.reply_to_message && { replyTo: message.reply_to_message.message_id }),
   };

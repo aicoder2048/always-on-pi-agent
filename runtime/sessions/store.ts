@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { maxImages, type Picture } from "./types.ts";
 import type { DatabaseSync } from "node:sqlite";
 import type {
   Attempt,
@@ -20,7 +21,7 @@ type Session = {
   last_seen_event_id: number;
   stop_notice: number;
 };
-export type Input = { id: number; key: string; kind: "input" | "context"; text: string; source?: EventSource };
+export type Input = { id: number; key: string; kind: "input" | "context"; text: string; source?: EventSource; images?: Picture[] };
 
 export function openStore(db: DatabaseSync) {
   function atomic<T>(body: () => T): T {
@@ -115,6 +116,12 @@ export function openStore(db: DatabaseSync) {
     }
     db.exec("CREATE INDEX IF NOT EXISTS sm_source ON sm_events(source,created_at)");
     db.exec(`
+      CREATE TABLE IF NOT EXISTS sm_images(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id INTEGER NOT NULL REFERENCES sm_events(id) ON DELETE CASCADE,
+        mime TEXT NOT NULL, data BLOB NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS sm_images_event ON sm_images(event_id);
       CREATE TABLE IF NOT EXISTS sm_wakes(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         run_id TEXT UNIQUE NOT NULL,
@@ -278,11 +285,13 @@ export function openStore(db: DatabaseSync) {
     const queued = db.prepare("SELECT count(*) AS n FROM sm_events WHERE status='queued'").get()!;
     return { selectedId: selectedId ? Number(selectedId) : undefined, sessions, queued: Number(queued.n) };
   }
-  function accept({ id, key, kind, text, source }: Input) {
+  function accept({ id, key, kind, text, source, images = [] }: Input) {
     const src: EventSource = source ?? "user";
-    const digest = createHash("sha256")
-      .update(JSON.stringify(src === "user" ? [id, kind, text] : [id, kind, text, src]))
-      .digest("hex");
+    if (images.length > maxImages || (images.length && (kind !== "input" || !["user", "remote"].includes(src))))
+      throw new Error("单次聊天最多附 4 张图片。");
+    const hash = createHash("sha256").update(JSON.stringify(src === "user" ? [id, kind, text] : [id, kind, text, src]));
+    for (const image of images) hash.update(image.mimeType + ":" + image.data);
+    const digest = hash.digest("hex");
     const found = db.prepare("SELECT id,digest FROM sm_events WHERE source_key=?").get(key);
     if (found) {
       if (found.digest !== digest) throw new Error("相同事件键不能用于不同内容。");
@@ -298,6 +307,9 @@ export function openStore(db: DatabaseSync) {
     `,
       )
       .run(id, key, kind, text, digest, kind === "input" ? "queued" : "pending", Date.now(), src);
+    for (const image of images)
+      db.prepare("INSERT INTO sm_images(event_id,mime,data) VALUES(?,?,?)")
+        .run(result.lastInsertRowid, image.mimeType, Buffer.from(image.data, "base64"));
     touch(id);
     return Number(result.lastInsertRowid);
   }
@@ -350,15 +362,19 @@ export function openStore(db: DatabaseSync) {
         | { id: number; sessionId: number; text: string; source: string }
         | undefined;
       if (!head) return undefined;
+      const images = db.prepare("SELECT mime,data FROM sm_images WHERE event_id=? ORDER BY id").all(head.id)
+        .map((row): Picture => ({ type: "image", mimeType: row.mime as Picture["mimeType"], data: Buffer.from(row.data as Uint8Array).toString("base64") }));
+      // Pi 将所有图片附在同一条用户消息后面。有图片的输入单独运行，避免错配前后的提问。
       const barrierRow = db
         .prepare(
           `
         SELECT min(id) AS id FROM sm_events
-        WHERE session_id=? AND kind='context' AND status='pending' AND id>?
+        WHERE session_id=? AND id>? AND ((kind='context' AND status='pending')
+          OR EXISTS(SELECT 1 FROM sm_images WHERE event_id=sm_events.id))
       `,
         )
         .get(head.sessionId, head.id) as { id: number | null } | undefined;
-      const barrier = barrierRow?.id ?? Number.MAX_SAFE_INTEGER;
+      const barrier = images.length ? head.id + 1 : barrierRow?.id ?? Number.MAX_SAFE_INTEGER;
       const rows = db
         .prepare(
           `
@@ -403,6 +419,7 @@ export function openStore(db: DatabaseSync) {
         text,
         eventIds,
         messages,
+        images: images.length ? images : undefined,
       };
     });
   }

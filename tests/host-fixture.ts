@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import type { TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import type { ImageContent } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import * as entry from "../extensions/main.ts";
 
@@ -97,7 +98,8 @@ export function workspace(
   writeFileSync(join(dir, "pi"), `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o700 });
   process.chdir(dir);
   mkdirSync("agent");
-  const { baseUrl, api, provider, ...spec } = model;
+  const selectedModel = { ...model, input: [...model.input] };
+  const { baseUrl, api, provider, ...spec } = selectedModel;
   writeFileSync(
     "agent/models.json",
     JSON.stringify({ providers: { [provider]: { baseUrl, api, apiKey: "stub", models: [spec] } } }),
@@ -222,7 +224,7 @@ export function workspace(
       {
         mode: "tui",
         isIdle: () => true,
-        model,
+        model: selectedModel,
         modelRegistry: {
           getAvailable: () => [model],
           streamSimple(_: unknown, context: { messages: { content: unknown }[] }) {
@@ -252,7 +254,7 @@ export function workspace(
       close,
       commands,
       complete: (name: string, prefix: string) => commands.get("aoa:" + name)!.getArgumentCompletions?.(prefix) ?? null,
-      input: (text: string) => hooks.get("input")!({ text }),
+      input: (text: string, images?: ImageContent[]) => hooks.get("input")!({ text, images, source: "interactive" }),
       /** 运行命令，返回它新显示的内容。 */
       async command(name: string, args = "") {
         const from = log.length;
@@ -285,6 +287,7 @@ export function workspace(
   }
   return {
     boot,
+    model: selectedModel,
     log,
     notices,
     editor,

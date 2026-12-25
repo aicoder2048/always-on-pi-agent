@@ -1,5 +1,5 @@
 import { openStore, unavailable, type Input } from "./store.ts";
-import type { Attempt, FileRef, History, Notice, Options, Preview, Runtime, Snapshot } from "./types.ts";
+import type { Attempt, FileRef, History, Notice, Options, Preview, Run, Runtime, Snapshot } from "./types.ts";
 
 export * from "./types.ts";
 
@@ -102,11 +102,10 @@ export function openSessionManager({ db, root, runtime }: Options) {
 
   async function execute(
     attempt: Attempt,
-    text: string,
-    eventIds?: number[],
-    messages?: { eventId: number; text: string; source?: string }[],
+    input: Pick<Run, "text" | "eventIds" | "messages" | "images">,
   ) {
     const { sessionId, eventId } = attempt;
+    const { text, eventIds } = input;
     const controller = new AbortController();
     const { signal } = controller;
     const runState = { attempt, controller, userCancelled: false };
@@ -123,9 +122,7 @@ export function openSessionManager({ db, root, runtime }: Options) {
       signal.throwIfAborted();
       await runtime.run({
         ...attempt,
-        text,
-        eventIds,
-        messages,
+        ...input,
         ...(stoppedNotice ? { stoppedNotice: true } : {}),
         context,
         file,
@@ -165,8 +162,8 @@ export function openSessionManager({ db, root, runtime }: Options) {
       const next = store.atomic(store.claim);
       retryMs = 0;
       if (!next) return;
-      const { text, eventIds, messages, ...attempt } = next;
-      await execute(attempt, text, eventIds, messages);
+      const { text, eventIds, messages, images, ...attempt } = next;
+      await execute(attempt, { text, eventIds, messages, images });
     }
   }
 

@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { parseTelegram } from "../channels/telegram/config.ts";
 import {
   openTelegram,
+  telegramPhoto,
   type AcceptReply,
   type NLRule,
   type OpenTelegramOptions,
@@ -228,6 +230,7 @@ function buildCoreActions(): readonly TelegramActionSpec[] {
     const top = groups.find(({ name }) => name === path);
     return {
       id: "core." + path.split(" ").at(-1),
+      ...(path === "image" && { typed: true }),
       app: "core",
       slash: "/" + path,
       ...(top && { menuCommand: { command: top.name, description: top.about } }),
@@ -325,6 +328,8 @@ function buildCoreHostReceiver(
     else if (r.help) extraHelpLines.push(r.help);
   }
 
+  const imageDigest = (data: string) => createHash("sha256").update(data).digest("hex");
+
   function respond(body: string, job: number | null = null): AcceptReply {
     return { app: "core", managed: true, kind: "reply", body, job };
   }
@@ -398,6 +403,14 @@ function buildCoreHostReceiver(
     const path = registry.get(actionId)!.slash.slice(1);
     // 自然语言分类可能带出多余的词，只有明确输入的命令或按钮确认才核对并透传参数。
     const args = source === "slash" || source === "confirm" ? given : "";
+    if (path === "image") {
+      if (!input.manager || source !== "slash") return respond("请直接输入 /image 命令。");
+      if (!chat?.images) return respond("远程图片对话未开启。");
+      const view = chat.images(input.binding, args);
+      if (!view.photo) return respond(view.text);
+      const body = JSON.stringify({ ref: view.ref, digest: imageDigest(view.photo.data) });
+      return { ...respond(body), kind: "photo" };
+    }
     const command = hostCommands.find((item) => item.path === path);
     if (args && !command?.remote?.test(args))
       return respond(`无法执行「/${path} ${args.slice(0, 80)}」。${usageOf(path, "/")}`);
@@ -445,12 +458,21 @@ function buildCoreHostReceiver(
   const receiver: Receiver = {
     app: "core",
     accept: router.accept,
+    acceptImage: router.acceptImage,
     acceptCallback: router.acceptCallback,
     processAsync: router.processAsync,
     finished: (event) => !!chat?.finished(event),
     scheduled: (binding) => (chat && options.remote?.wakes?.(binding)) || [],
     message({ kind, body, job, binding, resend }) {
       if (kind === "rich") return decodeRichMessage(body);
+      if (kind === "photo") {
+        if (!binding || !chat?.images) return false;
+        const { ref, digest } = JSON.parse(body);
+        const view = chat.images(binding, "show " + ref);
+        if (!view.photo || imageDigest(view.photo.data) !== digest)
+          return { text: "图片已变更或不在当前话题，请重新选择图片。" };
+        return { text: view.text, [telegramPhoto]: view.photo };
+      }
       if (kind === "reply") return job !== null && !chat ? false : { text: body };
       if (!chat || kind !== "done" || job === null) return false;
       const text = chat.result(job);

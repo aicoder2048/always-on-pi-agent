@@ -24,6 +24,7 @@ export const groups = [
   { name: "bot", about: `本体 · ${agentName}是谁` },
   { name: "alwayson", about: "常驻 · 心跳与五大机制" },
   { name: "agent", about: "智能体 · 四大基石" },
+  { name: "image", about: "发送和查看图片" },
   { name: "help", about: "命令列表与版本" },
 ] as const;
 
@@ -77,6 +78,7 @@ export const hostCommands: readonly HostCommand[] = [
     // 最近调用含本机聊天原文。planner 和 classifier 只有这一种内容。
     local: /^(?:last|log|planner|classifier)(?:\s|$)|\slast$/i,
   },
+  { path: "image", about: "发送和查看图片", usage: ["list", "show [编号或共享文件名]", 'add "路径" [问题]', "save [编号或共享文件名]", "hide"] },
   { path: "help", about: "命令列表与版本", usage: ["menu", "version"], remote: /^(?:menu|version)$/i },
 ];
 
@@ -104,7 +106,7 @@ export const menu = () =>
   groups.map(({ name, about }) => ({
     name,
     about,
-    next: name === "agent" ? ["main", "last", "log"] : name === "help" ? ["menu", "version"] : children(name).map((item) => item.name),
+    next: name === "image" ? ["list", "show"] : name === "agent" ? ["main", "last", "log"] : name === "help" ? ["menu", "version"] : children(name).map((item) => item.name),
   }));
 
 export function versionText() {

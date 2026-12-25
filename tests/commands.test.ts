@@ -200,7 +200,7 @@ test("旧命令名全部去掉，写错的命令会说明，粘贴终端写法�
   const c = await both(t);
   assert.deepEqual(
     [...c.h.commands.keys()].sort(),
-    ["agent", "alwayson", "bot", "help", "news", "words"].map((name) => "aoa:" + name),
+    ["agent", "alwayson", "bot", "help", "image", "news", "words"].map((name) => "aoa:" + name),
   );
   for (const old of ["identity", "goals", "status", "inbox", "outbox", "approvals", "apps", "timers", "timer list", "interest list", "reports", "quiz"])
     assert.match(await c.remote("/" + old), /不认识/, old);

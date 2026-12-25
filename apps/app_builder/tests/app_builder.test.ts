@@ -210,12 +210,14 @@ test("worker 拿到系统提示词和技能，写不到正式目录和 .git，�
 });
 
 test("生成器校验使用本机未提交的平台接口，安装补丁只含应用改动", async t => {
-  const path = "runtime/test-contract.ts";
-  writeFileSync(path, "export type Pending = true;\n");
-  t.after(() => rmSync(join(formal, path), { force: true }));
-  await build(request(`if (!fs.existsSync("${path}")) throw Error("缺少平台接口"); app();`), never);
+  const paths = ["runtime/test-contract.ts", "runtime/sessions/test-contract.ts", "channels/tui/test-contract.ts"];
+  for (const path of paths) {
+    writeFileSync(path, "export type Pending = true;\n");
+    t.after(() => rmSync(join(formal, path), { force: true }));
+  }
+  await build(request(`for (const path of ${JSON.stringify(paths)}) if (!fs.existsSync(path)) throw Error("缺少平台接口 " + path); app();`), never);
   const { dir, report } = latest();
-  assert.ok(existsSync(join(dir, "check", path)));
+  for (const path of paths) assert.ok(existsSync(join(dir, "check", path)), path);
   assert.ok(report.files.every(file => file.startsWith("apps/")));
 });
 

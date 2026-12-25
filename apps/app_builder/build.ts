@@ -107,7 +107,7 @@ const mailAuthorizationTest = "tests/mail-authorization-host.test.ts";
 async function copyUncommittedBaseline(formal: string, repo: string, signal: AbortSignal) {
   const changed = lines(
     await git(formal, signal, "--no-optional-locks", "status", "--porcelain", "-uall", "-z", "--no-renames", "--",
-      "apps", "runtime/*.ts", "channels/telegram/*.ts", "services/mail/*.ts", "tests/host-fixture.ts", mailAuthorizationTest),
+      "apps", "runtime/*.ts", "channels/telegram/*.ts", "channels/tui/*.ts", "services/mail/*.ts", "tests/host-fixture.ts", mailAuthorizationTest),
   ).map((line) => line.slice(3));
   if (!changed.length) return;
   for (const path of changed) {

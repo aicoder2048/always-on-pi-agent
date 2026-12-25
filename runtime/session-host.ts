@@ -1,3 +1,4 @@
+import { imageNotice, imageQuestion, imageView, unsupported, type Picture } from "./images.ts";
 import { migrateSessionInputs } from "./migrate.ts";
 import { usageOf } from "./commands.ts";
 import { taskNumber } from "./inbox.ts";
@@ -38,6 +39,7 @@ import {
 import {
   activeRemoteRoutes,
   claimPauseNotice,
+  getRoute,
   installRoutes,
   isRemoteSessionOwnedBy,
   listRemoteSessions,
@@ -237,9 +239,9 @@ export async function openSessionHost(opts: HostOptions) {
           request,
         );
       },
-      configure(attempt) {
+      configure(attempt, hasImages) {
         if (!ctx.model) throw new Error(`请先设置${agentName}模型。`);
-        const { apps, tools } = equip(attempt);
+        const { apps, tools } = hasImages ? { apps: [], tools: [] } : equip(attempt);
         return {
           model: ctx.model,
           thinkingLevel: pi.getThinkingLevel(),
@@ -342,18 +344,27 @@ export async function openSessionHost(opts: HostOptions) {
       });
     });
   }
+  function submit(binding: string, key: string, text: string, images?: Picture[]) {
+    return transaction(db, () => {
+      const sourceKey = "remote:" + key;
+      const existing = db
+        .prepare("SELECT session_id FROM sm_events WHERE source_key=?")
+        .get(sourceKey);
+      const id = existing
+        ? Number(existing.session_id)
+        : resolveRemoteSession(sm, db, binding, { idleMs: remoteIdleMs, now: now() });
+      return sm.accept({ id, key: sourceKey, kind: "input", text, source: "remote", images });
+    });
+  }
   const remote = {
-    submit(binding: string, key: string, text: string) {
-      return transaction(db, () => {
-        const sourceKey = "remote:" + key;
-        const existing = db
-          .prepare("SELECT session_id FROM sm_events WHERE source_key=?")
-          .get(sourceKey);
-        const id = existing
-          ? Number(existing.session_id)
-          : resolveRemoteSession(sm, db, binding, { idleMs: remoteIdleMs, now: now() });
-        return sm.accept({ id, key: sourceKey, kind: "input", text, source: "remote" });
-      });
+    submit,
+    submitImage(binding: string, key: string, caption: string, image: Picture) {
+      return submit(binding, key, imageQuestion(caption, 1), [image]);
+    },
+    images(binding: string, args: string) {
+      const id = getRoute(db, "remote:" + binding)?.sessionId;
+      if (id && !isRemoteSessionOwnedBy(db, binding, id)) return { text: "当前话题不可用。" };
+      return imageView(db, id, args, "/");
     },
     newTopic(binding: string, title?: string) {
       return transaction(db, () =>
@@ -459,6 +470,9 @@ export async function openSessionHost(opts: HostOptions) {
           return "无法读取回复，请在本机检查会话 #" + id + "。";
         }
       }
+      if (row.status === "failed" && db.prepare("SELECT 1 FROM sm_images WHERE event_id=?").get(event))
+        return db.prepare("SELECT 1 FROM sm_events WHERE id=? AND error=?").get(event, "Error: " + unsupported)
+          ? unsupported : "模型未能处理图片，请检查模型和图片大小后重试。";
       return "本次对话未完成，请在本机检查会话 #" + id + "。";
     },
   };
@@ -495,9 +509,10 @@ export async function openSessionHost(opts: HostOptions) {
     const { running, queued } = sm.snapshot();
     return { busy: !!(running || queued || target || opts.busy()) };
   }
-  function input(text: string) {
+  function input(text: string, images?: Picture[]) {
     if (closed) throw new Error("会话已关闭。");
     // Pi 已先执行注册的命令。剩下的斜杠输入不能交给宿主模型。
+    if (images?.length) text = imageQuestion(text, images.length);
     if (text.trimStart().startsWith("/")) {
       ctx.ui.notify("未识别的命令，请用 /aoa:bot thread 查看会话。", "warning");
       return true;
@@ -508,11 +523,12 @@ export async function openSessionHost(opts: HostOptions) {
       const id = target ?? before ?? sm.ensure(`topic:${randomUUID()}`, "聊天");
       activeId = id;
       if (before !== id) sm.select(id);
-      sm.accept({ id, key: `input:${randomUUID()}`, kind: "input", text });
+      sm.accept({ id, key: `input:${randomUUID()}`, kind: "input", text, images });
     });
     try {
       if (selected() !== before) divider();
       show(card("你", text));
+      if (images?.length) ctx.ui.notify(imageNotice, "info");
       if (activeId !== undefined) {
         const interrupted = sm.snapshot().sessions.find((s) => s.id === activeId)?.interrupted;
         if (interrupted) {

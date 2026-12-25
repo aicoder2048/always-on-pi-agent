@@ -1,3 +1,4 @@
+import type { ImageView, Picture } from "./images.ts";
 import { looksLikeCode } from "./authorization.ts";
 import type { DatabaseSync as DB } from "node:sqlite";
 import type { Incoming, IncomingCallback } from "../channels/telegram/config.ts";
@@ -149,6 +150,8 @@ export type RemoteSwitchResult =
 
 export type RemoteChatBridge = {
   submit(binding: string, key: string, text: string): number;
+  submitImage?(binding: string, key: string, caption: string, image: Picture): number;
+  images?(binding: string, args: string): ImageView;
   finished(event: number): boolean;
   result(event: number): string | undefined;
   newTopic?(binding: string, title?: string): number;
@@ -424,25 +427,25 @@ export function createTelegramRouter(options: RouterOptions) {
         chat: input.chat,
         source,
         actionId: action.id,
-        canonicalText: canonicalSlash,
+        canonicalText: action.id === "core.image" ? "/image" : canonicalSlash,
         now: now(),
       });
     }
     return reply;
   }
 
-  function submitChat(input: { chat: string; binding: string; key: string; manager: boolean }, text: string): AcceptReply | undefined {
+  function submitChat(input: { chat: string; binding: string; key: string; manager: boolean }, text: string, image?: Picture): AcceptReply | undefined {
     if (!chat || !input.manager) return undefined;
     const bot = parseBotFromBinding(input.binding);
     try {
-      const event = chat.submit(input.binding, input.key, text);
+      const event = image ? chat.submitImage!(input.binding, input.key, text, image) : chat.submit(input.binding, input.key, text);
       recordAudit(db, {
         eventKey: input.key,
         bot,
         chat: input.chat,
         source: "chat",
         actionId: "core.chat",
-        canonicalText: text,
+        canonicalText: image ? "[图片]" : text,
         now: now(),
       });
       const paused = chat.pausedNotice?.(input.binding, event);
@@ -1233,6 +1236,10 @@ export function createTelegramRouter(options: RouterOptions) {
   return {
     accept,
     acceptCallback,
+    acceptImage: chat?.submitImage && ((input: Incoming, image: Picture) => {
+      if (!flushToChat(input.binding)) return say("前一条消息还没有处理完，请稍后重发图片。");
+      return submitChat(input, input.text, image);
+    }),
     flushToChat,
     processAsync,
   };

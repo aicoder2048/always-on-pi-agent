@@ -349,7 +349,7 @@ for (const wordsOn of [false, true])
       // BotCommand menu strictly matches enabled apps
       assert.equal(menus.length, 1);
       const cmdNames = menus[0].commands.map((c) => c.command);
-      assert.deepEqual(cmdNames.filter((name) => !["words", "news"].includes(name)).sort(), ["agent", "alwayson", "bot", "help"]);
+      assert.deepEqual(cmdNames.filter((name) => !["words", "news"].includes(name)).sort(), ["agent", "alwayson", "bot", "help", "image"]);
       assert.equal(cmdNames.includes("words"), wordsOn);
       assert.equal(cmdNames.includes("news"), newsOn);
       // /help strictly reflects active apps only

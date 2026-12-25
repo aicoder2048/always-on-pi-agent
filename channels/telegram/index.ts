@@ -1,4 +1,6 @@
-import { authorizations, type AuthorizationTicket } from "../../runtime/authorization.ts";
+import { downloadPicture, photoForm } from "./images.ts";
+import { imageError, maxImages, type Picture } from "../../runtime/images.ts";
+import { looksLikeCode, authorizations, type AuthorizationTicket } from "../../runtime/authorization.ts";
 import type { DatabaseSync as DB } from "node:sqlite";
 import { isTransientDbError, transaction } from "../../runtime/db.ts";
 import {
@@ -21,7 +23,9 @@ export type TelegramInlineButton = {
   callback_data?: string;
 };
 
+export const telegramPhoto = Symbol("telegramPhoto");
 export type TelegramMessagePayload = {
+  [telegramPhoto]?: Picture;
   text: string;
   entities?: unknown[];
   reply_markup?: { inline_keyboard: TelegramInlineButton[][] };
@@ -223,6 +227,7 @@ export type Receiver = {
   actions?: readonly TelegramActionSpec[];
   origin?(): string | undefined;
   accept(input: Incoming): AcceptReply | undefined;
+  acceptImage?(input: Incoming, image: Picture): AcceptReply | undefined;
   acceptCallback?(input: IncomingCallback): AcceptReply | undefined;
   processAsync?(signal: AbortSignal, sink: AsyncSink): Promise<void>;
   finished(job: number): boolean;
@@ -415,12 +420,27 @@ export function openTelegram(
 
   function receiveMessage(
     message: unknown,
+    pictures: Map<string, Picture | undefined>,
     afterCommit: Array<() => Promise<void>>,
     reactions: Array<{ chat: string; messageId: number; emoji: string }>,
     typingChats: Set<string>,
   ) {
     const input = authenticate(config, bot, manager, message);
     if (!input || db.prepare("SELECT 1 FROM telegram_events WHERE event=?").get(input.key)) return;
+    if (input.image !== undefined) {
+      if (!input.manager) return;
+      const accept = routes.get("core")?.acceptImage;
+      const image = pictures.get(input.key);
+      const reply = image && accept?.(input, image);
+      const failure = input.replyTo || looksLikeCode(input.text)
+        ? "请单独发送图片，图注中不要包含验证码。"
+        : !accept ? "远程图片对话未开启。" : "未收到图片，请重新发送。" + imageError;
+      insertEvent(input.key, noticeApp, input.chat, true, reply?.job ?? null, reply?.kind ?? "reply", reply?.body ?? failure);
+      if (reply?.react && input.messageId)
+        reactions.push({ chat: input.chat, messageId: input.messageId, emoji: reply.react });
+      if (reply?.typing) typingChats.add(input.chat);
+      return;
+    }
     let sensitive: AcceptReply | undefined;
     try {
       sensitive = auth.answer(input, run => afterCommit.push(async () => {
@@ -611,6 +631,8 @@ export function openTelegram(
     method:
       | "getUpdates"
       | "deleteMessage"
+      | "sendPhoto"
+      | "sendDocument"
       | "sendMessage"
       | "editMessageText"
       | "answerCallbackQuery"
@@ -622,8 +644,10 @@ export function openTelegram(
     const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: "POST",
       redirect: "error",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      ...(body instanceof FormData ? { body } : {
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
       signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
     });
     let data: unknown;
@@ -679,6 +703,33 @@ export function openTelegram(
     },
   };
 
+  async function prepareUpdateBatch(
+    updates: { update_id: number; message?: unknown; callback_query?: unknown }[],
+    cursor: number | undefined,
+  ) {
+    const pictures = new Map<string, Picture | undefined>();
+    if (cursor !== undefined && manager && routes.get("core")?.acceptImage) {
+      const downloads: Promise<void>[] = [];
+      for (const [i, update] of updates.entries()) {
+        if (!Number.isSafeInteger(update.update_id) || update.update_id < Number(cursor) || !update.message) continue;
+        const input = authenticate(config, bot, manager, update.message);
+        if (!input?.manager || !input.image || input.replyTo || looksLikeCode(input.text) ||
+            pictures.has(input.key) || db.prepare("SELECT 1 FROM telegram_events WHERE event=?").get(input.key)) continue;
+        if (downloads.length === maxImages) {
+          updates = updates.slice(0, i);
+          break;
+        }
+        pictures.set(input.key, undefined);
+        downloads.push(downloadPicture(token, input.image, signal)
+          .then(image => { pictures.set(input.key, image); })
+          .catch(() => {}));
+      }
+      await Promise.all(downloads);
+      signal.throwIfAborted();
+    }
+    return { updates, pictures };
+  }
+
   async function receive() {
     const cursor = db.prepare("SELECT cursor FROM telegram_offsets WHERE bot=?").get(bot)?.cursor;
     const hasCallbacks = [...routes.values()].some((r) => !!r.acceptCallback);
@@ -687,6 +738,7 @@ export function openTelegram(
       allowed_updates: hasCallbacks ? ["message", "callback_query"] : ["message"],
     });
     if (data.ok !== true || !Array.isArray(data.result)) throw new Error("轮询失败");
+    const { updates, pictures } = await prepareUpdateBatch(data.result, cursor === undefined ? undefined : Number(cursor));
     const acks: Array<{ id: string; text?: string }> = [];
     const reactions: Array<{ chat: string; messageId: number; emoji: string }> = [];
     const typingChats = new Set<string>();
@@ -696,7 +748,7 @@ export function openTelegram(
       // 首次只记录水位。空响应意味着旧消息均已确认，允许 Telegram 在长期闲置后换序号。
       let next = 0;
       let retry = false;
-      for (const update of data.result) {
+      for (const update of updates) {
         if (!Number.isSafeInteger(update.update_id) || update.update_id < next)
           throw new Error("更新编号无效");
         next = update.update_id + 1;
@@ -704,7 +756,7 @@ export function openTelegram(
         const scheduled = afterCommit.length;
         try {
           transaction(db, () => {
-            if (update.message) receiveMessage(update.message, afterCommit, reactions, typingChats);
+            if (update.message) receiveMessage(update.message, pictures, afterCommit, reactions, typingChats);
             else if (update.callback_query) receiveCallback(update.callback_query, acks, typingChats);
           });
         } catch (error) {
@@ -1032,7 +1084,12 @@ export function openTelegram(
           ? Number(row.edit_message_id)
           : undefined;
       try {
-        if (editMessageId !== undefined) {
+        const photo = message[telegramPhoto];
+        if (photo && chat === manager && row.app === "core") {
+          const upload = photoForm(chat, message.text, Buffer.from(photo.data, "base64"));
+          result = await api(upload.has("photo") ? "sendPhoto" : "sendDocument", upload);
+          if (result.ok !== true && result.ok !== false) throw new BadResponseError();
+        } else if (editMessageId !== undefined) {
           result = await api("editMessageText", {
             ...message,
             chat_id: chat,

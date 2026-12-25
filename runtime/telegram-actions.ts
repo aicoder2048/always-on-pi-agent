@@ -406,6 +406,7 @@ export class TelegramActionRegistry {
       if (firstExample) nlExamples.push(`「${firstExample}」`);
     }
     lines.push(`💬 可直接用自然语言：${nlExamples.slice(0, 4).join("、")}`);
+    if (options.hasChat) lines.push("图片会发给模型，保存在本机会话中。请先遮挡敏感信息。");
     if (options.hasChat) lines.push("直接发文字与我聊天（独立远程会话，仅开放只读记忆和授权工具；可用 /bot new [标题] 开新话题）。");
     lines.push("🔒 审批、授权、修改目标与长期记忆、切换历史话题，请在本机做。");
 

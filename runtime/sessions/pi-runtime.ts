@@ -15,6 +15,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type { Attempt, FileRef, History, Reply, Run, Runtime } from "./types.ts";
 
+import { unsupported } from "./types.ts";
 import type { Call, Request } from "../calls.ts";
 
 export type PiOptions = {
@@ -22,7 +23,7 @@ export type PiOptions = {
   now?: () => number;
   cwd: string;
   modelRuntime?: ModelRuntime;
-  configure(attempt: Attempt): {
+  configure(attempt: Attempt, hasImages: boolean): {
     model: Model<Api>;
     thinkingLevel: ThinkingLevel;
     systemPrompt: string;
@@ -200,7 +201,8 @@ export function createPiRuntime(options: PiOptions): Runtime {
     const { sessionId, eventId, runId, signal } = req;
     const attempt = { sessionId, eventId, runId };
     signal.throwIfAborted();
-    const { model, thinkingLevel, systemPrompt, tools } = options.configure(attempt);
+    const { model, thinkingLevel, systemPrompt, tools } = options.configure(attempt, !!req.images?.length);
+    if (req.images?.length && !model.input.includes("image")) throw new Error(unsupported);
     const settingsManager = SettingsManager.inMemory();
     const resourceLoader = new DefaultResourceLoader({
       cwd,
@@ -305,10 +307,11 @@ export function createPiRuntime(options: PiOptions): Runtime {
             tools: active,
           },
         );
-        await session.prompt(userText, { expandPromptTemplates: false });
+        await session.prompt(userText, { expandPromptTemplates: false, images: req.images });
       } catch (error) {
         if (sessionManager.getEntryCount() > start)
           throw interrupted("回复过程中断，请检查已保存的消息。", error);
+        if (req.images?.length) throw new Error("无法发送图片，请检查模型配置后重试。");
         throw error;
       }
       signal.throwIfAborted();
@@ -321,7 +324,7 @@ export function createPiRuntime(options: PiOptions): Runtime {
       const message = last.message;
       if (message.stopReason === "aborted") throw interrupted("本次回复已取消。");
       if (message.stopReason !== "stop")
-        throw new Error(message.errorMessage || `回复未完成（${message.stopReason}）。`);
+        throw new Error(req.images?.length ? "模型未能处理图片，请检查模型和图片大小。" : message.errorMessage || `回复未完成（${message.stopReason}）。`);
       const text = contentText(message.content);
       if (!text.trim()) throw new Error("模型未返回可显示的回复。");
       try {
