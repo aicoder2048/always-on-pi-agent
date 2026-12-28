@@ -9,4 +9,4 @@
 - `/aoa:alwayson permission` 查看[工具规则](tools/custom.md)。申请删除词条后，回到 TUI 用 `/aoa:alwayson inbox` 核对任务和参数，再用 `/aoa:alwayson inbox approve 任务号` 或 `/aoa:alwayson inbox deny 任务号`。只有批改任务可以记分。
 - 停用后保留进度，重新启用即可继续练习。首次启用从旧路径复制词表、发音缓存和最近的提示词，之后使用 `context/apps/words/`。成绩、试验与答题记录由 [database](database/) 管理。
 
-[课堂操作](../../README.md#先试一组题) · [离线验收](../../docs/v2.1.5-quickstart.md)
+[使用细节](guide.md) · [课堂操作](guide.md#先试一组题) · [离线验收](../../docs/v2.1.5-quickstart.md)
