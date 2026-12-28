@@ -37,6 +37,7 @@ import {
   memoryCard,
 } from "../channels/tui/views.ts";
 import { outboxCard } from "../apps/news/ui.ts";
+import { isPiNotice } from "./host-fixture.ts";
 
 const darkTheme: Palette = {
   appearance: "dark",
@@ -959,7 +960,7 @@ test("停用 Words 后，宿主收件箱仍可查看、批准和拒绝待审批�
         titles.push(title);
       },
       notify(text: string) {
-        assert.fail(text);
+        if (!isPiNotice(text)) assert.fail(text);
       },
     },
   };

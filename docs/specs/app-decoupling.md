@@ -376,7 +376,7 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 2. 新增 `just verify-plugins`，收纳下节的守门测试。
 3. 更新 `apps/README.md`、项目 README、应用边界文档和路线图。
 4. 在真实工作区的副本上演练升级与回退，再用真实 Pi 验证四种组合。
-5. 落实决定 9。`preflight()` 报错只停用该应用，`just aoa` 与宿主启动后都说明原因，数据不变。先改写要求整体拒绝启动的现有测试。身份、Pi 版本、主模型和重复启动等宿主自己的检查仍然拦住启动。
+5. 落实决定 9。`preflight()` 报错只停用该应用，`just aoa` 与宿主启动后都说明原因，数据不变。先改写要求整体拒绝启动的现有测试。身份、主模型和重复启动等宿主自己的检查仍然拦住启动。Pi 版本不同自 2026-12-28 起只提醒。
 6. 处理 Stage 4 留下的三项，见[留给 Stage 5](#stage-4-取消特权通道)。
 
 **Success Criteria**: 第 9 节全部通过。

@@ -20,7 +20,7 @@ import { openDb, enqueue, mail, updateJob } from "../runtime/db.ts";
 import { migrateFiles } from "../runtime/migrate.ts";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { openApp, type App } from "../runtime/capabilities.ts";
-import { installApp } from "./host-fixture.ts";
+import { installApp, isPiNotice } from "./host-fixture.ts";
 
 function copyWorkspace(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), "aoa-v212-"));
@@ -125,6 +125,7 @@ async function boot(t: TestContext, mode = "print", broken = false) {
         onTerminalInput() {},
         getEditorText: () => "",
         notify(text: string) {
+          if (isPiNotice(text)) return;
           errors.push(text);
         },
       },
@@ -488,6 +489,7 @@ test("Pi 扩展加载器与两个应用共享同一份宿主数据库句柄", as
     ui: {
       setWidget() {},
       notify(message: string) {
+        if (isPiNotice(message)) return;
         notices.push(message);
       },
     },

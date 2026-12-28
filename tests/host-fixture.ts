@@ -9,6 +9,10 @@ import { pathToFileURL } from "node:url";
 import type { ImageContent } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import * as entry from "../extensions/main.ts";
+import { piNotice } from "../runtime/commands.ts";
+
+/** 本机的 Pi 比测试过的新时，每次启动都有这条提醒，和其他测试无关。 */
+export const isPiNotice = (text: string) => text === piNotice();
 
 /** 主模型的一次回复。`tool` 为工具名和参数。 */
 export type Reply = string | { tool: string; args: object; id?: string } | { hang: true };
@@ -244,7 +248,7 @@ export function workspace(
           setEditorText() {},
           onTerminalInput() {},
           getEditorText: () => editor.text,
-          notify: (text: string) => notices.push(text),
+          notify: (text: string) => void (isPiNotice(text) || notices.push(text)),
         },
       },
     );

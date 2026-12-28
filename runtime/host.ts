@@ -14,7 +14,7 @@ import {
   evidenceActions,
   forgetGoalApp,
 } from "../core/goals.ts";
-import { children, displayText, hostCommands, menu, groups, usageOf, versionText } from "./commands.ts";
+import { children, displayText, hostCommands, menu, groups, piNotice, usageOf, versionText } from "./commands.ts";
 import { inboxItem, inboxItems, taskNumber, type InboxItem } from "./inbox.ts";
 import { heartbeatMs, heartbeatCard, setHeartbeatState } from "./heartbeat.ts";
 import { notes, remember } from "../core/notes.ts";
@@ -371,6 +371,8 @@ export async function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       }
     }
     for (const id of failed.keys()) ctx.ui.notify(failure(id), "error");
+    const outdated = piNotice();
+    if (outdated) ctx.ui.notify(outdated, "warning");
     live = [...running.values()];
     return live;
   }

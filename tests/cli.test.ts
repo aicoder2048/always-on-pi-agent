@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test, type TestContext } from "node:test";
+import { piNotice } from "../runtime/commands.ts";
 
 function classroom(t: TestContext) {
   const cwd = mkdtempSync(join(tmpdir(), "aoa-just-"));
@@ -123,13 +124,17 @@ test("verify-v2 默认离线，只有指定 autonomy 才进入真实规划，未
   assert.equal(typo.stdout, "");
 });
 
-test("全局 pi 版本和 package.json 不一致时拒绝启动", (t) => {
-  const { run, piVersion } = classroom(t);
-  piVersion("1.9.0");
-  const result = run(["aoa"]);
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /全局 pi 是 1\.9\.0，本课需要 \d+\.\d+\.\d+/);
-  assert.equal(result.stdout, "");
+test("全局 pi 版本和测试过的不一致时照常启动", (t) => {
+  const { just, piVersion } = classroom(t);
+  const same = just(["aoa"]);
+  piVersion("99.0.0");
+  assert.equal(just(["aoa"]), same);
+});
+
+test("Pi 版本和测试过的不一致时，启动后提醒两个版本", () => {
+  const { pi } = JSON.parse(readFileSync("package.json", "utf8")).engines;
+  assert.equal(piNotice(pi), undefined);
+  assert.match(piNotice("99.0.0")!, new RegExp(`当前 Pi 是 99\\.0\\.0，.*在 ${pi} 上测试过`));
 });
 
 test("主进程固定不带工具，AOA_SESSIONS=off 说明已退役，on 和空值照常启动", (t) => {

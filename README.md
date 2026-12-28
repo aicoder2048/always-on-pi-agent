@@ -6,7 +6,7 @@
 
 ## 启动
 
-需要 macOS、Node.js 24.14 以上、[just](https://just.systems) 和 Pi 1.12.0。
+需要 macOS、Node.js 24.14 以上、[just](https://just.systems) 和 Pi（在 1.12.0 上测试过，版本不同只提醒，不挡启动）。
 
 ```sh
 npm install -g @earendil-works/pi-coding-agent@1.12.0

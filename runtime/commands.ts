@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { VERSION } from "@earendil-works/pi-coding-agent";
 import type { Row } from "../channels/tui/cards.ts";
 import { agentName } from "../core/config.ts";
 import type { Display } from "./bridge.ts";
@@ -112,6 +113,13 @@ export const menu = () =>
 export function versionText() {
   const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
   return `${agentName} · 版本 ${version}`;
+}
+
+/** 正在运行的 Pi 和 package.json 里测试过的版本不同时的提醒。只提醒，不挡启动。 */
+export function piNotice(have = VERSION) {
+  const { engines } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { engines: { pi: string } };
+  if (have === engines.pi) return;
+  return `当前 Pi 是 ${have}，${agentName}在 ${engines.pi} 上测试过。如有异常，请运行 just setup 和 just test。`;
 }
 
 /** 把卡片写成文字，给 Telegram 用。命令去掉 `aoa:`，提示行只适用于终端，不带上。 */

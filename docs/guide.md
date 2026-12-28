@@ -122,11 +122,11 @@ News 定时调研的授权在 TUI 完成。例如 `/aoa:bot goal grant G1 news 7
 | 文件 | 用途 |
 | --- | --- |
 | `model.ts` | 查看或切换青鸟、豆芽各自的模型配置 |
-| `preflight.ts` | 启动前检查全局 pi 版本、配置和已有进程，读出主模型 |
+| `preflight.ts` | 启动前检查有没有 pi 命令、配置和已有进程，读出主模型 |
 | `apps/words/just/words.ts` | 读取 `apps/words/data/wordlists/` 或 `apps/words/data/demo/` 的模板，确认后原子替换当前词表 |
 | `apps/words/just/build-cet.py` | 维护者从指定的大纲和字典重建四六级词表，日常使用无需安装 Python |
 | `status.ts` | 只读查看心跳，输出冻结与恢复命令 |
 | `apps/words/just/words.just` | 定义 `just words` 的二级命令和选项说明 |
 | `complete.zsh` | 在当前 zsh 会话补全命令、演示模式和词表 |
 
-前台由 `caffeinate -i pi -e extensions/main.ts` 启动，和子 Agent 一样使用全局安装的 Pi。宿主和应用都由 Pi 的扩展加载器加载，共享宿主状态，代码里的 Pi 包指向正在运行的这份 Pi。preflight 会检查全局 `pi --version` 与 `package.json` 一致。`--models ""` 让教练会话不载入全局的 Ctrl+P 模型轮换列表，主模型仍从 `core/models/main-agent.md` 读取。子 Agent 调用命令行的 `pi --mode json`。
+前台由 `caffeinate -i pi -e extensions/main.ts` 启动，和子 Agent 一样使用全局安装的 Pi。宿主和应用都由 Pi 的扩展加载器加载，共享宿主状态，代码里的 Pi 包指向正在运行的这份 Pi。正在运行的 Pi 和 `package.json` 里测试过的版本 `engines.pi` 不一致时，启动后在界面里提醒，不挡启动。`--models ""` 让教练会话不载入全局的 Ctrl+P 模型轮换列表，主模型仍从 `core/models/main-agent.md` 读取。子 Agent 调用命令行的 `pi --mode json`。
