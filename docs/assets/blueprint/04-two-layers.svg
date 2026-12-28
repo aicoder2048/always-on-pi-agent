@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="1000" height="560" role="img" aria-label="为什么分两层：青鸟就是外层时，换会话会连扩展一起重建" font-family="-apple-system,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif">
+<title>为什么分两层：青鸟就是外层时，换会话会连扩展一起重建</title>
+<defs><marker id="chat" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2F6FC4"/></marker><marker id="job" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#D07A1C"/></marker><marker id="bird" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#16907A"/></marker><marker id="store" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7A8194"/></marker><marker id="shell" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#A5ACBD"/></marker><marker id="child" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8E56B8"/></marker><marker id="off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C25454"/></marker></defs>
+<rect width="1000" height="560" rx="12" fill="#FFFFFF"/>
+<rect x="20" y="20" width="465" height="440" rx="14" fill="#FFFBFB" stroke="#C25454" stroke-width="1.6"/>
+<text x="36" y="46" font-size="16" fill="#8A2C2C" text-anchor="start" font-weight="700">早期：青鸟就是外层 Pi</text>
+<rect x="45" y="64" width="415" height="130" rx="10" fill="#FBEAEA" stroke="#C25454" stroke-width="1.6"/>
+<text x="252.5" y="103.45" font-size="17" fill="#8A2C2C" text-anchor="middle" font-weight="700">外层 Pi = 青鸟</text>
+<text x="252.5" y="125.45" font-size="14" fill="#2B3040" text-anchor="middle">界面</text>
+<text x="252.5" y="146.45" font-size="14" fill="#2B3040" text-anchor="middle">一个当前会话</text>
+<text x="252.5" y="167.45" font-size="14" fill="#2B3040" text-anchor="middle">模型在这里回答</text>
+<rect x="45" y="230" width="415" height="100" rx="10" fill="#F0F1F4" stroke="#7A8194" stroke-width="1.6"/>
+<text x="252.5" y="264.95" font-size="17" fill="#3D4354" text-anchor="middle" font-weight="700">扩展</text>
+<text x="252.5" y="286.95" font-size="14" fill="#2B3040" text-anchor="middle">定时器 · Telegram · 数据库连接</text>
+<text x="252.5" y="307.95" font-size="14" fill="#2B3040" text-anchor="middle">正在做的任务</text>
+<polyline points="252,194 252,230" fill="none" stroke="#C25454" stroke-width="2" stroke-linejoin="round" marker-end="url(#off)"/>
+<text x="252" y="366" font-size="16" fill="#8A2C2C" text-anchor="middle" font-weight="700">换会话 → 扩展重建，里面的全部重来</text>
+<text x="252" y="396" font-size="15" fill="#2B3040" text-anchor="middle">手机的消息会挤进你正在看的话题</text>
+<text x="252" y="424" font-size="15" fill="#667" text-anchor="middle">只有一个会话时够用，也最简单</text>
+<rect x="515" y="20" width="465" height="440" rx="14" fill="#FAFFFD" stroke="#16907A" stroke-width="1.6"/>
+<text x="531" y="46" font-size="16" fill="#0B5C4E" text-anchor="start" font-weight="700">现在：外层守门铃，青鸟有事才醒</text>
+<rect x="540" y="64" width="415" height="72" rx="10" fill="#F0F1F4" stroke="#7A8194" stroke-width="1.6"/>
+<text x="747.5" y="95.45" font-size="17" fill="#3D4354" text-anchor="middle" font-weight="700">外层 Pi</text>
+<text x="747.5" y="117.45" font-size="14" fill="#2B3040" text-anchor="middle">界面。一直开着，自己的模型不回答</text>
+<rect x="540" y="172" width="415" height="72" rx="10" fill="#F0F1F4" stroke="#7A8194" stroke-width="1.6"/>
+<text x="747.5" y="203.45" font-size="17" fill="#3D4354" text-anchor="middle" font-weight="700">扩展 + 会话管理器</text>
+<text x="747.5" y="225.45" font-size="14" fill="#2B3040" text-anchor="middle">定时器 · Telegram · 数据库 · 排队</text>
+<polyline points="747,136 747,172" fill="none" stroke="#7A8194" stroke-width="2" stroke-linejoin="round" marker-end="url(#store)"/>
+<rect x="540" y="286" width="131" height="72" rx="10" fill="#E2F6F1" stroke="#16907A" stroke-width="1.6"/>
+<text x="605.5" y="317.1" font-size="16" fill="#0B5C4E" text-anchor="middle" font-weight="700">会话 12</text>
+<text x="605.5" y="339.1" font-size="14" fill="#2B3040" text-anchor="middle">这次运行</text>
+<rect x="682" y="286" width="131" height="72" rx="10" fill="#FFFFFF" stroke="#A5ACBD" stroke-width="1.6" stroke-dasharray="6 5"/>
+<text x="747.5" y="317.1" font-size="16" fill="#3D4354" text-anchor="middle" font-weight="700">会话 13</text>
+<text x="747.5" y="339.1" font-size="14" fill="#2B3040" text-anchor="middle">在排队</text>
+<rect x="824" y="286" width="131" height="72" rx="10" fill="#FFFFFF" stroke="#A5ACBD" stroke-width="1.6" stroke-dasharray="6 5"/>
+<text x="889.5" y="317.1" font-size="16" fill="#3D4354" text-anchor="middle" font-weight="700">会话 14</text>
+<text x="889.5" y="339.1" font-size="14" fill="#2B3040" text-anchor="middle">没有消息</text>
+<polyline points="605,244 605,286" fill="none" stroke="#16907A" stroke-width="2" stroke-linejoin="round" marker-end="url(#bird)"/>
+<text x="615" y="270" font-size="13" fill="#0B5C4E" text-anchor="start">创建，用完释放</text>
+<text x="747" y="396" font-size="16" fill="#0B5C4E" text-anchor="middle" font-weight="700">换会话只改一条记录，上面都不动</text>
+<text x="747" y="424" font-size="15" fill="#2B3040" text-anchor="middle">终端和手机各有各的当前会话</text>
+<rect x="20" y="482" width="960" height="58" rx="10" fill="#F0F1F4" stroke="#7A8194" stroke-width="1.6"/>
+<text x="500.0" y="513.95" font-size="16" fill="#2B3040" text-anchor="middle">两层是同一个进程里的两个对象，没有多开程序，也没有多一次模型调用</text>
+</svg>

@@ -116,6 +116,6 @@ just test       # 离线测试，不调用真实模型
 
 运行 `just` 查看全部命令，其中 `verify-*` 是各版本和专题的离线验收。
 
-- 架构：[核心架构](docs/architecture/core-architecture.md) · [会话管理](docs/architecture/session-manager.md) · [图集](docs/archify/README.md) · [早期设计记录](docs/architecture/README.md)，早期文档里的部分文件路径已经变了
+- 架构：[架构蓝图](docs/architecture/blueprint.md)（先看这篇） · [核心架构](docs/architecture/core-architecture.md) · [会话管理](docs/architecture/session-manager.md) · [图集](docs/archify/README.md) · [早期设计记录](docs/architecture/README.md)，早期文档里的部分文件路径已经变了
 - 规格：[命令](docs/specs/commands.md) · [应用解耦](docs/specs/app-decoupling.md) · [热安装](docs/specs/hot-install.md)
 - 各版本验收：[V2.0](docs/v2-quickstart.md) · [V2.1](docs/v2.1-quickstart.md) · [V2.1.1](docs/v2.1.1-quickstart.md) · [V2.1.2](docs/v2.1.2-quickstart.md) · [V2.1.3 至 V2.1.5](docs/v2.1.5-quickstart.md)

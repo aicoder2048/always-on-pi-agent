@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" width="1000" height="470" role="img" aria-label="一个会话有两层；三个带 session 的名字各管一段" font-family="-apple-system,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif">
+<title>一个会话有两层；三个带 session 的名字各管一段</title>
+<defs><marker id="chat" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2F6FC4"/></marker><marker id="job" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#D07A1C"/></marker><marker id="bird" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#16907A"/></marker><marker id="store" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7A8194"/></marker><marker id="shell" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#A5ACBD"/></marker><marker id="child" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8E56B8"/></marker><marker id="off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C25454"/></marker></defs>
+<rect width="1000" height="470" rx="12" fill="#FFFFFF"/>
+<rect x="300" y="30" width="400" height="300" rx="14" fill="#F7FAFF" stroke="#2F6FC4" stroke-width="1.6"/>
+<text x="316" y="56" font-size="16" fill="#174A8B" text-anchor="start" font-weight="700">一个会话</text>
+<text x="394" y="56" font-size="13" fill="#667" text-anchor="start">= Session = thread = 话题</text>
+<rect x="324" y="72" width="352" height="104" rx="10" fill="#E8F1FD" stroke="#2F6FC4" stroke-width="1.6"/>
+<text x="500.0" y="98.45" font-size="17" fill="#174A8B" text-anchor="middle" font-weight="700">我们加的一层</text>
+<text x="500.0" y="120.45" font-size="14" fill="#2B3040" text-anchor="middle">编号 · 标题 · 消息队列</text>
+<text x="500.0" y="141.45" font-size="14" fill="#2B3040" text-anchor="middle">是否暂停 · 当前是否选中</text>
+<text x="500.0" y="162.45" font-size="14" fill="#2B3040" text-anchor="middle">存在 memory.db 的 sm_ 表</text>
+<rect x="324" y="200" width="352" height="104" rx="10" fill="#E2F6F1" stroke="#16907A" stroke-width="1.6"/>
+<text x="500.0" y="226.45" font-size="17" fill="#0B5C4E" text-anchor="middle" font-weight="700">Pi 的 Session</text>
+<text x="500.0" y="248.45" font-size="14" fill="#2B3040" text-anchor="middle">你和青鸟说过的每句话</text>
+<text x="500.0" y="269.45" font-size="14" fill="#2B3040" text-anchor="middle">工具调用和结果 · 压缩摘要</text>
+<text x="500.0" y="290.45" font-size="14" fill="#2B3040" text-anchor="middle">一个 .jsonl 文件</text>
+<rect x="20" y="72" width="220" height="104" rx="10" fill="#E8F1FD" stroke="#2F6FC4" stroke-width="1.6"/>
+<text x="130.0" y="98.1" font-size="16" fill="#174A8B" text-anchor="middle" font-weight="700">openSessionManager()</text>
+<text x="130.0" y="120.1" font-size="14" fill="#2B3040" text-anchor="middle">我们写的</text>
+<text x="130.0" y="141.1" font-size="14" fill="#2B3040" text-anchor="middle">管所有会话的排队和调度</text>
+<text x="130.0" y="162.1" font-size="14" fill="#2B3040" text-anchor="middle">＝ 图书管理员</text>
+<rect x="20" y="200" width="220" height="104" rx="10" fill="#E2F6F1" stroke="#16907A" stroke-width="1.6"/>
+<text x="130.0" y="226.1" font-size="16" fill="#0B5C4E" text-anchor="middle" font-weight="700">SessionManager</text>
+<text x="130.0" y="248.1" font-size="14" fill="#2B3040" text-anchor="middle">Pi 的</text>
+<text x="130.0" y="269.1" font-size="14" fill="#2B3040" text-anchor="middle">读写一个 Session 文件</text>
+<text x="130.0" y="290.1" font-size="14" fill="#2B3040" text-anchor="middle">＝ 翻开笔记本</text>
+<rect x="760" y="136" width="220" height="130" rx="10" fill="#FFF1E0" stroke="#D07A1C" stroke-width="1.6"/>
+<text x="870.0" y="175.1" font-size="16" fill="#8A4B08" text-anchor="middle" font-weight="700">AgentSession</text>
+<text x="870.0" y="197.1" font-size="14" fill="#2B3040" text-anchor="middle">Pi 的，运行时才有</text>
+<text x="870.0" y="218.1" font-size="14" fill="#2B3040" text-anchor="middle">读历史 → 调模型 → 写回</text>
+<text x="870.0" y="239.1" font-size="14" fill="#2B3040" text-anchor="middle">＝ 拿着笔记本写字的手</text>
+<polyline points="240,124 324,124" fill="none" stroke="#2F6FC4" stroke-width="2" stroke-linejoin="round" marker-end="url(#chat)"/>
+<polyline points="240,252 324,252" fill="none" stroke="#16907A" stroke-width="2" stroke-linejoin="round" marker-end="url(#bird)"/>
+<polyline points="760,230 676,230" fill="none" stroke="#D07A1C" stroke-width="2" stroke-linejoin="round" marker-end="url(#job)" marker-start="url(#job)"/>
+<rect x="20" y="370" width="960" height="76" rx="10" fill="#F0F1F4" stroke="#7A8194" stroke-width="1.6"/>
+<text x="500.0" y="399.45" font-size="16" fill="#2B3040" text-anchor="middle">会话 = 笔记本　　　消息 = 写进去的一句话　　　运行 = 翻开、写一页、合上</text>
+<text x="500.0" y="422.45" font-size="16" fill="#2B3040" text-anchor="middle">会话有很多个，每个都有自己的两层；AgentSession 同一时刻最多一个，用完就没了</text>
+</svg>

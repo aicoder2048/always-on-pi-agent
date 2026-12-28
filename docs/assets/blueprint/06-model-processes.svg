@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="1000" height="560" role="img" aria-label="哪里在用模型：主进程里三处，子进程两处" font-family="-apple-system,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif">
+<title>哪里在用模型：主进程里三处，子进程两处</title>
+<defs><marker id="chat" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2F6FC4"/></marker><marker id="job" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#D07A1C"/></marker><marker id="bird" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#16907A"/></marker><marker id="store" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7A8194"/></marker><marker id="shell" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#A5ACBD"/></marker><marker id="child" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8E56B8"/></marker><marker id="off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C25454"/></marker></defs>
+<rect width="1000" height="560" rx="12" fill="#FFFFFF"/>
+<rect x="20" y="20" width="600" height="510" rx="16" fill="#FAFBFC" stroke="#A5ACBD" stroke-width="1.6"/>
+<text x="38" y="48" font-size="17" fill="#3D4354" text-anchor="start" font-weight="700">主进程</text>
+<rect x="45" y="66" width="550" height="104" rx="10" fill="#E2F6F1" stroke="#16907A" stroke-width="1.6"/>
+<text x="320.0" y="102.95" font-size="17" fill="#0B5C4E" text-anchor="middle" font-weight="700">青鸟的运行 · AgentSession</text>
+<text x="320.0" y="124.95" font-size="14" fill="#2B3040" text-anchor="middle">用工具，分几步做，实时画到界面</text>
+<text x="320.0" y="145.95" font-size="14" fill="#2B3040" text-anchor="middle">带着会话历史</text>
+<rect x="45" y="192" width="265" height="130" rx="10" fill="#FFF1E0" stroke="#D07A1C" stroke-width="1.6"/>
+<text x="177.5" y="231.45" font-size="17" fill="#8A4B08" text-anchor="middle" font-weight="700">News · 信使的拟写</text>
+<text x="177.5" y="253.45" font-size="14" fill="#2B3040" text-anchor="middle">一问一答，没有工具</text>
+<text x="177.5" y="274.45" font-size="14" fill="#2B3040" text-anchor="middle">代码控制每一步</text>
+<text x="177.5" y="295.45" font-size="14" fill="#2B3040" text-anchor="middle">模型只写一段文字或 JSON</text>
+<rect x="330" y="192" width="265" height="130" rx="10" fill="#E8F1FD" stroke="#2F6FC4" stroke-width="1.6"/>
+<text x="462.5" y="241.95" font-size="17" fill="#174A8B" text-anchor="middle" font-weight="700">手机消息的意图判断</text>
+<text x="462.5" y="263.95" font-size="14" fill="#2B3040" text-anchor="middle">一问一答，没有工具</text>
+<text x="462.5" y="284.95" font-size="14" fill="#2B3040" text-anchor="middle">拿不准时才问一次</text>
+<rect x="45" y="344" width="265" height="90" rx="10" fill="#F0F1F4" stroke="#7A8194" stroke-width="1.6"/>
+<text x="177.5" y="384.45" font-size="17" fill="#3D4354" text-anchor="middle" font-weight="700">不用模型</text>
+<text x="177.5" y="406.45" font-size="14" fill="#2B3040" text-anchor="middle">随手提醒 · 吃药提醒</text>
+<rect x="330" y="344" width="265" height="90" rx="10" fill="#F0F1F4" stroke="#7A8194" stroke-width="1.6"/>
+<text x="462.5" y="384.45" font-size="17" fill="#3D4354" text-anchor="middle" font-weight="700">应用自己的代码</text>
+<text x="462.5" y="406.45" font-size="14" fill="#2B3040" text-anchor="middle">全都在这里，没有沙箱</text>
+<text x="320" y="472" font-size="15" fill="#3D4354" text-anchor="middle">共用同一个进程：省事，但隔不开</text>
+<text x="320" y="498" font-size="14" fill="#667" text-anchor="middle">外层 Pi 也在这里，它从不调用自己的模型</text>
+<rect x="680" y="20" width="300" height="510" rx="14" fill="#FDFAFF" stroke="#8E56B8" stroke-width="1.6"/>
+<text x="696" y="46" font-size="16" fill="#5C2F80" text-anchor="start" font-weight="700">子进程</text>
+<text x="758" y="46" font-size="13" fill="#667" text-anchor="start">做完就退出</text>
+<rect x="700" y="66" width="260" height="130" rx="10" fill="#FFF1E0" stroke="#D07A1C" stroke-width="1.6"/>
+<text x="830.0" y="105.45" font-size="17" fill="#8A4B08" text-anchor="middle" font-weight="700">豆芽（Words）· pi</text>
+<text x="830.0" y="127.45" font-size="14" fill="#2B3040" text-anchor="middle">用工具改单词进度</text>
+<text x="830.0" y="148.45" font-size="14" fill="#2B3040" text-anchor="middle">要批准时先退出</text>
+<text x="830.0" y="169.45" font-size="14" fill="#2B3040" text-anchor="middle">批准后再开一个</text>
+<rect x="700" y="218" width="260" height="130" rx="10" fill="#F6EDFC" stroke="#8E56B8" stroke-width="1.6"/>
+<text x="830.0" y="257.45" font-size="17" fill="#5C2F80" text-anchor="middle" font-weight="700">应用生成器 · pi</text>
+<text x="830.0" y="279.45" font-size="14" fill="#2B3040" text-anchor="middle">改代码、运行命令</text>
+<text x="830.0" y="300.45" font-size="14" fill="#2B3040" text-anchor="middle">关在 macOS 沙箱里</text>
+<text x="830.0" y="321.45" font-size="14" fill="#2B3040" text-anchor="middle">只能写指定的地方</text>
+<rect x="700" y="370" width="260" height="90" rx="10" fill="#F0F1F4" stroke="#7A8194" stroke-width="1.6"/>
+<text x="830.0" y="410.45" font-size="17" fill="#3D4354" text-anchor="middle" font-weight="700">归雁 · Python</text>
+<text x="830.0" y="432.45" font-size="14" fill="#2B3040" text-anchor="middle">不用模型，只算行情</text>
+<text x="830" y="498" font-size="15" fill="#5C2F80" text-anchor="middle">能单独停止、单独加沙箱</text>
+<polyline points="620,131 700,131" fill="none" stroke="#8E56B8" stroke-width="2" stroke-linejoin="round" marker-end="url(#child)" stroke-dasharray="6 5"/>
+<polyline points="620,283 700,283" fill="none" stroke="#8E56B8" stroke-width="2" stroke-linejoin="round" marker-end="url(#child)" stroke-dasharray="6 5"/>
+<polyline points="620,415 700,415" fill="none" stroke="#8E56B8" stroke-width="2" stroke-linejoin="round" marker-end="url(#child)" stroke-dasharray="6 5"/>
+</svg>
