@@ -380,6 +380,9 @@ function buildRich(input: string): RichBlock[] | undefined {
   const tables = parsed.filter((block) => block.type === "table");
   if (!tables.length || tables.some(({ header }) => header.length > RICH_MAX_COLUMNS)) return undefined;
   const blocks: RichBlock[] = [];
+  // 相邻段落在 Telegram 里紧挨着显示，原文的空行要写成上一段末尾的换行。
+  let paragraph = "";
+  let blank = false;
   for (const block of parsed) {
     if (block.type === "table") {
       const row = (cells: string[], header: boolean) =>
@@ -398,12 +401,21 @@ function buildRich(input: string): RichBlock[] | undefined {
       });
       continue;
     }
-    if (!block.text.trim()) continue;
+    if (!block.text.trim()) {
+      blank = true;
+      continue;
+    }
     if (block.type === "code")
       blocks.push({ type: "pre", text: block.text, ...(block.language ? { language: block.language } : {}) });
     else if (block.type === "heading")
       blocks.push({ type: "heading", text: richText(block.text.trim()), size: block.level });
-    else blocks.push({ type: "paragraph", text: richText(block.text.trimEnd()) });
+    else {
+      const previous = blocks.at(-1);
+      if (blank && previous?.type === "paragraph") previous.text = richText(`${paragraph}\n`);
+      paragraph = block.text.trimEnd();
+      blocks.push({ type: "paragraph", text: richText(paragraph) });
+    }
+    blank = false;
   }
   const count = blocks.length + tables.reduce((sum, { rows }) => sum + rows.length + 1, 0);
   return count > RICH_MAX_BLOCKS ? undefined : blocks;

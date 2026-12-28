@@ -36,6 +36,17 @@ test("表格转成原生表格块，前后的标题、正文和代码块一并�
   ]);
 });
 
+test("两段正文之间的空行保留为段末换行，连续空行只留一个，表格前后不加", () => {
+  const blocks = formatTelegramRich(`一\n二 **重**\n\n\n三\n\n${table}\n\n四\n`);
+  assert.deepEqual(blocks, [
+    { type: "paragraph", text: "一" },
+    { type: "paragraph", text: ["二 ", { type: "bold", text: "重" }, "\n"] },
+    { type: "paragraph", text: "三" },
+    nativeTable,
+    { type: "paragraph", text: "四" },
+  ]);
+});
+
 test("读取对齐方式；空格子省略 text，缺的补齐，多的并进最后一列", () => {
   const blocks = formatTelegramRich("| a | b | c |\n|:--|:-:|--:|\n| 1 | | 3 | 4 |\n| 5 |");
   assert.deepEqual(blocks?.[0].type === "table" && blocks[0].cells.slice(1), [
