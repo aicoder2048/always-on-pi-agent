@@ -82,7 +82,7 @@ const rejected: Record<string, FixtureApp & { reason: RegExp }> = {
 for (const [name, { reason, ...sly }] of Object.entries(rejected))
   test(`越不了权 · ${name}，不执行应用代码，不挡启动，宿主说明原因`, async (t) => {
     const c = workspace(t, { AOA_WORDS: "off" }, { sly });
-    writeFileSync("pi", "#!/bin/sh\necho 1.10.0\n", { mode: 0o700 });
+    writeFileSync("pi", `#!/bin/sh\necho ${JSON.parse(readFileSync("package.json", "utf8")).engines.pi}\n`, { mode: 0o700 });
     const check = spawnSync(process.execPath, ["just/preflight.ts"], { encoding: "utf8" });
     assert.equal(check.status, 0, check.stderr);
     assert.equal(check.stderr, "");

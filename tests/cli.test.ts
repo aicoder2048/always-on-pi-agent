@@ -41,7 +41,7 @@ function classroom(t: TestContext) {
   });
   const piVersion = (version: string) =>
     writeFileSync(join(cwd, "pi"), `#!/bin/sh\necho ${version}\n`, { mode: 0o700 });
-  piVersion("1.10.0");
+  piVersion(JSON.parse(readFileSync("package.json", "utf8")).engines.pi);
   function run(args: string[], input = "", unit = "", sessions?: string) {
     return spawnSync("just", args, {
       cwd,
@@ -128,7 +128,7 @@ test("全局 pi 版本和 package.json 不一致时拒绝启动", (t) => {
   piVersion("1.9.0");
   const result = run(["aoa"]);
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /全局 pi 是 1\.9\.0，本课需要 1\.10\.0/);
+  assert.match(result.stderr, /全局 pi 是 1\.9\.0，本课需要 \d+\.\d+\.\d+/);
   assert.equal(result.stdout, "");
 });
 

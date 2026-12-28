@@ -4,7 +4,7 @@
 
 ## 使用
 
-先运行一次 `just setup`。需要 macOS、git、just、Pi 1.10.0，以及 `pi auth login openai-codex` 登录过的 Codex 订阅。
+先运行一次 `just setup`。需要 macOS、git、just、Pi 1.12.0，以及 `pi auth login openai-codex` 登录过的 Codex 订阅。
 
 已登记，默认停用。开启并重启青鸟：
 

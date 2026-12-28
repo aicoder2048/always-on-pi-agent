@@ -6,10 +6,10 @@
 
 ## 启动
 
-需要 macOS、Node.js 24.14 以上、[just](https://just.systems) 和 Pi 1.10.0。
+需要 macOS、Node.js 24.14 以上、[just](https://just.systems) 和 Pi 1.12.0。
 
 ```sh
-npm install -g @earendil-works/pi-coding-agent@1.10.0
+npm install -g @earendil-works/pi-coding-agent@1.12.0
 pi auth login openai-codex        # 用 Codex 订阅。改用 DeepSeek 见「模型」
 just apps remove news             # 先不用 News。要用就改为运行 just setup
 AOA_IDENTITY=create just aoa      # 只有第一次要加 AOA_IDENTITY=create
