@@ -6,7 +6,7 @@ import { checkRetired, mainPrompt, readModel, readText } from "../core/config.ts
 import { installed } from "../runtime/registry.ts";
 function checkPiVersion() {
   const pkg = "@earendil-works/pi-coding-agent";
-  const want = JSON.parse(readFileSync("package.json", "utf8")).devDependencies[pkg];
+  const want = JSON.parse(readFileSync("package.json", "utf8")).engines.pi;
   const install = `请运行 npm install -g ${pkg}@${want}`;
   let have: string;
   try {

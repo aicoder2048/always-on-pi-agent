@@ -23,6 +23,11 @@ always-on-agent *args:
         --no-prompt-templates --no-mcp --offline --no-approve --model "$model" "$@"
     exec caffeinate -i pi -e extensions/main.ts --models "" "$@"
 
+# 装上 News、应用生成器和开发要用的包，其余链接到本机的 Pi。升级 Pi 后重新运行
+setup:
+    @npm ci --no-audit --no-fund
+    @node just/setup.ts
+
 # 用 list 查看随青鸟启动的应用，用 add / remove 增减，如 just apps remove news words
 apps *args:
     @node just/apps.ts "$@"

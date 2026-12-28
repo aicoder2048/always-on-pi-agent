@@ -36,7 +36,7 @@ just aoa
 
 ## 网页工作台
 
-K 线图、回测、练习、交易日志，以及长风和鸿雁两位智能体，都在电脑上的网页里用。需要 [bun](https://bun.sh)，依赖沿用青鸟的 `node_modules`，不用另装。
+K 线图、回测、练习、交易日志，以及长风和鸿雁两位智能体，都在电脑上的网页里用。需要 [bun](https://bun.sh)，依赖沿用青鸟的 `node_modules`，先在仓库根目录运行一次 `just setup`。
 
 ```sh
 just wildgoose              # http://localhost:5178

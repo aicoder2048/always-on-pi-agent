@@ -288,4 +288,4 @@ await sm.close()
 
 - William Hu 的 [Building always-on agents](https://claude.com/resources/articles/building-always-on-agents) 在 **Event inbox** 中定义了关联事件续接、独立事件新建的规则。参见[仓库内文章](../articles/building-always-on-agents.md#L69)及[上下文与压缩](../articles/building-always-on-agents.md#L115-L121)。
 - Waku 的 [AgentSession](https://github.com/egoist/waku/blob/10bcd728c9b2f07d664cfece3c8c870d3418ddd2/crates/waku-protocol/src/model.rs#L939-L1017)、[运行实例注册表](https://github.com/egoist/waku/blob/10bcd728c9b2f07d664cfece3c8c870d3418ddd2/crates/waku-core/src/daemon.rs#L45-L59) 和 [Pi 恢复逻辑](https://github.com/egoist/waku/blob/10bcd728c9b2f07d664cfece3c8c870d3418ddd2/crates/waku-core/src/driver/pi.rs#L385-L404) 展示了如何分离会话、运行实例和原生文件。
-- 项目的 [Pi 依赖版本](../../package.json) 固定为 1.10.0。`npm ci` 后可在 `node_modules/@earendil-works/pi-coding-agent/` 下查阅 `docs/extensions.md` 中的会话替换钩子、`docs/sdk.md` 中的会话生命周期和 `dist/core/session-manager.js` 中的首次写入条件。
+- 项目的 [Pi 依赖版本](../../package.json) 固定为 1.10.0。`just setup` 后可在 `node_modules/@earendil-works/pi-coding-agent/` 下查阅 `docs/extensions.md` 中的会话替换钩子、`docs/sdk.md` 中的会话生命周期和 `dist/core/session-manager.js` 中的首次写入条件。

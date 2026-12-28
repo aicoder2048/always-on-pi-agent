@@ -307,7 +307,7 @@ CREATE UNIQUE INDEX goal_source ON goals(source);
 - `tools` 目前只登记名称和用途，供提示词与卡片显示，不会让第三方应用得到真实工具。`openApp` 不转发它，以免提示词声称有工具而实际没有。接通留到 Stage 4。`goals` 同样留到 Stage 4。
 - `jobLabels` 的键支持 `种类:来源`，用来区分定时、命令和聊天触发的同类任务。`timers()` 多了可选的 `page`，指出在应用网页的哪个栏目调整。
 - 残留历史不能按「有内容就算」判断：首次启动前用 `just words` 选好的词库也在 `context/apps/words/`，会挡住新用户。
-- 启动检查现在会加载已启用应用的入口，启动约多花半秒，裸启动不受影响。它因此需要先装好 `node_modules`。
+- 启动检查当时会加载已启用应用的入口。2026-12-27 起改由宿主在 Pi 里加载，启动检查不再需要 `node_modules`。
 - `/aoa:agent` 的补全改为读取应用的 `agents()`，每次按键都会读提示词文件并查库。目前数据量小，感觉不到，Stage 4 若变慢再缓存。
 - Words 和 News 仍由 `mount()` 接线，只读信息已按契约命名。生命周期和会话属于 Stage 4。
 

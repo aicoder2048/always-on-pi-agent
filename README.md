@@ -11,13 +11,13 @@
 ```sh
 npm install -g @earendil-works/pi-coding-agent@1.10.0
 pi auth login openai-codex        # 用 Codex 订阅。改用 DeepSeek 见「模型」
-just apps remove news             # 先不用 News。要用就改为运行 npm ci
+just apps remove news             # 先不用 News。要用就改为运行 just setup
 AOA_IDENTITY=create just aoa      # 只有第一次要加 AOA_IDENTITY=create
 ```
 
 以后直接运行 `just aoa`。在 Pi 里输入 `/quit` 退出。
 
-- **直接用你机器上的 Pi**。青鸟和多数应用都不需要项目里的 `node_modules`，少数要 `npm ci` 的情况见下面的应用表。
+- **直接用你机器上的 Pi**。青鸟和多数应用都不需要项目里的 `node_modules`，少数要先运行 `just setup` 的见下面的应用表。它只装 `typescript` 和 `cron-parser`，其余链接到你的 Pi，不会另装一份。升级 Pi 后重新运行一次。
 - **Pi 版本要一致**。启动前会检查全局 Pi 是不是 `package.json` 里写的版本，不是就不启动。
 - **首次启动要你确认身份**。`create` 新建一个青鸟。已有数据时先看[备份和换目录](#备份和换目录)，不要新建。
 - `just aoa demo` 把按天的计时改成按分钟，供课堂演示用，默认不连 Telegram。
@@ -52,12 +52,12 @@ just apps remove words         # 停用，数据保留
 | 应用 | 做什么 | 入口 | 另外需要 |
 | --- | --- | --- | --- |
 | [Words](apps/words/README.md) `words` | 按记忆曲线背单词，小学到六级，出题并批改 | `/aoa:words open` | |
-| [News](apps/news/README.md) `news` | 调研感兴趣的主题，写成简报，可以定时和朗读 | `/aoa:news open` | `npm ci`、Python 3.10+，朗读要 uv |
+| [News](apps/news/README.md) `news` | 调研感兴趣的主题，写成简报，可以定时和朗读 | `/aoa:news open` | `just setup`、Python 3.10+，朗读要 uv |
 | 吃药提醒 `meds` | 按计划提醒，记录服药情况 | `/aoa:meds open` | |
 | 随手提醒 `remind` | 跟青鸟说一声就建一次性提醒，按洛杉矶时间 | `/aoa:remind` | |
-| [归雁](apps/wildgoose/README.md) `wildgoose` | 用双均线看美股和 ETF，只读行情，不下单 | `/aoa:wildgoose` | uv。网页工作台要 bun 和 `npm ci` |
+| [归雁](apps/wildgoose/README.md) `wildgoose` | 用双均线看美股和 ETF，只读行情，不下单 | `/aoa:wildgoose` | uv。网页工作台要 bun 和 `just setup` |
 | 信使 `mail` | 查阅 Gmail、Outlook、QQ 邮件，起草回复，[逐封授权发送](docs/mail-authorization.md) | `/aoa:mail open` | 邮箱凭据 |
-| [应用生成器](apps/app_builder/README.md) `app_builder` | 你说需求，它在后台写新应用或改已有应用，装不装由你定 | 直接跟青鸟说 | `npm ci`、git、Codex 订阅 |
+| [应用生成器](apps/app_builder/README.md) `app_builder` | 你说需求，它在后台写新应用或改已有应用，装不装由你定 | 直接跟青鸟说 | `just setup`、git、Codex 订阅 |
 
 新克隆的仓库默认开着 Words 和 News。某个应用出错只会停用它自己，青鸟和其他应用照常，原因见 `/aoa:help`。想自己写应用，看[接入应用](apps/README.md)。
 
@@ -107,7 +107,7 @@ just apps remove words         # 停用，数据保留
 ## 开发
 
 ```sh
-npm ci          # 只有开发、News、应用生成器和归雁网页工作台需要
+just setup      # 只有开发、News、应用生成器和归雁网页工作台需要
 just check      # 类型检查
 just test       # 离线测试，不调用真实模型
 ```
