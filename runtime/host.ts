@@ -602,7 +602,11 @@ export async function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
           },
           stop: stopJob,
           view,
-          classifier: createIntentClassifier(db, () => ctx),
+          classifier: createIntentClassifier(
+            db,
+            () => ctx,
+            extensionTools.some(({ name, places }) => name === "web_search" && places.includes("telegram")),
+          ),
         });
       }
       if (ctx.mode === "tui" && process.env.AOA_WEB !== "off") {

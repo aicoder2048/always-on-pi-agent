@@ -557,6 +557,8 @@ test("二级异步模型分类器（mock）：高置信度直行、中置信度�
   });
   assert.match(prompt, /不能调用任何工具/);
   assert.match(prompt, /core\.goal/);
+  assert.doesNotMatch(prompt, /能搜索和读网页/);
+  assert.match(buildClassifierPrompt({ text: "上网看下新闻", actions: [], web: true }), /能搜索和读网页[^]*用户输入：上网看下新闻$/);
   assert.deepEqual(
     parseClassifierResponse('```json\n{"kind":"action","actionId":"core.goal","confidence":0.9}\n```'),
     { kind: "action", actionId: "core.goal", args: "", confidence: 0.9 },
@@ -564,6 +566,15 @@ test("二级异步模型分类器（mock）：高置信度直行、中置信度�
   assert.deepEqual(parseClassifierResponse("not json at all"), { kind: "chat" });
 
   await bot.close();
+});
+
+test("查一下、搜一下某事的新闻不直接发起调研，明说调研才发起", (t) => {
+  const { db, site } = makeFixture(t);
+  const { receiver } = createRealNewsReceiver(db, site);
+  const rules = receiver.actions!.flatMap((action) => action.nlRules ?? []);
+  const hits = (text: string) => rules.flatMap((rule) => rule.match(text)?.args ?? []);
+  for (const text of ["查一下古巴的新闻", "搜一下固态电池最新进展", "帮我了解一下古巴的近况"]) assert.deepEqual(hits(text), [], text);
+  assert.deepEqual(hits("调研古巴的新闻"), ["调研 古巴"]);
 });
 
 /** 把每次聊天都记下来的远程对话替身。相同的键只收一次。 */
