@@ -209,7 +209,7 @@ export function workspace(
     const { mountHost }: typeof entry = apps
       ? await import(pathToFileURL(resolve("extensions/main.ts")).href)
       : entry;
-    mountHost(pi as unknown as ExtensionAPI, {
+    await mountHost(pi as unknown as ExtensionAPI, {
       doubles,
       async launch(url: string) {
         opened = new URL(url);

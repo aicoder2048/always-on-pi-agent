@@ -82,7 +82,7 @@ async function boot(t: TestContext, mode = "print", broken = false) {
     },
   };
   let url: URL;
-  mountHost(
+  await mountHost(
     pi,
     {
       telegram: false,
@@ -511,6 +511,33 @@ test("Pi 扩展加载器与两个应用共享同一份宿主数据库句柄", as
   }
 });
 
+test("Pi 扩展加载器里更换应用，读到新代码，仍共用同一份宿主", async (t) => {
+  const root = copyWorkspace(t);
+  installApp(root, "tea", { allow: [], source: `import { openDb } from "../../runtime/db.ts"; import { leaf } from "./leaf.ts";
+    export { leaf, openDb }; export const late = async () => (await import("./late.ts")).late; export const start = () => ({});` });
+  const write = (leaf: string) => {
+    writeFileSync("apps/tea/leaf.ts", `export const leaf = "${leaf}";`);
+    writeFileSync("apps/tea/late.ts", `export const late = "${leaf}";`);
+  };
+  write("甲");
+  writeFileSync("extensions/swap.ts", `import { openDb } from "../runtime/db.ts"; import { loadApp, reloadApp } from "../runtime/registry.ts";
+    export default () => { globalThis.swap = { openDb, loadApp, reloadApp }; };`);
+  const { discoverAndLoadExtensions } = await import("@earendil-works/pi-coding-agent");
+  const { errors } = await discoverAndLoadExtensions([join(root, "extensions/swap.ts")], root, join(root, "empty-agent"));
+  assert.deepEqual(errors, []);
+  type Tea = { leaf: string; openDb: unknown; late(): Promise<string> };
+  const swap = (globalThis as unknown as { swap: { openDb: unknown; loadApp(id: string): Promise<Tea>; reloadApp(id: string): Promise<Tea> } }).swap;
+  const first = await swap.loadApp("tea");
+  write("乙");
+  const second = await swap.reloadApp("tea");
+  assert.deepEqual([first.leaf, second.leaf, await second.late()], ["甲", "乙", "乙"]);
+  assert.ok(first.openDb === swap.openDb && second.openDb === swap.openDb);
+  writeFileSync("apps/tea/leaf.ts", "写坏了(");
+  await assert.rejects(swap.reloadApp("tea"));
+  write("丙");
+  assert.equal((await swap.reloadApp("tea")).leaf, "丙");
+});
+
 for (const words of [false, true])
   for (const news of [false, true]) {
     test(`控制台宽窄屏与应用独立 · Words=${words} News=${news}`, async (t) => {
@@ -726,8 +753,7 @@ test("第三方应用按契约提供提示词、子智能体、定时、权限�
   });
   const preflight = () => spawnSync("node", ["just/preflight.ts"], { encoding: "utf8" });
   const unready = preflight();
-  assert.equal(unready.status, 0);
-  assert.match(unready.stderr, /Garden 没有通过启动前检查，本次不启用。.*缺少种子/);
+  assert.deepEqual([unready.status, unready.stderr], [0, ""]);
   writeFileSync("context/seeds.txt", "玫瑰");
   const passed = preflight();
   assert.deepEqual([passed.status, passed.stderr], [0, ""]);
@@ -735,9 +761,8 @@ test("第三方应用按契约提供提示词、子智能体、定时、权限�
   const code = readFileSync("apps/garden/index.ts", "utf8");
   writeFileSync("apps/garden/index.ts", "写坏了(");
   const unreadable = preflight();
-  assert.equal(unreadable.status, 0);
-  assert.match(unreadable.stderr, /Garden 无法加载，本次不启用/);
-  assert.equal(unreadable.stdout, preflight().stdout);
+  assert.deepEqual([unreadable.status, unreadable.stderr], [0, ""]);
+  assert.equal(unreadable.stdout, passed.stdout);
   writeFileSync("apps/garden/index.ts", code);
   const h = await boot(t, "tui");
   assert.match(await h.run("help"), /garden.*water/);

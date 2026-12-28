@@ -34,7 +34,7 @@ async function start(t: TestContext) {
   });
   delete process.env.AOA_SAMPLE_TEA;
   writeFileSync("context/channels.json", JSON.stringify({ telegram: { chatIds: ["7"], notify: true } }));
-  writeFileSync(".gitignore", "/node_modules\n/pi\n/agent\n/context\n");
+  writeFileSync(".gitignore", "/node_modules\n/pi\n/agent\n/context\n/apps/.*@*/\n");
   git(".", "init", "-q");
   git(".", "add", ".");
   git(".", "commit", "-qm", "init");
@@ -478,9 +478,6 @@ test("换到一半退出，重启后重做又失败，仍回到动手之前的�
   const text = JSON.stringify({ undo: false, code: later.code, approved: [] });
   c.db.prepare("INSERT INTO inbox(app,kind,payload,status,attempts,created,updated) VALUES('app_builder','install',?,'running',1,1,1)").run(JSON.stringify({ text }));
   process.env.AOA_SAMPLE_TEA = "on";
-  // 真正重启后是新进程，不记得运行中换上的代码。
-  const { adoptApp } = (await import(pathToFileURL(resolve("runtime/registry.ts")).href)) as typeof import("../../../runtime/registry.ts");
-  adoptApp("sample_tea", undefined);
   const again = await c.boot();
   await c.until(() => assert.match(c.sent.join("\n"), /没有装上 喝茶[^]*丙起不来/));
   assert.equal(stateOf() + source(), before);

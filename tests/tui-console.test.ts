@@ -938,7 +938,7 @@ test("停用 Words 后，宿主收件箱仍可查看、批准和拒绝待审批�
     getSessionName: () => "test",
     setSessionName() {},
   };
-  main(pi as unknown as ExtensionAPI);
+  await main(pi as unknown as ExtensionAPI);
   const ctx = {
     mode: "tui",
     isIdle: () => true,

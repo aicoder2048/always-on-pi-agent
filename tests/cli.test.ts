@@ -254,9 +254,18 @@ test("Words 没通过启动前检查时只提示原因，照常启动，不改�
   const broken = run(["aoa"]);
   assert.equal(broken.status, 0, broken.stderr);
   assert.equal(broken.stdout, off.stdout);
-  assert.match(broken.stderr, /Words 没有通过启动前检查，本次不启用。.*words\.txt/);
+  assert.equal(broken.stderr, "");
+  assert.match(checkWords(cwd), /words\.txt/);
   assert.deepEqual(readdirSync(join(cwd, "context/apps/words")), []);
 });
+
+/** 照宿主启动时那样检查 Words，返回报错。 */
+function checkWords(cwd: string) {
+  const code = 'import { loadApp } from "./runtime/registry.ts"; import { checkApp } from "./runtime/capabilities.ts"; checkApp(await loadApp("words"));';
+  const { status, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", code], { cwd, encoding: "utf8" });
+  assert.equal(status, 1);
+  return stderr;
+}
 
 test("just aoa 保留登记表的停用选择，不强制启用 Words", (t) => {
   const { cwd, run } = classroom(t);
@@ -276,7 +285,8 @@ test("just aoa 保留登记表的停用选择，不强制启用 Words", (t) => {
   assert.match(stdout, /extensions\/main.ts/);
   assert.equal(stderr, "");
   process.env.AOA_WORDS = "on";
-  assert.match(run(["aoa"]).stderr, /Words 没有通过启动前检查.*worker-subagent/);
+  assert.equal(run(["aoa"]).stderr, "");
+  assert.match(checkWords(cwd), /worker-subagent/);
 });
 
 function appChoices(t: TestContext) {

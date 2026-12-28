@@ -3,8 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { checkRetired, mainPrompt, readModel, readText } from "../core/config.ts";
-import { checkApp } from "../runtime/capabilities.ts";
-import { appName, installed, loadApp } from "../runtime/registry.ts";
+import { installed } from "../runtime/registry.ts";
 function checkPiVersion() {
   const pkg = "@earendil-works/pi-coding-agent";
   const want = JSON.parse(readFileSync("package.json", "utf8")).devDependencies[pkg];
@@ -44,18 +43,8 @@ try {
     db.close();
   }
   mainPrompt(readText("core/prompts/main-agent.system.md"), "同学");
-  for (const { id, active } of installed()) {
-    if (!active) continue;
-    // 应用自己的问题只停用它，宿主启动后还会说明，输入应用的命令也能看到原因。提示走 stderr，stdout 只有主模型。
-    let problem = "无法加载";
-    try {
-      const app = loadApp(id);
-      problem = "没有通过启动前检查";
-      if (app) checkApp(app);
-    } catch (error) {
-      console.error(`${appName(id)} ${problem}，本次不启用。${error instanceof Error ? error.message : error}`);
-    }
-  }
+  // 只核对应用开关。应用代码由宿主在 Pi 里加载和检查，出错时在启动提示里说明。
+  installed();
   const model = readModel();
   checkIdentityChoice();
   console.log(model);

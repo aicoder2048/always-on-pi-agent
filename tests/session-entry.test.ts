@@ -54,7 +54,7 @@ async function boot(t: TestContext) {
     },
     getThinkingLevel: () => "off",
   };
-  main(pi as unknown as ExtensionAPI);
+  await main(pi as unknown as ExtensionAPI);
   const ctx = {
     mode: "print",
     model: { provider: "local", id: "test" },

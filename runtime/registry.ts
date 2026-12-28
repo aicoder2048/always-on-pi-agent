@@ -1,10 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
-import { createRequire, registerHooks } from "node:module";
+import { cpSync, existsSync, readFileSync, rmSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import type { AppManifest, AppModule } from "./app-api.ts";
 
-const requireModule = createRequire(import.meta.url);
 type Installed = { id: string; enabled: boolean; allow: string[] };
 
 export const appFlag = (id: string) => "AOA_" + id.toUpperCase();
@@ -67,16 +66,12 @@ export function appName(id: string) {
 }
 
 /** 先核对清单和准许的能力，再执行应用代码。停用或未安装时返回空。 */
-export function loadApp(id: string): AppModule | undefined {
+export async function loadApp(id: string): Promise<AppModule | undefined> {
   const found = approved(id);
-  return found && verified(found.manifest, adopted.get(id) ?? requireModule(found.path));
-}
-
-/** 运行中换上的代码。Pi 执行 /reload 会重新挂载宿主，但 `require` 只给最初那一版，所以记下来。 */
-const adopted = new Map<string, Record<string, unknown>>();
-export function adoptApp(id: string, code: AppModule | undefined) {
-  if (code) adopted.set(id, sources.get(code) ?? code);
-  else adopted.delete(id);
+  if (!found) return;
+  // 这个进程里换过代码的，重新读磁盘上现在的。
+  if (generations.has(id)) return reloadApp(id);
+  return verified(found.manifest, await import(pathToFileURL(found.path).href));
 }
 
 function approved(id: string) {
@@ -92,36 +87,28 @@ function verified(manifest: AppManifest, code: Record<string, unknown>): AppModu
   for (const [key, value] of Object.entries(manifest))
     if (key in code && !isDeepStrictEqual(code[key], value))
       throw new Error(`${manifest.id} 代码里的 ${key} 与 app.json 不符`);
-  const app = { ...code, ...manifest };
-  sources.set(app, code);
-  return app;
+  return { ...code, ...manifest };
 }
-/** 合并清单之前的应用代码。清单以后可能改，记住的代码不能带着旧清单。 */
-const sources = new WeakMap<object, Record<string, unknown>>();
 
-const appsRoot = new URL("../apps/", import.meta.url).href;
 /** 运行中重新加载过的应用，值是第几次。 */
 const generations = new Map<string, number>();
-let hooked = false;
+const copies = new Set<string>();
 
 /**
- * 运行中重新加载应用代码。Node 不会重读加载过的模块，所以给这个应用目录里的模块加上版本号。
- * 路径不变，宿主的模块仍是同一份。只对 `import()` 有效，`require` 会丢掉版本号。
+ * 运行中重新加载应用代码。加载器按文件路径记住模块，不会重读，所以复制一份到 `apps/.标识@次数`，从那里加载。
+ * 副本和原目录同级，引用的宿主模块仍是同一份。应用以后还会读自己目录里的文件，所以副本留到进程退出。
  */
 export async function reloadApp(id: string): Promise<AppModule | undefined> {
   const found = approved(id);
   if (!found) return;
-  if (!hooked) {
-    hooked = true;
-    registerHooks({
-      resolve(specifier, context, next) {
-        const result = next(specifier, context);
-        if (!result.url.startsWith(appsRoot)) return result;
-        const generation = generations.get(result.url.slice(appsRoot.length).split("/", 1)[0]);
-        return generation ? { ...result, url: result.url.split("?", 1)[0] + "?v=" + generation } : result;
-      },
-    });
-  }
-  generations.set(id, (generations.get(id) ?? 0) + 1);
-  return verified(found.manifest, await import(pathToFileURL(found.path).href));
+  const generation = (generations.get(id) ?? 0) + 1;
+  generations.set(id, generation);
+  const source = dirname(found.path);
+  const copy = join(dirname(source), `.${id}@${generation}`);
+  if (!copies.size) process.once("exit", () => copies.forEach(remove));
+  copies.add(copy);
+  remove(copy); // 上次被强行关掉时可能留下
+  cpSync(source, copy, { recursive: true, filter: (path) => basename(path) !== "node_modules" });
+  return verified(found.manifest, await import(pathToFileURL(join(copy, "index.ts")).href));
 }
+const remove = (path: string) => rmSync(path, { recursive: true, force: true });

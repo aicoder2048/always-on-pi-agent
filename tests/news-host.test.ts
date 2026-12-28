@@ -148,7 +148,7 @@ function classroom(t: TestContext, fail = false) {
       getThinkingLevel: () => "off",
     };
     let opened: URL | undefined;
-    mountHost(pi as unknown as ExtensionAPI, {
+    await mountHost(pi as unknown as ExtensionAPI, {
       doubles: { news: provider },
       async launch(url) {
         opened = new URL(url);

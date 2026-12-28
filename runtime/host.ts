@@ -27,7 +27,7 @@ import {
   suggestMemoryPaths,
   type MemoryLoadMode,
 } from "../core/memory.ts";
-import { adoptApp, appFlag, appName, installed, loadApp, reloadApp } from "./registry.ts";
+import { appFlag, appName, installed, loadApp, reloadApp } from "./registry.ts";
 import { transaction, withOriginSession } from "./db.ts";
 import { complete, type Display, type Host } from "./bridge.ts";
 import { createIntentClassifier } from "./intent-classifier.ts";
@@ -85,7 +85,7 @@ export type MountOptions = {
   telegram?: false;
 };
 
-export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
+export async function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
   const { launch = launchBrowser, doubles = {} } = options;
   checkRetired();
   const pages = new Map<string, WebApp>();
@@ -108,7 +108,7 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
   const failure = (id: string) => `${appName(id)} 启动失败：${failed.get(id)?.replace(/。$/, "")}。数据没有改动，修好后重启${agentName}。`;
   for (const { id } of entries) {
     try {
-      const app = loadApp(id);
+      const app = await loadApp(id);
       if (app) modules.set(id, app);
     } catch (error) {
       fail(id, error);
@@ -494,7 +494,6 @@ export function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     }
     const started = app && openOne(app);
     useRunning();
-    adoptApp(id, app);
     if (!started) return;
     if (started.web && ctx.mode === "tui" && process.env.AOA_WEB !== "off") pages.set(id, started.web);
     appCommand(id);
