@@ -16,8 +16,17 @@ export const tasks = { ring: (text: string) => text };
 export const queue = { limit: 1, lane: () => "remind", resume: ["ring"] };
 export const jobLabels = { ring: "随手提醒" };
 
-function line(item: Reminder) {
-  return `#${item.id} · ${local(item.due)} · ${item.text}`;
+function remaining(ms: number) {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 1) return "马上";
+  if (minutes < 60) return `还剩 ${minutes} 分`;
+  const rest = minutes % 60;
+  return `还剩 ${Math.floor(minutes / 60)} 小时` + (rest ? ` ${rest} 分` : "");
+}
+
+function line(item: Reminder, now?: number) {
+  const suffix = now === undefined ? "" : `（${remaining(item.due - now)}）`;
+  return `#${item.id} · ${local(item.due)}${suffix} · ${item.text}`;
 }
 
 function exportList(text: string, count: number) {
@@ -62,7 +71,8 @@ export function start({ api, db }: AppHost): AppRuntime {
       if (args === "export") offset = undefined;
       const from = offset && offset < pending.length ? offset : 0;
       const page = offset === undefined ? pending : pending.slice(from, from + 2);
-      const text = pending.length ? `共 ${pending.length} 条待提醒\n待提醒（洛杉矶时间）\n` + page.map(line).join("\n") : "没有待提醒的事项。";
+      const now = args === "export" ? undefined : Date.now();
+      const text = pending.length ? `共 ${pending.length} 条待提醒\n待提醒（洛杉矶时间）\n` + page.map(item => line(item, now)).join("\n") : "没有待提醒的事项。";
       if (args === "export") return { text: exportList(text, pending.length) };
       return { text, page, next: from + page.length < pending.length ? from + page.length : undefined };
     }

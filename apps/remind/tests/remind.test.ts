@@ -105,11 +105,25 @@ test("过去、无效日期、夏令时缺失或重复时刻都不猜测", async
   assert.match(send("/remind list").text, /没有待提醒/);
 });
 
+test("列表按查看和翻页时刻计算剩余整分钟，不足一分钟显示马上", async t => {
+  const { create, send, click, app } = fixture(t);
+  await create("125分钟后", "出门");
+  await create("1分钟后", "关火");
+  await create("59秒后", "喝水");
+  assert.match(String(app.stats!()), /2026-01-01 02:00:00（还剩 2 小时 5 分） · 出门/);
+  const first = send("/remind");
+  assert.match(first.text, /23:55:59（马上） · 喝水\n#2 · 2025-12-31 23:56:00（还剩 1 分） · 关火/);
+  t.mock.timers.tick(1);
+  assert.match(click("remind:list").text, /23:56:00（马上） · 关火/);
+  t.mock.timers.tick(299_999);
+  assert.match(click("remind:list 2").text, /02:00:00（还剩 2 小时） · 出门/);
+});
+
 test("非空列表首行显示待提醒总数，翻页仍显示总数，空列表照旧", async t => {
   const { app, create, send, click } = fixture(t);
   assert.equal(send("/remind").text, "没有待提醒的事项。");
   await create("1分钟后", "关火");
-  assert.equal(app.command!("list"), "共 1 条待提醒\n待提醒（洛杉矶时间）\n#1 · 2025-12-31 23:56:00 · 关火");
+  assert.equal(app.command!("list"), "共 1 条待提醒\n待提醒（洛杉矶时间）\n#1 · 2025-12-31 23:56:00（还剩 1 分） · 关火");
   await create("2分钟后", "喝水");
   await create("3分钟后", "出门");
   const first = send("/remind list");
@@ -143,7 +157,7 @@ test("管理私聊导出所有页，取消或清空后再次导出覆盖桌面�
   assert.equal(readFileSync(file, "utf8"), "共 3 条待提醒\n待提醒（洛杉矶时间）\n#2 · 2025-12-31 23:56:00 · 关火\n#3 · 2025-12-31 23:57:00 · 喝水\n#1 · 2025-12-31 23:58:00 · 出门\n");
   send("/remind cancel 3");
   assert.match(send("/remind export").text, /已导出 2 条/);
-  assert.equal(readFileSync(file, "utf8"), app.command!("list") + "\n");
+  assert.equal(readFileSync(file, "utf8"), "共 2 条待提醒\n待提醒（洛杉矶时间）\n#2 · 2025-12-31 23:56:00 · 关火\n#1 · 2025-12-31 23:58:00 · 出门\n");
   t.mock.timers.tick(180_000);
   app.poll!();
   assert.match(send("/remind export").text, /已导出 0 条/);
