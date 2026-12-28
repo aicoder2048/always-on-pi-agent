@@ -1,6 +1,8 @@
 # News 调研与简报
 
-`just aoa` 默认同时启用 Words 和 News。准备 Python 3.10 或以上版本和[主模型凭据](../../README.md#启动)。只开 News 用 `AOA_WORDS=off just aoa`，停用 News 用 `AOA_NEWS=off just aoa`。
+先运行一次 `just setup`。需要 Python 3.10 或以上版本和[主模型凭据](../../README.md#启动)，朗读还要 [uv](https://docs.astral.sh/uv/)。
+
+新克隆的仓库默认开着 News。用 `just apps add news` 开启，`just apps remove news` 停用，数据保留。选择会保存在本机，重启青鸟后生效。只想临时停用一次，用 `AOA_NEWS=off just aoa`。
 
 ## 简报和调研
 
