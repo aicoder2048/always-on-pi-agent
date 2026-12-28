@@ -28,6 +28,8 @@ const git = (dir: string, ...args: string[]) =>
 mkdirSync(join(formal, "apps"), { recursive: true });
 for (const name of ["runtime", "extensions", "core", "channels", "services", "just", "package.json", "apps/README.md", "apps/words", "apps/news", "tests/host-fixture.ts", "context/identity.example.md"])
   cpSync(name, join(formal, name), { recursive: true });
+// 随仓库的扩展工具清单另有测试，这里只看应用的工具。
+rmSync(join(formal, "core/tools"), { recursive: true });
 symlinkSync(resolve("node_modules"), join(formal, "node_modules"));
 writeFileSync(
   join(formal, "apps/installed.json"),

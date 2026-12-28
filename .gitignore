@@ -10,6 +10,7 @@ context/host.lock*
 context/reports/
 context/channels.json
 context/apps/
+context/web-access/
 context/apps.json
 context-backup-*/
 apps/.*@*/

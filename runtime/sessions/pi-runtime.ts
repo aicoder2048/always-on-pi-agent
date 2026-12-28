@@ -28,6 +28,8 @@ export type PiOptions = {
     thinkingLevel: ThinkingLevel;
     systemPrompt: string;
     tools: ToolDefinition[];
+    /** 另外加载的 Pi 扩展，和其中准许使用的工具。 */
+    extensions?: { paths: string[]; names: string[] };
   };
 };
 
@@ -201,7 +203,7 @@ export function createPiRuntime(options: PiOptions): Runtime {
     const { sessionId, eventId, runId, signal } = req;
     const attempt = { sessionId, eventId, runId };
     signal.throwIfAborted();
-    const { model, thinkingLevel, systemPrompt, tools } = options.configure(attempt, !!req.images?.length);
+    const { model, thinkingLevel, systemPrompt, tools, extensions } = options.configure(attempt, !!req.images?.length);
     if (req.images?.length && !model.input.includes("image")) throw new Error(unsupported);
     const settingsManager = SettingsManager.inMemory();
     const resourceLoader = new DefaultResourceLoader({
@@ -209,6 +211,7 @@ export function createPiRuntime(options: PiOptions): Runtime {
       agentDir: getAgentDir(),
       settingsManager,
       noExtensions: true,
+      additionalExtensionPaths: extensions?.paths ?? [],
       disabledBuiltinExtensions: ["mcp"],
       noSkills: true,
       noPromptTemplates: true,
@@ -219,6 +222,8 @@ export function createPiRuntime(options: PiOptions): Runtime {
       appendSystemPrompt: [],
     });
     await resourceLoader.reload();
+    const [broken] = resourceLoader.getExtensions().errors;
+    if (broken) throw new Error(`扩展 ${broken.path} 加载失败，${broken.error}`);
     signal.throwIfAborted();
 
     const dir = directory(req.root);
@@ -236,7 +241,7 @@ export function createPiRuntime(options: PiOptions): Runtime {
       if (sessionPath(dir, file)) throw new Error("Pi 会话文件已存在。");
       req.reserve(file);
     }
-    const names = tools.map((tool) => tool.name);
+    const names = [...tools.map((tool) => tool.name), ...(extensions?.names ?? [])];
     const { session } = await createAgentSession({
       cwd,
       model,
@@ -269,6 +274,7 @@ export function createPiRuntime(options: PiOptions): Runtime {
         req.delta(event.assistantMessageEvent.delta);
     });
     try {
+      if (extensions) await session.bindExtensions({});
       signal.throwIfAborted();
       const active = session.getActiveToolNames();
       if (active.length !== names.length || active.some((name) => !names.includes(name)))
@@ -343,6 +349,8 @@ export function createPiRuntime(options: PiOptions): Runtime {
       unsubscribe();
       try {
         await stopping;
+        // dispose 不通知扩展。这里说一声，让它停下后台请求。
+        if (extensions) await session.extensionRunner.emit({ type: "session_shutdown", reason: "quit" });
       } finally {
         session.dispose();
       }

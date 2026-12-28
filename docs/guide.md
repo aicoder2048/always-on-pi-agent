@@ -101,6 +101,25 @@ News 定时调研的授权在 TUI 完成。例如 `/aoa:bot goal grant G1 news 7
 
 **在 zsh 终端**，进入仓库根目录，运行 `source just/complete.zsh`。这只影响当前 shell。输入 `just words ` 后按 Tab 选择词表，选好后再加空格按 Tab 补全 `demo`。输入 `just aoa ` 后按 Tab 补全 `demo`。输入 `just main-model ` 或 `just worker-model ` 后按 Tab 可选服务商。无需补全时，直接运行 `just words` 也能查看所有选择。
 
+## 上网和外部扩展
+
+运行过 `just setup` 后，青鸟有 `web_search`（搜索）和 `fetch_content`（读网页）两个工具，终端和 Telegram 私聊都能用。直接说「上网搜一下最近有什么恐龙新发现」就行。带图片的消息和每日检查不能上网，应用和子智能体也不用这两个工具。
+
+- **搜索**先用免费的 Exa 和 Parallel，都不行才用 DeepSeek。**读网页**先在本机读，不行才用 DeepSeek。DeepSeek 每 1000 次成功请求 0.75 美元，扣你在 Pi 里登录的 DeepSeek 余额。不想花钱，就把 [web-search.json](../config/pi/web-search.json) 里的 `deepseek` 都删掉。
+- **搜索词会发给搜索服务商**，网址会发给对方网站。能用你绑定的私聊的人，也能让青鸟上网。
+- `retrievalOnly` 不许这个扩展自己调用模型，免得产生意外费用。这个文件会进 Git，不要写密钥。改动重启后生效，缓存在 `context/web-access/`。
+
+**开关和加别的 Pi 扩展**，都在 [core/tools/main-agent.md](../core/tools/main-agent.md)，一行一个工具：
+
+```text
+web_search: extensions/web-access/index.ts | terminal, telegram
+my_tool: extensions/my-tool.ts | terminal
+```
+
+去掉 `telegram`，手机上就不能用。开头加 `#` 就是关掉。没写在这里的扩展工具不会交给青鸟，和应用工具重名的也不提供。重启后用 `/aoa:agent main tools` 查看。扩展加载不了时只少这几个工具，原因写在启动提示里，聊天照常。
+
+`just aoa` 后面写的 `-e`、`--tools` 只对外层 Pi 起作用，不会给青鸟加工具。扩展在青鸟每次运行时加载，不要让它在加载时就做事。
+
 ## 老师演示
 
 **常驻与心跳**。在 Pi 内输入 `/aoa:alwayson heartbeat` 可以看到查询时的心跳表。页眉的 ♥ 和 ♡ 随心跳交替，查看心跳不调用模型。主进程每 3 秒写一次时间戳，超过 12 秒没有更新时会判为超时。心跳正常表示主事件循环还在运行，任务进度用 `/aoa:alwayson inbox` 查看，复习计划用 `/aoa:alwayson timer` 查看。

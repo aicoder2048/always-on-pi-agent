@@ -17,8 +17,9 @@ AOA_IDENTITY=create just aoa      # 只有第一次要加 AOA_IDENTITY=create
 
 以后直接运行 `just aoa`。在 Pi 里输入 `/quit` 退出。
 
-- **直接用你机器上的 Pi**。青鸟和多数应用都不需要项目里的 `node_modules`，少数要先运行 `just setup` 的见下面的应用表。它只装 `typescript` 和 `cron-parser`，其余链接到你的 Pi，不会另装一份。升级 Pi 后重新运行一次。
+- **直接用你机器上的 Pi**。青鸟和多数应用都不需要项目里的 `node_modules`，少数要先运行 `just setup` 的见下面的应用表。它只装 Pi 没有的包（`typescript`、`cron-parser` 和上网用的 `pi-web-access`，约 100 MB），其余链接到你的 Pi，不会另装一份。升级 Pi 后重新运行一次。
 - **Pi 版本要一致**。启动前会检查全局 Pi 是不是 `package.json` 里写的版本，不是就不启动。
+- **上网要先运行 `just setup`**。装好后青鸟能搜索和读网页，没装也能照常聊天。配置和费用见[上网和外部扩展](docs/guide.md#上网和外部扩展)。
 - **首次启动要你确认身份**。`create` 新建一个青鸟。已有数据时先看[备份和换目录](#备份和换目录)，不要新建。
 - `just aoa demo` 把按天的计时改成按分钟，供课堂演示用，默认不连 Telegram。
 
@@ -95,6 +96,7 @@ just apps remove words         # 停用，数据保留
 | 位置 | 内容 |
 | --- | --- |
 | [extensions/main.ts](extensions/main.ts) | Pi 的启动入口 |
+| [extensions/web-access](extensions/web-access/index.ts)、[config/pi](config/pi/web-search.json) | 上网工具和它的配置，由 [core/tools/main-agent.md](core/tools/main-agent.md) 决定给不给青鸟 |
 | [core](core/) | 身份、目标、记忆、主提示词和主模型 |
 | [runtime](runtime/) | 应用装载、会话、心跳、任务和权限 |
 | [apps](apps/) | 各个应用，登记在 [installed.json](apps/installed.json) |
@@ -107,7 +109,7 @@ just apps remove words         # 停用，数据保留
 ## 开发
 
 ```sh
-just setup      # 只有开发、News、应用生成器和归雁网页工作台需要
+just setup      # 只有开发、上网、News、应用生成器和归雁网页工作台需要
 just check      # 类型检查
 just test       # 离线测试，不调用真实模型
 ```

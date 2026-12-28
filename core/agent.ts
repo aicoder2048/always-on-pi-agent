@@ -259,7 +259,7 @@ export function agentCard(
         { label: "放行 allow", text: name, tone: "success" as const },
         { label: "用途", text: usage },
       ]),
-      hint: "由已启用的应用提供",
+      hint: "由已启用的应用和 core/tools/main-agent.md 里的扩展提供",
     };
   }
 

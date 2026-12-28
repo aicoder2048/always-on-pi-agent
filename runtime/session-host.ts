@@ -18,6 +18,7 @@ import { agentName, readModel } from "../core/config.ts";
 import { installMemory, recordReported } from "../core/memory.ts";
 import { isTransientDbError, transaction, withOriginSession } from "./db.ts";
 import type { Display, LiveApp } from "./app-api.ts";
+import { extensionApp, type ExtensionTool } from "./extension-tools.ts";
 import { createMemoryTools } from "./memory-tools.ts";
 import { appName } from "./registry.ts";
 import {
@@ -182,6 +183,8 @@ export type HostOptions = {
   identityVersion?: string;
   remoteIdleMs?: number;
   memoryTools?: boolean;
+  /** `core/tools/main-agent.md` 里的扩展工具。 */
+  extensionTools?: readonly ExtensionTool[];
   now?: () => number;
 };
 
@@ -241,12 +244,13 @@ export async function openSessionHost(opts: HostOptions) {
       },
       configure(attempt, hasImages) {
         if (!ctx.model) throw new Error(`请先设置${agentName}模型。`);
-        const { apps, tools } = hasImages ? { apps: [], tools: [] } : equip(attempt);
+        const { apps, tools, extensions } = hasImages ? { apps: [], tools: [], extensions: undefined } : equip(attempt);
         return {
           model: ctx.model,
           thinkingLevel: pi.getThinkingLevel(),
-          systemPrompt: systemPrompt(db, apps, tools.length > 0 ? { tools: true } : undefined),
+          systemPrompt: systemPrompt(db, apps, tools.length > 0 || extensions ? { tools: true } : undefined),
           tools,
+          extensions,
         };
       },
     }));
@@ -261,7 +265,7 @@ export async function openSessionHost(opts: HostOptions) {
           run ? submitMorningRun(db, run.runKey, submission) : false,
         ),
       ];
-      return { apps: [], tools };
+      return { apps: [], tools, extensions: undefined };
     }
     // 远程私聊只给应用明确开放的工具，提示词里也只说有这些。
     const isRemote = remoteSession(attempt.sessionId);
@@ -295,7 +299,19 @@ export async function openSessionHost(opts: HostOptions) {
     if (opts.memoryTools) {
       tools.push(...createMemoryTools(db, { allowWrite: !isRemote }));
     }
-    return { apps, tools };
+    const taken = new Set([...tools.map(({ name }) => name), ...live.flatMap(({ toolUses = {} }) => Object.keys(toolUses))]);
+    const offered = (opts.extensionTools ?? []).filter(({ name }) => {
+      if (taken.has(name)) opts.report?.(new Error(`扩展的工具 ${name} 和已有的重名，没有提供`));
+      return !taken.has(name);
+    });
+    const allowed = offered.filter(({ places }) => places.includes(isRemote ? "telegram" : "terminal"));
+    return {
+      apps: [...apps, ...extensionApp(allowed)],
+      tools,
+      extensions: allowed.length
+        ? { paths: [...new Set(allowed.map(({ path }) => path))], names: allowed.map(({ name }) => name) }
+        : undefined,
+    };
   }
   const sm = openSessionManager({ db, root: resolve("context/sessions"), runtime });
   installRoutes(db);

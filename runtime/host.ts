@@ -2,6 +2,7 @@ import { imageView } from "./images.ts";
 import { localImage, terminalImages, showPicture } from "../channels/tui/images.ts";
 import { addonReceiver, connectTelegram } from "./telegram.ts";
 import { decide } from "./approvals.ts";
+import { extensionApp, loadExtensionTools, type ExtensionTool } from "./extension-tools.ts";
 import type { AppChange, AppRuntime, AppSessions, HostContext, LiveApp } from "./app-api.ts";
 import { openIdentity } from "../core/identity.ts";
 import {
@@ -139,6 +140,12 @@ export async function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
 
   /** 已启动的应用，按安装顺序。只读信息都从这里遍历。 */
   let live: readonly LiveApp[] = [];
+  let extensionTools: readonly ExtensionTool[] = [];
+  /** 主智能体手上有工具的各方：应用，加上扩展。和应用重名的不算。 */
+  function equipped() {
+    const taken = new Set(live.flatMap(({ toolUses = {} }) => Object.keys(toolUses)));
+    return [...live, ...extensionApp(extensionTools.filter(({ name }) => !taken.has(name)))];
+  }
   const timers = () => live.flatMap((app) => (app.timers?.() ?? []).map((timer) => ({ ...timer, app: app.id })));
   let host: Host;
   let ctx: ExtensionContext;
@@ -193,7 +200,7 @@ export async function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     const nickname = notes(db).name;
     const relation = extractRelationship(workspace.identity.document);
     const mission = extractMission(workspace.identity.document);
-    const agents = listAgents(db, model, live);
+    const agents = listAgents(db, model, equipped());
     const snapshot = consoleSnapshot(db, {
       identity: agentName,
       agentId: workspace.identity.agentId,
@@ -208,7 +215,7 @@ export async function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         model,
         prompt: `身份 v${workspace.identity.version.slice(0, 8)}`,
         context: session.startsWith("/aoa:bot thread") ? "新会话待启" : session,
-        tools: toolNames(live) || "无工具",
+        tools: toolNames(equipped()) || "无工具",
         roles: agents.map((a) => a.id).join(" + "),
       },
       agents,
@@ -565,6 +572,7 @@ export async function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       installGoals(db, workspace.identity.agentId);
 
       db.exec("UPDATE model_calls SET state='结果未知' WHERE state='调用中'");
+      extensionTools = await loadExtensionTools(report);
       host = await openSessionHost({
         db,
         ctx,
@@ -579,6 +587,7 @@ export async function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         followUp: (app, kind) => !!modules.get(app)?.followUp?.includes(kind),
         identityVersion: workspace.identity.version,
         memoryTools: true,
+        extensionTools,
       });
       if (options.telegram !== false) {
         telegram = connectTelegram(db, {
@@ -780,9 +789,10 @@ export async function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
     return result ? result.view : jobCard({ ...job, origin: jobOrigin(job) }, appName(job.app));
   }
   function permissions() {
-    const tools = toolNames(live);
+    const apps = equipped();
+    const tools = toolNames(apps);
     return hostPermissionsCard({
-      mainTools: tools ? `${tools}（仅派单至 Inbox） · Telegram 聊天可用　${live.flatMap(({ remoteTools = [] }) => remoteTools).join(" · ") || "无"}` : "主 Agent 无工具。应用工具已停用，原审批保留。",
+      mainTools: tools ? `${tools}（应用工具只派单至 Inbox） · Telegram 聊天可用　${apps.flatMap(({ remoteTools = [] }) => remoteTools).join(" · ") || "无"}` : "主 Agent 无工具。应用工具已停用，原审批保留。",
       waitingCount: waitingApprovals().length,
       appSections: live.flatMap(({ id, permissions }) =>
         permissions ? [{ title: "应用权限 · " + appName(id), rows: permissions() }] : [],
@@ -971,7 +981,7 @@ export async function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
       const history = callHistory(db, target);
       return history.startsWith("用法") ? history : callAuditCard(target, history);
     }
-    const card = agentCard(db, host.model(), args, live, { tools: true });
+    const card = agentCard(db, host.model(), args, equipped(), { tools: true });
     if (session && /^main\s+context$/i.test(args))
       card.rows.unshift({ label: "会话", text: session }, { label: "模型", text: host.model() });
     return card;

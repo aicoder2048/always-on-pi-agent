@@ -93,6 +93,8 @@ export function workspace(
   if (apps) {
     for (const name of ["runtime", "extensions", "core", "services", "channels", "apps", "just", "package.json"])
       cpSync(name, join(dir, name), { recursive: true });
+    // 随仓库的扩展工具清单另有测试，这里只看应用的工具。
+    rmSync(join(dir, "core/tools"), { recursive: true, force: true });
     mkdirSync(join(dir, "context"));
     cpSync("context/identity.example.md", join(dir, "context/identity.example.md"));
     symlinkSync(resolve("node_modules"), join(dir, "node_modules"));

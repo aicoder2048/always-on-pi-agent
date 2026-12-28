@@ -1,0 +1,25 @@
+{
+  "searchRouting": {
+    "providers": ["exa", "parallel-mcp", "deepseek"],
+    "fallbackOn": ["quota", "transient", "network", "invalid-response", "empty"],
+    "timeoutMs": 30000
+  },
+  "fetchRouting": {
+    "providers": ["http", "deepseek"],
+    "allowRemoteHostedProviders": true
+  },
+  "webSearch": { "allowedProviders": ["exa", "parallel-mcp", "deepseek"] },
+  "retrievalOnly": true,
+  "allowBrowserCookies": false,
+  "toolActivation": "eager",
+  "tools": {
+    "sourceCheck": { "enabled": false },
+    "getSearchContent": { "enabled": false }
+  },
+  "commands": {
+    "websearch": { "enabled": false },
+    "curator": { "enabled": false },
+    "search": { "enabled": false },
+    "google-account": { "enabled": false }
+  }
+}

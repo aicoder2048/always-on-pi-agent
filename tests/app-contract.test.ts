@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { nextMail, workspace } from "./host-fixture.ts";
 
@@ -354,4 +354,25 @@ test("应用在 Telegram 菜单里只有一个入口，多登记的不进菜单�
   assert.match(c.notices.join("\n"), /\/kiln_heat 没有放进 Telegram 菜单/);
   assert.doesNotMatch(c.notices.join("\n"), /\/kiln 没有放进/);
   await h.close();
+});
+
+test("宿主启动时读 core/tools/main-agent.md，扩展工具和应用工具一起给主智能体，坏的一行只提示", async (t) => {
+  const c = workspace(t, { AOA_WORDS: "off" }, { diary });
+  mkdirSync("core/tools");
+  writeFileSync("lookup.ts", `export default (pi) => pi.registerTool({
+    name: "look_up", label: "查", description: "查资料", parameters: { type: "object", properties: {} },
+    execute: async () => ({ content: [{ type: "text", text: "查到了" }], details: {} }),
+  });`);
+  writeFileSync("core/tools/main-agent.md", "look_up: lookup.ts | terminal\nghost: lookup.ts | terminal");
+  const h = await c.boot();
+  assert.match(c.notices.join("\n"), /ghost 不可用/);
+  assert.match(await h.command("agent", "main tools"), /write_diary[^]*look_up[^]*查资料/);
+  c.replies.push({ tool: "look_up", args: {} }, "你好呀");
+  h.input("你好");
+  await c.until(() => assert.match(c.log.at(-1)!, /你好呀/));
+  assert.deepEqual(
+    c.requests[0].tools?.map((tool) => tool.function.name).sort(),
+    ["look_up", "memory_list", "memory_read", "memory_write", "write_diary"],
+  );
+  assert.match(JSON.stringify(c.requests[1]), /查到了/);
 });

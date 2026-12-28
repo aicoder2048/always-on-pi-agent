@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "cron-parser": "5.5.0",
+    "pi-web-access": "0.49.0",
     "typescript": "5.9.3"
   }
 }

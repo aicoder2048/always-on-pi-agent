@@ -44,6 +44,8 @@ function copyWorkspace(t: TestContext) {
     "context/identity.example.md",
   ])
     cpSync(part, join(root, part), { recursive: true });
+  // 随仓库的扩展工具清单另有测试，这里只看应用的工具。
+  rmSync(join(root, "core/tools"), { recursive: true });
   symlinkSync(resolve("node_modules"), join(root, "node_modules"));
   process.chdir(root);
   process.env = {
