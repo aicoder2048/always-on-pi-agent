@@ -5,6 +5,7 @@ import { parseTelegram } from "../channels/telegram/config.ts";
 import {
   openTelegram,
   telegramPhoto,
+  telegramRich,
   type AcceptReply,
   type NLRule,
   type OpenTelegramOptions,
@@ -30,7 +31,7 @@ import {
 } from "./telegram-actions.ts";
 import { createTelegramRouter, remoteThread, type IntentClassifier, type RemoteChatBridge } from "./telegram-router.ts";
 import { createTelegramNav } from "./telegram-nav.ts";
-import { formatTelegramMarkdown } from "./telegram-format.ts";
+import { formatTelegramMarkdown, formatTelegramRich } from "./telegram-format.ts";
 
 export type { IntentClassification, IntentClassifier } from "./telegram-router.ts";
 
@@ -491,6 +492,7 @@ function buildCoreHostReceiver(
         outEntities = formatted.entities;
       }
       const finalText = sourcePrefix + outText;
+      const blocks = formatTelegramRich(text);
       const shifted = sourcePrefix
         ? outEntities
             .map((e) => ({ ...e, offset: e.offset + sourcePrefix.length }))
@@ -499,6 +501,9 @@ function buildCoreHostReceiver(
       return {
         text: finalText,
         ...(shifted.length ? { entities: shifted } : {}),
+        ...(blocks
+          ? { [telegramRich]: sourceLabel ? [{ type: "paragraph", text: sourceLabel }, ...blocks] : blocks }
+          : {}),
       };
     },
   };

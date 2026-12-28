@@ -24,8 +24,11 @@ export type TelegramInlineButton = {
 };
 
 export const telegramPhoto = Symbol("telegramPhoto");
+/** 原生富消息的内容块。键是 Symbol，不会随 sendMessage 发出；text 和 entities 始终是被拒时的备用版本。 */
+export const telegramRich = Symbol("telegramRich");
 export type TelegramMessagePayload = {
   [telegramPhoto]?: Picture;
+  [telegramRich]?: object[];
   text: string;
   entities?: unknown[];
   reply_markup?: { inline_keyboard: TelegramInlineButton[][] };
@@ -634,6 +637,7 @@ export function openTelegram(
       | "sendPhoto"
       | "sendDocument"
       | "sendMessage"
+      | "sendRichMessage"
       | "editMessageText"
       | "answerCallbackQuery"
       | "setMyCommands"
@@ -823,12 +827,14 @@ export function openTelegram(
 
   function withResendPrefix(payload: TelegramMessagePayload): TelegramMessagePayload {
     if (payload.text.startsWith(RESEND_PREFIX)) return payload;
+    const blocks = payload[telegramRich];
     return {
       ...payload,
       text: RESEND_PREFIX + payload.text,
       ...(payload.entities?.length
         ? { entities: shiftEntities(payload.entities, RESEND_PREFIX.length) }
         : {}),
+      ...(blocks ? { [telegramRich]: [{ type: "paragraph", text: RESEND_PREFIX.trim() }, ...blocks] } : {}),
     };
   }
 
@@ -1115,7 +1121,15 @@ export function openTelegram(
             if (result.ok !== true && result.ok !== false) throw new BadResponseError();
           }
         } else {
-          result = await api("sendMessage", {
+          const blocks = message[telegramRich];
+          const native = blocks && await api("sendRichMessage", {
+            chat_id: chat,
+            rich_message: { blocks },
+            ...(message.reply_markup ? { reply_markup: message.reply_markup } : {}),
+          });
+          const rejected = native?.ok === false && native.error_code === 400;
+          if (rejected) warn(`Telegram 拒绝了原生表格，已改发列表：${String(native.description ?? "未说明原因").slice(0, 200)}`);
+          result = native && !rejected ? native : await api("sendMessage", {
             ...message,
             chat_id: chat,
             link_preview_options: { is_disabled: true },

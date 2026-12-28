@@ -175,62 +175,238 @@ function parseInline(line: string, state: ParseState, suppressBold = false): voi
   }
 }
 
-function parseMarkdown(input: string): FormattedTelegramMessage {
-  const lines = input.split("\n");
-  const state: ParseState = { out: "", entities: [] };
-  let i = 0;
+type Align = "left" | "center" | "right";
+type Table = { type: "table"; header: string[]; align: Align[]; rows: string[][] };
+type Block =
+  | { type: "line"; text: string }
+  | { type: "heading"; level: number; text: string }
+  | { type: "code"; language?: string; text: string }
+  | Table;
 
+/** 按竖线切分一行。`\|` 和行内代码里的竖线算正文。不含竖线时返回 undefined。 */
+function splitCells(line: string): string[] | undefined {
+  const source = line.trim();
+  const cells: string[] = [];
+  let cell = "";
+  let i = 0;
+  while (i < source.length) {
+    if (source[i] === "\\" && source[i + 1] === "|") {
+      cell += "|";
+      i += 2;
+      continue;
+    }
+    const close = source[i] === "`" ? source.indexOf("`", i + 1) : -1;
+    if (close !== -1) {
+      cell += source.slice(i, close + 1).replaceAll("\\|", "|");
+      i = close + 1;
+      continue;
+    }
+    if (source[i] === "|") {
+      cells.push(cell);
+      cell = "";
+    } else cell += source[i];
+    i += 1;
+  }
+  if (!cells.length) return undefined;
+  if (source.startsWith("|")) cells.shift();
+  if (cell.trim()) cells.push(cell);
+  return cells.map((text) => text.trim().replace(/\s*<br\s*\/?>\s*/gi, "；"));
+}
+
+/** 从 start 行读一张表。必须有表头和列数相同的分隔行，否则不算表格。 */
+function readTable(lines: string[], start: number): { table: Table; next: number } | undefined {
+  const header = splitCells(lines[start]);
+  const marks = header && splitCells(lines[start + 1] ?? "");
+  if (!header?.length || marks?.length !== header.length || !marks.every((mark) => /^:?-+:?$/.test(mark)))
+    return undefined;
+  const align = marks.map((mark): Align => (!mark.endsWith(":") ? "left" : mark.startsWith(":") ? "center" : "right"));
+  const rows: string[][] = [];
+  let next = start + 2;
+  for (; next < lines.length; next += 1) {
+    const cells = splitCells(lines[next]);
+    if (!cells) break;
+    // 多出来的格子并进最后一列，不丢内容。
+    const row = cells.slice(0, header.length - 1);
+    row.push(cells.slice(header.length - 1).join(" | "));
+    while (row.length < header.length) row.push("");
+    rows.push(row);
+  }
+  return { table: { type: "table", header, align, rows }, next };
+}
+
+function splitBlocks(input: string): Block[] {
+  const lines = input.split("\n");
+  const blocks: Block[] = [];
+  // 缩进的或没闭合的代码块仍按普通行输出，但里面的竖线不当表格。
+  let looseFence = false;
+  let i = 0;
   while (i < lines.length) {
     const line = lines[i];
-    const openMatch = FENCE_OPEN_RE.exec(line);
-    if (openMatch) {
-      let closeIdx = -1;
-      for (let j = i + 1; j < lines.length; j += 1) {
-        if (FENCE_CLOSE_RE.test(lines[j])) {
-          closeIdx = j;
-          break;
-        }
-      }
-      if (closeIdx !== -1) {
-        const language = openMatch[1] || undefined;
-        const codeText = lines.slice(i + 1, closeIdx).join("\n");
-        const offset = state.out.length;
-        state.out += codeText;
-        if (codeText.length > 0) {
-          const entity: TelegramMessageEntity = { type: "pre", offset, length: codeText.length };
-          if (language) entity.language = language;
-          state.entities.push(entity);
-        }
-        if (closeIdx < lines.length - 1) state.out += "\n";
-        i = closeIdx + 1;
+    const open = looseFence ? null : FENCE_OPEN_RE.exec(line);
+    if (open) {
+      const close = lines.findIndex((text, index) => index > i && FENCE_CLOSE_RE.test(text));
+      if (close !== -1) {
+        blocks.push({ type: "code", language: open[1] || undefined, text: lines.slice(i + 1, close).join("\n") });
+        i = close + 1;
         continue;
       }
     }
-
-    const headingMatch = HEADING_RE.exec(line);
-    if (headingMatch) {
-      const content = headingMatch[1];
-      const trailingCr = content.endsWith("\r") ? "\r" : "";
-      const body = trailingCr ? content.slice(0, -1) : content;
-      const offset = state.out.length;
-      const beforeCount = state.entities.length;
-      parseInline(body, state, true);
-      const end = state.out.length;
-      if (end > offset) {
-        const nested = state.entities.slice(beforeCount);
-        emitBoldExcludingCode(offset, end, nested, state.entities);
-        state.entities.sort((a, b) => a.offset - b.offset);
-      }
-      state.out += trailingCr;
-    } else {
-      parseInline(line, state, false);
+    if (/^\s*(```|~~~)/.test(line)) looseFence = !looseFence;
+    const found = looseFence ? undefined : readTable(lines, i);
+    if (found) {
+      blocks.push(found.table);
+      i = found.next;
+      continue;
     }
-
-    if (i < lines.length - 1) state.out += "\n";
+    const heading = HEADING_RE.exec(line);
+    blocks.push(
+      heading
+        ? { type: "heading", level: line.search(/[^#]/), text: heading[1] }
+        : { type: "line", text: line },
+    );
     i += 1;
   }
+  return blocks;
+}
 
+/** 整段加粗，其中的行内代码除外，避免 entity 重叠。 */
+function parseBold(text: string, state: ParseState): void {
+  const offset = state.out.length;
+  const before = state.entities.length;
+  parseInline(text, state, true);
+  if (state.out.length === offset) return;
+  emitBoldExcludingCode(offset, state.out.length, state.entities.slice(before), state.entities);
+  state.entities.sort((a, b) => a.offset - b.offset);
+}
+
+/** 表格写成列表。两列时每行一条「甲：乙」，更多列时首列作小标题，其余列各占一行。 */
+function writeTableAsList({ header, rows }: Table, state: ParseState): void {
+  const line = () => {
+    if (state.out && !state.out.endsWith("\n")) state.out += "\n";
+  };
+  if (header.length <= 2 || !rows.length) parseBold(header.filter(Boolean).join("："), state);
+  for (const row of rows) {
+    line();
+    state.out += "• ";
+    if (header.length <= 2) {
+      parseInline(row.filter(Boolean).join("："), state);
+      continue;
+    }
+    parseBold(row[0], state);
+    for (let column = 1; column < row.length; column += 1) {
+      if (!row[column]) continue;
+      line();
+      state.out += "  ";
+      if (header[column]) parseInline(`${header[column]}：`, state);
+      parseInline(row[column], state);
+    }
+  }
+}
+
+function parseMarkdown(input: string): FormattedTelegramMessage {
+  const state: ParseState = { out: "", entities: [] };
+  splitBlocks(input).forEach((block, index) => {
+    if (index) state.out += "\n";
+    if (block.type === "table") writeTableAsList(block, state);
+    else if (block.type === "heading") {
+      parseBold(block.text.replace(/\r$/, ""), state);
+      if (block.text.endsWith("\r")) state.out += "\r";
+    } else if (block.type === "code") {
+      const offset = state.out.length;
+      state.out += block.text;
+      if (block.text) {
+        const entity: TelegramMessageEntity = { type: "pre", offset, length: block.text.length };
+        if (block.language) entity.language = block.language;
+        state.entities.push(entity);
+      }
+    } else parseInline(block.text, state);
+  });
   return { text: state.out, entities: state.entities };
+}
+
+export type RichText =
+  | string
+  | RichText[]
+  | { type: "bold" | "code"; text: RichText }
+  | { type: "url"; text: RichText; url: string };
+export type RichCell = { text?: RichText; is_header?: true; align: Align; valign: "top" };
+export type RichBlock =
+  | { type: "paragraph"; text: RichText }
+  | { type: "heading"; text: RichText; size: number }
+  | { type: "pre"; text: string; language?: string }
+  | { type: "table"; cells: RichCell[][]; is_bordered: true };
+
+/** 把一行 Markdown 转成 Telegram 的 RichText，识别的语法和 entities 版相同。 */
+function richText(line: string): RichText {
+  const state: ParseState = { out: "", entities: [] };
+  parseInline(line, state);
+  const { out, entities } = state;
+  const cuts = [...new Set([0, out.length, ...entities.flatMap((e) => [e.offset, e.offset + e.length])])].sort(
+    (a, b) => a - b,
+  );
+  const parts = cuts.slice(1).map((end, index): RichText => {
+    const start = cuts[index];
+    let part: RichText = out.slice(start, end);
+    for (const e of entities) {
+      if (e.offset > start || e.offset + e.length < end) continue;
+      if (e.type === "text_link") part = { type: "url", text: part, url: e.url! };
+      else if (e.type !== "pre") part = { type: e.type, text: part };
+    }
+    return part;
+  });
+  return parts.length === 1 ? parts[0] : parts;
+}
+
+// Telegram 的上限是 32768 字、500 块（表格每行算一块）和 20 列。前两项留出余量给来源、重发标记。
+const RICH_MAX_TEXT = 32_000;
+const RICH_MAX_BLOCKS = 490;
+const RICH_MAX_COLUMNS = 20;
+
+/**
+ * 有表格时返回原生富消息的内容块。没有表格或超过上限时返回 undefined，改发列表。
+ * 只生成段落、标题、代码块和表格。不要改用 markdown 或 html 字段，它们会解析正文里的图片和按钮。
+ */
+export function formatTelegramRich(input: string): RichBlock[] | undefined {
+  try {
+    return buildRich(input);
+  } catch {
+    return undefined;
+  }
+}
+
+function buildRich(input: string): RichBlock[] | undefined {
+  if (input.length > RICH_MAX_TEXT) return undefined;
+  const parsed = splitBlocks(input);
+  const tables = parsed.filter((block) => block.type === "table");
+  if (!tables.length || tables.some(({ header }) => header.length > RICH_MAX_COLUMNS)) return undefined;
+  const blocks: RichBlock[] = [];
+  for (const block of parsed) {
+    if (block.type === "table") {
+      const row = (cells: string[], header: boolean) =>
+        cells.map(
+          (cell, column): RichCell => ({
+            ...(cell ? { text: richText(cell) } : {}),
+            ...(header ? { is_header: true as const } : {}),
+            align: block.align[column],
+            valign: "top",
+          }),
+        );
+      blocks.push({
+        type: "table",
+        cells: [row(block.header, true), ...block.rows.map((cells) => row(cells, false))],
+        is_bordered: true,
+      });
+      continue;
+    }
+    if (!block.text.trim()) continue;
+    if (block.type === "code")
+      blocks.push({ type: "pre", text: block.text, ...(block.language ? { language: block.language } : {}) });
+    else if (block.type === "heading")
+      blocks.push({ type: "heading", text: richText(block.text.trim()), size: block.level });
+    else blocks.push({ type: "paragraph", text: richText(block.text.trimEnd()) });
+  }
+  const count = blocks.length + tables.reduce((sum, { rows }) => sum + rows.length + 1, 0);
+  return count > RICH_MAX_BLOCKS ? undefined : blocks;
 }
 
 export function formatTelegramMarkdown(input: string, maxLength?: number): FormattedTelegramMessage {
