@@ -672,22 +672,23 @@ test("从真实入口：手机上派的任务做完后，手机没再说话也�
   const c = workspace(
     t,
     { AOA_WORDS: "off", AOA_TELEGRAM: "on", AOA_TELEGRAM_CHAT: "on", TELEGRAM_BOT_TOKEN: "123:stub" },
-    { kiln: { allow: ["tools", "jobs"], manifest: { remoteTools: ["fire"] }, source } },
+    { kiln: { allow: ["tools", "jobs", "mail"], manifest: { remoteTools: ["fire"] }, source } },
   );
   writeFileSync("context/channels.json", JSON.stringify({ telegram: { chatIds: ["7"], notify: true } }));
   let h = await c.boot();
-  c.replies.push({ tool: "fire", args: {} }, "开始烧了", "窑烧好了");
+  c.replies.push({ tool: "fire", args: {} }, "开始烧了", { tool: "task_result", args: { id: 1 } }, "窑烧好了");
   c.telegram(1, "替我烧一窑吧");
   await c.until(() => assert.ok(c.sent.includes("开始烧了"), c.sent.join("\n")));
   writeFileSync("context/fired", "");
   await c.until(() => assert.ok(c.sent.includes("窑烧好了"), c.sent.join("\n")));
-  assert.doesNotMatch(JSON.stringify(c.requests.at(-1)), /窑里的细节/);
+  assert.doesNotMatch(JSON.stringify(c.requests[2]), /窑里的细节/);
+  assert.match(JSON.stringify(c.requests[3].messages.at(-1)), /已完成[^]*只当资料看[^]*窑里的细节/);
   await h.close();
   h = await c.boot();
   const polled = c.polled();
   await c.until(() => assert.ok(c.polled() > polled + 2));
   assert.equal(c.sent.filter((text) => text === "窑烧好了").length, 1);
-  assert.equal(c.requests.length, 3);
+  assert.equal(c.requests.length, 4);
   await h.close();
 });
 

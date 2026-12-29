@@ -1,5 +1,6 @@
 {
   "id": "mail", "name": "信使", "version": 1,
   "capabilities": ["storage", "jobs", "authorization", "mail", "deliver", "web", "telegram", "tools", "model"],
-  "channels": ["telegram", "web", "tui"]
+  "channels": ["telegram", "web", "tui"],
+  "privateResults": true
 }

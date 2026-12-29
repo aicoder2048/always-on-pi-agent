@@ -1,7 +1,7 @@
 import type { Provider } from "./types.ts";
 import { outboxCard } from "./ui.ts";
 import { startNews } from "./database/start.ts";
-import { agentStats, notices, timerSummary, type NewsStore } from "./database/access.ts";
+import { agentStats, notices, reportBody, timerSummary, type NewsStore } from "./database/access.ts";
 import { overview, unreadPreview } from "./overview.ts";
 import { parseRequest } from "./request.ts";
 import { loadRetrieval } from "./retrieval.ts";
@@ -138,6 +138,7 @@ export function start({
       const request = parseRequest(args);
       if (request !== undefined) return news.command("news", request);
     },
+    result: (job) => reportBody(store, job),
     stop: (job) => news.command("news", `stop ${job}`),
     web: runtime.web(delivery.archive, delivery.status),
     mail: {

@@ -42,7 +42,7 @@ export function readManifest(id: string): AppManifest {
   } catch (cause) {
     throw new Error(path + " 不是有效的 JSON", { cause });
   }
-  const { name, version, capabilities, channels, remoteTools } = value ?? {};
+  const { name, version, capabilities, channels, remoteTools, privateResults } = value ?? {};
   const strings = (list: unknown) => Array.isArray(list) && list.every((item) => typeof item === "string");
   const wrong = [
     value?.id !== id && `id 应为 ${id}`,
@@ -51,9 +51,10 @@ export function readManifest(id: string): AppManifest {
     !strings(capabilities) && "capabilities 应为字符串数组",
     !strings(channels) && "channels 应为字符串数组",
     remoteTools !== undefined && !strings(remoteTools) && "remoteTools 应为字符串数组",
+    privateResults !== undefined && typeof privateResults !== "boolean" && "privateResults 应为 true 或 false",
   ].filter(Boolean);
   if (wrong.length) throw new Error(`${path} 有误，${wrong.join("，")}`);
-  return { id, name: name!, version: version!, capabilities: capabilities!, channels: channels!, ...(remoteTools && { remoteTools }) };
+  return { id, name: name!, version: version!, capabilities: capabilities!, channels: channels!, ...(remoteTools && { remoteTools }), ...(privateResults && { privateResults }) };
 }
 
 /** 应用的显示名称。清单读不出来时用标识。 */

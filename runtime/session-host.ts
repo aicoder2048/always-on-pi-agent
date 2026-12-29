@@ -20,6 +20,7 @@ import { isTransientDbError, transaction, withOriginSession } from "./db.ts";
 import type { Display, LiveApp } from "./app-api.ts";
 import { extensionApp, type ExtensionTool } from "./extension-tools.ts";
 import { createMemoryTools } from "./memory-tools.ts";
+import { createResultTool, jobStates } from "./result-tool.ts";
 import { appName } from "./registry.ts";
 import {
   buildMorningDigest,
@@ -183,6 +184,8 @@ export type HostOptions = {
   identityVersion?: string;
   remoteIdleMs?: number;
   memoryTools?: boolean;
+  /** 让主智能体读任务结果。 */
+  resultTool?: boolean;
   /** `core/tools/main-agent.md` 里的扩展工具。 */
   extensionTools?: readonly ExtensionTool[];
   now?: () => number;
@@ -299,6 +302,14 @@ export async function openSessionHost(opts: HostOptions) {
     if (opts.memoryTools) {
       tools.push(...createMemoryTools(db, { allowWrite: !isRemote }));
     }
+    if (opts.resultTool)
+      tools.push(
+        createResultTool(db, {
+          sessionId: attempt.sessionId,
+          label: fullJobLabel,
+          full: (app, job) => appOf(app)?.result?.(job),
+        }),
+      );
     const taken = new Set([...tools.map(({ name }) => name), ...live.flatMap(({ toolUses = {} }) => Object.keys(toolUses))]);
     const offered = (opts.extensionTools ?? []).filter(({ name }) => {
       if (taken.has(name)) opts.report?.(new Error(`扩展的工具 ${name} 和已有的重名，没有提供`));
@@ -961,21 +972,17 @@ export async function openSessionHost(opts: HostOptions) {
     }
     if (stream.visible) renderStream();
   });
-  const JOB_STATUS_CLAUSES: Record<string, string> = {
-    done: "已完成",
-    failed: "已失败",
-    cancelled: "已取消",
-    denied: "已拒绝",
-    unknown: "结果未知，待本机核对",
-  };
-  function formatJobReport(id: number, app: string, kind: string, source: string, status: string, followUp: boolean) {
+  function fullJobLabel(app: string, kind: string, source: string) {
     const rawLabel = (opts.jobLabel?.(app, kind, source) ?? `${app} · 任务`).replace(/\s+/g, " ").trim();
     const name = appName(app);
     const hasAppName =
       rawLabel.toLowerCase().includes(name.toLowerCase()) ||
       rawLabel.toLowerCase().includes(app.toLowerCase());
-    const fullLabel = hasAppName ? rawLabel : `${name} · ${rawLabel}`;
-    const statusClause = JOB_STATUS_CLAUSES[status] ?? status;
+    return hasAppName ? rawLabel : `${name} · ${rawLabel}`;
+  }
+  function formatJobReport(id: number, app: string, kind: string, source: string, status: string, followUp: boolean) {
+    const fullLabel = fullJobLabel(app, kind, source);
+    const statusClause = jobStates[status] ?? status;
     const hint =
       status === "done" || status === "failed"
         ? `手机发 /alwayson inbox ${id}，终端用 /aoa:alwayson inbox ${id} 查看。`
@@ -983,7 +990,7 @@ export async function openSessionHost(opts: HostOptions) {
           ? `请在终端用 /aoa:alwayson inbox ${id} 核对。`
           : "";
     const prefix = `[系统记录，非用户输入] 任务 #${id}（`;
-    const suffix = `）${statusClause}。${hint}${followUp ? "请简短告诉用户，需要时接着做。" : ""}`;
+    const suffix = `）${statusClause}。${hint}${followUp ? "请用 task_result 看结果，再简短告诉用户，需要时接着做。" : ""}`;
     const budget = Math.max(1, 200 - Array.from(prefix).length - Array.from(suffix).length);
     const chars = Array.from(fullLabel);
     const label = chars.length > budget ? chars.slice(0, Math.max(0, budget - 1)).join("") + "…" : fullLabel;

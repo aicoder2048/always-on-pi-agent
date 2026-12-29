@@ -90,6 +90,7 @@ export function start(host: AppHost): AppRuntime {
     },
     usage: ["湖边"],
     command: (args) => args === "重画图例" ? (void redraw(), "在换了") : (args.startsWith("!") ? undefined : `打算画 ${args}`),
+    result: (job) => `地图 #${job} 全图`,
     stop: (job) => `地图 #${job} 停笔`,
     resolve(job) {
       count("resolved");

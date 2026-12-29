@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { openDb } from "../../../runtime/db.ts";
+import { scopedDatabase } from "../../../runtime/app-api.ts";
 import { webActions } from "../../../runtime/web-actions.ts";
 import { goalsCommand, installGoals } from "../../../core/goals.ts";
 import { setNewsClock } from "../clock.ts";
@@ -12,7 +13,7 @@ import { beginStage, claimNews, installNews, saveStage } from "../database/state
 import { createDelivery } from "../delivery.ts";
 import { createNews } from "../engine.ts";
 import { completion } from "../telegram/completion.ts";
-import { notices } from "../database/access.ts";
+import { notices, reportBody } from "../database/access.ts";
 import { readReports } from "../web/reports.ts";
 import { parseReport, renderReport } from "../web/report-page.ts";
 import type { Brief, Provider, Research, Source } from "../types.ts";
@@ -345,6 +346,7 @@ test("补到的评论随材料入库，重启后仍交给模型，并在引用�
   saveStage(db, again, "write", (beginStage(db, again, "write"), written));
   const [report] = readReports(db);
   assert.deepEqual(report.citations[0].comments, comments);
+  assert.equal(reportBody(scopedDatabase(db, "news"), claimed.job), report.body);
   assert.match(report.body, /原帖评论 · 第一条 <b>评论<\/b>\n原帖评论 · 第二条评论/);
   const parsed = parseReport(report);
   const support = parsed.sections.find((s) => s.heading === "引用材料")!.html;
