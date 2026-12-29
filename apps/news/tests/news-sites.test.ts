@@ -3,6 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { validateQuery } from "../brief.ts";
 import { routes, searchRoutes, searchTerms, type Route } from "../research.ts";
 import { parseRetrieval } from "../retrieval.ts";
 import { count, siteSearch } from "../skills/agent-reach/sites.ts";
@@ -114,6 +115,11 @@ test("渠道没装、浏览器起不来时，也提示去安装", async (t) => {
   await assert.rejects(siteSearch("reddit", "古巴", end, t.signal), /agent-reach add reddit/);
 });
 
+test("网站按网络拦截时，说明和登录无关", async (t) => {
+  stub(t, "agent-reach", failed("UPSTREAM_BROKEN", 'Reddit blocked it with its "blocked by network security" page (HTTP 403).'), 1);
+  await assert.rejects(siteSearch("reddit", "古巴", end, t.signal), /拦截了来自本机网络的请求，和登录无关/);
+});
+
 test("勾选的来源都有自己的路线，和检索引擎无关", () => {
   const sources = ["hn", "youtube", "reddit", "x", "xiaohongshu"];
   const names = (engine: string) => routes(parseRetrieval({ engine, sources, agentReach: true })).map(({ name }) => name);
@@ -143,4 +149,22 @@ test("来源多时每个来源都能进两条", async (t) => {
   const { items, batches } = await searchRoutes(input, t.signal, many);
   assert.equal(items.length, 12);
   assert.ok(batches.every(({ ids }) => ids.length === 2));
+});
+
+test("译好的英文只给英文网站用，其他来源用原文，并记下用了什么词", async (t) => {
+  const seen: Record<string, string> = {};
+  const all = routes(parseRetrieval({ engine: "last30days", sources: ["hn", "devto", "v2ex", "juejin", "youtube", "reddit", "x", "xiaohongshu"], agentReach: true }));
+  const targets = all.map((route): Route => ({ ...route, search: async (term) => { seen[route.name.split("/")[1]] = term; return []; } }));
+  const { batches } = await searchRoutes({ ...input, topic: "古巴军事冲突" }, t.signal, targets, "Cuba military conflict");
+  const english = Object.keys(seen).filter((name) => seen[name] === "Cuba military conflict");
+  assert.deepEqual(english.sort(), ["devto", "hn", "reddit"]);
+  assert.ok(Object.values(seen).every((term) => /Cuba|古巴/.test(term)));
+  assert.equal(batches.filter(({ note }) => note === "用英文搜「Cuba military conflict」").length, 3);
+});
+
+test("英文搜索词只收普通词", () => {
+  assert.equal(validateQuery({ kind: "query", query: "Cuba U.S. strike" }), "Cuba U.S. strike");
+  for (const query of ["古巴", '"Cuba"', "site:x.com Cuba", "-Cuba", "1", "", "a".repeat(81), "Cuba\nwar"])
+    assert.throws(() => validateQuery({ kind: "query", query }), query);
+  assert.throws(() => validateQuery({ kind: "query", query: "Cuba", extra: 1 }));
 });

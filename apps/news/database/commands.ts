@@ -139,7 +139,7 @@ function status(db: DB) {
 function manual(db: DB, args: string, request: string, source: string, blocked?: string) {
   const prior = db.prepare("SELECT * FROM news_runs WHERE request_id=?").get(request);
   const receipt = (job: unknown, topic: unknown, interest: unknown, adapter: unknown) =>
-    `News 任务 #${job} · ${topic} · 一次委托 · ${adapter} · ${interest ? limits : "最多撰写 1 次、每源检索 1 次"}`;
+    `News 任务 #${job} · ${topic} · 一次委托 · ${adapter} · ${interest ? limits : "最多撰写 1 次、每源检索 1 次，中文主题另译成英文 1 次"}`;
   if (prior) return receipt(prior.job_id, prior.topic, prior.interest, prior.source);
   if (blocked) return blocked;
   let interest: number | null = null;

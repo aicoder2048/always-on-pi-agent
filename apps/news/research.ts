@@ -110,6 +110,8 @@ async function nativeSearch(
 export type Route = {
   name: string;
   source?: SourceName;
+  /** 英文网站，中文主题要换成英文再搜。 */
+  english?: boolean;
   /** 连续查询之间的间隔，给会限流的来源用。 */
   pauseMs?: number;
   search(term: string, end: number, signal: AbortSignal, days?: number): Promise<Hit[]>;
@@ -120,10 +122,11 @@ export function routes(config: Retrieval): Route[] {
   const targets = config.sources.map((source): Route => {
     if (source === "youtube") return { name: "last30days/youtube", source, search: youtube };
     if (isSite(source))
-      return { name: "agent-reach/" + source, source, search: (...args) => siteSearch(source, ...args) };
+      return { name: "agent-reach/" + source, source, english: source === "reddit", search: (...args) => siteSearch(source, ...args) };
     return {
       name: skill ? "last30days/" + source : source,
       source,
+      english: source === "hn" || source === "devto",
       ...(source === "devto" && { pauseMs: 1000 }),
       search: (term, end, signal, days) => (skill ? last30days : nativeSearch)(source, term, end, signal, days),
     };
@@ -261,16 +264,19 @@ export async function searchTerms(input: Research, signal: AbortSignal, targets:
   return { items, batches: results.map(({ batch }) => batch) };
 }
 
-export async function searchRoutes(input: Research, signal: AbortSignal, targets: Route[]) {
+/** `english` 是译好的主题，只给英文网站用。 */
+export async function searchRoutes(input: Research, signal: AbortSignal, targets: Route[], english?: string) {
   signal.throwIfAborted();
   const term = query(input);
   const end = Math.floor(input.now / 1000);
   const batches = await Promise.all(
     targets.map(async (route): Promise<Batch & { candidates: Candidate[] }> => {
       const { name } = route;
+      const translated = route.english ? english : undefined;
+      const note = translated && `用英文搜「${translated}」`;
       try {
-        const results = await route.search(term, end, signal);
-        return { name, candidates: materials(route, results, end), ids: [] };
+        const results = await route.search(translated ?? term, end, signal);
+        return { name, candidates: materials(route, results, end), ids: [], note };
       } catch (error) {
         signal.throwIfAborted();
         return { name, candidates: [], ids: [], error: failure(route, error) };
@@ -297,7 +303,7 @@ export async function searchRoutes(input: Research, signal: AbortSignal, targets
       if (items.length === limit) break;
     }
   }
-  return { items, batches: batches.map(({ name, ids, error }) => ({ name, ids, error })) };
+  return { items, batches: batches.map(({ name, ids, error, note }) => ({ name, ids, error, ...(note && { note }) })) };
 }
 
 export function searchSources(input: Research, signal: AbortSignal, sources: SourceName[]) {

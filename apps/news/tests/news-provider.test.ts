@@ -3,6 +3,8 @@ import { article as sampleArticle } from "./fixtures/article.ts";
 import { test } from "node:test";
 import { openDb } from "../../../runtime/db.ts";
 import { createProvider, validateFinding, validatePick } from "../provider.ts";
+import { installGoals } from "../../../core/goals.ts";
+import { installNews } from "../database/state.ts";
 import { searchHN } from "../research.ts";
 import type { Research, Source } from "../types.ts";
 import { fauxAssistantMessage, fauxProvider, InMemoryCredentialStore } from "@earendil-works/pi-ai";
@@ -229,4 +231,44 @@ test("文章各要点仅引用本报告和本轮材料，正文不能插入伪�
     );
   }
   assert.throws(() => validateFinding(input, { ...finding, sources: ["S1", "S2"] }));
+});
+
+test("中文主题先译成英文再搜英文网站，译不出来用原文，英文主题和没选英文网站时不多用模型", async (t) => {
+  const db = openDb(":memory:");
+  const initial = process.env.AOA_NEWS_SOURCE;
+  t.after(() => {
+    db.close();
+    if (initial === undefined) delete process.env.AOA_NEWS_SOURCE;
+    else process.env.AOA_NEWS_SOURCE = initial;
+  });
+  const runtime = await ModelRuntime.create({ credentials: new InMemoryCredentialStore(), modelsPath: null, refreshOnCreate: false });
+  const faux = fauxProvider();
+  runtime.registerNativeProvider(faux.provider);
+  await runtime.refresh({ allowNetwork: false });
+  const registry = new ModelRegistry(runtime);
+  t.mock.method(registry, "find", () => faux.getModel());
+  const streamed = t.mock.method(registry, "streamSimple");
+  const queries: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: URL) => {
+    queries.push(String(url.searchParams.get("query") ?? url.searchParams.get("q")));
+    return Response.json({ hits: [] });
+  });
+  async function run(source: string, topic: string, reply?: string) {
+    process.env.AOA_NEWS_SOURCE = source;
+    db.exec("DELETE FROM news_fetches; DELETE FROM news_runs; DELETE FROM inbox");
+    db.exec("INSERT INTO inbox(id,app,kind,payload,status,attempts,created,updated) VALUES(18,'news','news','{}','running',1,1,1)");
+    db.prepare("INSERT INTO news_runs(job_id,topic,source,stage,request_id) VALUES(18,?,?,'search','r')").run(topic, source);
+    if (reply) faux.setResponses([fauxAssistantMessage(reply)]);
+    queries.length = 0;
+    const before = streamed.mock.callCount();
+    await createProvider(db, "v1", { registry }).search({ ...input, topic, direct: true, sources: [] }, t.signal);
+    return { queries: [...queries], calls: streamed.mock.callCount() - before };
+  }
+  installGoals(db, "test");
+  installNews(db);
+  assert.deepEqual(await run("hn", "古巴军事冲突", '{"kind":"query","query":"Cuba military"}'), { queries: ["Cuba military"], calls: 1 });
+  assert.match(String(db.prepare("SELECT detail FROM news_fetches").get()!.detail), /用英文搜「Cuba military」/);
+  assert.deepEqual(await run("hn", "古巴军事冲突", "译不了"), { queries: ["古巴军事冲突"], calls: 1 });
+  assert.deepEqual(await run("hn", "Cuba"), { queries: ["Cuba"], calls: 0 });
+  assert.deepEqual(await run("v2ex", "古巴军事冲突"), { queries: ["古巴军事冲突"], calls: 0 });
 });

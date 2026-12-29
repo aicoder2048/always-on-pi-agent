@@ -5,7 +5,7 @@ import { agentName, fillTemplate, readModel, readText } from "../../runtime/app-
 import { providerStore } from "./database/access.ts";
 import { modelInput, validateFinding, validatePick } from "./planner.ts";
 
-import { briefInput, expandInput, validateBrief, validateTerms } from "./brief.ts";
+import { briefInput, expandInput, validateBrief, validateQuery, validateTerms } from "./brief.ts";
 import { enrich, type Net } from "./enrich.ts";
 import { routes, searchRoutes, searchTerms } from "./research.ts";
 import { loadRetrieval } from "./retrieval.ts";
@@ -27,7 +27,7 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
   let targets: ReturnType<typeof routes> = [];
   let registry = options.registry;
   let model = "";
-  const templates = { expand: "", brief: "", pick: "", write: "" };
+  const templates = { translate: "", expand: "", brief: "", pick: "", write: "" };
 
   function resolve(models: ModelRegistry) {
     const [path, level] = model.split(":");
@@ -42,7 +42,7 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
   try {
     if (!options.fixtures) targets = routes(loadRetrieval());
     model = readModel();
-    for (const stage of ["expand", "brief", "pick", "write"] as const) {
+    for (const stage of ["translate", "expand", "brief", "pick", "write"] as const) {
       const path = `apps/news/prompts/${stage}.md`;
       templates[stage] = fillTemplate(
         readText(path).trim(),
@@ -74,7 +74,14 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
   ) {
     const { models, target, reasoning } = await ready(input, signal);
     signal.throwIfAborted();
-    const prompt = (stage === "expand" ? expandInput : stage === "brief" ? briefInput : modelInput)(input);
+    const inputs = {
+      translate: ({ topic }: Research) => JSON.stringify({ topic }),
+      expand: expandInput,
+      brief: briefInput,
+      pick: modelInput,
+      write: modelInput,
+    };
+    const prompt = inputs[stage](input);
     const systemPrompt = templates[stage];
     const call = store.startCall(
       {
@@ -85,7 +92,7 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
         identity,
         context:
           "News · " +
-          { expand: "拓展", brief: "简报", pick: "选题", write: "撰写" }[stage] +
+          { translate: "译题", expand: "拓展", brief: "简报", pick: "选题", write: "撰写" }[stage] +
           " · 材料 " +
           input.sources.map((s) => s.id).join(","),
       },
@@ -147,6 +154,17 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
     }
   }
 
+  /** 中文主题在英文网站上搜不到东西，先译成英文搜索词。译不出来就用原文，不耽误调研。 */
+  async function translate(input: Research, signal: AbortSignal) {
+    const { topic, terms, pick } = input;
+    if (terms || pick || !/\p{Script=Han}/u.test(topic) || !targets.some((route) => route.english)) return;
+    try {
+      return await ask("translate", input, signal, (_, raw) => validateQuery(raw));
+    } catch {
+      signal.throwIfAborted();
+    }
+  }
+
   const sources = targets.map((route) => route.name);
   const name = options.fixtures ? "fixtures" : sources.join(",");
   return {
@@ -159,7 +177,9 @@ function provider(store: ReturnType<typeof providerStore>, identity: string, opt
       signal.throwIfAborted();
       const stage = input.pick ? "check" : "search";
       store.beginFetch(input, stage, sources);
-      const { items, batches } = await (input.terms ? searchTerms : searchRoutes)(input, signal, targets);
+      const { items, batches } = input.terms
+        ? await searchTerms(input, signal, targets)
+        : await searchRoutes(input, signal, targets, await translate(input, signal));
       store.endFetch(input, stage, batches);
       const errors = batches.map((b) => b.error).filter(Boolean);
       if (!items.length && errors.length) throw new Error(errors.join(" · "));

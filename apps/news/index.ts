@@ -33,6 +33,7 @@ export function agents(store: NewsStore, mainModel: string): SubAgentSpec[] {
   }
   const paragraphs: string[] = [];
   for (const [stage, label] of [
+    ["translate", "译题 (Researcher · translate)"],
     ["expand", "拓展 (Researcher · expand)"],
     ["brief", "简报 (Writer · brief)"],
     ["write", "调研 (Writer · write)"],
@@ -67,7 +68,7 @@ export function agents(store: NewsStore, mainModel: string): SubAgentSpec[] {
       summary: "拓展搜索词（expand）、写简报（brief）与指定主题调研（write）",
       model,
       modelHint: "core/models/main-agent.md",
-      promptPath: "apps/news/prompts/expand.md · apps/news/prompts/brief.md · apps/news/prompts/write.md",
+      promptPath: "apps/news/prompts/translate.md · apps/news/prompts/expand.md · apps/news/prompts/brief.md · apps/news/prompts/write.md",
       promptParagraphs: paragraphs.length ? paragraphs : ["News 拓展、简报与调研系统提示词"],
       contextSummary: `活跃兴趣 ${stats.interests} · 简报 ${stats.reports} · ${sourceSummary}`,
       contextRows: [

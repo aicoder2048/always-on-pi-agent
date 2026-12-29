@@ -11,6 +11,17 @@ const expansion = Type.Object(
   { additionalProperties: false },
 );
 
+const english = Type.Object(
+  { kind: Type.Literal("query"), query: Type.String({ minLength: 2, maxLength: 80, pattern: "^[A-Za-z0-9][A-Za-z0-9 .&+'-]*$" }) },
+  { additionalProperties: false },
+);
+
+/** 只收普通英文词，引号和运算符都不要。 */
+export function validateQuery(raw: unknown): string {
+  if (!Value.Check(english, raw) || !/[A-Za-z]{2}/.test(raw.query)) throw new Error("英文搜索词格式错误。");
+  return raw.query.trim();
+}
+
 export function validateTerms(raw: unknown): Terms {
   if (!Value.Check(expansion, raw)) throw new Error("搜索词格式错误。");
   if (new Set(raw.terms.map(normalize)).size !== raw.terms.length) throw new Error("搜索词重复。");

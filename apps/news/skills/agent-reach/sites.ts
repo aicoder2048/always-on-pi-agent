@@ -39,6 +39,7 @@ function failure(source: SiteName, { code, message = "" }: Failure = {}) {
   const name = channels[source];
   // 没装渠道时，浏览器起不来，Agent Reach 只说缺少浏览器会话。
   if (code === "NEED_SETUP" || /browser session/i.test(message)) return `还没装好，请在终端运行 agent-reach add ${name}，再运行 agent-reach login ${name}。`;
+  if (/network security/i.test(message)) return "网站拦截了来自本机网络的请求，和登录无关，请过一阵再试。";
   if (code === "NEED_LOGIN") return `还没登录，请在终端运行 agent-reach login ${name}。`;
   if (code === "RATE_LIMITED") return "暂时限流，请稍后再试。";
   if (code === "PLATFORM_BLOCKED") return `网站要求验证，请在终端运行 agent-reach login ${name} 处理。`;
