@@ -62,6 +62,8 @@ export function buildClassifierPrompt(request: {
     examples?: readonly string[];
     risk: string;
   }[];
+  /** 手机聊天能不能上网。 */
+  web?: boolean;
 }): string {
   const catalog = request.actions.map((a) => ({
     id: a.id,
@@ -77,6 +79,11 @@ export function buildClassifierPrompt(request: {
     "2. 明确对应某个动作时输出：{\"kind\":\"action\",\"actionId\":\"...\",\"args\":\"...\",\"confidence\":0.0-1.0}",
     "3. 存在多个合理候选时输出：{\"kind\":\"clarify\",\"candidates\":[{\"actionId\":\"...\",\"args\":\"...\",\"label\":\"...\"}]}",
     "4. 普通聊天或无匹配动作时输出：{\"kind\":\"chat\"}",
+    ...(request.web
+      ? [
+          "5. 聊天助手自己能搜索和读网页。想上网看看、查一下、搜一下，或随口问新闻和近况，都输出 chat。只有用户明说要某个动作做的事（如调研、出报告）时，才选会上网检索的动作。",
+        ]
+      : []),
     "",
     "可用动作清单：",
     JSON.stringify(catalog),

@@ -17,7 +17,7 @@ const newsActions: readonly TelegramActionSpec[] = [
     tasks: true,
     scope: "whitelist",
     risk: "costly",
-    description: "News 发起主题调研",
+    description: "News 发起主题调研，多源检索后写成报告",
     examples: ["帮我调研人形机器人最新进展", "研究一下固态电池"],
     nlRules: [
       {
@@ -26,12 +26,8 @@ const newsActions: readonly TelegramActionSpec[] = [
             /^(?:帮我|请|麻烦)?(?:调研|研究|追踪|检索|做(?:一次|个)?调研)(?:一下)?(?:关于)?\s*(.+?)(?:的最新进展|最新进展|最新动态|的近况|的新闻|吧|吗)?[。！!？?]*$/u.exec(
               text,
             );
-          const newsQuery =
-            /^(?:帮我|请|麻烦)?(?:查一下|搜一下|了解一下)(?:关于)?\s*(.+?)(?:的最新进展|最新进展|最新动态|的近况|的新闻|新闻)[。！!？?]*$/u.exec(
-              text,
-            );
           const en = /^(?:research|investigate|news about|search news for)\s+(.+?)[.!?]*$/i.exec(text);
-          const raw = (explicit?.[1] ?? newsQuery?.[1] ?? en?.[1] ?? "").trim();
+          const raw = (explicit?.[1] ?? en?.[1] ?? "").trim();
           if (!raw || raw.length > 256 || raw.startsWith("/") || RESERVED_TOPIC_WORDS.test(raw)) return;
           if (!/[\p{L}\p{N}]/u.test(raw)) return;
           // 明说调研就是要深度，即使它是已关注的兴趣。

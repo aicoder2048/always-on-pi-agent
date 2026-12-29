@@ -4,17 +4,18 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { startCall } from "./calls.ts";
 import { buildClassifierPrompt, parseClassifierResponse, type IntentClassifier } from "./telegram-router.ts";
 
-/** 用主模型判断一条消息想执行哪个命令。只问一次，不带工具和历史。做不成时一律当作聊天。 */
+/** 用主模型判断一条消息想执行哪个命令。只问一次，不带工具和历史。做不成时一律当作聊天。`web` 是手机聊天能不能上网。 */
 export function createIntentClassifier(
   db: DatabaseSync,
   current: () => Pick<ExtensionContext, "model" | "modelRegistry">,
+  web = false,
 ): IntentClassifier {
   return async ({ text, actions, signal }) => {
     let call: ReturnType<typeof startCall> | undefined;
     try {
       const { model, modelRegistry } = current();
       if (!model) return { kind: "chat" };
-      const prompt = buildClassifierPrompt({ text, actions });
+      const prompt = buildClassifierPrompt({ text, actions, web });
       call = startCall(
         db,
         { role: "classifier", reference: "telegram", context: "Telegram 意图判断 · 单条消息" },

@@ -103,7 +103,7 @@ News 定时调研的授权在 TUI 完成。例如 `/aoa:bot goal grant G1 news 7
 
 ## 上网和外部扩展
 
-运行过 `just setup` 后，青鸟有 `web_search`（搜索）和 `fetch_content`（读网页）两个工具，终端和 Telegram 私聊都能用。直接说「上网搜一下最近有什么恐龙新发现」就行。带图片的消息和每日检查不能上网，应用和子智能体也不用这两个工具。
+运行过 `just setup` 后，青鸟有 `web_search`（搜索）和 `fetch_content`（读网页）两个工具，终端和 Telegram 私聊都能用。直接说「上网搜一下最近有什么恐龙新发现」就行。在手机上，随口问的由青鸟上网查了直接回答，明说「调研」才交给 News 写报告。带图片的消息和每日检查不能上网，应用和子智能体也不用这两个工具。
 
 - **搜索**先用免费的 Exa 和 Parallel，都不行才用 DeepSeek。**读网页**先在本机读，不行才用 DeepSeek。DeepSeek 每 1000 次成功请求 0.75 美元，扣你在 Pi 里登录的 DeepSeek 余额。不想花钱，就把 [web-search.json](../config/pi/web-search.json) 里的 `deepseek` 都删掉。
 - **搜索词会发给搜索服务商**，网址会发给对方网站。能用你绑定的私聊的人，也能让青鸟上网。
