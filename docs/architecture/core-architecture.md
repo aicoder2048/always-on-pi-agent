@@ -1,10 +1,10 @@
 # 核心架构：四个系统如何衔接
 
-**架构说明 · 2026-12-23 · 基线 `44e8a17`**　[架构蓝图](blueprint.md)（概念和边界） · [多会话管理器设计规格](session-manager.md) · [应用边界](v2.1.2-app-boundaries.md)
+**架构说明 · 2026-12-28 · 对照代码 `44fcb6b`**　[架构蓝图](blueprint.md)（先看这篇：概念和边界） · [多会话管理器设计规格](session-manager.md) · [应用边界](v2.1.2-app-boundaries.md)
 
 **一条消息从终端或手机进来，要经过哪几层，最后怎么回到用户手里？后台任务做完，又在哪里和对话汇合？** 本文说明 always-on-pi-agent 里四个系统各自的职责、关键文件，以及它们之间的上下游关系。
 
-> 本文先依据 `600bdda` 的代码整理，再按[代码审查修复](../specs/fix-review-findings.md)的结果更新到 `44e8a17`。会话管理器的设计约定和验收计划见 [session-manager.md](session-manager.md)。
+> 本文先依据 `600bdda` 的代码整理，按[代码审查修复](../specs/fix-review-findings.md)更新到 `44e8a17`，并于 2026-12-28 补充 `task_result`、`core/tools/main-agent.md` 扩展工具和图片消息规则。和 [blueprint.md](blueprint.md) 互补：蓝图讲概念与边界，本文讲状态流转、路由阈值和出错规则。会话管理器的设计约定和验收计划见 [session-manager.md](session-manager.md)。
 
 ## 1. 总览
 
@@ -33,12 +33,13 @@
 
 系统提示词由 [`core/agent.ts`](../../core/agent.ts) 的 `systemPrompt()` 拼成：主提示词、各应用的提示片段、身份文档（[`core/config.ts`](../../core/config.ts) 的 `mainPrompt()`），再加 [`core/memory.ts`](../../core/memory.ts) 的 `loadMemoryBaseline()` 给出的长期记忆。长期记忆里，长期指令、记忆索引、最近已汇报的内容和核心记忆全文加载，笔记（`note`）和进度（`progress`）只加载摘要，其他不加载，需要时用 `memory_read` 查看。
 
-工具按会话类型分配，逻辑在 [`runtime/session-host.ts`](../../runtime/session-host.ts) 的 `equip()`：
+工具按会话类型分配，逻辑在 [`runtime/session-host.ts`](../../runtime/session-host.ts) 的 `configure()` 和 `equip()`：
 
-- **本机会话**：提供各应用登记的全部工具，长期记忆可写。
-- **远程私聊**（`kind='remote'`）：只提供应用声明为远程可用的工具，长期记忆只读。
+- **本机会话**：提供各应用登记的全部工具，长期记忆可写，`task_result` 只读（用于列出最近任务或按任务号读结果，不改未读状态；应用清单 `app.json` 写了 `privateResults: true` 的只给名称和状态，如信使），并加上 [`core/tools/main-agent.md`](../../core/tools/main-agent.md) 里标记了 `terminal` 的扩展工具（如 `web_search`、`fetch_content`）。
+- **远程私聊**（`kind='remote'`）：只提供应用声明为远程可用的工具（`remoteTools`），长期记忆只读，`task_result` 只读，并加上 [`core/tools/main-agent.md`](../../core/tools/main-agent.md) 里标记了 `telegram` 的扩展工具。
 - **每日检查**（`kind='morning'`）：只给 `memory_list`、`memory_read` 和 `morning_report`。这类会话只能查看，不能切进去说话。启动时如果发现终端正选中一个，会自动退出。
-- 应用实际提供的工具和登记不一致时，本次不提供该应用的工具。
+- **带图片的消息**：`configure()` 直接传空工具表，不给应用工具、记忆工具、`task_result` 或扩展工具。
+- 扩展工具在启动时由 [`runtime/extension-tools.ts`](../../runtime/extension-tools.ts) 试加载；加载失败或与已有工具重名的会被跳过并报错，不影响聊天。应用实际提供的工具和登记不一致时，本次不提供该应用的工具。
 
 ### 2.2 会话管理器：会话生命周期与调度
 
@@ -113,7 +114,7 @@
 - **执行**：应用在自己的 `poll()` 里领取任务并执行，需要审批的任务进入 `waiting`，只能在本机批准或拒绝。
 - **结果**：应用用 `mail()` 把结果以 `unread` 写入 `outbox`。
 - **送达**：TUI 空闲时，`deliver()` 展示声明了 `deliver` 能力的应用的未读结果，自带 `mail.deliver` 的应用（如 Words）用自己的方式展示。Telegram 在拉取消息后，用 `queuePushes()` 把宿主自己的，以及同时声明 `deliver` 和 `telegram` 能力并接入 Telegram 渠道的应用的新 `outbox`，推送到管理私聊。News 和 Words 的结果由各自的接收器发送。
-- **回写**：`reportFinishedJobs()` 找出源自对话、已到终态（`done`、`failed`、`cancelled`、`denied`、`unknown`）且尚未汇报的任务，以 `kind='context'`、`source='job'` 写回原会话，内容以 `[系统记录，非用户输入]` 开头。这类事件不会唤醒模型，只在该会话下次运行时作为背景插入。应用用 `followUp` 声明了要跟进、且由青鸟在对话里用工具派出的任务除外：它们做完或失败后以 `kind='input'` 写回，叫醒青鸟一次，多用一次主模型。同一次回写里的几项合成一次运行；两次回写之间夹了背景记录的，会分成两次。用户停止、拒绝和结果未知的不叫醒，用命令派出的不叫醒，会话已暂停时不叫醒，青鸟被叫醒后自己派的任务也不再叫醒它。手机话题里叫醒后的回复会发到手机。写回失败时，过 5 秒、30 秒、2 分钟再试，之后每 10 分钟一次。不是临时错误的，第 5 次失败后放弃并提示。
+- **回写**：`reportFinishedJobs()` 找出源自对话、已到终态（`done`、`failed`、`cancelled`、`denied`、`unknown`）且尚未汇报的任务，以 `kind='context'`、`source='job'` 写回原会话，内容以 `[系统记录，非用户输入]` 开头。这类事件不会唤醒模型，只在该会话下次运行时作为背景插入。应用用 `followUp` 声明了要跟进、且由青鸟在对话里用工具派出的任务除外：它们做完或失败后以 `kind='input'` 写回，叫醒青鸟一次，并提示它“请用 `task_result` 看结果，再简短告诉用户，需要时接着做”。同一次回写里的几项合成一次运行；两次回写之间夹了背景记录的，会分成两次。用户停止、拒绝和结果未知的不叫醒，用命令派出的不叫醒，会话已暂停时不叫醒，青鸟被叫醒后自己派的任务也不再叫醒它。手机话题里叫醒后的回复会发到手机。写回失败时，过 5 秒、30 秒、2 分钟再试，之后每 10 分钟一次。不是临时错误的，第 5 次失败后放弃并提示。
 - **停止**：应用报错时，只有任务仍在执行才记为 `failed`。已经停止的任务不会被迟来的错误改掉。
 
 ## 3. 上下游关系
@@ -199,4 +200,5 @@ flowchart LR
 ## 7. 尚未确认的地方
 
 - **模型意图分类的准确度**：第 5 步已启用，但只用替身模型测过。真实模型判得准不准、要等多久，还没有实测。每次判断记在 `model_calls`，用 `/aoa:agent log classifier` 查看。
+- **Telegram 上的扩展上网工具与兜底**：终端上的搜索和读网页已用真实模型试过，Telegram 路径和 DeepSeek 兜底还没有实测。
 - **应用主动唤醒会话**：会话宿主向应用提供了 `wake()`，可以投递 `job`、`timer`、`system` 来源的事件。当前 `apps/` 下没有找到调用它的代码，与 [session-manager.md](session-manager.md) 中“还没有应用直接调用”的说明一致。应用要在任务做完后让青鸟跟进，应声明 `followUp`（见第 2 节的“回写”），目前也还没有应用声明。

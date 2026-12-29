@@ -1,4 +1,22 @@
-# 青鸟要长成什么样的智能体？
+# 架构文档目录与青鸟愿景整理稿
+
+> **文档导航（2026-12-28 整理）**
+>
+> **当前文档（以代码为准）**
+> - [架构蓝图：点、线、面](blueprint.md) — **先看这篇**。概念、流程、两层 Pi、两条队列、记忆与边界。
+> - [核心架构：四个系统如何衔接](core-architecture.md) — `sm_` 状态流转、Telegram 路由阈值、出错与重试规则、`poll()` 顺序。
+>
+> **历史设计与存档（部分文件路径已迁到 `core/`、`runtime/`、`apps/`）**
+> - [多会话管理器设计规格](session-manager.md) — 原始提案（多会话已实现，部分细节有演进）
+> - [演进路线与开发交接](roadmap-handoff.md) — V2.1 交接快照（2026-12-22），V2.2+ 长期规划仍可参考
+> - [V2.0 本体架构设计](v2-identity.md) — `docs/v2-quickstart.md` 引用的验收背景
+> - [V2.1 主动探索与多应用共存](v2.1-exploration.md) — 已部分停用，News 现见 [docs/specs/news-briefing.md](../specs/news-briefing.md)
+> - [V2.1.2 应用边界](v2.1.2-app-boundaries.md) — 历史里程碑，后续解耦见 [docs/specs/app-decoupling.md](../specs/app-decoupling.md)
+> - [架构对话阅读版](qingniao-dialogue.md) · [完整文字原文](qingniao-transcript.txt) — 2026-12-20 晚的原始讨论
+
+---
+
+## 青鸟要长成什么样的智能体？
 
 **一次从迁移 News 谈到持续身份、主动探索和跨应用学习的对话**
 
@@ -377,8 +395,8 @@ V1 已经给了用户观察青鸟的几个入口。模型、提示词、上下�
 
 ### 目前能核实的能力
 
-- 青鸟的当前入口是 [Pi TUI 扩展](../../extensions/main.ts)。[四大基石查看器](../../extensions/agent.ts)、[定时与任务循环](../../extensions/loop.ts)、[复习记录](../../extensions/memory.ts)和[多会话管理器](../../extensions/sessions/index.ts)已经存在。单词学习进度记录的是学生对词汇的掌握程度。它和青鸟自己学会了更好的教学策略是两件需要分别检验的事。
-- [会话宿主](../../extensions/session-host.ts)仍直接理解题单、交卷和批改。[任务提示词](../../extensions/prompts.ts)和[主智能体提示词](../../prompts/main-agent.system.md)带有单词教练的假设。青鸟、豆芽和 Words 的边界值得继续梳理。
+- 青鸟的当前入口是 [Pi TUI 扩展](../../extensions/main.ts)。[四大基石查看器](../../core/agent.ts)、[定时与任务循环](../../apps/words/loop.ts)、[复习记录](../../core/memory.ts)和[多会话管理器](../../runtime/sessions/index.ts)已经存在（原在 `extensions/` 下，后按归属拆分）。单词学习进度记录的是学生对词汇的掌握程度。它和青鸟自己学会了更好的教学策略是两件需要分别检验的事。
+- [会话宿主](../../runtime/session-host.ts)在早期版本中曾直接理解题单、交卷和批改；[任务提示词](../../apps/words/prompts.ts)和[主智能体提示词](../../core/prompts/main-agent.system.md)也曾带有单词教练的假设。后续应用解耦已完成，见[架构蓝图](blueprint.md)与[应用解耦](../specs/app-decoupling.md)。
 - News 当时位于另一个本地项目 `AlwaysOnAgent`。可从该项目的 `extensions/news/brief.ts`、`researcher.ts`、`planner.ts`、`state.ts` 对照已有的选题、历史和后续建议。用户设想的赞踩学习、改写策略和跨应用验证，不能从这些已有功能直接推出。
 
 ### 对话确认的方向与仍开放的选择
