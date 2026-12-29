@@ -4,8 +4,7 @@ import { isIP } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
-
-export class ReachError extends Error {}
+import { StopError } from "../../sources.ts";
 
 type Hit = { title: string; text: string; url: string; origin?: string; at: number | null };
 const run = promisify(execFile);
@@ -63,7 +62,7 @@ function limited(body: unknown) {
 }
 
 function results(body: string, end: number): Hit[] {
-  if (limited(body)) throw new ReachError("Exa 暂时限流，请稍后再试。");
+  if (limited(body)) throw new StopError("Exa 暂时限流，请稍后再试。");
   try {
     const data = row(JSON.parse(body));
     if (data.ok !== true || !Array.isArray(data.items)) throw new Error();
@@ -118,7 +117,7 @@ export async function agentReach(term: string, end: number, signal: AbortSignal)
       },
     ).catch((error) => {
       signal.throwIfAborted();
-      if (limited(error.stdout)) throw new ReachError("Exa 暂时限流，请稍后再试。");
+      if (limited(error.stdout)) throw new StopError("Exa 暂时限流，请稍后再试。");
       throw new Error("Agent Reach 检索失败，请检查本地 CLI 和公开网页搜索服务。");
     });
     signal.throwIfAborted();

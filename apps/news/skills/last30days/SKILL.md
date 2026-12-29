@@ -13,6 +13,10 @@ metadata:
 News 通过 `index.ts` 调用 `search.py`，运行上游 Hacker News、dev.to、V2EX、
 掘金的 search 与 parse 函数，沿用主题词提取、相关性过滤及各平台的正文清洗。
 
+YouTube 由 `youtube.ts` 按上游的做法调用本机 `yt-dlp` 搜索，不登录，不读浏览器，不下载视频，
+最长 45 秒。上游还支持 Reddit 和 X，但要登录或付费密钥，News 改由 agent-reach 技能查询。
+以下限制针对 `search.py` 的四个来源。
+
 仅检索 News 已授权的数据源。每个来源每次只发送一次搜索请求，使用 quick 模式，
 最多返回 8 条最近 30 天内的文章。保留原始秒级时间戳，在返回结果前再次核对时间范围。HN 和 V2EX 使用精确秒级搜索边界。
 dev.to 的历史窗口同样只查询一页，掘金只查询第一页。HN 讨论链接及原文链接均保留，

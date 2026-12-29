@@ -22,6 +22,11 @@ export const providerStore = operation((db) => ({
   startCall: startCall.bind(null, db),
 }));
 
+/** 一项任务的简报全文。没有简报时返回 undefined。 */
+export const reportBody = operation((db, job: number) => {
+  const body = db.prepare("SELECT body FROM news_reports WHERE job_id=?").get(job)?.body;
+  return body === undefined ? undefined : String(body);
+});
 export const timerSummary = operation(panel.timerSummary);
 export const agentStats = operation((db) => {
   const has = (name: string) =>

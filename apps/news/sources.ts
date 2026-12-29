@@ -1,12 +1,22 @@
 import { parseHeat, type Heat } from "./heat.ts";
 
-const names = ["hn", "devto", "v2ex", "juejin"] as const;
+/** 直接查公开接口的来源。 */
+const apis = ["hn", "devto", "v2ex", "juejin"] as const;
+/** 要在 Agent Reach 的浏览器里登录的网站。 */
+const sites = ["reddit", "x", "xiaohongshu"] as const;
+const names = [...apis, "youtube", ...sites] as const;
+export type ApiName = (typeof apis)[number];
+export type SiteName = (typeof sites)[number];
 export type SourceName = (typeof names)[number];
+export const isSite = (name: SourceName): name is SiteName => sites.some((site) => site === name);
+
+/** 换搜索词也没用的失败，例如没登录、限流。本轮不再查这个来源。 */
+export class StopError extends Error {}
 
 export function parseSources(raw: string | undefined): SourceName[] {
   const requested = raw?.split(",").map((s) => s.trim().toLowerCase());
   if (!requested || requested.some((s) => !names.some((name) => name === s)))
-    throw new Error("请用 AOA_NEWS_SOURCE 指定允许发送查询的只读数据源，可选 hn,devto,v2ex,juejin。");
+    throw new Error("请用 AOA_NEWS_SOURCE 指定允许发送查询的只读数据源，可选 " + names.join() + "。");
   return names.filter((name) => requested.includes(name));
 }
 
@@ -42,7 +52,7 @@ function seconds(value: unknown) {
 }
 
 export function request(
-  source: SourceName,
+  source: ApiName,
   query: string,
   start: number,
   end: number,
@@ -95,7 +105,7 @@ export function request(
   }
 }
 
-export function hits(source: SourceName, body: unknown): Hit[] {
+export function hits(source: ApiName, body: unknown): Hit[] {
   switch (source) {
     case "hn":
       return rows(row(body).hits).map((r) => {

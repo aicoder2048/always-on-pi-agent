@@ -3,7 +3,7 @@ import { delimiter, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { parseHeat, type Heat } from "../../heat.ts";
-import type { SourceName } from "../../sources.ts";
+import type { ApiName } from "../../sources.ts";
 
 type Hit = { title: string; text: string; url: string; origin?: string; at: number; heat: Heat | null };
 
@@ -12,7 +12,7 @@ const directory = fileURLToPath(new URL(".", import.meta.url));
 const script = fileURLToPath(new URL("./search.py", import.meta.url));
 
 export async function last30days(
-  name: SourceName,
+  name: ApiName,
   term: string,
   end: number,
   signal: AbortSignal,

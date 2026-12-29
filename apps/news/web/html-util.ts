@@ -36,6 +36,10 @@ const sites = new Map([
   ["dev.to", "DEV"],
   ["www.v2ex.com", "V2EX"],
   ["juejin.cn", "掘金"],
+  ["www.youtube.com", "YouTube"],
+  ["www.reddit.com", "Reddit"],
+  ["x.com", "X"],
+  ["www.xiaohongshu.com", "小红书"],
 ]);
 
 export function siteName(url: string): string {

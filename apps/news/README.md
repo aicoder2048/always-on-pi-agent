@@ -34,6 +34,8 @@
 
 ## 检索和语音配置
 
+时事类主题请打开 Agent Reach 和 YouTube。Hacker News、DEV、V2EX、掘金都是技术社区，查不到多少时事。
+
 News 网页的「设置」可调整检索引擎、公开数据源、Agent Reach、语音开关与音色，保存后重启青鸟生效。该页还可查看当前来源、主模型、配置问题和交付状态。
 
 [应用默认配置](config.json) 随项目提供。优先级从高到低为环境变量、本机 `context/apps/news/config.json`、应用 `apps/news/config.json`。字段逐项覆盖，`sources` 数组整体替换。旧版三字段配置仍可用。修改后重启 Pi。
@@ -53,9 +55,19 @@ News 网页的「设置」可调整检索引擎、公开数据源、Agent Reach�
 ```
 
 - [last30days](skills/last30days/SKILL.md) 使用原项目的四源搜索与解析代码。只使用 Python 标准库，每组词每源查询一页，简报取最近 7 天的材料，调研取最近 30 天。来源可选 Hacker News、DEV、V2EX 的 SOV2EX 索引和掘金的任意非空子集。
+- `sources` 还可以加入下面四个。它们和 `engine` 无关。
+
+  | 来源 | 要准备什么 |
+  |---|---|
+  | `youtube` | `brew install yt-dlp`。不用登录，每次约十几秒 |
+  | `reddit` | `agent-reach add reddit`，再 `agent-reach login reddit` |
+  | `x` | `agent-reach add twitter`，再 `agent-reach login twitter`。Agent Reach 把它标为试验性 |
+  | `xiaohongshu` | `agent-reach add xiaohongshu`，再 `agent-reach login xiaohongshu`。搜索只有标题，没有正文 |
+
+  登录要你自己在 Agent Reach 打开的专用浏览器里完成，青鸟不会替你登录，只用它搜索。登录时，Agent Reach 会先试着沿用你本机浏览器里已有的登录。News 会用你的账号搜索，次数多了可能被网站限制。浏览器第一次启动要四十多秒。没装好或没登录的来源，本轮跳过并写明原因，不影响其他来源。
 - 将 `agentReach` 设为 `true`，会额外把检索词交给本机 [Agent Reach](skills/agent-reach/SKILL.md) 的 Exa 公开搜索。需要 PATH 中可用的 `agent-reach`。日期未知的材料会明确标注。未启用付费后备服务。某一路限流时，其他来源仍可用于简报。
 - `engine` 设为 `native` 可使用原有 TypeScript 直连接口。旧环境变量 `AOA_NEWS_SOURCE=hn` 等优先于两个文件，指定直连来源并关闭 Agent Reach。若以前导出过，运行 `unset AOA_NEWS_SOURCE` 后重启即可使用文件配置。显式空值或非法配置会阻止检索。
-- 主题和拓展出的搜索词会发往所选来源。指定主题每源查询一次，合计最多选入八条。简报每源最多查询四次，合计最多选入 24 条，拓展和撰写各最多一次。材料、写过的主题和用过的搜索词按任务发给主模型。
+- 主题和拓展出的搜索词会发往所选来源。指定主题每源查询一次，合计最多选入八条，来源超过四个时每个来源两条。简报每源最多查询四次，合计最多选入 24 条，拓展和撰写各最多一次。材料、写过的主题和用过的搜索词按任务发给主模型。
 - 简报检索后，给最热的 Hacker News 帖子补材料，摘要和评论各最多 10 帖。只有标题的，读取帖子链接的网页自带的摘要。有评论的，取页面最前面 3 条，每条最多 300 字。只访问公开的 https 网址，拒绝本机和内网地址，不带登录信息，不读正文，网站拒绝就跳过，最多等 5 秒。这些网站会看到来自本机的访问。指定主题的调研不补材料。
 - 目标内容不会发给来源或主模型。News 的技能只由 News 调用。
 

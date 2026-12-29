@@ -3,15 +3,15 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
-import type { SourceName } from "../../sources.ts";
+import type { ApiName } from "../../sources.ts";
 
 export const end = Date.parse("2026-12-21T17:03:04Z") / 1000;
 export const start = end - 30 * 86400;
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
-export const names: SourceName[] = ["hn", "devto", "v2ex", "juejin"];
+export const names: ApiName[] = ["hn", "devto", "v2ex", "juejin"];
 
 type Reply = { json?: unknown; raw?: string; status?: number; hang?: boolean };
-type Fixtures = Record<SourceName, Reply>;
+type Fixtures = Record<ApiName, Reply>;
 
 const python = execFileSync("python3", ["-I", "-S", "-B", "-c", "import sys; print(sys.executable)"], {
   encoding: "utf8",

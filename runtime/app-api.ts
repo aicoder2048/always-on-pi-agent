@@ -70,6 +70,8 @@ export type AppManifest = {
   channels: readonly string[];
   /** 在 Telegram 管理私聊里聊天时也能用的工具。省略时一个都不给。 */
   remoteTools?: readonly string[];
+  /** 任务结果不给主智能体看，它只能看到任务名称和状态。省略时能读。 */
+  privateResults?: boolean;
 };
 
 /**
@@ -165,6 +167,8 @@ export type AppRuntime = {
   command?(args: string): Display | undefined;
   /** 用法里列出的参数，例如 `add 机器人`。 */
   usage?: readonly string[];
+  /** 一项任务的完整结果，给主智能体读。省略或返回 undefined 时，用任务送出的内容。 */
+  result?(job: number): string | undefined;
   /** 停止自己的一项任务，返回回执。 */
   stop?(job: number): string;
   run?(command: string, args: string): Display | void | Promise<Display | void>;

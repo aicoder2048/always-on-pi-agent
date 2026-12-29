@@ -587,6 +587,7 @@ export async function mountHost(pi: ExtensionAPI, options: MountOptions = {}) {
         followUp: (app, kind) => !!modules.get(app)?.followUp?.includes(kind),
         identityVersion: workspace.identity.version,
         memoryTools: true,
+        resultTool: true,
         extensionTools,
       });
       if (options.telegram !== false) {
