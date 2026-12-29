@@ -61,8 +61,8 @@ News 网页的「设置」可调整检索引擎、公开数据源、Agent Reach�
   |---|---|
   | `youtube` | `brew install yt-dlp`。不用登录，每次约十几秒 |
   | `reddit` | `agent-reach add reddit`，再 `agent-reach login reddit` |
-  | `x` | `agent-reach add twitter`，再 `agent-reach login twitter`。Agent Reach 把它标为试验性 |
-  | `xiaohongshu` | `agent-reach add xiaohongshu`，再 `agent-reach login xiaohongshu`。搜索只有标题，没有正文 |
+  | `x` | `agent-reach add twitter`，再 `agent-reach login twitter`。Agent Reach 把它标为试验性。opencli 2.2.0 有时会把整页推文丢掉，News 遇到时会直接向 opencli 取回已读到的部分 |
+  | `xiaohongshu` | `agent-reach add xiaohongshu`，再 `agent-reach login xiaohongshu`。搜索只有标题，没有正文。人在海外时会跳到 rednote.com，opencli 2.2.0 搜不了，要等它修复 |
 
   `add` 提示 opencli 版本太旧时，先运行 `opencli daemon stop`，再给 `add` 加上 `--allow-upgrade`。
 

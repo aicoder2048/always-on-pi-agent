@@ -45,7 +45,25 @@ function failure(source: SiteName, { code, message = "" }: Failure = {}) {
   if (code === "PLATFORM_BLOCKED") return `网站要求验证，请在终端运行 agent-reach login ${name} 处理。`;
 }
 
-function parse(body: unknown): { ok?: boolean; items?: Item[]; error?: Failure } {
+type Reply = { ok?: boolean; items?: Item[]; error?: Failure; result?: Record<string, unknown>; data?: Record<string, unknown> };
+
+/** 登录状态存在主目录，所以保留 HOME，其余环境变量不传。命令失败时也会在标准输出写明原因。 */
+async function call(command: string, args: string[], signal: AbortSignal, timeout: number, env = {}): Promise<Reply> {
+  let body: unknown;
+  try {
+    ({ stdout: body } = await run(command, args, {
+      signal,
+      timeout,
+      killSignal: "SIGKILL",
+      maxBuffer: 2 * 1024 * 1024,
+      env: { PATH: absolutePath(), HOME: homedir(), PYTHONUTF8: "1", CI: "1", ...env },
+    }));
+  } catch (error) {
+    signal.throwIfAborted();
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new StopError(`没有安装 ${command}。`);
+    body = (error as { stdout?: unknown }).stdout;
+  }
+  signal.throwIfAborted();
   try {
     return JSON.parse(String(body)) ?? {};
   } catch {
@@ -53,10 +71,24 @@ function parse(body: unknown): { ok?: boolean; items?: Item[]; error?: Failure }
   }
 }
 
+/**
+ * X 的结果里夹着提示卡片时，opencli 会把整页推文都丢掉（jackwener/opencli#3142）。
+ * 这时直接向它要已经读到的推文。它修好后不会再走到这里，可以删掉。
+ */
+async function partialTweets(term: string, signal: AbortSignal): Promise<Item[]> {
+  const { result } = await call("agent-reach", ["browser", "status"], signal, 15_000);
+  const profile = result?.opencli_context;
+  if (typeof profile !== "string" || !profile) return [];
+  const args = ["twitter", "search", "--limit", "8", "--coverage", "true", "-f", "json", "--", term];
+  const { ok, data } = await call("opencli", args, signal, 45_000, { OPENCLI_PROFILE: profile, OPENCLI_WINDOW: "background" });
+  if (ok !== true || !Array.isArray(data?.posts)) return [];
+  return data.posts.map((post) => ({ text: post.text, url: post.url, published_at: post.created_at, raw: post }));
+}
+
 /** 几个网站共用一个浏览器，排队使用。 */
 let turn: Promise<unknown> = Promise.resolve();
 
-/** 用你在 Agent Reach 专用浏览器里的登录搜索，只读。登录状态存在主目录，所以保留 HOME，其余环境变量不传。 */
+/** 用你在 Agent Reach 专用浏览器里的登录搜索，只读。 */
 export function siteSearch(source: SiteName, term: string, end: number, signal: AbortSignal, days = 30): Promise<Hit[]> {
   const mine = turn.then(() => search(source, term, end, signal, days));
   turn = mine.catch(() => {});
@@ -67,22 +99,11 @@ async function search(source: SiteName, term: string, end: number, signal: Abort
   signal.throwIfAborted();
   // 浏览器冷启动要四十多秒。
   const args = [channels[source], "search", "--backend", "opencli", "--limit", "8", "--timeout", "90", "--", term];
-  let body: unknown;
-  try {
-    ({ stdout: body } = await run("agent-reach", args, {
-      signal,
-      timeout: 100_000,
-      killSignal: "SIGKILL",
-      maxBuffer: 2 * 1024 * 1024,
-      env: { PATH: absolutePath(), HOME: homedir(), PYTHONUTF8: "1", CI: "1" },
-    }));
-  } catch (error) {
-    signal.throwIfAborted();
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new StopError("没有安装 agent-reach。");
-    body = (error as { stdout?: unknown }).stdout;
+  let { ok, items, error } = await call("agent-reach", args, signal, 100_000);
+  if (source === "x" && ok !== true && /incomplete or unrecognized timeline/i.test(error?.message ?? "")) {
+    items = await partialTweets(term, signal);
+    ok = items.length > 0;
   }
-  signal.throwIfAborted();
-  const { ok, items, error } = parse(body);
   if (ok !== true || !Array.isArray(items)) throw new StopError(failure(source, error) ?? "检索失败。");
   return items.flatMap(({ title, text, url, published_at, raw = {} }) => {
     if (typeof url !== "string" || !url) return [];

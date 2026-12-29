@@ -115,6 +115,39 @@ test("渠道没装、浏览器起不来时，也提示去安装", async (t) => {
   await assert.rejects(siteSearch("reddit", "古巴", end, t.signal), /agent-reach add reddit/);
 });
 
+/** 在同一个目录里再放一个假命令，按参数决定输出。 */
+function script(name: string, body: string) {
+  const file = join(process.env.PATH!, name);
+  writeFileSync(file, `#!${process.execPath}\nconst args = process.argv.slice(2);\n${body}`);
+  chmodSync(file, 0o700);
+}
+
+const dropped = failed("UPSTREAM_BROKEN", "SearchTimeline returned an incomplete or unrecognized timeline.");
+const reach = `console.log(args[0] === "browser" ? '{"ok":true,"result":{"opencli_context":"ctx"}}' : ${JSON.stringify(dropped)}); process.exitCode = args[0] === "browser" ? 0 : 1;`;
+
+test("X 的结果被 opencli 整页丢掉时，直接取回已经读到的推文", async (t) => {
+  stub(t, "other", "");
+  script("agent-reach", reach);
+  script("opencli", `const { env } = process;
+const good = args.at(-1) === "--help 古巴" && args.at(-2) === "--" && args.includes("--coverage") && env.OPENCLI_PROFILE === "ctx" && !env.NEWS_SECRET && !env.HTTPS_PROXY;
+const post = { text: "推文", url: "https://x.com/i/status/1", created_at: "Wed Feb 11 09:00:00 +0000 2026", likes: 3, replies: 1 };
+console.log(JSON.stringify({ ok: good, data: { posts: [post, { ...post, created_at: "Wed Jan 01 09:00:00 +0000 2025" }] } }));`);
+  assert.deepEqual(await siteSearch("x", "--help 古巴", end, t.signal), [
+    { title: "推文", text: "推文", url: "https://x.com/i/status/1", at: end - day, heat: { likes: 3, replies: 1 } },
+  ]);
+});
+
+test("X 取不回推文时照常说检索失败，其他报错和其他网站不走这条路", async (t) => {
+  stub(t, "other", "");
+  script("agent-reach", reach);
+  script("opencli", `console.log('{"ok":true,"data":{"posts":[]}}');`);
+  await assert.rejects(siteSearch("x", "古巴", end, t.signal), /^StopError: 检索失败。$|^Error: 检索失败。$/);
+  script("opencli", `console.log('{"ok":true,"data":{"posts":[{"text":"不该出现","url":"https://x.com/i/status/1"}]}}');`);
+  await assert.rejects(siteSearch("reddit", "古巴", end, t.signal), /检索失败/);
+  script("agent-reach", `console.log(${JSON.stringify(failed("NEED_LOGIN"))}); process.exitCode = 1;`);
+  await assert.rejects(siteSearch("x", "古巴", end, t.signal), /还没登录/);
+});
+
 test("网站按网络拦截时，说明和登录无关", async (t) => {
   stub(t, "agent-reach", failed("UPSTREAM_BROKEN", 'Reddit blocked it with its "blocked by network security" page (HTTP 403).'), 1);
   await assert.rejects(siteSearch("reddit", "古巴", end, t.signal), /拦截了来自本机网络的请求，和登录无关/);

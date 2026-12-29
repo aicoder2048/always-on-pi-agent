@@ -15,4 +15,4 @@ News 仅使用预先安装在 PATH 中的 `agent-reach` CLI，以 Exa 公开网�
 
 ## 要登录的网站（`sites.ts`）
 
-Reddit、X 和小红书用 `agent-reach <渠道> search --backend opencli` 查询，每次最多八条，最长 100 秒，三个网站排队使用同一个浏览器。登录状态存在用户主目录的 `~/.agent-reach`，所以这里保留真实 HOME，其余环境变量、密钥和代理都不传。只搜索，不发帖、不点赞。安装和登录由用户自己运行 `agent-reach add` 和 `agent-reach login`。没装好、没登录或限流时，本轮不再重试。
+Reddit、X 和小红书用 `agent-reach <渠道> search --backend opencli` 查询，每次最多八条，最长 100 秒，三个网站排队使用同一个浏览器。登录状态存在用户主目录的 `~/.agent-reach`，所以这里保留真实 HOME，其余环境变量、密钥和代理都不传。X 的结果因 opencli 的缺陷被整页丢掉时，改为直接运行一次 `opencli twitter search --coverage true`，用同一个浏览器取回已读到的推文。只搜索，不发帖、不点赞。安装和登录由用户自己运行 `agent-reach add` 和 `agent-reach login`。没装好、没登录或限流时，本轮不再重试。
