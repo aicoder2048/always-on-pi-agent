@@ -37,7 +37,7 @@ export function loadRetrieval(): Retrieval {
     return parseRetrieval(retrieval);
   } catch {
     throw new Error(
-      `请检查 ${path}。engine 选 last30days 或 native，sources 选 hn、devto、v2ex、juejin 的非空子集，agentReach 填 true 或 false。`,
+      `请检查 ${path}。engine 选 last30days 或 native，sources 选 hn、devto、v2ex、juejin、youtube、reddit、x、xiaohongshu 的非空子集，agentReach 填 true 或 false。`,
     );
   }
 }

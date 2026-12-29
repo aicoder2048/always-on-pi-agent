@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
-import { hits, request, type Hit, type SourceName } from "./sources.ts";
+import { hits, isSite, request, StopError, type ApiName, type Hit, type SourceName } from "./sources.ts";
 import { last30days } from "./skills/last30days/index.ts";
-import { agentReach, ReachError } from "./skills/agent-reach/index.ts";
+import { youtube } from "./skills/last30days/youtube.ts";
+import { agentReach } from "./skills/agent-reach/index.ts";
+import { siteSearch } from "./skills/agent-reach/sites.ts";
 import { heatTotal, TITLE_ONLY } from "./heat.ts";
 import type { Retrieval } from "./retrieval.ts";
 import type { Research, Source } from "./types.ts";
@@ -76,7 +78,7 @@ export async function readBody(response: Response) {
 }
 
 async function nativeSearch(
-  name: SourceName,
+  name: ApiName,
   term: string,
   end: number,
   signal: AbortSignal,
@@ -115,14 +117,18 @@ export type Route = {
 
 export function routes(config: Retrieval): Route[] {
   const skill = config.engine === "last30days";
-  const targets: Route[] = config.sources.map((source) => ({
-    name: skill ? "last30days/" + source : source,
-    source,
-    ...(source === "devto" && { pauseMs: 1000 }),
-    search: (term, end, signal, days) =>
-      (skill ? last30days : nativeSearch)(source, term, end, signal, days),
-  }));
-  if (config.agentReach) targets.push({ name: "agent-reach/exa", search: agentReach });
+  const targets = config.sources.map((source): Route => {
+    if (source === "youtube") return { name: "last30days/youtube", source, search: youtube };
+    if (isSite(source))
+      return { name: "agent-reach/" + source, source, search: (...args) => siteSearch(source, ...args) };
+    return {
+      name: skill ? "last30days/" + source : source,
+      source,
+      ...(source === "devto" && { pauseMs: 1000 }),
+      search: (term, end, signal, days) => (skill ? last30days : nativeSearch)(source, term, end, signal, days),
+    };
+  });
+  if (config.agentReach) targets.push({ name: "agent-reach/exa", pauseMs: 2000, search: agentReach });
   return targets;
 }
 
@@ -131,6 +137,10 @@ const domains = {
   devto: "dev.to",
   v2ex: "www.v2ex.com",
   juejin: "juejin.cn",
+  youtube: "www.youtube.com",
+  reddit: "www.reddit.com",
+  x: "x.com",
+  xiaohongshu: "www.xiaohongshu.com",
 };
 
 function materials(route: Route, results: Hit[], end: number, days = 30) {
@@ -141,7 +151,7 @@ function materials(route: Route, results: Hit[], end: number, days = 30) {
     if (
       !title ||
       !url ||
-      (hit.at === null && route.source) ||
+      (hit.at === null && route.source && !isSite(route.source)) ||
       (hit.at !== null && !Number.isSafeInteger(hit.at))
     )
       throw new SourceError("返回格式错误。");
@@ -171,7 +181,7 @@ function keys(s: Candidate) {
 
 function failure(route: Route, error: unknown) {
   const detail =
-    error instanceof SourceError || error instanceof ReachError
+    error instanceof SourceError || error instanceof StopError
       ? error.message
       : route.source
         ? "检索失败，请检查 Python 3 和数据源连接。"
@@ -220,10 +230,14 @@ export async function searchTerms(input: Research, signal: AbortSignal, targets:
           signal.throwIfAborted();
           errors.push(failure(route, error));
           groups.push([]);
+          if (error instanceof StopError) {
+            while (groups.length < terms.length) groups.push([]);
+            break;
+          }
         }
       }
       const batch: Batch = { name: route.name, ids: [], error: undefined };
-      if (errors.length === terms.length) batch.error = errors[0];
+      if (errors.length === terms.length || (errors.length && !groups.flat().length)) batch.error = errors[0];
       else if (errors.length) batch.note = `${errors.length} 组词检索失败`;
       return { batch, groups };
     }),
@@ -266,7 +280,9 @@ export async function searchRoutes(input: Research, signal: AbortSignal, targets
   signal.throwIfAborted();
   const seen = new Set(input.sources.flatMap(keys));
   const items: Source[] = [];
-  while (items.length < 8 && batches.some((batch) => batch.candidates.length)) {
+  // 来源多时，每个来源至少能进两条。
+  const limit = Math.max(8, targets.length * 2);
+  while (items.length < limit && batches.some((batch) => batch.candidates.length)) {
     for (const batch of batches) {
       while (batch.candidates.length) {
         const item = batch.candidates.shift()!;
@@ -278,7 +294,7 @@ export async function searchRoutes(input: Research, signal: AbortSignal, targets
         batch.ids.push(id);
         break;
       }
-      if (items.length === 8) break;
+      if (items.length === limit) break;
     }
   }
   return { items, batches: batches.map(({ name, ids, error }) => ({ name, ids, error })) };
