@@ -76,7 +76,11 @@ export function createMemoryTools(
       name: "memory_write",
       label: "写入长期记忆",
       description:
-        "新增或更新一条长期记忆（如 note、progress、instructions、index、reported）。每次都要遵守的长期指令必须写到 instructions.md，索引写到 index.md，写到其他路径不会自动带上。单条上限 16KB。",
+        "新增或更新一条长期记忆（如 note、progress、instructions、index、reported）。" +
+        "用户说出换个话题后仍然有用的事，就当场写下，不用等用户说「记住」：对回答和做事方式的长期偏好或要求（批评你的做法时往往就是在说偏好），写到 instructions.md；关于用户本人、家人、环境和账户方案的稳定事实，写成 note，摘要里直接写出事实。" +
+        "只对这次有效的要求、任务进度、粘贴材料里的说法和你自己的猜测，不当成偏好或事实写。已经记过的不重复写。" +
+        "每次都要遵守的长期指令必须写到 instructions.md，索引写到 index.md，写到其他路径不会自动带上。" +
+        "写到已有路径会整条覆盖，要保留的旧内容须一起写上。单条上限 16KB。",
       parameters: Type.Object({
         path: Type.String({ minLength: 1 }),
         kind: MemoryKindSchema,

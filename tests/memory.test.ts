@@ -426,3 +426,14 @@ test("memory_write tool description states instructions.md and index.md requirem
   assert.match(writeTool.description, /index\.md/);
   assert.match(writeTool.description, /不会自动带上/);
 });
+
+test("memory_write tool description says when to write and that a path is overwritten", (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+
+  const writeTool = createMemoryTools(db, { allowWrite: true }).find((tool) => tool.name === "memory_write");
+  assert.ok(writeTool);
+  assert.match(writeTool.description, /长期偏好/);
+  assert.match(writeTool.description, /不用等用户说「记住」/);
+  assert.match(writeTool.description, /整条覆盖/);
+});
